@@ -1,0 +1,703 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Notes
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.domain.model.AppSettings
+import com.example.domain.model.SprintDistance
+import com.example.domain.model.StopwatchSession
+import com.example.ui.HistoryFilter
+import com.example.ui.components.AthletimerMark
+import com.example.ui.theme.BebasNeueFontFamily
+import com.example.ui.theme.LocalAthletimerColors
+import com.example.util.TimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HistoryScreen(
+    sessions: List<StopwatchSession>,
+    allSessionsCount: Int,
+    activeFilter: HistoryFilter,
+    settings: AppSettings,
+    best100m: StopwatchSession?,
+    best200m: StopwatchSession?,
+    best400m: StopwatchSession?,
+    onSelectFilter: (HistoryFilter) -> Unit,
+    onUpdateNotes: (Long, String?) -> Unit,
+    onDeleteSession: (Long) -> Unit,
+    onStartRunning: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    var selectedSession by remember { mutableStateOf<StopwatchSession?>(null) }
+    var pendingDeleteSession by remember { mutableStateOf<StopwatchSession?>(null) }
+
+    val bestIds = remember(best100m, best200m, best400m) {
+        setOfNotNull(best100m?.id, best200m?.id, best400m?.id)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 620.dp)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.history_title),
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = 32.sp,
+                            letterSpacing = 1.6.sp,
+                            color = colors.primaryText
+                        )
+                    )
+                    Text(
+                        text = stringResource(R.string.history_subtitle),
+                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                    )
+                }
+            }
+
+            // A. Personal Best Section
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PersonalBestCard(
+                        label = stringResource(R.string.best_100m_label),
+                        session = best100m,
+                        showCentiseconds = settings.showCentiseconds,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("history_best_100m")
+                    )
+                    PersonalBestCard(
+                        label = stringResource(R.string.best_200m_label),
+                        session = best200m,
+                        showCentiseconds = settings.showCentiseconds,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("history_best_200m")
+                    )
+                    PersonalBestCard(
+                        label = stringResource(R.string.best_400m_label),
+                        session = best400m,
+                        showCentiseconds = settings.showCentiseconds,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("history_best_400m")
+                    )
+                }
+            }
+
+            // B. History Filters
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HistoryFilter.entries.forEach { filter ->
+                        val isSelected = activeFilter == filter
+                        val bgColor by animateColorAsState(
+                            targetValue = if (isSelected) colors.accent else colors.cardBackground,
+                            animationSpec = tween(160),
+                            label = "filter_bg"
+                        )
+                        val textColor = when {
+                            isSelected && colors.isDark -> colors.background
+                            isSelected -> Color.White
+                            else -> colors.secondaryText
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onSelectFilter(filter) }
+                                .testTag("history_filter_${filter.label.lowercase()}"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = bgColor,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) colors.accent else colors.divider
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = filter.label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        color = textColor,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // F. Empty State or C. History Records
+            if (sessions.isEmpty()) {
+                item {
+                    EmptyHistoryState(
+                        hasAnySessions = allSessionsCount > 0,
+                        onStartRunning = onStartRunning,
+                        onShowAll = { onSelectFilter(HistoryFilter.ALL) }
+                    )
+                }
+            } else {
+                val totalFiltered = sessions.size
+                itemsIndexed(
+                    items = sessions,
+                    key = { _, item -> item.id }
+                ) { index, session ->
+                    val sessionNumber = totalFiltered - index
+                    val isPb = bestIds.contains(session.id)
+                    HistoryRecordCard(
+                        session = session,
+                        sessionNumber = sessionNumber,
+                        isPersonalBest = isPb,
+                        showCentiseconds = settings.showCentiseconds,
+                        onClick = { selectedSession = session },
+                        modifier = Modifier
+                            .animateItem()
+                            .testTag("history_record_${session.id}")
+                    )
+                }
+            }
+        }
+    }
+
+    // D. Record Details Bottom Sheet
+    selectedSession?.let { session ->
+        val isPb = bestIds.contains(session.id)
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var noteText by remember(session.id) { mutableStateOf(session.notes.orEmpty()) }
+
+        ModalBottomSheet(
+            onDismissRequest = { selectedSession = null },
+            sheetState = sheetState,
+            containerColor = colors.cardBackground,
+            contentColor = colors.primaryText
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = session.distance.title,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            color = colors.secondaryAccent,
+                            letterSpacing = 1.4.sp
+                        )
+                    )
+                    if (isPb) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.accent)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = stringResource(R.string.personal_best_badge),
+                                tint = if (colors.isDark) colors.background else Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.personal_best_badge),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = if (colors.isDark) colors.background else Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, settings.showCentiseconds),
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = 56.sp,
+                        letterSpacing = 2.sp,
+                        fontFeatureSettings = "tnum",
+                        color = colors.primaryText
+                    )
+                )
+
+                Text(
+                    text = "${TimeFormatter.formatDateUpper(session.sessionTimestamp)} · ${
+                        TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
+                    }",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                )
+
+                HorizontalDivider(color = colors.divider)
+
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = { Text(stringResource(R.string.notes_label)) },
+                    placeholder = { Text(stringResource(R.string.notes_placeholder)) },
+                    maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = colors.divider,
+                        focusedLabelColor = colors.accent,
+                        unfocusedLabelColor = colors.secondaryText,
+                        focusedTextColor = colors.primaryText,
+                        unfocusedTextColor = colors.primaryText
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            pendingDeleteSession = session
+                        },
+                        border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .testTag("detail_delete_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = null,
+                            tint = colors.danger,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_delete),
+                            color = colors.danger,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            onUpdateNotes(session.id, noteText)
+                            selectedSession = null
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = if (colors.isDark) colors.background else Color.White
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.save_notes),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // E. Delete Confirmation Dialog
+    pendingDeleteSession?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteSession = null },
+            containerColor = colors.cardBackground,
+            titleContentColor = colors.primaryText,
+            textContentColor = colors.secondaryText,
+            title = {
+                Text(
+                    text = stringResource(R.string.dialog_delete_record_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.dialog_delete_record_message,
+                        target.distance.code,
+                        TimeFormatter.formatStopwatch(target.elapsedTimeMs, settings.showCentiseconds)
+                    ),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteSession(target.id)
+                        pendingDeleteSession = null
+                        selectedSession = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.danger,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_record_button")
+                ) {
+                    Text(stringResource(R.string.action_delete), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteSession = null }) {
+                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PersonalBestCard(
+    label: String,
+    session: StopwatchSession?,
+    showCentiseconds: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = colors.cardBackground,
+        border = BorderStroke(
+            1.dp,
+            if (session != null) colors.accent.copy(alpha = 0.45f) else colors.divider
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = colors.secondaryAccent,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = if (session != null) {
+                    TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds)
+                } else {
+                    stringResource(R.string.empty_time_placeholder)
+                },
+                style = TextStyle(
+                    fontFamily = BebasNeueFontFamily,
+                    fontSize = 24.sp,
+                    letterSpacing = 1.sp,
+                    fontFeatureSettings = "tnum",
+                    color = if (session != null) colors.primaryText else colors.secondaryText.copy(alpha = 0.6f)
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = if (session != null) {
+                    TimeFormatter.formatDateUpper(session.sessionTimestamp)
+                } else {
+                    "—"
+                },
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = colors.secondaryText,
+                    fontSize = 9.sp
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryRecordCard(
+    session: StopwatchSession,
+    sessionNumber: Int,
+    isPersonalBest: Boolean,
+    showCentiseconds: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.cardBackground,
+        border = BorderStroke(
+            width = if (isPersonalBest) 1.5.dp else 1.dp,
+            color = if (isPersonalBest) colors.accent.copy(alpha = 0.55f) else colors.divider
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = session.distance.title,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            color = colors.secondaryAccent,
+                            letterSpacing = 1.2.sp
+                        )
+                    )
+                    Text(
+                        text = stringResource(R.string.session_number_format, sessionNumber),
+                        style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
+                    )
+                }
+
+                AnimatedVisibility(visible = isPersonalBest, enter = fadeIn()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(colors.accent.copy(alpha = 0.16f))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = stringResource(R.string.personal_best_badge),
+                            tint = if (colors.isDark) colors.accent else colors.primaryText,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.personal_best_badge),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (colors.isDark) colors.accent else colors.primaryText,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds),
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = 36.sp,
+                        letterSpacing = 1.5.sp,
+                        fontFeatureSettings = "tnum",
+                        color = colors.primaryText
+                    )
+                )
+
+                Text(
+                    text = "${TimeFormatter.formatDateUpper(session.sessionTimestamp)} · ${
+                        TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
+                    }",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = colors.secondaryText,
+                        fontSize = 12.sp
+                    )
+                )
+            }
+
+            if (!session.notes.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notes,
+                        contentDescription = null,
+                        tint = colors.secondaryText,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = session.notes,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyHistoryState(
+    hasAnySessions: Boolean,
+    onStartRunning: () -> Unit,
+    onShowAll: () -> Unit
+) {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.cardBackground,
+        border = BorderStroke(1.dp, colors.divider)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AthletimerMark(
+                accentColor = colors.accent,
+                secondaryColor = colors.secondaryAccent,
+                sweepDegrees = 210f,
+                modifier = Modifier.size(74.dp)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.history_empty_title),
+                style = TextStyle(
+                    fontFamily = BebasNeueFontFamily,
+                    fontSize = 28.sp,
+                    letterSpacing = 1.5.sp,
+                    color = colors.primaryText
+                ),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(R.string.history_empty_subtitle),
+                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            if (hasAnySessions) {
+                OutlinedButton(
+                    onClick = onShowAll,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(stringResource(R.string.filter_all))
+                }
+            } else {
+                Button(
+                    onClick = onStartRunning,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = if (colors.isDark) colors.background else Color.White
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("empty_start_running_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_start_running),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}

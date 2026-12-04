@@ -1,0 +1,169 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.AppSettings
+import com.example.domain.model.SprintDistance
+import com.example.domain.model.ThemeMode
+import com.example.domain.model.TickVolume
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "athletimer_preferences")
+
+data class InterruptedSessionSnapshot(
+    val distance: SprintDistance,
+    val elapsedMs: Long,
+    val wasRunning: Boolean
+)
+
+class PreferencesRepository(private val context: Context) {
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val TICK_SOUND_ENABLED = booleanPreferencesKey("tick_sound_enabled")
+        val TICK_VOLUME = stringPreferencesKey("tick_volume")
+        val DEFAULT_DISTANCE = stringPreferencesKey("default_distance")
+        val VOLUME_CONTROLS_ENABLED = booleanPreferencesKey("volume_controls_enabled")
+        val STOP_CONFIRMATION = booleanPreferencesKey("stop_confirmation")
+        val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
+        val SHOW_CENTISECONDS = booleanPreferencesKey("show_centiseconds")
+        val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
+        val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
+
+        // Unfinished session interruption recovery
+        val ACTIVE_DISTANCE = stringPreferencesKey("active_session_distance")
+        val ACTIVE_ACCUMULATED_MS = longPreferencesKey("active_session_accumulated_ms")
+        val ACTIVE_STARTED_ELAPSED_REALTIME_MS = longPreferencesKey("active_session_started_realtime_ms")
+        val ACTIVE_WAS_RUNNING = booleanPreferencesKey("active_session_was_running")
+        val HAS_ACTIVE_SESSION = booleanPreferencesKey("has_active_session")
+    }
+
+    val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+        AppSettings(
+            themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
+            tickSoundEnabled = prefs[Keys.TICK_SOUND_ENABLED] ?: true,
+            tickVolume = TickVolume.fromKey(prefs[Keys.TICK_VOLUME]),
+            defaultDistance = SprintDistance.fromCode(prefs[Keys.DEFAULT_DISTANCE]),
+            volumeControlsEnabled = prefs[Keys.VOLUME_CONTROLS_ENABLED] ?: true,
+            stopConfirmation = prefs[Keys.STOP_CONFIRMATION] ?: false,
+            keepScreenAwake = prefs[Keys.KEEP_SCREEN_AWAKE] ?: true,
+            showCentiseconds = prefs[Keys.SHOW_CENTISECONDS] ?: true,
+            animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
+            hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true
+        )
+    }
+
+    suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.key }
+    }
+
+    suspend fun setTickSoundEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.TICK_SOUND_ENABLED] = enabled }
+    }
+
+    suspend fun setTickVolume(volume: TickVolume) {
+        context.dataStore.edit { it[Keys.TICK_VOLUME] = volume.key }
+    }
+
+    suspend fun setDefaultDistance(distance: SprintDistance) {
+        context.dataStore.edit { it[Keys.DEFAULT_DISTANCE] = distance.code }
+    }
+
+    suspend fun setVolumeControlsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.VOLUME_CONTROLS_ENABLED] = enabled }
+    }
+
+    suspend fun setStopConfirmation(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.STOP_CONFIRMATION] = enabled }
+    }
+
+    suspend fun setKeepScreenAwake(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.KEEP_SCREEN_AWAKE] = enabled }
+    }
+
+    suspend fun setShowCentiseconds(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_CENTISECONDS] = enabled }
+    }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
+    }
+
+    suspend fun resetSettings() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.THEME_MODE)
+            prefs.remove(Keys.TICK_SOUND_ENABLED)
+            prefs.remove(Keys.TICK_VOLUME)
+            prefs.remove(Keys.DEFAULT_DISTANCE)
+            prefs.remove(Keys.VOLUME_CONTROLS_ENABLED)
+            prefs.remove(Keys.STOP_CONFIRMATION)
+            prefs.remove(Keys.KEEP_SCREEN_AWAKE)
+            prefs.remove(Keys.SHOW_CENTISECONDS)
+            prefs.remove(Keys.ANIMATIONS_ENABLED)
+            prefs.remove(Keys.HAPTIC_FEEDBACK_ENABLED)
+        }
+    }
+
+    suspend fun saveActiveSessionCheckpoint(
+        distance: SprintDistance,
+        accumulatedMs: Long,
+        startedElapsedRealtimeMs: Long,
+        isRunning: Boolean
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HAS_ACTIVE_SESSION] = true
+            prefs[Keys.ACTIVE_DISTANCE] = distance.code
+            prefs[Keys.ACTIVE_ACCUMULATED_MS] = accumulatedMs
+            prefs[Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS] = startedElapsedRealtimeMs
+            prefs[Keys.ACTIVE_WAS_RUNNING] = isRunning
+        }
+    }
+
+    suspend fun clearActiveSessionCheckpoint() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HAS_ACTIVE_SESSION] = false
+            prefs.remove(Keys.ACTIVE_DISTANCE)
+            prefs.remove(Keys.ACTIVE_ACCUMULATED_MS)
+            prefs.remove(Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS)
+            prefs.remove(Keys.ACTIVE_WAS_RUNNING)
+        }
+    }
+
+    suspend fun readInterruptedSession(currentElapsedRealtimeMs: Long): InterruptedSessionSnapshot? {
+        val prefs = context.dataStore.data.first()
+        if (prefs[Keys.HAS_ACTIVE_SESSION] != true) return null
+        val distance = SprintDistance.fromCode(prefs[Keys.ACTIVE_DISTANCE])
+        val accumulatedMs = prefs[Keys.ACTIVE_ACCUMULATED_MS] ?: 0L
+        val startedRealtimeMs = prefs[Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS] ?: 0L
+        val wasRunning = prefs[Keys.ACTIVE_WAS_RUNNING] ?: false
+        val totalMs = if (wasRunning && currentElapsedRealtimeMs >= startedRealtimeMs && startedRealtimeMs > 0L) {
+            accumulatedMs + (currentElapsedRealtimeMs - startedRealtimeMs)
+        } else {
+            accumulatedMs
+        }
+        return if (totalMs > 0L) {
+            InterruptedSessionSnapshot(
+                distance = distance,
+                elapsedMs = totalMs,
+                wasRunning = wasRunning
+            )
+        } else {
+            clearActiveSessionCheckpoint()
+            null
+        }
+    }
+}

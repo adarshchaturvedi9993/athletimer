@@ -1,0 +1,36 @@
+package com.example.domain.model
+
+enum class ThemeMode(val key: String) {
+    SYSTEM("system"),
+    DARK("dark"),
+    LIGHT("light");
+
+    companion object {
+        fun fromKey(key: String?): ThemeMode =
+            entries.firstOrNull { it.key == key } ?: SYSTEM
+    }
+}
+
+enum class TickVolume(val key: String, val gain: Float) {
+    LOW("low", 0.25f),
+    MEDIUM("medium", 0.55f),
+    HIGH("high", 0.90f);
+
+    companion object {
+        fun fromKey(key: String?): TickVolume =
+            entries.firstOrNull { it.key == key } ?: MEDIUM
+    }
+}
+
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val tickSoundEnabled: Boolean = true,
+    val tickVolume: TickVolume = TickVolume.MEDIUM,
+    val defaultDistance: SprintDistance = SprintDistance.D100M,
+    val volumeControlsEnabled: Boolean = true,
+    val stopConfirmation: Boolean = false,
+    val keepScreenAwake: Boolean = true,
+    val showCentiseconds: Boolean = true,
+    val animationsEnabled: Boolean = true,
+    val hapticFeedbackEnabled: Boolean = true
+)

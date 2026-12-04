@@ -1,0 +1,133 @@
+<resources>
+    <string name="app_name">Athletimer</string>
+    <string name="brand_tagline">PRECISION IN EVERY SECOND</string>
+    <string name="header_status_label">ATHLETIC PERFORMANCE</string>
+    <string name="developer_brand">LuckyDev</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Distances -->
+    <string name="distance_100m">100M</string>
+    <string name="distance_100m_desc">Short Sprint</string>
+    <string name="distance_100m_title">100M SPRINT</string>
+    <string name="distance_200m">200M</string>
+    <string name="distance_200m_desc">Speed Endurance</string>
+    <string name="distance_200m_title">200M SPRINT</string>
+    <string name="distance_400m">400M</string>
+    <string name="distance_400m_desc">Long Sprint</string>
+    <string name="distance_400m_title">400M SPRINT</string>
+
+    <!-- Stopwatch Status -->
+    <string name="status_ready">READY</string>
+    <string name="status_running">RUNNING</string>
+    <string name="status_paused">PAUSED</string>
+    <string name="status_completed">COMPLETED</string>
+
+    <!-- Stopwatch Controls -->
+    <string name="action_start">START</string>
+    <string name="action_resume">RESUME</string>
+    <string name="action_pause">PAUSE</string>
+    <string name="action_stop">STOP</string>
+    <string name="action_new_run">NEW RUN</string>
+    <string name="action_start_running">Start Running</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_keep_running">Keep Session</string>
+
+    <!-- Volume Feedback -->
+    <string name="volume_started_notice">STARTED VIA VOLUME UP</string>
+    <string name="volume_paused_notice">PAUSED VIA VOLUME UP</string>
+    <string name="volume_resumed_notice">RESUMED VIA VOLUME UP</string>
+    <string name="volume_stopped_notice">STOPPED VIA VOLUME DOWN</string>
+    <string name="volume_hint_active">Vol+ Start/Pause · Vol- Stop</string>
+
+    <!-- Quick Stats -->
+    <string name="personal_best_100m">100M PB</string>
+    <string name="personal_best_200m">200M PB</string>
+    <string name="personal_best_400m">400M PB</string>
+    <string name="empty_time_placeholder">--:--.--</string>
+
+    <!-- Dialogs & Prompts -->
+    <string name="dialog_stop_title">Finish Timing Session?</string>
+    <string name="dialog_stop_message">Save this %1$s timing of %2$s to your local performance history?</string>
+    <string name="dialog_discard_title">Unfinished Session Active</string>
+    <string name="dialog_discard_message">You have an active stopwatch session. Discard this unfinished run and reset to zero?</string>
+    <string name="dialog_recovered_title">Session Interrupted</string>
+    <string name="dialog_recovered_message">An unfinished %1$s timing session was interrupted when the app closed. Elapsed time at interruption: %2$s. Save or discard it?</string>
+    <string name="action_save_record">Save Record</string>
+    <string name="distance_locked_message">Stop or reset the timer before switching distance.</string>
+
+    <!-- History Screen -->
+    <string name="history_title">PERFORMANCE HISTORY</string>
+    <string name="history_subtitle">Your journey, measured in seconds.</string>
+    <string name="filter_all">ALL</string>
+    <string name="best_100m_label">100M BEST</string>
+    <string name="best_200m_label">200M BEST</string>
+    <string name="best_400m_label">400M BEST</string>
+    <string name="history_empty_title">YOUR FIRST RECORD STARTS HERE</string>
+    <string name="history_empty_subtitle">Select a sprint distance on Home or press Volume Up to capture your first official time.</string>
+    <string name="personal_best_badge">PERSONAL BEST</string>
+    <string name="session_number_format">Session #%1$d</string>
+    <string name="dialog_delete_record_title">Delete Session Record?</string>
+    <string name="dialog_delete_record_message">Permanently remove this %1$s run (%2$s)? Personal bests will be recalculated automatically.</string>
+    <string name="notes_label">Session Notes</string>
+    <string name="notes_placeholder">Add track conditions, splits, or notes…</string>
+    <string name="save_notes">Save Notes</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">SETTINGS</string>
+    <string name="settings_subtitle">Precision instruments &amp; local preferences</string>
+    <string name="settings_section_appearance">APPEARANCE</string>
+    <string name="settings_theme_label">App Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="settings_section_sound">SOUND EFFECTS</string>
+    <string name="settings_tick_sound">Tick-Tick Sound</string>
+    <string name="settings_tick_sound_desc">Mechanical clock tick every second while running</string>
+    <string name="settings_tick_volume">Tick Volume</string>
+    <string name="volume_low">Low</string>
+    <string name="volume_medium">Medium</string>
+    <string name="volume_high">High</string>
+    <string name="settings_section_stopwatch">STOPWATCH CONTROLS</string>
+    <string name="settings_default_distance">Default Sprint Distance</string>
+    <string name="settings_volume_controls">Volume Button Controls</string>
+    <string name="settings_volume_controls_desc">Vol+ starts/pauses/resumes · Vol- stops while screen is active</string>
+    <string name="settings_stop_confirmation">Stop Confirmation</string>
+    <string name="settings_stop_confirmation_desc">Ask before finalizing and saving a run</string>
+    <string name="settings_keep_awake">Keep Screen Awake During Run</string>
+    <string name="settings_keep_awake_desc">Prevent screen dimming while timing</string>
+    <string name="settings_section_display">DISPLAY &amp; FEEDBACK</string>
+    <string name="settings_show_hundredths">Show Centiseconds (.CC)</string>
+    <string name="settings_show_hundredths_desc">Display hundredths of a second precision</string>
+    <string name="settings_animation">Stopwatch Animations</string>
+    <string name="settings_animation_desc">Pulsing timer ring and smooth state transitions</string>
+    <string name="settings_haptics">Haptic Feedback</string>
+    <string name="settings_haptics_desc">Tactile vibration on button and volume actions</string>
+    <string name="settings_section_data">DATA MANAGEMENT</string>
+    <string name="settings_total_sessions">Total Recorded Sessions</string>
+    <string name="settings_clear_history">Clear All History</string>
+    <string name="settings_clear_history_desc">Permanently delete all locally saved sprint records</string>
+    <string name="settings_reset_preferences">Reset App Settings</string>
+    <string name="settings_reset_preferences_desc">Restore default preferences without deleting history</string>
+    <string name="dialog_clear_history_title">Clear All History?</string>
+    <string name="dialog_clear_history_message">This will permanently delete all %1$d saved sprint records and reset all personal bests. This action cannot be undone.</string>
+    <string name="dialog_reset_settings_title">Reset App Settings?</string>
+    <string name="dialog_reset_settings_message">Restore theme, sound, display, and control preferences back to defaults?</string>
+    <string name="settings_section_connect">CONNECT US</string>
+    <string name="connect_instagram_label">Instagram</string>
+    <string name="connect_instagram_handle">instagram.com/@adarshchaturvedi9_</string>
+    <string name="connect_whatsapp_label">WhatsApp</string>
+    <string name="connect_whatsapp_handle">wa.me/+919993510672</string>
+    <string name="connect_open_error">No app available to open this link.</string>
+    <string name="settings_section_about">ABOUT ATHLETIMER</string>
+    <string name="about_designed_by">Designed &amp; Developed by LuckyDev</string>
+    <string name="about_privacy_statement">Your data belongs to you. Athletimer stores your performance history locally on your device.</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_package_label">Package</string>
+</resources>

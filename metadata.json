@@ -1,0 +1,6 @@
+{
+  "name": "Athletimer",
+  "description": "Precision offline athletic stopwatch for 100M, 200M, and 400M sprints with physical volume-button controls, local Room history, and personal best tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
