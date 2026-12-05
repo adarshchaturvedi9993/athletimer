@@ -130,4 +130,57 @@
     <string name="about_privacy_statement">Your data belongs to you. Athletimer stores your performance history locally on your device.</string>
     <string name="about_version_label">Version</string>
     <string name="about_package_label">Package</string>
+    <string name="widget_description">Quick-start 100M, 200M, 400M &amp; Long Run stopwatch widget with Start Run button.</string>
+    <string name="widget_compact_name">Athletimer Stopwatch</string>
+    <string name="widget_telemetry_name">Athletimer Live Run</string>
+    <string name="widget_telemetry_description">Strava-style real-time metres, pace, duration &amp; elevation widget with Start Run.</string>
+    <string name="widget_pb_name">Athletimer Trophy Board</string>
+    <string name="widget_pb_description">Personal Bests &amp; Long Run distance summary card with quick launch.</string>
+    <string name="settings_section_widget">UNIQUE HOME WIDGETS</string>
+    <string name="settings_add_widget_title">Pin to Home Screen</string>
+    <string name="settings_add_widget_desc">Add custom Burgundy &amp; Cream widgets to your launcher</string>
+    <string name="widget_pin_requested">Widget prompt sent — confirm on your home screen.</string>
+    <string name="widget_pin_manual">Long-press your home screen and choose Widgets → Athletimer.</string>
+
+    <!-- GPS Long Run Tracking -->
+    <string name="distance_long_run">LONG RUN</string>
+    <string name="distance_long_run_title">LONG RUN GPS</string>
+    <string name="distance_long_run_desc">Live metres, pace &amp; route</string>
+    <string name="long_run_mode_badge">GPS TELEMETRY</string>
+    <string name="gps_distance_label">EXACT DISTANCE (1CM)</string>
+    <string name="gps_pace_label">CURRENT PACE</string>
+    <string name="gps_avg_pace_label">AVG PACE</string>
+    <string name="gps_speed_label">SPEED</string>
+    <string name="gps_cadence_label">CADENCE</string>
+    <string name="gps_elevation_label">ELEVATION GAIN</string>
+    <string name="gps_calories_label">CALORIES</string>
+    <string name="gps_signal_searching">Acquiring GPS signal…</string>
+    <string name="gps_signal_ready">GPS locked · ±%1$d m</string>
+    <string name="gps_signal_permission_needed">Enable GPS for 1cm tracking</string>
+    <string name="gps_grant_permission">Enable GPS</string>
+    <string name="gps_route_title">LIVE ROUTE TRACE</string>
+    <string name="gps_route_waiting">Start running outdoors to trace your route 1cm by 1cm</string>
+    <string name="gps_splits_label">500M / 1KM SPLITS</string>
+    <string name="best_long_label">LONGEST RUN</string>
+    <string name="notification_channel_tracking">Active Run GPS Tracking</string>
+    <string name="notification_tracking_title">Athletimer Live Run</string>
+    <string name="notification_tracking_paused">Athletimer Run Paused</string>
+
+    <!-- Quick + Run Picker & Custom 1cm Features -->
+    <string name="action_choose_run_mode">Choose Run Mode</string>
+    <string name="picker_sheet_title">CHOOSE RUN DISTANCE</string>
+    <string name="picker_sheet_subtitle">100M, 200M, 400M sprints, Custom target, or 1cm Long Run</string>
+    <string name="distance_custom">CUSTOM</string>
+    <string name="distance_custom_title">CUSTOM %1$dM</string>
+    <string name="custom_meters_label">Target Distance (metres)</string>
+    <string name="custom_meters_placeholder">e.g. 800</string>
+    <string name="custom_gps_fusion_toggle">1cm GPS + IMU Sensor Fusion</string>
+    <string name="custom_gps_fusion_desc">Track exact centimetre progress, pace &amp; cadence</string>
+    <string name="action_set_custom_run">SELECT CUSTOM %1$dM</string>
+    <string name="sensor_fusion_badge">1CM IMU+GPS</string>
+    <string name="target_reached_badge">TARGET REACHED!</string>
+    <string name="auto_paused_notice">AUTO-PAUSED (STATIONARY)</string>
+    <string name="target_reached_notice">CUSTOM TARGET REACHED!</string>
+    <string name="settings_auto_pause">Auto-Pause When Still</string>
+    <string name="settings_auto_pause_desc">Automatically pause Long or Custom 1cm runs after 4.5s stationary</string>
 </resources>

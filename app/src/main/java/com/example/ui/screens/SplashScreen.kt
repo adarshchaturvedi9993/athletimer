@@ -3,6 +3,10 @@ package com.example.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -17,12 +21,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -34,12 +41,13 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.AthletimerMark
 import com.example.ui.theme.BebasNeueFontFamily
+import com.example.ui.theme.BurgundyBg
+import com.example.ui.theme.BurgundyRoseAccent
+import com.example.ui.theme.CreamAccent
+import com.example.ui.theme.CreamPrimaryText
+import com.example.ui.theme.CreamSecondaryText
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.MidnightAccent
-import com.example.ui.theme.MidnightBg
-import com.example.ui.theme.MidnightPrimaryText
-import com.example.ui.theme.MidnightSecondaryAccent
-import com.example.ui.theme.MidnightSecondaryText
+import com.example.ui.theme.MaroonPrimary
 import kotlinx.coroutines.delay
 
 @Composable
@@ -48,12 +56,31 @@ fun SplashScreen(
     onFinished: () -> Unit
 ) {
     val contentAlpha = remember { Animatable(0f) }
+    val logoScale = remember { Animatable(0.86f) }
     val ringProgress = remember { Animatable(0f) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "splash_glow")
+    val glowPulse by infiniteTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow_pulse"
+    )
 
     LaunchedEffect(Unit) {
         contentAlpha.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        logoScale.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)
         )
     }
 
@@ -78,17 +105,23 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MidnightBg)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(MaroonPrimary.copy(alpha = 0.42f), BurgundyBg)
+                )
+            )
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.alpha(contentAlpha.value)
+            modifier = Modifier
+                .alpha(contentAlpha.value)
+                .scale(logoScale.value)
         ) {
             Box(
-                modifier = Modifier.size(164.dp),
+                modifier = Modifier.size(172.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -96,13 +129,19 @@ fun SplashScreen(
                     val pad = stroke / 2f
                     val arcSize = Size(size.width - stroke, size.height - stroke)
                     drawCircle(
-                        color = MidnightSecondaryAccent.copy(alpha = 0.14f),
+                        color = BurgundyRoseAccent.copy(alpha = glowPulse * 0.28f),
+                        radius = (size.minDimension / 2f) + 6.dp.toPx(),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        style = Stroke(width = 6.dp.toPx())
+                    )
+                    drawCircle(
+                        color = BurgundyRoseAccent.copy(alpha = 0.22f),
                         radius = (size.minDimension - stroke) / 2f,
                         center = Offset(size.width / 2f, size.height / 2f),
                         style = Stroke(width = stroke)
                     )
                     drawArc(
-                        color = MidnightAccent,
+                        color = CreamAccent,
                         startAngle = -90f,
                         sweepAngle = 360f * ringProgress.value,
                         useCenter = false,
@@ -113,10 +152,10 @@ fun SplashScreen(
                 }
 
                 AthletimerMark(
-                    accentColor = MidnightAccent,
-                    secondaryColor = MidnightSecondaryAccent,
+                    accentColor = CreamAccent,
+                    secondaryColor = BurgundyRoseAccent,
                     sweepDegrees = 120f + 200f * ringProgress.value,
-                    modifier = Modifier.size(92.dp)
+                    modifier = Modifier.size(94.dp)
                 )
             }
 
@@ -128,7 +167,7 @@ fun SplashScreen(
                     fontFamily = BebasNeueFontFamily,
                     fontSize = 48.sp,
                     letterSpacing = 6.sp,
-                    color = MidnightPrimaryText
+                    color = CreamPrimaryText
                 ),
                 textAlign = TextAlign.Center
             )
@@ -142,7 +181,7 @@ fun SplashScreen(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp,
                     letterSpacing = 2.6.sp,
-                    color = MidnightAccent
+                    color = CreamAccent
                 ),
                 textAlign = TextAlign.Center
             )
@@ -155,7 +194,7 @@ fun SplashScreen(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
                 letterSpacing = 2.sp,
-                color = MidnightSecondaryText.copy(alpha = 0.7f)
+                color = CreamSecondaryText.copy(alpha = 0.78f)
             ),
             modifier = Modifier
                 .align(Alignment.BottomCenter)

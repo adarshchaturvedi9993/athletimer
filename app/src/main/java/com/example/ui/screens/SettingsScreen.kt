@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
@@ -28,12 +31,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -50,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -67,6 +76,9 @@ import com.example.domain.model.ThemeMode
 import com.example.domain.model.TickVolume
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
+import com.example.widget.AthletimerWidgetProvider
+import com.example.widget.LongRunTelemetryWidgetProvider
+import com.example.widget.PersonalBestWidgetProvider
 
 @Composable
 fun SettingsScreen(
@@ -79,6 +91,7 @@ fun SettingsScreen(
     onSetVolumeControlsEnabled: (Boolean) -> Unit,
     onSetStopConfirmation: (Boolean) -> Unit,
     onSetKeepScreenAwake: (Boolean) -> Unit,
+    onSetAutoPauseEnabled: (Boolean) -> Unit,
     onSetShowCentiseconds: (Boolean) -> Unit,
     onSetAnimationsEnabled: (Boolean) -> Unit,
     onSetHapticFeedbackEnabled: (Boolean) -> Unit,
@@ -179,7 +192,8 @@ fun SettingsScreen(
                     options = listOf(
                         SprintDistance.D100M to SprintDistance.D100M.code,
                         SprintDistance.D200M to SprintDistance.D200M.code,
-                        SprintDistance.D400M to SprintDistance.D400M.code
+                        SprintDistance.D400M to SprintDistance.D400M.code,
+                        SprintDistance.LONG_RUN to SprintDistance.LONG_RUN.code
                     ),
                     selected = settings.defaultDistance,
                     onSelect = onSetDefaultDistance,
@@ -208,6 +222,14 @@ fun SettingsScreen(
                     checked = settings.keepScreenAwake,
                     onCheckedChange = onSetKeepScreenAwake,
                     testTag = "switch_keep_awake"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_auto_pause),
+                    subtitle = stringResource(R.string.settings_auto_pause_desc),
+                    checked = settings.autoPauseEnabled,
+                    onCheckedChange = onSetAutoPauseEnabled,
+                    testTag = "switch_auto_pause"
                 )
             }
 
@@ -306,6 +328,63 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
                     )
                 }
+            }
+
+            // Unique Home Screen Widgets Studio
+            val widgetRequestedMsg = stringResource(R.string.widget_pin_requested)
+            val widgetManualMsg = stringResource(R.string.widget_pin_manual)
+            SettingsSection(title = stringResource(R.string.settings_section_widget)) {
+                WidgetGalleryRow(
+                    title = stringResource(R.string.widget_compact_name),
+                    subtitle = stringResource(R.string.widget_description),
+                    icon = Icons.Filled.Timer,
+                    swatchColors = listOf(Color(0xFF240B12), Color(0xFFF3E5CF)),
+                    onPinClick = {
+                        requestHomeWidgetPin(
+                            context = context,
+                            providerClass = AthletimerWidgetProvider::class.java,
+                            requestedMsg = widgetRequestedMsg,
+                            manualMsg = widgetManualMsg
+                        )
+                    },
+                    testTag = "add_widget_button"
+                )
+
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+
+                WidgetGalleryRow(
+                    title = stringResource(R.string.widget_telemetry_name),
+                    subtitle = stringResource(R.string.widget_telemetry_description),
+                    icon = Icons.Filled.DirectionsRun,
+                    swatchColors = listOf(Color(0xFFFAF4EA), Color(0xFF6E0F1F)),
+                    onPinClick = {
+                        requestHomeWidgetPin(
+                            context = context,
+                            providerClass = LongRunTelemetryWidgetProvider::class.java,
+                            requestedMsg = widgetRequestedMsg,
+                            manualMsg = widgetManualMsg
+                        )
+                    },
+                    testTag = "add_telemetry_widget_button"
+                )
+
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+
+                WidgetGalleryRow(
+                    title = stringResource(R.string.widget_pb_name),
+                    subtitle = stringResource(R.string.widget_pb_description),
+                    icon = Icons.Filled.EmojiEvents,
+                    swatchColors = listOf(Color(0xFF6E0F1F), Color(0xFF2B0B13)),
+                    onPinClick = {
+                        requestHomeWidgetPin(
+                            context = context,
+                            providerClass = PersonalBestWidgetProvider::class.java,
+                            requestedMsg = widgetRequestedMsg,
+                            manualMsg = widgetManualMsg
+                        )
+                    },
+                    testTag = "add_pb_widget_button"
+                )
             }
 
             // Connect Us
@@ -649,6 +728,106 @@ private fun openExternalLink(
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, fallbackError, Toast.LENGTH_SHORT).show()
     }
+}
+
+@Composable
+private fun WidgetGalleryRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    swatchColors: List<Color>,
+    onPinClick: () -> Unit,
+    testTag: String
+) {
+    val colors = LocalAthletimerColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onPinClick)
+            .padding(vertical = 4.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(swatchColors)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = if (swatchColors.first() == Color(0xFFFAF4EA)) Color(0xFF6E0F1F) else Color(0xFFF3E5CF),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        OutlinedButton(
+            onClick = onPinClick,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f))
+        ) {
+            Icon(
+                imageVector = Icons.Filled.AddCircleOutline,
+                contentDescription = "Pin $title",
+                tint = colors.accent,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "Pin",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+    }
+}
+
+private fun requestHomeWidgetPin(
+    context: Context,
+    providerClass: Class<*>,
+    requestedMsg: String,
+    manualMsg: String
+) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val manager = AppWidgetManager.getInstance(context)
+        val provider = ComponentName(context, providerClass)
+        if (manager.isRequestPinAppWidgetSupported) {
+            val accepted = manager.requestPinAppWidget(provider, null, null)
+            Toast.makeText(
+                context,
+                if (accepted) requestedMsg else manualMsg,
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+    }
+    Toast.makeText(context, manualMsg, Toast.LENGTH_LONG).show()
 }
 
 @Composable

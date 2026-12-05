@@ -12,6 +12,7 @@ import kotlin.math.sin
 
 interface TickSoundPlayer {
     fun playTick(volume: Float)
+    fun playMilestoneChime(volume: Float)
     fun stopAll()
     fun release()
 }
@@ -27,8 +28,11 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     private var activeStreamId: Int = 0
     @Volatile
     private var fallbackTrack: AudioTrack? = null
+    @Volatile
+    private var milestoneTrack: AudioTrack? = null
 
     private val fallbackPcm: ShortArray by lazy { generateTickPcm() }
+    private val milestonePcm: ShortArray by lazy { generateMilestoneChimePcm() }
 
     init {
         initSoundPool()
@@ -75,6 +79,46 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         }
 
         playWithAudioTrackFallback(clamped)
+    }
+
+    override fun playMilestoneChime(volume: Float) {
+        val clamped = volume.coerceIn(0.25f, 1f)
+        try {
+            milestoneTrack?.let { prev ->
+                try {
+                    if (prev.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        prev.stop()
+                    }
+                    prev.release()
+                } catch (_: Throwable) {
+                }
+            }
+
+            val sampleRate = 44100
+            val pcm = milestonePcm
+            val byteCount = pcm.size * 2
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val format = AudioFormat.Builder()
+                .setSampleRate(sampleRate)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(byteCount)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+
+            track.write(pcm, 0, pcm.size)
+            track.setVolume(clamped)
+            track.play()
+            milestoneTrack = track
+        } catch (_: Throwable) {
+        }
     }
 
     private fun playWithAudioTrackFallback(volume: Float) {
@@ -132,6 +176,11 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
                     track.stop()
                 }
             }
+            milestoneTrack?.let { track ->
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop()
+                }
+            }
         } catch (_: Throwable) {
         }
     }
@@ -141,10 +190,12 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
             stopAll()
             soundPool?.release()
             fallbackTrack?.release()
+            milestoneTrack?.release()
         } catch (_: Throwable) {
         } finally {
             soundPool = null
             fallbackTrack = null
+            milestoneTrack = null
             isLoaded = false
         }
     }
@@ -162,6 +213,25 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
                     0.15 * sin(2.0 * PI * 3600.0 * t)
                 ) * env
             out[i] = (sig * 31000.0).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return out
+    }
+
+    private fun generateMilestoneChimePcm(): ShortArray {
+        val sr = 44100
+        val count = (sr * 0.34).toInt()
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sr
+            val tone1 = sin(2.0 * PI * 880.0 * t) * exp(-t * 14.0)
+            val tone2 = if (t >= 0.11) {
+                val t2 = t - 0.11
+                sin(2.0 * PI * 1318.5 * t2) * exp(-t2 * 11.0)
+            } else {
+                0.0
+            }
+            val sig = 0.55 * tone1 + 0.65 * tone2
+            out[i] = (sig * 28000.0).toInt().coerceIn(-32767, 32767).toShort()
         }
         return out
     }

@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +24,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -67,6 +71,7 @@ import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
 import com.example.ui.HistoryFilter
 import com.example.ui.components.AthletimerMark
+import com.example.ui.components.RouteTraceCanvas
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
@@ -81,6 +86,8 @@ fun HistoryScreen(
     best100m: StopwatchSession?,
     best200m: StopwatchSession?,
     best400m: StopwatchSession?,
+    longestRunSession: StopwatchSession?,
+    totalLongRunMeters: Int,
     onSelectFilter: (HistoryFilter) -> Unit,
     onUpdateNotes: (Long, String?) -> Unit,
     onDeleteSession: (Long) -> Unit,
@@ -91,8 +98,8 @@ fun HistoryScreen(
     var selectedSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var pendingDeleteSession by remember { mutableStateOf<StopwatchSession?>(null) }
 
-    val bestIds = remember(best100m, best200m, best400m) {
-        setOfNotNull(best100m?.id, best200m?.id, best400m?.id)
+    val bestIds = remember(best100m, best200m, best400m, longestRunSession) {
+        setOfNotNull(best100m?.id, best200m?.id, best400m?.id, longestRunSession?.id)
     }
 
     Box(
@@ -128,41 +135,118 @@ fun HistoryScreen(
 
             // A. Personal Best Section
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    PersonalBestCard(
-                        label = stringResource(R.string.best_100m_label),
-                        session = best100m,
-                        showCentiseconds = settings.showCentiseconds,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("history_best_100m")
-                    )
-                    PersonalBestCard(
-                        label = stringResource(R.string.best_200m_label),
-                        session = best200m,
-                        showCentiseconds = settings.showCentiseconds,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("history_best_200m")
-                    )
-                    PersonalBestCard(
-                        label = stringResource(R.string.best_400m_label),
-                        session = best400m,
-                        showCentiseconds = settings.showCentiseconds,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("history_best_400m")
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        PersonalBestCard(
+                            label = stringResource(R.string.best_100m_label),
+                            session = best100m,
+                            showCentiseconds = settings.showCentiseconds,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("history_best_100m")
+                        )
+                        PersonalBestCard(
+                            label = stringResource(R.string.best_200m_label),
+                            session = best200m,
+                            showCentiseconds = settings.showCentiseconds,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("history_best_200m")
+                        )
+                        PersonalBestCard(
+                            label = stringResource(R.string.best_400m_label),
+                            session = best400m,
+                            showCentiseconds = settings.showCentiseconds,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("history_best_400m")
+                        )
+                    }
+
+                    if (longestRunSession != null || totalLongRunMeters > 0) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("history_best_long"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = colors.cardBackground,
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.DirectionsRun,
+                                        contentDescription = null,
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Column {
+                                        Text(
+                                            text = stringResource(R.string.best_long_label),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = colors.secondaryAccent,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                        Text(
+                                            text = "Total ${TimeFormatter.formatKilometers(totalLongRunMeters)}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = colors.secondaryText,
+                                                fontSize = 10.sp
+                                            )
+                                        )
+                                    }
+                                }
+
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = if (longestRunSession != null) {
+                                            TimeFormatter.formatCentimeterDistance(longestRunSession.effectiveDistanceCm)
+                                        } else {
+                                            "—"
+                                        },
+                                        style = TextStyle(
+                                            fontFamily = BebasNeueFontFamily,
+                                            fontSize = 24.sp,
+                                            letterSpacing = 1.sp,
+                                            fontFeatureSettings = "tnum",
+                                            color = colors.primaryText
+                                        )
+                                    )
+                                    if (longestRunSession != null && longestRunSession.avgPaceSecPerKm > 0) {
+                                        Text(
+                                            text = "${TimeFormatter.formatPace(longestRunSession.avgPaceSecPerKm)} /km",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = colors.secondaryText,
+                                                fontSize = 10.sp
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             // B. History Filters
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     HistoryFilter.entries.forEach { filter ->
@@ -180,7 +264,6 @@ fun HistoryScreen(
 
                         Surface(
                             modifier = Modifier
-                                .weight(1f)
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { onSelectFilter(filter) }
@@ -193,7 +276,7 @@ fun HistoryScreen(
                             )
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -266,7 +349,11 @@ fun HistoryScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = session.distance.title,
+                        text = if (session.distance == SprintDistance.CUSTOM && session.targetMeters > 0) {
+                            "CUSTOM ${session.targetMeters}M"
+                        } else {
+                            session.distance.title
+                        },
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = colors.secondaryAccent,
                             letterSpacing = 1.4.sp
@@ -298,16 +385,96 @@ fun HistoryScreen(
                     }
                 }
 
-                Text(
-                    text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, settings.showCentiseconds),
-                    style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
-                        fontSize = 56.sp,
-                        letterSpacing = 2.sp,
-                        fontFeatureSettings = "tnum",
-                        color = colors.primaryText
+                if (session.distance.isGpsTracked && session.effectiveDistanceCm > 0L) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column {
+                            Text(
+                                text = TimeFormatter.formatCentimeterDistance(session.effectiveDistanceCm),
+                                style = TextStyle(
+                                    fontFamily = BebasNeueFontFamily,
+                                    fontSize = 48.sp,
+                                    letterSpacing = 1.8.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = colors.primaryText
+                                )
+                            )
+                            Text(
+                                text = "${TimeFormatter.formatKilometers(session.distanceMeters)} · ${
+                                    TimeFormatter.formatStopwatch(session.elapsedTimeMs, settings.showCentiseconds)
+                                }",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryAccent)
+                            )
+                        }
+                        Text(
+                            text = "${TimeFormatter.formatPace(session.avgPaceSecPerKm)} /km",
+                            style = TextStyle(
+                                fontFamily = BebasNeueFontFamily,
+                                fontSize = 28.sp,
+                                letterSpacing = 1.2.sp,
+                                fontFeatureSettings = "tnum",
+                                color = colors.accent
+                            )
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Top ${TimeFormatter.formatSpeedKmh(session.topSpeedKmh)}",
+                            style = MaterialTheme.typography.labelMedium.copy(color = colors.secondaryText)
+                        )
+                        if (session.cadenceSpm > 0) {
+                            Text(
+                                text = "${session.cadenceSpm} spm · ${session.stepsCount} steps",
+                                style = MaterialTheme.typography.labelMedium.copy(color = colors.secondaryText)
+                            )
+                        }
+                        Text(
+                            text = "Elev +${session.elevationGainMeters} m",
+                            style = MaterialTheme.typography.labelMedium.copy(color = colors.secondaryText)
+                        )
+                        Text(
+                            text = "${session.caloriesKcal} kcal",
+                            style = MaterialTheme.typography.labelMedium.copy(color = colors.secondaryText)
+                        )
+                    }
+
+                    if (session.routePoints.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(130.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.dp, colors.divider, RoundedCornerShape(14.dp))
+                        ) {
+                            RouteTraceCanvas(
+                                points = session.routePoints,
+                                isActive = false,
+                                animationsEnabled = settings.animationsEnabled,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, settings.showCentiseconds),
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = 56.sp,
+                            letterSpacing = 2.sp,
+                            fontFeatureSettings = "tnum",
+                            color = colors.primaryText
+                        )
                     )
-                )
+                }
 
                 Text(
                     text = "${TimeFormatter.formatDateUpper(session.sessionTimestamp)} · ${
@@ -534,7 +701,11 @@ private fun HistoryRecordCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = session.distance.title,
+                        text = if (session.distance == SprintDistance.CUSTOM && session.targetMeters > 0) {
+                            "CUSTOM ${session.targetMeters}M"
+                        } else {
+                            session.distance.title
+                        },
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = colors.secondaryAccent,
                             letterSpacing = 1.2.sp
@@ -577,26 +748,82 @@ private fun HistoryRecordCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                Text(
-                    text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds),
-                    style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
-                        fontSize = 36.sp,
-                        letterSpacing = 1.5.sp,
-                        fontFeatureSettings = "tnum",
-                        color = colors.primaryText
-                    )
-                )
+                if (session.distance.isGpsTracked && session.effectiveDistanceCm > 0L) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = TimeFormatter.formatCentimeterDistance(session.effectiveDistanceCm),
+                            style = TextStyle(
+                                fontFamily = BebasNeueFontFamily,
+                                fontSize = 34.sp,
+                                letterSpacing = 1.4.sp,
+                                fontFeatureSettings = "tnum",
+                                color = colors.primaryText
+                            )
+                        )
+                        Text(
+                            text = "${TimeFormatter.formatDurationCompact(session.elapsedTimeMs)} · ${
+                                TimeFormatter.formatPace(session.avgPaceSecPerKm)
+                            } /km${if (session.cadenceSpm > 0) " · ${session.cadenceSpm} spm" else ""}",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.secondaryAccent,
+                                fontSize = 12.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${TimeFormatter.formatDateUpper(session.sessionTimestamp)} · ${
+                                TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
+                            }",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.secondaryText,
+                                fontSize = 11.sp
+                            )
+                        )
+                    }
 
-                Text(
-                    text = "${TimeFormatter.formatDateUpper(session.sessionTimestamp)} · ${
-                        TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
-                    }",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = colors.secondaryText,
-                        fontSize = 12.sp
+                    if (session.routePoints.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(width = 86.dp, height = 62.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, colors.divider, RoundedCornerShape(12.dp))
+                        ) {
+                            RouteTraceCanvas(
+                                points = session.routePoints,
+                                isActive = false,
+                                animationsEnabled = false,
+                                compact = true,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds),
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = 36.sp,
+                            letterSpacing = 1.5.sp,
+                            fontFeatureSettings = "tnum",
+                            color = colors.primaryText
+                        )
                     )
-                )
+
+                    Text(
+                        text = "${TimeFormatter.formatDateUpper(session.sessionTimestamp)} · ${
+                            TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
+                        }",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = colors.secondaryText,
+                            fontSize = 12.sp
+                        )
+                    )
+                }
             }
 
             if (!session.notes.isNullOrBlank()) {

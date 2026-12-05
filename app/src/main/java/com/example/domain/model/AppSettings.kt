@@ -32,5 +32,8 @@ data class AppSettings(
     val keepScreenAwake: Boolean = true,
     val showCentiseconds: Boolean = true,
     val animationsEnabled: Boolean = true,
-    val hapticFeedbackEnabled: Boolean = true
+    val hapticFeedbackEnabled: Boolean = true,
+    val customTargetMeters: Int = 800,
+    val customGpsEnabled: Boolean = true,
+    val autoPauseEnabled: Boolean = false
 )

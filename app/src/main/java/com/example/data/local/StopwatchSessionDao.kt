@@ -22,6 +22,16 @@ interface StopwatchSessionDao {
     )
     fun getPersonalBestForDistance(distance: String): Flow<StopwatchSessionEntity?>
 
+    @Query(
+        "SELECT * FROM stopwatch_sessions " +
+            "WHERE distance IN ('LONG', 'CUSTOM') AND distance_meters > 0 " +
+            "ORDER BY distance_meters DESC, elapsed_time_ms ASC LIMIT 1"
+    )
+    fun getLongestRunSession(): Flow<StopwatchSessionEntity?>
+
+    @Query("SELECT COALESCE(SUM(distance_meters), 0) FROM stopwatch_sessions WHERE distance IN ('LONG', 'CUSTOM')")
+    fun getTotalLongRunMeters(): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM stopwatch_sessions")
     fun getTotalSessionCount(): Flow<Int>
 

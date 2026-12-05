@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -37,6 +38,9 @@ class PreferencesRepository(private val context: Context) {
         val SHOW_CENTISECONDS = booleanPreferencesKey("show_centiseconds")
         val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
         val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
+        val CUSTOM_TARGET_METERS = intPreferencesKey("custom_target_meters")
+        val CUSTOM_GPS_ENABLED = booleanPreferencesKey("custom_gps_enabled")
+        val AUTO_PAUSE_ENABLED = booleanPreferencesKey("auto_pause_enabled")
 
         // Unfinished session interruption recovery
         val ACTIVE_DISTANCE = stringPreferencesKey("active_session_distance")
@@ -57,7 +61,10 @@ class PreferencesRepository(private val context: Context) {
             keepScreenAwake = prefs[Keys.KEEP_SCREEN_AWAKE] ?: true,
             showCentiseconds = prefs[Keys.SHOW_CENTISECONDS] ?: true,
             animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
-            hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true
+            hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
+            customTargetMeters = (prefs[Keys.CUSTOM_TARGET_METERS] ?: 800).coerceIn(1, 100_000),
+            customGpsEnabled = prefs[Keys.CUSTOM_GPS_ENABLED] ?: true,
+            autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: false
         )
     }
 
@@ -103,6 +110,17 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
     }
 
+    suspend fun setCustomRunConfig(targetMeters: Int, gpsEnabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_TARGET_METERS] = targetMeters.coerceIn(1, 100_000)
+            prefs[Keys.CUSTOM_GPS_ENABLED] = gpsEnabled
+        }
+    }
+
+    suspend fun setAutoPauseEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_PAUSE_ENABLED] = enabled }
+    }
+
     suspend fun resetSettings() {
         context.dataStore.edit { prefs ->
             prefs.remove(Keys.THEME_MODE)
@@ -115,6 +133,9 @@ class PreferencesRepository(private val context: Context) {
             prefs.remove(Keys.SHOW_CENTISECONDS)
             prefs.remove(Keys.ANIMATIONS_ENABLED)
             prefs.remove(Keys.HAPTIC_FEEDBACK_ENABLED)
+            prefs.remove(Keys.CUSTOM_TARGET_METERS)
+            prefs.remove(Keys.CUSTOM_GPS_ENABLED)
+            prefs.remove(Keys.AUTO_PAUSE_ENABLED)
         }
     }
 

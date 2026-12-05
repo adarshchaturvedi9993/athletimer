@@ -5,6 +5,13 @@
     <!-- Normal install-time permission for tactile stopwatch & volume-button haptic feedback -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Real-time GPS Long Run tracking permissions (no background location permission needed) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Package visibility for opening Connect Us links (Instagram, WhatsApp, HTTPS) on Android 11+ -->
     <queries>
         <intent>
@@ -37,6 +44,47 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".location.RunTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <receiver
+            android:name=".widget.AthletimerWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/athletimer_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LongRunTelemetryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_telemetry_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/long_run_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PersonalBestWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_pb_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pb_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -15,15 +16,45 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Settings
@@ -31,15 +62,16 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,13 +80,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -62,7 +105,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.domain.model.StopwatchStatus
+import com.example.domain.model.SprintDistance
 import com.example.domain.model.ThemeMode
 import com.example.ui.AthletimerViewModel
 import com.example.ui.UiFeedbackEvent
@@ -72,6 +115,8 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.AthletimerTheme
 import com.example.ui.theme.LocalAthletimerColors
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 const val ROUTE_HOME = "home"
 const val ROUTE_HISTORY = "history"
@@ -82,10 +127,9 @@ class MainActivity : ComponentActivity() {
     private val viewModel: AthletimerViewModel by viewModels {
         val app = application as AthletimerApp
         AthletimerViewModel.Factory(
-            engine = app.stopwatchEngine,
+            coordinator = app.stopwatchCoordinator,
             historyRepository = app.historyRepository,
-            preferencesRepository = app.preferencesRepository,
-            tickSoundPlayer = app.tickSoundPlayer
+            preferencesRepository = app.preferencesRepository
         )
     }
 
@@ -97,14 +141,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        handleWidgetLaunchIntent(intent)
 
         setContent {
             val isAppReady by viewModel.isAppReady.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val stopwatchState by viewModel.stopwatchState.collectAsStateWithLifecycle()
+            val gpsTelemetry by viewModel.gpsTelemetry.collectAsStateWithLifecycle()
             val best100m by viewModel.personalBest100m.collectAsStateWithLifecycle()
             val best200m by viewModel.personalBest200m.collectAsStateWithLifecycle()
             val best400m by viewModel.personalBest400m.collectAsStateWithLifecycle()
+            val longestRunSession by viewModel.longestRunSession.collectAsStateWithLifecycle()
+            val totalLongRunMeters by viewModel.totalLongRunMeters.collectAsStateWithLifecycle()
             val filteredSessions by viewModel.filteredSessions.collectAsStateWithLifecycle()
             val historyFilter by viewModel.historyFilter.collectAsStateWithLifecycle()
             val totalSessionCount by viewModel.totalSessionCount.collectAsStateWithLifecycle()
@@ -183,6 +231,8 @@ class MainActivity : ComponentActivity() {
                             bottomBar = {
                                 AthletimerBottomBar(
                                     currentRoute = activeRoute,
+                                    animationsEnabled = settings.animationsEnabled,
+                                    hapticEnabled = settings.hapticFeedbackEnabled,
                                     onNavigate = { route ->
                                         if (route != activeRoute) {
                                             navController.navigate(route) {
@@ -203,17 +253,111 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(innerPadding),
-                                enterTransition = { fadeIn(tween(180)) },
-                                exitTransition = { fadeOut(tween(150)) }
+                                enterTransition = {
+                                    if (!settings.animationsEnabled) {
+                                        EnterTransition.None
+                                    } else {
+                                        val from = routeOrder(initialState.destination.route)
+                                        val to = routeOrder(targetState.destination.route)
+                                        val dir = if (to >= from) {
+                                            AnimatedContentTransitionScope.SlideDirection.Left
+                                        } else {
+                                            AnimatedContentTransitionScope.SlideDirection.Right
+                                        }
+                                        slideIntoContainer(
+                                            towards = dir,
+                                            animationSpec = tween(360, easing = AthleticNavEasing),
+                                            initialOffset = { (it * 0.55f).toInt() }
+                                        ) + fadeIn(
+                                            animationSpec = tween(260, delayMillis = 40)
+                                        ) + scaleIn(
+                                            initialScale = 0.94f,
+                                            animationSpec = tween(360, easing = AthleticNavEasing)
+                                        )
+                                    }
+                                },
+                                exitTransition = {
+                                    if (!settings.animationsEnabled) {
+                                        ExitTransition.None
+                                    } else {
+                                        val from = routeOrder(initialState.destination.route)
+                                        val to = routeOrder(targetState.destination.route)
+                                        val dir = if (to >= from) {
+                                            AnimatedContentTransitionScope.SlideDirection.Left
+                                        } else {
+                                            AnimatedContentTransitionScope.SlideDirection.Right
+                                        }
+                                        slideOutOfContainer(
+                                            towards = dir,
+                                            animationSpec = tween(300, easing = AthleticNavEasing),
+                                            targetOffset = { (it * 0.28f).toInt() }
+                                        ) + fadeOut(
+                                            animationSpec = tween(190)
+                                        ) + scaleOut(
+                                            targetScale = 0.94f,
+                                            animationSpec = tween(300, easing = AthleticNavEasing)
+                                        )
+                                    }
+                                },
+                                popEnterTransition = {
+                                    if (!settings.animationsEnabled) {
+                                        EnterTransition.None
+                                    } else {
+                                        val from = routeOrder(initialState.destination.route)
+                                        val to = routeOrder(targetState.destination.route)
+                                        val dir = if (to >= from) {
+                                            AnimatedContentTransitionScope.SlideDirection.Left
+                                        } else {
+                                            AnimatedContentTransitionScope.SlideDirection.Right
+                                        }
+                                        slideIntoContainer(
+                                            towards = dir,
+                                            animationSpec = tween(340, easing = AthleticNavEasing),
+                                            initialOffset = { (it * 0.45f).toInt() }
+                                        ) + fadeIn(
+                                            animationSpec = tween(240, delayMillis = 30)
+                                        ) + scaleIn(
+                                            initialScale = 0.95f,
+                                            animationSpec = tween(340, easing = AthleticNavEasing)
+                                        )
+                                    }
+                                },
+                                popExitTransition = {
+                                    if (!settings.animationsEnabled) {
+                                        ExitTransition.None
+                                    } else {
+                                        val from = routeOrder(initialState.destination.route)
+                                        val to = routeOrder(targetState.destination.route)
+                                        val dir = if (to >= from) {
+                                            AnimatedContentTransitionScope.SlideDirection.Left
+                                        } else {
+                                            AnimatedContentTransitionScope.SlideDirection.Right
+                                        }
+                                        slideOutOfContainer(
+                                            towards = dir,
+                                            animationSpec = tween(300, easing = AthleticNavEasing),
+                                            targetOffset = { (it * 0.35f).toInt() }
+                                        ) + fadeOut(
+                                            animationSpec = tween(190)
+                                        ) + scaleOut(
+                                            targetScale = 0.94f,
+                                            animationSpec = tween(300, easing = AthleticNavEasing)
+                                        )
+                                    }
+                                }
                             ) {
                                 composable(ROUTE_HOME) {
                                     HomeScreen(
                                         uiState = stopwatchState,
+                                        gpsTelemetry = gpsTelemetry,
                                         settings = settings,
                                         best100m = best100m,
                                         best200m = best200m,
                                         best400m = best400m,
+                                        longestRunSession = longestRunSession,
                                         onSelectDistance = viewModel::selectDistance,
+                                        onSelectCustomRun = viewModel::selectCustomRun,
+                                        onLocationPermissionResult = viewModel::onLocationPermissionResult,
                                         onStartOrResume = viewModel::onStartOrResumeClicked,
                                         onPause = viewModel::onPauseClicked,
                                         onStop = viewModel::onStopClicked,
@@ -247,6 +391,8 @@ class MainActivity : ComponentActivity() {
                                         best100m = best100m,
                                         best200m = best200m,
                                         best400m = best400m,
+                                        longestRunSession = longestRunSession,
+                                        totalLongRunMeters = totalLongRunMeters,
                                         onSelectFilter = viewModel::setHistoryFilter,
                                         onUpdateNotes = viewModel::updateSessionNotes,
                                         onDeleteSession = viewModel::deleteSession,
@@ -274,6 +420,7 @@ class MainActivity : ComponentActivity() {
                                         onSetVolumeControlsEnabled = viewModel::setVolumeControlsEnabled,
                                         onSetStopConfirmation = viewModel::setStopConfirmation,
                                         onSetKeepScreenAwake = viewModel::setKeepScreenAwake,
+                                        onSetAutoPauseEnabled = viewModel::setAutoPauseEnabled,
                                         onSetShowCentiseconds = viewModel::setShowCentiseconds,
                                         onSetAnimationsEnabled = viewModel::setAnimationsEnabled,
                                         onSetHapticFeedbackEnabled = viewModel::setHapticFeedbackEnabled,
@@ -288,6 +435,24 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onLocationPermissionResult()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetLaunchIntent(intent)
+    }
+
+    private fun handleWidgetLaunchIntent(launchIntent: Intent?) {
+        val code = launchIntent?.getStringExtra(EXTRA_SELECT_DISTANCE) ?: return
+        val distance = SprintDistance.fromCode(code)
+        val app = application as? AthletimerApp ?: return
+        app.stopwatchCoordinator.selectDistance(distance)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -345,88 +510,225 @@ class MainActivity : ComponentActivity() {
             // Ignore on devices/emulators without vibrator hardware
         }
     }
+
+    companion object {
+        const val EXTRA_SELECT_DISTANCE = "extra_select_distance"
+    }
 }
+
+private val AthleticNavEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+private fun routeOrder(route: String?): Int = when (route) {
+    ROUTE_HOME -> 0
+    ROUTE_HISTORY -> 1
+    ROUTE_SETTINGS -> 2
+    else -> 0
+}
+
+private data class BottomNavTab(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String,
+    val activeRotationDegrees: Float = 0f
+)
 
 @Composable
 private fun AthletimerBottomBar(
     currentRoute: String,
+    animationsEnabled: Boolean,
+    hapticEnabled: Boolean,
     onNavigate: (String) -> Unit
 ) {
     val colors = LocalAthletimerColors.current
-    val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = if (colors.isDark) colors.background else Color.White,
-        selectedTextColor = colors.primaryText,
-        indicatorColor = colors.accent,
-        unselectedIconColor = colors.secondaryText,
-        unselectedTextColor = colors.secondaryText
+    val view = LocalView.current
+    val density = LocalDensity.current
+
+    val tabs = listOf(
+        BottomNavTab(
+            route = ROUTE_HOME,
+            label = stringResource(R.string.nav_home),
+            selectedIcon = Icons.Filled.Timer,
+            unselectedIcon = Icons.Outlined.Timer,
+            testTag = "nav_home"
+        ),
+        BottomNavTab(
+            route = ROUTE_HISTORY,
+            label = stringResource(R.string.nav_history),
+            selectedIcon = Icons.Filled.EmojiEvents,
+            unselectedIcon = Icons.Outlined.EmojiEvents,
+            testTag = "nav_history"
+        ),
+        BottomNavTab(
+            route = ROUTE_SETTINGS,
+            label = stringResource(R.string.nav_settings),
+            selectedIcon = Icons.Filled.Settings,
+            unselectedIcon = Icons.Outlined.Settings,
+            testTag = "nav_settings",
+            activeRotationDegrees = 36f
+        )
     )
 
-    NavigationBar(
-        containerColor = colors.secondaryBackground,
+    val selectedIndex = routeOrder(currentRoute).coerceIn(0, tabs.lastIndex)
+    val indicatorFraction by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = if (animationsEnabled) {
+            spring(dampingRatio = 0.72f, stiffness = 420f)
+        } else {
+            snap()
+        },
+        label = "nav_pill_fraction"
+    )
+    val travelStretch = if (animationsEnabled) {
+        abs(indicatorFraction - selectedIndex.toFloat()).coerceIn(0f, 0.45f)
+    } else {
+        0f
+    }
+
+    Surface(
+        color = colors.secondaryBackground,
         contentColor = colors.primaryText,
         tonalElevation = 0.dp
     ) {
-        NavigationBarItem(
-            selected = currentRoute == ROUTE_HOME,
-            onClick = { onNavigate(ROUTE_HOME) },
-            icon = {
-                Icon(
-                    imageVector = if (currentRoute == ROUTE_HOME) Icons.Filled.Timer else Icons.Outlined.Timer,
-                    contentDescription = stringResource(R.string.nav_home)
-                )
-            },
-            label = {
-                Text(
-                    text = stringResource(R.string.nav_home),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (currentRoute == ROUTE_HOME) FontWeight.Bold else FontWeight.Medium
-                    )
-                )
-            },
-            colors = itemColors,
-            modifier = Modifier.testTag("nav_home")
-        )
+        Column {
+            HorizontalDivider(color = colors.divider, thickness = 1.dp)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .height(58.dp)
+            ) {
+                val tabWidth = maxWidth / tabs.size
+                val tabWidthPx = with(density) { tabWidth.toPx() }
+                val pillHorizontalInset = 4.dp
 
-        NavigationBarItem(
-            selected = currentRoute == ROUTE_HISTORY,
-            onClick = { onNavigate(ROUTE_HISTORY) },
-            icon = {
-                Icon(
-                    imageVector = if (currentRoute == ROUTE_HISTORY) Icons.Filled.EmojiEvents else Icons.Outlined.EmojiEvents,
-                    contentDescription = stringResource(R.string.nav_history)
+                // Gliding spring pill behind the active tab
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                x = (indicatorFraction * tabWidthPx).roundToInt(),
+                                y = 0
+                            )
+                        }
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .padding(horizontal = pillHorizontalInset, vertical = 2.dp)
+                        .graphicsLayer {
+                            scaleX = 1f + travelStretch * 0.30f
+                            scaleY = 1f - travelStretch * 0.12f
+                        }
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.accent)
+                        .border(
+                            border = BorderStroke(
+                                1.dp,
+                                colors.secondaryAccent.copy(alpha = 0.30f)
+                            ),
+                            shape = RoundedCornerShape(18.dp)
+                        )
                 )
-            },
-            label = {
-                Text(
-                    text = stringResource(R.string.nav_history),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (currentRoute == ROUTE_HISTORY) FontWeight.Bold else FontWeight.Medium
-                    )
-                )
-            },
-            colors = itemColors,
-            modifier = Modifier.testTag("nav_history")
-        )
 
-        NavigationBarItem(
-            selected = currentRoute == ROUTE_SETTINGS,
-            onClick = { onNavigate(ROUTE_SETTINGS) },
-            icon = {
-                Icon(
-                    imageVector = if (currentRoute == ROUTE_SETTINGS) Icons.Filled.Settings else Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.nav_settings)
-                )
-            },
-            label = {
-                Text(
-                    text = stringResource(R.string.nav_settings),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (currentRoute == ROUTE_SETTINGS) FontWeight.Bold else FontWeight.Medium
-                    )
-                )
-            },
-            colors = itemColors,
-            modifier = Modifier.testTag("nav_settings")
-        )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { tab ->
+                        val isSelected = currentRoute == tab.route
+                        val activeContentColor = if (colors.isDark) colors.background else Color.White
+                        val tintColor by animateColorAsState(
+                            targetValue = if (isSelected) activeContentColor else colors.secondaryText,
+                            animationSpec = if (animationsEnabled) tween(200) else snap(),
+                            label = "tab_tint_${tab.route}"
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.12f else 0.96f,
+                            animationSpec = if (animationsEnabled) {
+                                spring(dampingRatio = 0.6f, stiffness = 450f)
+                            } else {
+                                snap()
+                            },
+                            label = "tab_scale_${tab.route}"
+                        )
+                        val iconLift by animateDpAsState(
+                            targetValue = if (isSelected) (-1).dp else 0.dp,
+                            animationSpec = if (animationsEnabled) {
+                                spring(dampingRatio = 0.65f, stiffness = 450f)
+                            } else {
+                                snap()
+                            },
+                            label = "tab_lift_${tab.route}"
+                        )
+                        val iconRotation by animateFloatAsState(
+                            targetValue = if (isSelected) tab.activeRotationDegrees else 0f,
+                            animationSpec = if (animationsEnabled) {
+                                spring(dampingRatio = 0.68f, stiffness = 360f)
+                            } else {
+                                snap()
+                            },
+                            label = "tab_rot_${tab.route}"
+                        )
+                        val interactionSource = remember { MutableInteractionSource() }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .padding(horizontal = pillHorizontalInset, vertical = 2.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(18.dp))
+                                .semantics {
+                                    selected = isSelected
+                                    role = Role.Tab
+                                }
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = ripple(bounded = true)
+                                ) {
+                                    if (!isSelected) {
+                                        if (hapticEnabled) {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        }
+                                        onNavigate(tab.route)
+                                    }
+                                }
+                                .testTag(tab.testTag),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = tab.label,
+                                    tint = tintColor,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .offset(y = iconLift)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                            rotationZ = iconRotation
+                                        }
+                                )
+                                Text(
+                                    text = tab.label,
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        color = tintColor,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        letterSpacing = if (isSelected) 0.4.sp else 0.1.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
