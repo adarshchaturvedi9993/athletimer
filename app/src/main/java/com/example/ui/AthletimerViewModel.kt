@@ -329,7 +329,7 @@ class AthletimerViewModel(
             )
         }
         if (fromVolume) showVolumeBanner(VolumeBannerType.RESUMED)
-        startLoops(playImmediateTick = false)
+        startLoops(playImmediateTick = true)
         persistCheckpoint(accumulatedMs = snap.elapsedMs, isRunning = true)
     }
 

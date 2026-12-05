@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
             val isAppReady by viewModel.isAppReady.collectAsStateWithLifecycle()
@@ -117,10 +118,8 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
             }
 
-            // Keep screen awake during active timing when enabled
-            val shouldKeepAwake = settings.keepScreenAwake &&
-                (stopwatchState.status == StopwatchStatus.RUNNING ||
-                    stopwatchState.status == StopwatchStatus.PAUSED)
+            // Keep screen awake across all screens and stopwatch states when enabled
+            val shouldKeepAwake = settings.keepScreenAwake
             DisposableEffect(shouldKeepAwake) {
                 if (shouldKeepAwake) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -12,9 +12,9 @@ enum class ThemeMode(val key: String) {
 }
 
 enum class TickVolume(val key: String, val gain: Float) {
-    LOW("low", 0.25f),
-    MEDIUM("medium", 0.55f),
-    HIGH("high", 0.90f);
+    LOW("low", 0.40f),
+    MEDIUM("medium", 0.78f),
+    HIGH("high", 1.0f);
 
     companion object {
         fun fromKey(key: String?): TickVolume =

@@ -100,8 +100,8 @@
     <string name="settings_volume_controls_desc">Vol+ starts/pauses/resumes · Vol- stops while screen is active</string>
     <string name="settings_stop_confirmation">Stop Confirmation</string>
     <string name="settings_stop_confirmation_desc">Ask before finalizing and saving a run</string>
-    <string name="settings_keep_awake">Keep Screen Awake During Run</string>
-    <string name="settings_keep_awake_desc">Prevent screen dimming while timing</string>
+    <string name="settings_keep_awake">Keep Screen Awake</string>
+    <string name="settings_keep_awake_desc">Prevent screen from turning off while using Athletimer</string>
     <string name="settings_section_display">DISPLAY &amp; FEEDBACK</string>
     <string name="settings_show_hundredths">Show Centiseconds (.CC)</string>
     <string name="settings_show_hundredths_desc">Display hundredths of a second precision</string>

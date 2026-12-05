@@ -2,8 +2,13 @@ package com.example.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.SoundPool
 import com.example.R
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
 
 interface TickSoundPlayer {
     fun playTick(volume: Float)
@@ -20,6 +25,10 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     private var isLoaded: Boolean = false
     @Volatile
     private var activeStreamId: Int = 0
+    @Volatile
+    private var fallbackTrack: AudioTrack? = null
+
+    private val fallbackPcm: ShortArray by lazy { generateTickPcm() }
 
     init {
         initSoundPool()
@@ -28,11 +37,11 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     private fun initSoundPool() {
         try {
             val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             val pool = SoundPool.Builder()
-                .setMaxStreams(1)
+                .setMaxStreams(2)
                 .setAudioAttributes(attrs)
                 .build()
             pool.setOnLoadCompleteListener { _, sampleId, status ->
@@ -49,28 +58,81 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     }
 
     override fun playTick(volume: Float) {
-        val pool = soundPool ?: return
-        if (!isLoaded || soundId == 0) return
         val clamped = volume.coerceIn(0f, 1f)
-        try {
-            if (activeStreamId != 0) {
-                pool.stop(activeStreamId)
+        if (clamped <= 0f) return
+
+        val pool = soundPool
+        if (pool != null && isLoaded && soundId != 0) {
+            try {
+                val streamId = pool.play(soundId, clamped, clamped, 1, 0, 1.0f)
+                if (streamId != 0) {
+                    activeStreamId = streamId
+                    return
+                }
+            } catch (_: Throwable) {
+                // Fall through to AudioTrack fallback
             }
-            activeStreamId = pool.play(soundId, clamped, clamped, 1, 0, 1.0f)
+        }
+
+        playWithAudioTrackFallback(clamped)
+    }
+
+    private fun playWithAudioTrackFallback(volume: Float) {
+        try {
+            fallbackTrack?.let { prev ->
+                try {
+                    if (prev.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        prev.stop()
+                    }
+                    prev.release()
+                } catch (_: Throwable) {
+                }
+            }
+
+            val sampleRate = 44100
+            val pcm = fallbackPcm
+            val byteCount = pcm.size * 2
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val format = AudioFormat.Builder()
+                .setSampleRate(sampleRate)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(byteCount)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+
+            track.write(pcm, 0, pcm.size)
+            track.setVolume(volume)
+            track.play()
+            fallbackTrack = track
         } catch (_: Throwable) {
             // Sound failure must never interrupt stopwatch precision
         }
     }
 
     override fun stopAll() {
-        val pool = soundPool ?: return
         try {
-            if (activeStreamId != 0) {
+            val pool = soundPool
+            if (pool != null && activeStreamId != 0) {
                 pool.stop(activeStreamId)
                 activeStreamId = 0
             }
         } catch (_: Throwable) {
-            // Safe fallback
+        }
+        try {
+            fallbackTrack?.let { track ->
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop()
+                }
+            }
+        } catch (_: Throwable) {
         }
     }
 
@@ -78,11 +140,29 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         try {
             stopAll()
             soundPool?.release()
+            fallbackTrack?.release()
         } catch (_: Throwable) {
-            // Safe fallback
         } finally {
             soundPool = null
+            fallbackTrack = null
             isLoaded = false
         }
+    }
+
+    private fun generateTickPcm(): ShortArray {
+        val sr = 44100
+        val count = (sr * 0.045).toInt()
+        val out = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sr
+            val env = exp(-t * 95.0)
+            val sig = (
+                0.50 * sin(2.0 * PI * 1150.0 * t) +
+                    0.35 * sin(2.0 * PI * 2300.0 * t) +
+                    0.15 * sin(2.0 * PI * 3600.0 * t)
+                ) * env
+            out[i] = (sig * 31000.0).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return out
     }
 }
