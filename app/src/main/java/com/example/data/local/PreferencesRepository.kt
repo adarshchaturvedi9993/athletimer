@@ -41,6 +41,10 @@ class PreferencesRepository(private val context: Context) {
         val CUSTOM_TARGET_METERS = intPreferencesKey("custom_target_meters")
         val CUSTOM_GPS_ENABLED = booleanPreferencesKey("custom_gps_enabled")
         val AUTO_PAUSE_ENABLED = booleanPreferencesKey("auto_pause_enabled")
+        val WARM_UP_GUIDE_ENABLED = booleanPreferencesKey("warm_up_guide_enabled")
+        val COOL_DOWN_GUIDE_ENABLED = booleanPreferencesKey("cool_down_guide_enabled")
+        val VOICE_COACH_ENABLED = booleanPreferencesKey("voice_coach_enabled")
+        val HAS_PROMPTED_INITIAL_PERMISSIONS = booleanPreferencesKey("has_prompted_initial_permissions")
 
         // Unfinished session interruption recovery
         val ACTIVE_DISTANCE = stringPreferencesKey("active_session_distance")
@@ -64,11 +68,22 @@ class PreferencesRepository(private val context: Context) {
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
             customTargetMeters = (prefs[Keys.CUSTOM_TARGET_METERS] ?: 800).coerceIn(1, 100_000),
             customGpsEnabled = prefs[Keys.CUSTOM_GPS_ENABLED] ?: true,
-            autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: false
+            autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: false,
+            warmUpGuideEnabled = prefs[Keys.WARM_UP_GUIDE_ENABLED] ?: true,
+            coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
+            voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true
         )
     }
 
+    val hasPromptedInitialPermissionsFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] ?: false
+    }
+
     suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
+
+    suspend fun markInitialPermissionsPrompted() {
+        context.dataStore.edit { it[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] = true }
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.key }
@@ -121,6 +136,18 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.AUTO_PAUSE_ENABLED] = enabled }
     }
 
+    suspend fun setWarmUpGuideEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.WARM_UP_GUIDE_ENABLED] = enabled }
+    }
+
+    suspend fun setCoolDownGuideEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.COOL_DOWN_GUIDE_ENABLED] = enabled }
+    }
+
+    suspend fun setVoiceCoachEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.VOICE_COACH_ENABLED] = enabled }
+    }
+
     suspend fun resetSettings() {
         context.dataStore.edit { prefs ->
             prefs.remove(Keys.THEME_MODE)
@@ -136,6 +163,9 @@ class PreferencesRepository(private val context: Context) {
             prefs.remove(Keys.CUSTOM_TARGET_METERS)
             prefs.remove(Keys.CUSTOM_GPS_ENABLED)
             prefs.remove(Keys.AUTO_PAUSE_ENABLED)
+            prefs.remove(Keys.WARM_UP_GUIDE_ENABLED)
+            prefs.remove(Keys.COOL_DOWN_GUIDE_ENABLED)
+            prefs.remove(Keys.VOICE_COACH_ENABLED)
         }
     }
 

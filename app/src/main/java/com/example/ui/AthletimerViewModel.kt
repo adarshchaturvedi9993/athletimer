@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -67,10 +69,24 @@ data class StopwatchUiState(
             (selectedDistance == SprintDistance.CUSTOM && customGpsEnabled)
 }
 
+enum class HapticPattern {
+    TAP,
+    START_DOUBLE,
+    PAUSE_SINGLE,
+    COUNTDOWN_TICK,
+    SWITCH_TRIPLE,
+    FINISH_CELEBRATE
+}
+
 sealed interface UiFeedbackEvent {
-    data object HapticTap : UiFeedbackEvent
-    data object HapticStrong : UiFeedbackEvent
+    data class Haptic(val pattern: HapticPattern) : UiFeedbackEvent
     data class ShowMessage(val message: String) : UiFeedbackEvent
+}
+
+sealed interface HistoryUiState {
+    data object Loading : HistoryUiState
+    data class Empty(val hasAnySessions: Boolean) : HistoryUiState
+    data class Content(val sessions: List<StopwatchSession>) : HistoryUiState
 }
 
 class AthletimerViewModel(
@@ -83,6 +99,11 @@ class AthletimerViewModel(
     val stopwatchState: StateFlow<StopwatchUiState> = coordinator.state
     val gpsTelemetry: StateFlow<GpsRunTelemetry> = coordinator.gpsTelemetry
     val settings: StateFlow<AppSettings> = coordinator.settings
+
+    val hasPromptedInitialPermissions: StateFlow<Boolean?> =
+        preferencesRepository.hasPromptedInitialPermissionsFlow
+            .map<Boolean, Boolean?> { it }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _historyFilter = MutableStateFlow(HistoryFilter.ALL)
     val historyFilter: StateFlow<HistoryFilter> = _historyFilter.asStateFlow()
@@ -114,8 +135,11 @@ class AthletimerViewModel(
         historyRepository.totalSessionCount
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    private val _hasLoadedSessions = MutableStateFlow(false)
+
     val allSessions: StateFlow<List<StopwatchSession>> =
         historyRepository.allSessions
+            .onEach { _hasLoadedSessions.value = true }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val filteredSessions: StateFlow<List<StopwatchSession>> =
@@ -123,6 +147,21 @@ class AthletimerViewModel(
             val target = filter.distance
             if (target == null) sessions else sessions.filter { it.distance == target }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val historyUiState: StateFlow<HistoryUiState> =
+        combine(_hasLoadedSessions, allSessions, _historyFilter) { loaded, sessions, filter ->
+            if (!loaded) {
+                HistoryUiState.Loading
+            } else {
+                val target = filter.distance
+                val filtered = if (target == null) sessions else sessions.filter { it.distance == target }
+                if (filtered.isEmpty()) {
+                    HistoryUiState.Empty(hasAnySessions = sessions.isNotEmpty())
+                } else {
+                    HistoryUiState.Content(sessions = filtered)
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HistoryUiState.Loading)
 
     private var lastVolumeUpAtMs: Long = 0L
     private var lastVolumeDownAtMs: Long = 0L
@@ -137,6 +176,12 @@ class AthletimerViewModel(
 
     fun onLocationPermissionResult() {
         coordinator.refreshLocationPermissionState()
+    }
+
+    fun markInitialPermissionsPrompted() {
+        viewModelScope.launch {
+            preferencesRepository.markInitialPermissionsPrompted()
+        }
     }
 
     fun onStartOrResumeClicked() {
@@ -219,12 +264,14 @@ class AthletimerViewModel(
         }
     }
 
-    private fun emitHaptic(strong: Boolean) {
+    private fun emitHaptic(pattern: HapticPattern) {
         if (settings.value.hapticFeedbackEnabled) {
-            _localFeedbackEvents.tryEmit(
-                if (strong) UiFeedbackEvent.HapticStrong else UiFeedbackEvent.HapticTap
-            )
+            _localFeedbackEvents.tryEmit(UiFeedbackEvent.Haptic(pattern))
         }
+    }
+
+    private fun emitHaptic(strong: Boolean) {
+        emitHaptic(if (strong) HapticPattern.START_DOUBLE else HapticPattern.TAP)
     }
 
     // History Actions
@@ -317,8 +364,64 @@ class AthletimerViewModel(
         viewModelScope.launch { preferencesRepository.setAutoPauseEnabled(enabled) }
     }
 
+    fun setWarmUpGuideEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setWarmUpGuideEnabled(enabled) }
+    }
+
+    fun setCoolDownGuideEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setCoolDownGuideEnabled(enabled) }
+    }
+
+    fun setVoiceCoachEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        if (!enabled) coordinator.stopVoiceCoach()
+        viewModelScope.launch { preferencesRepository.setVoiceCoachEnabled(enabled) }
+    }
+
+    fun onExerciseStart(voiceCue: String) {
+        coordinator.playExerciseStartCue(voiceCue)
+        emitHaptic(HapticPattern.START_DOUBLE)
+    }
+
+    fun onExerciseSwitchSides(voiceCue: String?) {
+        coordinator.playStretchTransitionSound()
+        if (!voiceCue.isNullOrBlank()) {
+            coordinator.speakExerciseCue(voiceCue)
+        }
+        emitHaptic(HapticPattern.SWITCH_TRIPLE)
+    }
+
+    fun onExerciseCountdownTick(secondsLeft: Int) {
+        coordinator.playExerciseCountdown(secondsLeft)
+        emitHaptic(HapticPattern.COUNTDOWN_TICK)
+    }
+
+    fun playWarmUpChime() {
+        coordinator.playStretchTransitionSound()
+        emitHaptic(HapticPattern.SWITCH_TRIPLE)
+    }
+
+    fun playWarmUpCompleteFanfare(completionCue: String? = null) {
+        coordinator.playFinishFanfareSound()
+        if (!completionCue.isNullOrBlank()) {
+            coordinator.speakExerciseCue(completionCue)
+        }
+        emitHaptic(HapticPattern.FINISH_CELEBRATE)
+    }
+
+    fun stopVoiceCoach() {
+        coordinator.stopVoiceCoach()
+    }
+
+    fun playUiClick() {
+        coordinator.playUiClickSound()
+        emitHaptic(HapticPattern.TAP)
+    }
+
     fun resetSettings() {
-        emitHaptic(strong = true)
+        emitHaptic(HapticPattern.FINISH_CELEBRATE)
         viewModelScope.launch {
             preferencesRepository.resetSettings()
             coordinator.syncDefaultDistanceIfReady(SprintDistance.D100M)

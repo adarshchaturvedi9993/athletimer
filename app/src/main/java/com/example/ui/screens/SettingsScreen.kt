@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.ads.AdLoadStatus
+import com.example.ads.AdsUiState
 import com.example.domain.model.AppSettings
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.ThemeMode
@@ -87,6 +89,11 @@ fun SettingsScreen(
     isFocusModeActive: Boolean,
     remainingFocusMinutes: Int,
     proInsightsUnlocked: Boolean,
+    adsUiState: AdsUiState = AdsUiState(
+        isFocusModeActive = isFocusModeActive,
+        remainingFocusMinutes = remainingFocusMinutes,
+        proInsightsUnlocked = proInsightsUnlocked
+    ),
     onActivateFocusMode: () -> Unit,
     onUnlockOrExportCsv: () -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -97,6 +104,9 @@ fun SettingsScreen(
     onSetStopConfirmation: (Boolean) -> Unit,
     onSetKeepScreenAwake: (Boolean) -> Unit,
     onSetAutoPauseEnabled: (Boolean) -> Unit,
+    onSetWarmUpGuideEnabled: (Boolean) -> Unit,
+    onSetCoolDownGuideEnabled: (Boolean) -> Unit,
+    onSetVoiceCoachEnabled: (Boolean) -> Unit,
     onSetShowCentiseconds: (Boolean) -> Unit,
     onSetAnimationsEnabled: (Boolean) -> Unit,
     onSetHapticFeedbackEnabled: (Boolean) -> Unit,
@@ -159,7 +169,7 @@ fun SettingsScreen(
                 )
             }
 
-            // Sound Effects
+            // Sound & Voice Coach Effects
             SettingsSection(title = stringResource(R.string.settings_section_sound)) {
                 SettingsToggleRow(
                     title = stringResource(R.string.settings_tick_sound),
@@ -167,6 +177,14 @@ fun SettingsScreen(
                     checked = settings.tickSoundEnabled,
                     onCheckedChange = onSetTickSoundEnabled,
                     testTag = "switch_tick_sound"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_voice_coach),
+                    subtitle = stringResource(R.string.settings_voice_coach_desc),
+                    checked = settings.voiceCoachEnabled,
+                    onCheckedChange = onSetVoiceCoachEnabled,
+                    testTag = "switch_voice_coach"
                 )
                 HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
                 Text(
@@ -235,6 +253,22 @@ fun SettingsScreen(
                     checked = settings.autoPauseEnabled,
                     onCheckedChange = onSetAutoPauseEnabled,
                     testTag = "switch_auto_pause"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_warm_up_guide),
+                    subtitle = stringResource(R.string.settings_warm_up_guide_desc),
+                    checked = settings.warmUpGuideEnabled,
+                    onCheckedChange = onSetWarmUpGuideEnabled,
+                    testTag = "switch_warm_up_guide"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_cool_down_guide),
+                    subtitle = stringResource(R.string.settings_cool_down_guide_desc),
+                    checked = settings.coolDownGuideEnabled,
+                    onCheckedChange = onSetCoolDownGuideEnabled,
+                    testTag = "switch_cool_down_guide"
                 )
             }
 
@@ -394,6 +428,24 @@ fun SettingsScreen(
 
             // Pro Tools & Ad-Free Focus Mode (Rewarded & Rewarded Interstitial Ads)
             SettingsSection(title = stringResource(R.string.settings_section_rewards)) {
+                if (!adsUiState.isNetworkConnected) {
+                    Surface(
+                        color = colors.background,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.divider),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .testTag("ads_offline_banner")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ads_offline_notice),
+                            style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -437,6 +489,12 @@ fun SettingsScreen(
                             )
                         }
                     } else {
+                        val focusCtaText = when {
+                            !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
+                            adsUiState.rewardedInterstitialStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                            adsUiState.rewardedInterstitialStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+                            else -> stringResource(R.string.reward_focus_cta)
+                        }
                         OutlinedButton(
                             onClick = onActivateFocusMode,
                             shape = RoundedCornerShape(10.dp),
@@ -444,7 +502,7 @@ fun SettingsScreen(
                             modifier = Modifier.testTag("activate_focus_mode_button")
                         ) {
                             Text(
-                                text = stringResource(R.string.reward_focus_cta),
+                                text = focusCtaText,
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     color = colors.accent,
                                     fontWeight = FontWeight.Bold
@@ -483,6 +541,13 @@ fun SettingsScreen(
                         )
                     }
 
+                    val exportCtaText = when {
+                        proInsightsUnlocked -> stringResource(R.string.reward_export_share_cta)
+                        !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
+                        adsUiState.rewardedStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                        adsUiState.rewardedStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+                        else -> stringResource(R.string.reward_export_cta)
+                    }
                     OutlinedButton(
                         onClick = onUnlockOrExportCsv,
                         shape = RoundedCornerShape(10.dp),
@@ -490,11 +555,7 @@ fun SettingsScreen(
                         modifier = Modifier.testTag("settings_export_csv_button")
                     ) {
                         Text(
-                            text = if (proInsightsUnlocked) {
-                                stringResource(R.string.reward_export_share_cta)
-                            } else {
-                                stringResource(R.string.reward_export_cta)
-                            },
+                            text = exportCtaText,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 color = colors.accent,
                                 fontWeight = FontWeight.Bold
@@ -553,7 +614,14 @@ fun SettingsScreen(
 
             // About Athletimer
             SettingsSection(title = stringResource(R.string.settings_section_about)) {
-                AboutInfoRow(label = stringResource(R.string.app_name), value = BuildConfig.VERSION_NAME)
+                AboutInfoRow(
+                    label = stringResource(R.string.about_version_label),
+                    value = stringResource(
+                        R.string.about_version_format,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE
+                    )
+                )
                 Spacer(modifier = Modifier.height(6.dp))
                 AboutInfoRow(label = stringResource(R.string.about_package_label), value = BuildConfig.APPLICATION_ID)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -749,7 +817,7 @@ private fun <T> SegmentedSelector(
                 )
             ) {
                 Box(
-                    modifier = Modifier.padding(vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -760,8 +828,11 @@ private fun <T> SegmentedSelector(
                                 isSelected -> Color.White
                                 else -> colors.secondaryText
                             },
-                            fontWeight = FontWeight.Bold
-                        )
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (options.size >= 4) 12.sp else 13.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

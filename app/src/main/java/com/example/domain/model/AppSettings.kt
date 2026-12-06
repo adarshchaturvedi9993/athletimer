@@ -35,5 +35,8 @@ data class AppSettings(
     val hapticFeedbackEnabled: Boolean = true,
     val customTargetMeters: Int = 800,
     val customGpsEnabled: Boolean = true,
-    val autoPauseEnabled: Boolean = false
+    val autoPauseEnabled: Boolean = false,
+    val warmUpGuideEnabled: Boolean = true,
+    val coolDownGuideEnabled: Boolean = true,
+    val voiceCoachEnabled: Boolean = true
 )

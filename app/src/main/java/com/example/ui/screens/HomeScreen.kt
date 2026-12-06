@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,7 +52,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -69,8 +69,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -178,7 +176,15 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background),
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        colors.background,
+                        colors.secondaryBackground.copy(alpha = 0.62f),
+                        colors.background
+                    )
+                )
+            ),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -252,6 +258,29 @@ fun HomeScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(6.dp))
+                    }
+
+                    IconButton(
+                        onClick = {
+                            if (isLocked) {
+                                onSelectDistance(uiState.selectedDistance, distanceLockedMsg)
+                            } else {
+                                showRunPickerSheet = true
+                            }
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("custom_distance_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = stringResource(R.string.action_choose_run_mode),
+                            tint = if (uiState.selectedDistance == SprintDistance.CUSTOM) {
+                                colors.accent
+                            } else {
+                                colors.primaryText
+                            }
+                        )
                     }
 
                     IconButton(
@@ -476,33 +505,7 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(80.dp))
-        }
-
-        // Direct + Button to choose 100M, 200M, 400M, Custom, or Long Run
-        FloatingActionButton(
-            onClick = {
-                if (isLocked) {
-                    onSelectDistance(uiState.selectedDistance, distanceLockedMsg)
-                } else {
-                    showRunPickerSheet = true
-                }
-            },
-            containerColor = colors.accent,
-            contentColor = if (colors.isDark) colors.background else Color.White,
-            shape = RoundedCornerShape(18.dp),
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 18.dp, bottom = 14.dp)
-                .size(58.dp)
-                .testTag("quick_add_run_button")
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = stringResource(R.string.action_choose_run_mode),
-                modifier = Modifier.size(28.dp)
-            )
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
@@ -676,54 +679,74 @@ private fun DistanceCard(
         color = bgColor,
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        BoxWithConstraints {
+            val isTight = maxWidth < 104.dp
+            val codeSize = if (isTight) 22.sp else 26.sp
+            val padH = if (isTight) 9.dp else 12.dp
+            Column(
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (isSelected) {
+                                listOf(
+                                    colors.accent.copy(alpha = 0.14f),
+                                    colors.maroonSurface.copy(alpha = if (colors.isDark) 0.25f else 0.05f)
+                                )
+                            } else {
+                                listOf(Color.Transparent, Color.Transparent)
+                            }
+                        )
+                    )
+                    .padding(horizontal = padH, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(
-                    text = distance.code,
-                    style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
-                        fontSize = 26.sp,
-                        letterSpacing = 1.sp,
-                        color = if (isSelected) {
-                            if (colors.isDark) colors.accent else colors.primaryText
-                        } else {
-                            colors.primaryText.copy(alpha = if (isLocked) 0.55f else 1f)
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = distance.code,
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = codeSize,
+                            letterSpacing = 0.9.sp,
+                            color = if (isSelected) {
+                                if (colors.isDark) colors.accent else colors.primaryText
+                            } else {
+                                colors.primaryText.copy(alpha = if (isLocked) 0.55f else 1f)
+                            }
+                        ),
+                        maxLines = 1
                     )
-                )
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "${distance.code} selected",
-                        tint = colors.accent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                } else if (isLocked) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = "Locked while running",
-                        tint = colors.secondaryText.copy(alpha = 0.6f),
-                        modifier = Modifier.size(14.dp)
-                    )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "${distance.code} selected",
+                            tint = colors.accent,
+                            modifier = Modifier.size(if (isTight) 14.dp else 16.dp)
+                        )
+                    } else if (isLocked) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = "Locked while running",
+                            tint = colors.secondaryText.copy(alpha = 0.6f),
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
                 }
-            }
 
-            Text(
-                text = distance.description,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = colors.secondaryText,
-                    letterSpacing = 0.2.sp
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+                Text(
+                    text = distance.description,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = if (isTight) 10.sp else 11.sp,
+                        letterSpacing = 0.2.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -741,13 +764,22 @@ private fun StopwatchDial(
 
     val infiniteTransition = rememberInfiniteTransition(label = "dial_pulse")
     val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.20f,
-        targetValue = 0.65f,
+        initialValue = 0.22f,
+        targetValue = 0.72f,
         animationSpec = infiniteRepeatable(
             animation = tween(900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse_alpha"
+    )
+    val sweepRotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "dial_sweep_rot"
     )
 
     val ringAccent = when {
@@ -763,7 +795,10 @@ private fun StopwatchDial(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
-        val dialDiameter = minOf(maxWidth * 0.84f, 290.dp)
+        val dialDiameter = minOf(maxWidth * 0.84f, 290.dp).coerceAtLeast(208.dp)
+        val dialScale = (dialDiameter / 290.dp).coerceIn(0.74f, 1.05f)
+        val mainDigitsSp = (66f * dialScale).sp
+        val centisecondsSp = (40f * dialScale).sp
 
         Box(
             modifier = Modifier.size(dialDiameter),
@@ -778,24 +813,41 @@ private fun StopwatchDial(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             colors.maroonSurface.copy(
-                                alpha = if (isRunning && animationsEnabled) pulseAlpha * 0.34f else 0.14f
+                                alpha = if (isRunning && animationsEnabled) pulseAlpha * 0.42f else 0.18f
                             ),
+                            colors.accent.copy(alpha = if (isRunning && animationsEnabled) 0.08f else 0.02f),
                             Color.Transparent
                         ),
                         center = center,
-                        radius = outerRadius + 16.dp.toPx()
+                        radius = outerRadius + 20.dp.toPx()
                     ),
-                    radius = outerRadius + 16.dp.toPx(),
+                    radius = outerRadius + 20.dp.toPx(),
                     center = center
                 )
 
-                // Pulsing halo while running
+                // Pulsing halo & luminous sweeping highlight arc while running
                 if (isRunning && animationsEnabled) {
                     drawCircle(
-                        color = colors.secondaryAccent.copy(alpha = pulseAlpha * 0.35f),
+                        color = colors.secondaryAccent.copy(alpha = pulseAlpha * 0.36f),
                         radius = outerRadius + 7.dp.toPx(),
                         center = center,
                         style = Stroke(width = 6.dp.toPx())
+                    )
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                colors.accent.copy(alpha = 0.55f),
+                                Color.Transparent
+                            ),
+                            center = center
+                        ),
+                        startAngle = sweepRotation,
+                        sweepAngle = 110f,
+                        useCenter = false,
+                        topLeft = Offset(center.x - outerRadius - 3.dp.toPx(), center.y - outerRadius - 3.dp.toPx()),
+                        size = Size((outerRadius + 3.dp.toPx()) * 2f, (outerRadius + 3.dp.toPx()) * 2f),
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
 
@@ -871,7 +923,7 @@ private fun StopwatchDial(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 24.dp)
+                modifier = Modifier.padding(horizontal = 20.dp)
             ) {
                 Text(
                     text = if (uiState.selectedDistance == SprintDistance.CUSTOM) {
@@ -881,8 +933,10 @@ private fun StopwatchDial(
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
                         color = colors.secondaryAccent,
-                        letterSpacing = 1.6.sp
-                    )
+                        letterSpacing = 1.4.sp,
+                        fontSize = (12f * dialScale).coerceIn(10f, 13f).sp
+                    ),
+                    maxLines = 1
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -896,9 +950,9 @@ private fun StopwatchDial(
                         text = TimeFormatter.formatMainDigits(uiState.elapsedMs),
                         style = TextStyle(
                             fontFamily = BebasNeueFontFamily,
-                            fontSize = 66.sp,
-                            lineHeight = 68.sp,
-                            letterSpacing = 2.sp,
+                            fontSize = mainDigitsSp,
+                            lineHeight = (68f * dialScale).sp,
+                            letterSpacing = 1.6.sp,
                             fontFeatureSettings = "tnum",
                             color = colors.primaryText
                         ),
@@ -909,9 +963,9 @@ private fun StopwatchDial(
                             text = TimeFormatter.formatCentiseconds(uiState.elapsedMs),
                             style = TextStyle(
                                 fontFamily = BebasNeueFontFamily,
-                                fontSize = 40.sp,
-                                lineHeight = 46.sp,
-                                letterSpacing = 1.5.sp,
+                                fontSize = centisecondsSp,
+                                lineHeight = (46f * dialScale).sp,
+                                letterSpacing = 1.2.sp,
                                 fontFeatureSettings = "tnum",
                                 color = if (isRunning || isCompleted) {
                                     if (colors.isDark) colors.accent else colors.primaryText
@@ -920,7 +974,7 @@ private fun StopwatchDial(
                                 }
                             ),
                             maxLines = 1,
-                            modifier = Modifier.padding(bottom = 5.dp)
+                            modifier = Modifier.padding(bottom = (5f * dialScale).dp)
                         )
                     }
                 }
@@ -1335,30 +1389,44 @@ private fun PersonalBestMiniCard(
             color = if (isHighlighted) colors.accent.copy(alpha = 0.55f) else colors.divider
         )
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = if (isHighlighted) colors.secondaryAccent else colors.secondaryText,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = timeText,
-                style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
-                    fontSize = 22.sp,
-                    letterSpacing = 1.sp,
-                    fontFeatureSettings = "tnum",
-                    color = if (session != null) colors.primaryText else colors.secondaryText.copy(alpha = 0.65f)
-                ),
-                maxLines = 1
-            )
+        BoxWithConstraints {
+            val isTight = maxWidth < 104.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                if (isHighlighted) colors.accent.copy(alpha = 0.10f) else colors.maroonSurface.copy(alpha = if (colors.isDark) 0.16f else 0.03f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .padding(horizontal = if (isTight) 7.dp else 10.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (isHighlighted) colors.secondaryAccent else colors.secondaryText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (isTight) 10.sp else 11.sp
+                    ),
+                    maxLines = 1
+                )
+                Text(
+                    text = timeText,
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = if (isTight) 18.sp else 22.sp,
+                        letterSpacing = 0.7.sp,
+                        fontFeatureSettings = "tnum",
+                        color = if (session != null) colors.primaryText else colors.secondaryText.copy(alpha = 0.65f)
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -1407,6 +1475,19 @@ private fun LongRunSelectorCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = if (isSelected) {
+                            listOf(
+                                colors.accent.copy(alpha = 0.12f),
+                                Color.Transparent,
+                                colors.secondaryAccent.copy(alpha = 0.08f)
+                            )
+                        } else {
+                            listOf(Color.Transparent, Color.Transparent)
+                        }
+                    )
+                )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -1929,32 +2010,37 @@ private fun TelemetryStatCell(
             color = if (highlight) colors.accent.copy(alpha = 0.5f) else colors.divider
         )
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = colors.secondaryText,
-                    fontSize = 9.sp,
-                    letterSpacing = 0.6.sp
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = value,
-                style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
-                    fontSize = 22.sp,
-                    letterSpacing = 0.8.sp,
-                    fontFeatureSettings = "tnum",
-                    color = if (highlight && colors.isDark) colors.accent else colors.primaryText
-                ),
-                maxLines = 1
-            )
+        BoxWithConstraints {
+            val isTight = maxWidth < 106.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = if (isTight) 8.sp else 9.sp,
+                        letterSpacing = 0.5.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = if (isTight) 18.sp else 22.sp,
+                        letterSpacing = 0.6.sp,
+                        fontFeatureSettings = "tnum",
+                        color = if (highlight && colors.isDark) colors.accent else colors.primaryText
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 }

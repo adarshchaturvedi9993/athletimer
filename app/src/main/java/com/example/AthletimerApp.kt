@@ -4,6 +4,8 @@ import android.app.Application
 import com.example.ads.AthletimerAdManager
 import com.example.audio.SoundPoolTickPlayer
 import com.example.audio.TickSoundPlayer
+import com.example.audio.VoiceCoach
+import com.example.audio.VoiceCoachManager
 import com.example.data.local.AthletimerDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.repository.HistoryRepository
@@ -22,6 +24,8 @@ class AthletimerApp : Application() {
         private set
     lateinit var tickSoundPlayer: TickSoundPlayer
         private set
+    lateinit var voiceCoach: VoiceCoach
+        private set
     lateinit var stopwatchEngine: StopwatchEngine
         private set
     lateinit var gpsRunTracker: GpsRunTracker
@@ -37,6 +41,7 @@ class AthletimerApp : Application() {
         preferencesRepository = PreferencesRepository(this)
         historyRepository = HistoryRepository(database.stopwatchSessionDao())
         tickSoundPlayer = SoundPoolTickPlayer(this)
+        voiceCoach = VoiceCoachManager(this)
         stopwatchEngine = StopwatchEngine()
         gpsRunTracker = GpsRunTracker()
         stopwatchCoordinator = StopwatchCoordinator(
@@ -45,18 +50,26 @@ class AthletimerApp : Application() {
             gpsRunTracker = gpsRunTracker,
             historyRepository = historyRepository,
             preferencesRepository = preferencesRepository,
-            tickSoundPlayer = tickSoundPlayer
+            tickSoundPlayer = tickSoundPlayer,
+            voiceCoach = voiceCoach
         )
         adManager = AthletimerAdManager(
             application = this,
             shouldBlockInterruptiveAd = {
-                stopwatchCoordinator.state.value.status == StopwatchStatus.RUNNING
+                val state = stopwatchCoordinator.state.value
+                state.status == StopwatchStatus.RUNNING ||
+                    state.status == StopwatchStatus.PAUSED ||
+                    state.pendingStopConfirmation ||
+                    state.pendingDiscardConfirmation ||
+                    state.interruptedSession != null
             }
         )
         adManager.initialize()
     }
 
     override fun onTerminate() {
+        adManager.release()
+        voiceCoach.release()
         tickSoundPlayer.release()
         super.onTerminate()
     }

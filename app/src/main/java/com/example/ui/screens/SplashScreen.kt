@@ -87,16 +87,16 @@ fun SplashScreen(
     LaunchedEffect(Unit) {
         ringProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 1050, easing = LinearEasing)
+            animationSpec = tween(durationMillis = 760, easing = LinearEasing)
         )
     }
 
     LaunchedEffect(isAppReady) {
         if (isAppReady) {
-            delay(1250L)
+            delay(850L)
             contentAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
             )
             onFinished()
         }

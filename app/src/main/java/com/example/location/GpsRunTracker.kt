@@ -591,6 +591,7 @@ class GpsRunTracker {
         private const val CADENCE_WINDOW_MS = 8000L
         private const val DEFAULT_STRIDE_LENGTH_METERS = 0.72f
         private const val MAX_MICRO_IMU_LEAD_METERS = 12.0
+        private const val MAX_PRE_GPS_IMU_LEAD_METERS = 4.0
         private const val MOTION_PUBLISH_INTERVAL_MS = 45L
 
         fun haversineMeters(

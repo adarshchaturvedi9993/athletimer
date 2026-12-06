@@ -3,6 +3,7 @@ package com.example.engine
 import android.content.Context
 import android.os.SystemClock
 import com.example.audio.TickSoundPlayer
+import com.example.audio.VoiceCoach
 import com.example.data.local.PreferencesRepository
 import com.example.data.repository.HistoryRepository
 import com.example.domain.model.AppSettings
@@ -14,6 +15,7 @@ import com.example.location.GpsSample
 import com.example.location.LocationTrackingClient
 import com.example.location.MotionSensorClient
 import com.example.location.RunTrackingService
+import com.example.ui.HapticPattern
 import com.example.ui.StopwatchUiState
 import com.example.ui.UiFeedbackEvent
 import com.example.ui.VolumeBannerMessage
@@ -43,7 +45,8 @@ class StopwatchCoordinator(
     val gpsRunTracker: GpsRunTracker,
     private val historyRepository: HistoryRepository,
     private val preferencesRepository: PreferencesRepository,
-    private val tickSoundPlayer: TickSoundPlayer
+    private val tickSoundPlayer: TickSoundPlayer,
+    private val voiceCoach: VoiceCoach
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -145,6 +148,7 @@ class StopwatchCoordinator(
         }
         if (engine.selectDistance(distance)) {
             emitHaptic(strong = false)
+            playUiClickSound()
             _state.update {
                 it.copy(
                     status = StopwatchStatus.READY,
@@ -183,6 +187,7 @@ class StopwatchCoordinator(
         }
         if (engine.selectDistance(SprintDistance.CUSTOM)) {
             emitHaptic(strong = false)
+            playUiClickSound()
             _state.update {
                 it.copy(
                     status = StopwatchStatus.READY,
@@ -356,10 +361,62 @@ class StopwatchCoordinator(
 
     fun stopAudio() {
         tickSoundPlayer.stopAll()
+        voiceCoach.stop()
     }
 
     fun playPreviewTick(volume: Float) {
         tickSoundPlayer.playTick(volume)
+    }
+
+    fun playStretchTransitionSound() {
+        val cfg = settings.value
+        if (cfg.tickSoundEnabled) {
+            tickSoundPlayer.playStretchTransition(cfg.tickVolume.gain)
+        }
+    }
+
+    fun playFinishFanfareSound() {
+        val cfg = settings.value
+        if (cfg.tickSoundEnabled) {
+            tickSoundPlayer.playFinishFanfare(cfg.tickVolume.gain)
+        }
+    }
+
+    fun playExerciseStartCue(voiceText: String) {
+        val cfg = settings.value
+        if (cfg.tickSoundEnabled) {
+            tickSoundPlayer.playStretchTransition(cfg.tickVolume.gain)
+        }
+        if (cfg.voiceCoachEnabled) {
+            voiceCoach.speakCue(voiceText, flush = true)
+        }
+    }
+
+    fun speakExerciseCue(voiceText: String) {
+        if (settings.value.voiceCoachEnabled) {
+            voiceCoach.speakCue(voiceText, flush = true)
+        }
+    }
+
+    fun playExerciseCountdown(secondsLeft: Int) {
+        val cfg = settings.value
+        if (cfg.tickSoundEnabled) {
+            tickSoundPlayer.playCountdownPip(cfg.tickVolume.gain, urgent = secondsLeft <= 3)
+        }
+        if (cfg.voiceCoachEnabled && secondsLeft in 1..10) {
+            voiceCoach.speakCountdown(secondsLeft)
+        }
+    }
+
+    fun stopVoiceCoach() {
+        voiceCoach.stop()
+    }
+
+    fun playUiClickSound() {
+        val cfg = settings.value
+        if (cfg.tickSoundEnabled) {
+            tickSoundPlayer.playUiClick(cfg.tickVolume.gain)
+        }
     }
 
     private fun handleLocationSample(sample: GpsSample) {
@@ -402,8 +459,13 @@ class StopwatchCoordinator(
             telemetry.exactDistanceCm >= targetCm
         ) {
             _state.update { it.copy(targetReached = true) }
-            tickSoundPlayer.playMilestoneChime(settings.value.tickVolume.gain)
-            emitHaptic(strong = true)
+            if (settings.value.tickSoundEnabled) {
+                tickSoundPlayer.playMilestoneChime(settings.value.tickVolume.gain)
+            }
+            if (settings.value.voiceCoachEnabled) {
+                voiceCoach.speakCue("Target distance reached", flush = true)
+            }
+            emitHaptic(HapticPattern.SWITCH_TRIPLE)
             showVolumeBanner(VolumeBannerType.TARGET_REACHED)
         }
 
@@ -411,8 +473,13 @@ class StopwatchCoordinator(
             val currentKm = telemetry.exactMeters / 1000
             if (currentKm > lastAnnouncedKm) {
                 lastAnnouncedKm = currentKm
-                tickSoundPlayer.playMilestoneChime(settings.value.tickVolume.gain)
-                emitHaptic(strong = true)
+                if (settings.value.tickSoundEnabled) {
+                    tickSoundPlayer.playMilestoneChime(settings.value.tickVolume.gain)
+                }
+                if (settings.value.voiceCoachEnabled) {
+                    voiceCoach.speakCue("$currentKm kilometre completed", flush = true)
+                }
+                emitHaptic(HapticPattern.SWITCH_TRIPLE)
             }
         }
 
@@ -427,7 +494,7 @@ class StopwatchCoordinator(
 
     private fun startSession(fromVolume: Boolean) {
         if (!engine.start()) return
-        emitHaptic(strong = true)
+        emitHaptic(HapticPattern.START_DOUBLE)
         val snap = engine.snapshot()
         val useGps = isGpsEnabledFor(snap.distance)
         lastWidgetMetersBroadcast = -1
@@ -457,15 +524,27 @@ class StopwatchCoordinator(
             )
         }
         if (fromVolume) showVolumeBanner(VolumeBannerType.STARTED)
-        startLoops(playImmediateTick = true)
+        if (settings.value.tickSoundEnabled) {
+            tickSoundPlayer.playStartWhistle(settings.value.tickVolume.gain)
+        }
+        if (settings.value.voiceCoachEnabled && useGps) {
+            voiceCoach.speakCue("Run started", flush = true)
+        }
+        startLoops(playImmediateTick = false)
         persistCheckpoint(accumulatedMs = 0L, isRunning = true)
         WidgetUpdater.updateAll(appContext)
     }
 
     private fun pauseSession(fromVolume: Boolean, autoPaused: Boolean) {
         if (!engine.pause()) return
-        emitHaptic(strong = false)
+        emitHaptic(HapticPattern.PAUSE_SINGLE)
         stopLoops()
+        if (settings.value.tickSoundEnabled) {
+            tickSoundPlayer.playPauseTone(settings.value.tickVolume.gain)
+        }
+        if (settings.value.voiceCoachEnabled && isCurrentSessionGpsTracked()) {
+            voiceCoach.speakCue(if (autoPaused) "Auto paused" else "Run paused", flush = true)
+        }
         motionSensorClient.stop()
         val snap = engine.snapshot()
         if (isGpsEnabledFor(snap.distance)) {
@@ -491,7 +570,7 @@ class StopwatchCoordinator(
 
     private fun resumeSession(fromVolume: Boolean) {
         if (!engine.resume()) return
-        emitHaptic(strong = true)
+        emitHaptic(HapticPattern.START_DOUBLE)
         val snap = engine.snapshot()
         if (isGpsEnabledFor(snap.distance)) {
             gpsRunTracker.resumeSession()
@@ -510,7 +589,13 @@ class StopwatchCoordinator(
             )
         }
         if (fromVolume) showVolumeBanner(VolumeBannerType.RESUMED)
-        startLoops(playImmediateTick = true)
+        if (settings.value.tickSoundEnabled) {
+            tickSoundPlayer.playStartWhistle(settings.value.tickVolume.gain)
+        }
+        if (settings.value.voiceCoachEnabled && isGpsEnabledFor(snap.distance)) {
+            voiceCoach.speakCue("Resumed", flush = true)
+        }
+        startLoops(playImmediateTick = false)
         persistCheckpoint(accumulatedMs = snap.elapsedMs, isRunning = true)
         WidgetUpdater.updateAll(appContext)
     }
@@ -528,7 +613,13 @@ class StopwatchCoordinator(
         } else {
             null
         }
-        emitHaptic(strong = true)
+        emitHaptic(HapticPattern.FINISH_CELEBRATE)
+        if (settings.value.tickSoundEnabled) {
+            tickSoundPlayer.playFinishFanfare(settings.value.tickVolume.gain)
+        }
+        if (settings.value.voiceCoachEnabled && useGps) {
+            voiceCoach.speakCue("Run complete", flush = true)
+        }
 
         _state.update {
             it.copy(
@@ -605,6 +696,7 @@ class StopwatchCoordinator(
             locationClient.stopUpdates()
         }
         emitHaptic(strong = false)
+        playUiClickSound()
         _state.update {
             it.copy(
                 status = StopwatchStatus.READY,
@@ -698,12 +790,14 @@ class StopwatchCoordinator(
         }
     }
 
-    private fun emitHaptic(strong: Boolean) {
+    private fun emitHaptic(pattern: HapticPattern) {
         if (settings.value.hapticFeedbackEnabled) {
-            _feedbackEvents.tryEmit(
-                if (strong) UiFeedbackEvent.HapticStrong else UiFeedbackEvent.HapticTap
-            )
+            _feedbackEvents.tryEmit(UiFeedbackEvent.Haptic(pattern))
         }
+    }
+
+    private fun emitHaptic(strong: Boolean) {
+        emitHaptic(if (strong) HapticPattern.START_DOUBLE else HapticPattern.TAP)
     }
 
     companion object {

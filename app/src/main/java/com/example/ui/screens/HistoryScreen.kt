@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,11 +68,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ads.AdLoadStatus
 import com.example.ads.AthletimerNativeAdCard
 import com.example.domain.model.AppSettings
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
 import com.example.ui.HistoryFilter
+import com.example.ui.HistoryUiState
 import com.example.ui.components.AthletimerMark
 import com.example.ui.components.RouteTraceCanvas
 import com.example.ui.theme.BebasNeueFontFamily
@@ -92,6 +96,13 @@ fun HistoryScreen(
     totalLongRunMeters: Int,
     isFocusModeActive: Boolean,
     proInsightsUnlocked: Boolean,
+    historyUiState: HistoryUiState = if (sessions.isEmpty()) {
+        HistoryUiState.Empty(hasAnySessions = allSessionsCount > 0)
+    } else {
+        HistoryUiState.Content(sessions)
+    },
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
     onUnlockProInsights: () -> Unit,
     onExportCsv: () -> Unit,
     onSelectFilter: (HistoryFilter) -> Unit,
@@ -298,11 +309,6 @@ fun HistoryScreen(
                 }
             }
 
-            // Native Ad Card (collapses cleanly when unloaded or in Focus Mode)
-            item {
-                AthletimerNativeAdCard(isFocusModeActive = isFocusModeActive)
-            }
-
             // Rewarded Pro Split Insights & CSV Export Card
             item {
                 ProSplitInsightsCard(
@@ -311,38 +317,68 @@ fun HistoryScreen(
                     best200m = best200m,
                     best400m = best400m,
                     hasSessions = allSessionsCount > 0,
+                    rewardedAdStatus = rewardedAdStatus,
+                    isNetworkConnected = isNetworkConnected,
                     onUnlockClick = onUnlockProInsights,
                     onExportCsvClick = onExportCsv
                 )
             }
 
-            // F. Empty State or C. History Records
-            if (sessions.isEmpty()) {
-                item {
-                    EmptyHistoryState(
-                        hasAnySessions = allSessionsCount > 0,
-                        onStartRunning = onStartRunning,
-                        onShowAll = { onSelectFilter(HistoryFilter.ALL) }
-                    )
+            // Loading, Empty, or In-Feed History Records (Native ad placed cleanly in-feed only when sessions exist)
+            when (historyUiState) {
+                HistoryUiState.Loading -> {
+                    item(key = "history_loading") {
+                        LoadingHistoryState()
+                    }
                 }
-            } else {
-                val totalFiltered = sessions.size
-                itemsIndexed(
-                    items = sessions,
-                    key = { _, item -> item.id }
-                ) { index, session ->
-                    val sessionNumber = totalFiltered - index
-                    val isPb = bestIds.contains(session.id)
-                    HistoryRecordCard(
-                        session = session,
-                        sessionNumber = sessionNumber,
-                        isPersonalBest = isPb,
-                        showCentiseconds = settings.showCentiseconds,
-                        onClick = { selectedSession = session },
-                        modifier = Modifier
-                            .animateItem()
-                            .testTag("history_record_${session.id}")
-                    )
+
+                is HistoryUiState.Empty -> {
+                    item(key = "history_empty") {
+                        EmptyHistoryState(
+                            hasAnySessions = historyUiState.hasAnySessions || allSessionsCount > 0,
+                            onStartRunning = onStartRunning,
+                            onShowAll = { onSelectFilter(HistoryFilter.ALL) }
+                        )
+                    }
+                }
+
+                is HistoryUiState.Content -> {
+                    val contentSessions = historyUiState.sessions
+                    val totalFiltered = contentSessions.size
+                    itemsIndexed(
+                        items = contentSessions,
+                        key = { _, item -> item.id }
+                    ) { index, session ->
+                        val sessionNumber = totalFiltered - index
+                        val isPb = bestIds.contains(session.id)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HistoryRecordCard(
+                                session = session,
+                                sessionNumber = sessionNumber,
+                                isPersonalBest = isPb,
+                                showCentiseconds = settings.showCentiseconds,
+                                onClick = { selectedSession = session },
+                                modifier = Modifier
+                                    .animateItem()
+                                    .testTag("history_record_${session.id}")
+                            )
+                            if (contentSessions.size >= 2 && index == 1) {
+                                AthletimerNativeAdCard(
+                                    isFocusModeActive = isFocusModeActive,
+                                    isNetworkConnected = isNetworkConnected
+                                )
+                            }
+                        }
+                    }
+
+                    if (contentSessions.size == 1) {
+                        item(key = "native_ad_single_post") {
+                            AthletimerNativeAdCard(
+                                isFocusModeActive = isFocusModeActive,
+                                isNetworkConnected = isNetworkConnected
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -644,46 +680,52 @@ private fun PersonalBestCard(
             if (session != null) colors.accent.copy(alpha = 0.45f) else colors.divider
         )
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = colors.secondaryAccent,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = if (session != null) {
-                    TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds)
-                } else {
-                    stringResource(R.string.empty_time_placeholder)
-                },
-                style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
-                    fontSize = 24.sp,
-                    letterSpacing = 1.sp,
-                    fontFeatureSettings = "tnum",
-                    color = if (session != null) colors.primaryText else colors.secondaryText.copy(alpha = 0.6f)
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = if (session != null) {
-                    TimeFormatter.formatDateUpper(session.sessionTimestamp)
-                } else {
-                    "—"
-                },
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = colors.secondaryText,
-                    fontSize = 9.sp
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        BoxWithConstraints {
+            val isTight = maxWidth < 104.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTight) 7.dp else 10.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryAccent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (isTight) 10.sp else 11.sp
+                    ),
+                    maxLines = 1
+                )
+                Text(
+                    text = if (session != null) {
+                        TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds)
+                    } else {
+                        stringResource(R.string.empty_time_placeholder)
+                    },
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = if (isTight) 19.sp else 24.sp,
+                        letterSpacing = 0.7.sp,
+                        fontFeatureSettings = "tnum",
+                        color = if (session != null) colors.primaryText else colors.secondaryText.copy(alpha = 0.6f)
+                    ),
+                    maxLines = 1
+                )
+                Text(
+                    text = if (session != null) {
+                        TimeFormatter.formatDateUpper(session.sessionTimestamp)
+                    } else {
+                        "—"
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = 9.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -954,12 +996,46 @@ private fun EmptyHistoryState(
 }
 
 @Composable
+private fun LoadingHistoryState() {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp)
+            .testTag("history_loading_card"),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.cardBackground,
+        border = BorderStroke(1.dp, colors.divider)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CircularProgressIndicator(
+                color = colors.accent,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(30.dp)
+            )
+            Text(
+                text = stringResource(R.string.history_loading_label),
+                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+            )
+        }
+    }
+}
+
+@Composable
 private fun ProSplitInsightsCard(
     proInsightsUnlocked: Boolean,
     best100m: StopwatchSession?,
     best200m: StopwatchSession?,
     best400m: StopwatchSession?,
     hasSessions: Boolean,
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
     onUnlockClick: () -> Unit,
     onExportCsvClick: () -> Unit
 ) {
@@ -1009,6 +1085,37 @@ private fun ProSplitInsightsCard(
                             )
                         )
                     }
+                } else if (!proInsightsUnlocked) {
+                    val statusLabel = when {
+                        !isNetworkConnected -> stringResource(R.string.ad_status_offline)
+                        rewardedAdStatus == AdLoadStatus.READY -> stringResource(R.string.ad_status_ready)
+                        rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                        rewardedAdStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+                        else -> stringResource(R.string.ad_status_loading)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (rewardedAdStatus == AdLoadStatus.READY && isNetworkConnected) {
+                            colors.accent.copy(alpha = 0.16f)
+                        } else {
+                            colors.background
+                        },
+                        border = BorderStroke(1.dp, colors.divider)
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (rewardedAdStatus == AdLoadStatus.READY && isNetworkConnected) {
+                                    if (colors.isDark) colors.accent else colors.primaryText
+                                } else {
+                                    colors.secondaryText
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
 
@@ -1017,6 +1124,12 @@ private fun ProSplitInsightsCard(
                     text = stringResource(R.string.history_pro_splits_locked),
                     style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
                 )
+                val ctaLabel = when {
+                    !isNetworkConnected -> stringResource(R.string.ad_status_offline)
+                    rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                    rewardedAdStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+                    else -> stringResource(R.string.history_pro_splits_unlock)
+                }
                 Button(
                     onClick = onUnlockClick,
                     colors = ButtonDefaults.buttonColors(
@@ -1029,8 +1142,16 @@ private fun ProSplitInsightsCard(
                         .height(48.dp)
                         .testTag("unlock_pro_insights_button")
                 ) {
+                    if (rewardedAdStatus == AdLoadStatus.LOADING && isNetworkConnected) {
+                        CircularProgressIndicator(
+                            color = primaryContentColor,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     Text(
-                        text = stringResource(R.string.history_pro_splits_unlock),
+                        text = ctaLabel,
                         fontWeight = FontWeight.Bold
                     )
                 }

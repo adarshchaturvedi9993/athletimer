@@ -114,7 +114,7 @@ class LocationTrackingClient(
         fusedCallback = callback
 
         fusedClient.lastLocation.addOnSuccessListener { last ->
-            if (last != null) {
+            if (last != null && isLocationFresh(last)) {
                 dispatchLocation(last)
             }
         }
@@ -143,7 +143,9 @@ class LocationTrackingClient(
         providers.forEach { provider ->
             try {
                 if (manager.isProviderEnabled(provider)) {
-                    manager.getLastKnownLocation(provider)?.let { dispatchLocation(it) }
+                    manager.getLastKnownLocation(provider)
+                        ?.takeIf { isLocationFresh(it) }
+                        ?.let { dispatchLocation(it) }
                     manager.requestLocationUpdates(
                         provider,
                         1000L,
@@ -155,6 +157,13 @@ class LocationTrackingClient(
             } catch (_: Throwable) {
             }
         }
+    }
+
+    private fun isLocationFresh(location: Location): Boolean {
+        val elapsedNanos = location.elapsedRealtimeNanos
+        if (elapsedNanos <= 0L) return false
+        val ageNanos = SystemClock.elapsedRealtimeNanos() - elapsedNanos
+        return ageNanos in 0L..MAX_CACHED_LOCATION_AGE_NANOS
     }
 
     private fun dispatchLocation(location: Location) {
@@ -172,5 +181,9 @@ class LocationTrackingClient(
             timestampMs = System.currentTimeMillis()
         )
         onSample(sample)
+    }
+
+    companion object {
+        private const val MAX_CACHED_LOCATION_AGE_NANOS = 10_000_000_000L
     }
 }

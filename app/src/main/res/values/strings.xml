@@ -78,6 +78,7 @@
     <string name="notes_label">Session Notes</string>
     <string name="notes_placeholder">Add track conditions, splits, or notes…</string>
     <string name="save_notes">Save Notes</string>
+    <string name="history_loading_label">Loading saved sessions…</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">SETTINGS</string>
@@ -88,8 +89,8 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="settings_section_sound">SOUND EFFECTS</string>
-    <string name="settings_tick_sound">Tick-Tick Sound</string>
-    <string name="settings_tick_sound_desc">Mechanical clock tick every second while running</string>
+    <string name="settings_tick_sound">Clock &amp; Sound Effects</string>
+    <string name="settings_tick_sound_desc">Mechanical clock ticks, starter whistle, pause tone &amp; stretch chimes</string>
     <string name="settings_tick_volume">Tick Volume</string>
     <string name="volume_low">Low</string>
     <string name="volume_medium">Medium</string>
@@ -129,6 +130,7 @@
     <string name="about_designed_by">Designed &amp; Developed by LuckyDev</string>
     <string name="about_privacy_statement">Your data belongs to you. Athletimer stores your performance history locally on your device.</string>
     <string name="about_version_label">Version</string>
+    <string name="about_version_format">v%1$s (%2$d)</string>
     <string name="about_package_label">Package</string>
     <string name="widget_description">Quick-start 100M, 200M, 400M &amp; Long Run stopwatch widget with Start Run button.</string>
     <string name="widget_compact_name">Athletimer Stopwatch</string>
@@ -203,4 +205,42 @@
     <string name="history_pro_splits_title">PRO SPLIT PROJECTIONS</string>
     <string name="history_pro_splits_locked">Watch a short rewarded video to unlock split pace projections &amp; CSV export</string>
     <string name="history_pro_splits_unlock">Unlock Insights</string>
+    <string name="ad_status_ready">Ad Ready</string>
+    <string name="ad_status_loading">Loading…</string>
+    <string name="ad_status_retry">Retry Ad</string>
+    <string name="ad_status_offline">Offline</string>
+    <string name="ads_offline_notice">Offline — rewarded tools &amp; ads resume automatically when connected.</string>
+    <string name="csv_export_no_app">No app installed to share the CSV file.</string>
+
+    <!-- Warm-Up 5 Stretching Exercises & Full-Screen Long Run -->
+    <string name="settings_warm_up_guide">Long Run 5-Stretch Warm-Up</string>
+    <string name="settings_warm_up_guide_desc">Show 5 animated 3D stretching exercises before starting a Long Run</string>
+    <string name="settings_voice_coach">Spoken Voice Coach</string>
+    <string name="settings_voice_coach_desc">Speak Left/Right cues, switch-side alerts, and 10-to-1 countdown</string>
+    <string name="voice_warmup_complete">Warm up complete! Ready to run.</string>
+    <string name="voice_cooldown_complete">Cool down complete! Great recovery.</string>
+    <string name="warmup_header_title">PRE-RUN WARM-UP</string>
+    <string name="warmup_step_counter">EXERCISE %1$d OF %2$d</string>
+    <string name="warmup_skip_action">Skip Warm-Up</string>
+    <string name="warmup_switch_sides">SWITCH SIDES NOW</string>
+    <string name="warmup_prev_action">Previous stretch</string>
+    <string name="warmup_next_action">Next Stretch</string>
+    <string name="warmup_start_run_action">Start Long Run</string>
+    <string name="long_run_exit_sprints">Sprints</string>
+    <string name="long_run_warmup_pill">Warm-Up (5)</string>
+    <string name="long_run_real_tracking_note">Real GPS + Step Fusion · 0m fake drift</string>
+    <string name="long_run_hydration_cue">Hydration check · Stay steady</string>
+    <string name="long_run_view_history">History</string>
+
+    <!-- Post-Run 10-Min Cool-Down (7 Exercises) -->
+    <string name="settings_cool_down_guide">Long Run 10-Min Cool-Down</string>
+    <string name="settings_cool_down_guide_desc">Show 7 recovery stretching exercises (~10 min) after finishing a Long Run</string>
+    <string name="cooldown_header_title">10-MIN RECOVERY COOL-DOWN</string>
+    <string name="cooldown_skip_action">Finish</string>
+    <string name="cooldown_finish_action">Complete Recovery</string>
+    <string name="cooldown_total_remaining">Total left %1$s</string>
+    <string name="long_run_cooldown_pill">10m Cool-Down</string>
+    <string name="breathe_inhale">BREATHE IN SLOWLY</string>
+    <string name="breathe_exhale">EXHALE &amp; RELAX</string>
+    <string name="studio_live_form_label">LIVE 3D FORM</string>
 </resources>

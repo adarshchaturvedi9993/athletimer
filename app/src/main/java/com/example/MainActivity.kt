@@ -1,7 +1,10 @@
 package com.example
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -11,10 +14,15 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
@@ -65,6 +73,9 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -85,6 +96,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -111,12 +123,18 @@ import com.example.domain.model.StopwatchSession
 import com.example.domain.model.StopwatchStatus
 import com.example.domain.model.ThemeMode
 import com.example.ui.AthletimerViewModel
+import com.example.ui.HapticPattern
 import com.example.ui.UiFeedbackEvent
+import com.example.ui.screens.CoolDownStretchScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LongRunFullScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.WarmUpStretchScreen
 import com.example.ui.theme.AthletimerTheme
+import com.example.ui.theme.BurgundyBg
+import com.example.ui.theme.CreamBg
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
 import kotlinx.coroutines.delay
@@ -141,12 +159,12 @@ class MainActivity : ComponentActivity() {
 
     private var currentRoute: String = ROUTE_HOME
     private var splashVisible: Boolean = true
+    private var warmUpVisible: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         handleWidgetLaunchIntent(intent)
 
         setContent {
@@ -163,18 +181,105 @@ class MainActivity : ComponentActivity() {
             val totalLongRunMeters by viewModel.totalLongRunMeters.collectAsStateWithLifecycle()
             val allSessions by viewModel.allSessions.collectAsStateWithLifecycle()
             val filteredSessions by viewModel.filteredSessions.collectAsStateWithLifecycle()
+            val historyUiState by viewModel.historyUiState.collectAsStateWithLifecycle()
             val historyFilter by viewModel.historyFilter.collectAsStateWithLifecycle()
             val totalSessionCount by viewModel.totalSessionCount.collectAsStateWithLifecycle()
-            val isFocusModeActive by adManager.isFocusModeActive.collectAsStateWithLifecycle()
-            val proInsightsUnlocked by adManager.proInsightsUnlocked.collectAsStateWithLifecycle()
+            val adsUiState by adManager.adsUiState.collectAsStateWithLifecycle()
+            val isFocusModeActive = adsUiState.isFocusModeActive
+            val proInsightsUnlocked = adsUiState.proInsightsUnlocked
+            val hasPromptedInitialPermissions by viewModel.hasPromptedInitialPermissions.collectAsStateWithLifecycle()
 
             var showSplash by rememberSaveable { mutableStateOf(true) }
             splashVisible = showSplash
+            var showWarmUpGuide by rememberSaveable { mutableStateOf(false) }
+            var showCoolDownGuide by rememberSaveable { mutableStateOf(false) }
+            warmUpVisible = showWarmUpGuide || showCoolDownGuide
+            var warmUpCompletedForSelection by rememberSaveable { mutableStateOf(false) }
+            var openHistoryOnMain by rememberSaveable { mutableStateOf(false) }
+            var lastNonLongDistance by rememberSaveable { mutableStateOf(SprintDistance.D100M) }
+            var previousSelectedDistance by remember { mutableStateOf(stopwatchState.selectedDistance) }
+
+            LaunchedEffect(stopwatchState.selectedDistance, settings.warmUpGuideEnabled, showSplash) {
+                val dist = stopwatchState.selectedDistance
+                if (dist != SprintDistance.LONG_RUN) {
+                    lastNonLongDistance = dist
+                    warmUpCompletedForSelection = false
+                    showWarmUpGuide = false
+                    showCoolDownGuide = false
+                } else if (!showSplash &&
+                    previousSelectedDistance != SprintDistance.LONG_RUN &&
+                    settings.warmUpGuideEnabled &&
+                    !warmUpCompletedForSelection &&
+                    stopwatchState.status == StopwatchStatus.READY
+                ) {
+                    showWarmUpGuide = true
+                }
+                previousSelectedDistance = dist
+            }
+
+            val requiredRuntimePermissions = remember {
+                buildList {
+                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+            val initialPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions()
+            ) {
+                viewModel.onLocationPermissionResult()
+            }
+
+            LaunchedEffect(showSplash, hasPromptedInitialPermissions) {
+                if (!showSplash && hasPromptedInitialPermissions == false) {
+                    viewModel.markInitialPermissionsPrompted()
+                    val missingPermissions = requiredRuntimePermissions.filter { perm ->
+                        ContextCompat.checkSelfPermission(this@MainActivity, perm) !=
+                            PackageManager.PERMISSION_GRANTED
+                    }
+                    if (missingPermissions.isNotEmpty()) {
+                        initialPermissionLauncher.launch(missingPermissions.toTypedArray())
+                    }
+                }
+            }
 
             val isDark = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
+            }
+
+            LaunchedEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            CreamBg.toArgb()
+                        )
+                    },
+                    navigationBarStyle = if (isDark) {
+                        SystemBarStyle.dark(BurgundyBg.toArgb())
+                    } else {
+                        SystemBarStyle.light(
+                            CreamBg.toArgb(),
+                            CreamBg.toArgb()
+                        )
+                    }
+                )
+            }
+
+            val hasActiveModal = stopwatchState.pendingStopConfirmation ||
+                stopwatchState.pendingDiscardConfirmation ||
+                stopwatchState.interruptedSession != null
+
+            LaunchedEffect(showSplash, showWarmUpGuide, showCoolDownGuide, hasActiveModal) {
+                adManager.setUiSurfaceBlocked(
+                    showSplash || showWarmUpGuide || showCoolDownGuide || hasActiveModal
+                )
             }
 
             // Keep screen awake across all screens and stopwatch states when enabled
@@ -194,8 +299,10 @@ class MainActivity : ComponentActivity() {
             val snackbarHostState = remember { SnackbarHostState() }
             val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
             val adLoadingMsg = stringResource(R.string.ad_loading_try_again)
+            val adOfflineMsg = stringResource(R.string.ads_offline_notice)
             val focusGrantedMsg = stringResource(R.string.reward_focus_granted)
             val exportGrantedMsg = stringResource(R.string.reward_export_granted)
+            val csvNoAppMsg = stringResource(R.string.csv_export_no_app)
 
             var previousStopwatchStatus by remember { mutableStateOf(stopwatchState.status) }
             LaunchedEffect(stopwatchState.status) {
@@ -205,19 +312,25 @@ class MainActivity : ComponentActivity() {
                 if ((prev == StopwatchStatus.RUNNING || prev == StopwatchStatus.PAUSED) &&
                     current == StopwatchStatus.COMPLETED
                 ) {
+                    val wasLongRun = stopwatchState.selectedDistance == SprintDistance.LONG_RUN
+                    val completedElapsedMs = stopwatchState.elapsedMs
                     delay(450L)
-                    adManager.showInterstitialAfterRun(this@MainActivity)
+                    adManager.showRewardedOnRunCompleted(
+                        activity = this@MainActivity,
+                        runElapsedMs = completedElapsedMs
+                    ) {
+                        if (wasLongRun && settings.coolDownGuideEnabled) {
+                            showCoolDownGuide = true
+                        }
+                    }
                 }
             }
 
             LaunchedEffect(Unit) {
                 viewModel.feedbackEvents.collect { event ->
                     when (event) {
-                        UiFeedbackEvent.HapticTap -> {
-                            triggerHaptic(this@MainActivity, view, strong = false)
-                        }
-                        UiFeedbackEvent.HapticStrong -> {
-                            triggerHaptic(this@MainActivity, view, strong = true)
+                        is UiFeedbackEvent.Haptic -> {
+                            triggerHaptic(this@MainActivity, view, event.pattern)
                         }
                         is UiFeedbackEvent.ShowMessage -> {
                             snackbarHostState.currentSnackbarData?.dismiss()
@@ -241,8 +354,87 @@ class MainActivity : ComponentActivity() {
                             onFinished = {
                                 splashVisible = false
                                 showSplash = false
-                                adManager.markColdStartSplashFinished(this@MainActivity)
+                                if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
+                                    settings.warmUpGuideEnabled &&
+                                    !warmUpCompletedForSelection &&
+                                    stopwatchState.status == StopwatchStatus.READY
+                                ) {
+                                    showWarmUpGuide = true
+                                }
+                                if (hasPromptedInitialPermissions == true) {
+                                    adManager.markColdStartSplashFinished(this@MainActivity)
+                                } else {
+                                    adManager.enableForegroundAppOpenOnly()
+                                }
                             }
+                        )
+                    } else if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN && showWarmUpGuide) {
+                        currentRoute = ROUTE_HOME
+                        WarmUpStretchScreen(
+                            animationsEnabled = settings.animationsEnabled,
+                            voiceCoachEnabled = settings.voiceCoachEnabled,
+                            onToggleVoiceCoach = { viewModel.setVoiceCoachEnabled(!settings.voiceCoachEnabled) },
+                            onExerciseStartCue = viewModel::onExerciseStart,
+                            onExerciseSwitchCue = viewModel::onExerciseSwitchSides,
+                            onExerciseCountdownTick = viewModel::onExerciseCountdownTick,
+                            onCoachCompleteFanfare = viewModel::playWarmUpCompleteFanfare,
+                            onStopVoiceCoach = viewModel::stopVoiceCoach,
+                            onUiClick = viewModel::playUiClick,
+                            onFinishWarmUp = {
+                                warmUpCompletedForSelection = true
+                                showWarmUpGuide = false
+                            },
+                            onSkipWarmUp = {
+                                warmUpCompletedForSelection = true
+                                showWarmUpGuide = false
+                            }
+                        )
+                    } else if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN && showCoolDownGuide) {
+                        currentRoute = ROUTE_HOME
+                        CoolDownStretchScreen(
+                            animationsEnabled = settings.animationsEnabled,
+                            voiceCoachEnabled = settings.voiceCoachEnabled,
+                            onToggleVoiceCoach = { viewModel.setVoiceCoachEnabled(!settings.voiceCoachEnabled) },
+                            onExerciseStartCue = viewModel::onExerciseStart,
+                            onExerciseSwitchCue = viewModel::onExerciseSwitchSides,
+                            onExerciseCountdownTick = viewModel::onExerciseCountdownTick,
+                            onCoachCompleteFanfare = viewModel::playWarmUpCompleteFanfare,
+                            onStopVoiceCoach = viewModel::stopVoiceCoach,
+                            onUiClick = viewModel::playUiClick,
+                            onFinishCoolDown = { showCoolDownGuide = false },
+                            onSkipCoolDown = { showCoolDownGuide = false }
+                        )
+                    } else if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN && currentRoute == ROUTE_HOME) {
+                        LongRunFullScreen(
+                            uiState = stopwatchState,
+                            gpsTelemetry = gpsTelemetry,
+                            settings = settings,
+                            longestRunSession = longestRunSession,
+                            onExitLongRun = { lockedMsg ->
+                                viewModel.selectDistance(lastNonLongDistance, lockedMsg)
+                            },
+                            onOpenWarmUp = { showWarmUpGuide = true },
+                            onOpenCoolDown = { showCoolDownGuide = true },
+                            onOpenHistory = {
+                                if (stopwatchState.status == StopwatchStatus.COMPLETED ||
+                                    stopwatchState.status == StopwatchStatus.READY
+                                ) {
+                                    openHistoryOnMain = true
+                                    viewModel.selectDistance(lastNonLongDistance, "")
+                                }
+                            },
+                            onLocationPermissionResult = viewModel::onLocationPermissionResult,
+                            onStartOrResume = viewModel::onStartOrResumeClicked,
+                            onPause = viewModel::onPauseClicked,
+                            onStop = viewModel::onStopClicked,
+                            onNewRun = viewModel::onNewRunClicked,
+                            onConfirmStop = viewModel::confirmStopSession,
+                            onDismissStopConfirmation = viewModel::dismissStopConfirmation,
+                            onConfirmDiscard = viewModel::confirmDiscardSession,
+                            onDismissDiscard = viewModel::dismissDiscardDialog,
+                            onSaveInterrupted = viewModel::saveInterruptedSession,
+                            onResumeInterrupted = viewModel::resumeInterruptedSession,
+                            onDiscardInterrupted = viewModel::discardInterruptedSession
                         )
                     } else {
                         val navController = rememberNavController()
@@ -250,41 +442,77 @@ class MainActivity : ComponentActivity() {
                         val activeRoute = navBackStackEntry?.destination?.route ?: ROUTE_HOME
                         currentRoute = activeRoute
 
-                        val colors = LocalAthletimerColors.current
-
-                        Scaffold(
-                            modifier = Modifier.fillMaxSize(),
-                            containerColor = colors.background,
-                            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                            contentWindowInsets = WindowInsets.safeDrawing,
-                            bottomBar = {
-                                Column {
-                                    AthletimerBannerAd(isFocusModeActive = isFocusModeActive)
-                                    AthletimerBottomBar(
-                                        currentRoute = activeRoute,
-                                        animationsEnabled = settings.animationsEnabled,
-                                        hapticEnabled = settings.hapticFeedbackEnabled,
-                                        onNavigate = { route ->
-                                            if (route != activeRoute) {
-                                                navController.navigate(route) {
-                                                    popUpTo(navController.graph.findStartDestination().id) {
-                                                        saveState = true
-                                                    }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                        }
-                                    )
+                        LaunchedEffect(openHistoryOnMain) {
+                            if (openHistoryOnMain) {
+                                openHistoryOnMain = false
+                                navController.navigate(ROUTE_HISTORY) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
                             }
-                        ) { innerPadding ->
-                            NavHost(
-                                navController = navController,
-                                startDestination = ROUTE_HOME,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(innerPadding),
+                        }
+
+                        val colors = LocalAthletimerColors.current
+
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val useRailLayout = maxWidth >= 720.dp
+                            val navigateToTab: (String) -> Unit = { route ->
+                                if (route != activeRoute) {
+                                    viewModel.playUiClick()
+                                    navController.navigate(route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            }
+
+                            Scaffold(
+                                modifier = Modifier.fillMaxSize(),
+                                containerColor = colors.background,
+                                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                                contentWindowInsets = WindowInsets.safeDrawing,
+                                bottomBar = {
+                                    Column {
+                                        AthletimerBannerAd(
+                                            isFocusModeActive = isFocusModeActive,
+                                            isTimerRunning = stopwatchState.status == StopwatchStatus.RUNNING,
+                                            isNetworkConnected = adsUiState.isNetworkConnected,
+                                            isDialogOpen = hasActiveModal
+                                        )
+                                        if (!useRailLayout) {
+                                            AthletimerBottomBar(
+                                                currentRoute = activeRoute,
+                                                animationsEnabled = settings.animationsEnabled,
+                                                hapticEnabled = settings.hapticFeedbackEnabled,
+                                                onNavigate = navigateToTab
+                                            )
+                                        }
+                                    }
+                                }
+                            ) { innerPadding ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(innerPadding)
+                                ) {
+                                    if (useRailLayout) {
+                                        AthletimerNavigationRail(
+                                            currentRoute = activeRoute,
+                                            onNavigate = navigateToTab
+                                        )
+                                    }
+                                    NavHost(
+                                        navController = navController,
+                                        startDestination = ROUTE_HOME,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
                                 enterTransition = {
                                     if (!settings.animationsEnabled) {
                                         EnterTransition.None
@@ -387,8 +615,19 @@ class MainActivity : ComponentActivity() {
                                         best200m = best200m,
                                         best400m = best400m,
                                         longestRunSession = longestRunSession,
-                                        onSelectDistance = viewModel::selectDistance,
-                                        onSelectCustomRun = viewModel::selectCustomRun,
+                                        onSelectDistance = { dist, msg ->
+                                            viewModel.selectDistance(dist, msg)
+                                            if (dist == SprintDistance.LONG_RUN &&
+                                                settings.warmUpGuideEnabled &&
+                                                stopwatchState.status == StopwatchStatus.READY
+                                            ) {
+                                                warmUpCompletedForSelection = false
+                                                showWarmUpGuide = true
+                                            }
+                                        },
+                                        onSelectCustomRun = { meters, useGps, msg ->
+                                            viewModel.selectCustomRun(meters, useGps, msg)
+                                        },
                                         onLocationPermissionResult = viewModel::onLocationPermissionResult,
                                         onStartOrResume = viewModel::onStartOrResumeClicked,
                                         onPause = viewModel::onPauseClicked,
@@ -427,6 +666,9 @@ class MainActivity : ComponentActivity() {
                                         totalLongRunMeters = totalLongRunMeters,
                                         isFocusModeActive = isFocusModeActive,
                                         proInsightsUnlocked = proInsightsUnlocked,
+                                        historyUiState = historyUiState,
+                                        rewardedAdStatus = adsUiState.rewardedStatus,
+                                        isNetworkConnected = adsUiState.isNetworkConnected,
                                         onUnlockProInsights = {
                                             adManager.showRewardedAd(
                                                 activity = this@MainActivity,
@@ -437,13 +679,20 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 onUnavailable = {
                                                     coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(adLoadingMsg)
+                                                        snackbarHostState.showSnackbar(
+                                                            if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
+                                                        )
                                                     }
                                                 }
                                             )
                                         },
                                         onExportCsv = {
-                                            shareTrainingCsv(this@MainActivity, allSessions, settings.showCentiseconds)
+                                            shareTrainingCsv(
+                                                context = this@MainActivity,
+                                                sessions = allSessions,
+                                                showCentiseconds = settings.showCentiseconds,
+                                                noAppMessage = csvNoAppMsg
+                                            )
                                         },
                                         onSelectFilter = viewModel::setHistoryFilter,
                                         onUpdateNotes = viewModel::updateSessionNotes,
@@ -466,8 +715,9 @@ class MainActivity : ComponentActivity() {
                                         settings = settings,
                                         totalSessionCount = totalSessionCount,
                                         isFocusModeActive = isFocusModeActive,
-                                        remainingFocusMinutes = adManager.remainingFocusMinutes(),
+                                        remainingFocusMinutes = adsUiState.remainingFocusMinutes,
                                         proInsightsUnlocked = proInsightsUnlocked,
+                                        adsUiState = adsUiState,
                                         onActivateFocusMode = {
                                             adManager.showRewardedInterstitialAd(
                                                 activity = this@MainActivity,
@@ -478,14 +728,21 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 onUnavailable = {
                                                     coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(adLoadingMsg)
+                                                        snackbarHostState.showSnackbar(
+                                                            if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
+                                                        )
                                                     }
                                                 }
                                             )
                                         },
                                         onUnlockOrExportCsv = {
                                             if (proInsightsUnlocked) {
-                                                shareTrainingCsv(this@MainActivity, allSessions, settings.showCentiseconds)
+                                                shareTrainingCsv(
+                                                    context = this@MainActivity,
+                                                    sessions = allSessions,
+                                                    showCentiseconds = settings.showCentiseconds,
+                                                    noAppMessage = csvNoAppMsg
+                                                )
                                             } else {
                                                 adManager.showRewardedAd(
                                                     activity = this@MainActivity,
@@ -494,12 +751,19 @@ class MainActivity : ComponentActivity() {
                                                             snackbarHostState.showSnackbar(exportGrantedMsg)
                                                         }
                                                         if (allSessions.isNotEmpty()) {
-                                                            shareTrainingCsv(this@MainActivity, allSessions, settings.showCentiseconds)
+                                                            shareTrainingCsv(
+                                                                context = this@MainActivity,
+                                                                sessions = allSessions,
+                                                                showCentiseconds = settings.showCentiseconds,
+                                                                noAppMessage = csvNoAppMsg
+                                                            )
                                                         }
                                                     },
                                                     onUnavailable = {
                                                         coroutineScope.launch {
-                                                            snackbarHostState.showSnackbar(adLoadingMsg)
+                                                            snackbarHostState.showSnackbar(
+                                                                if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
+                                                            )
                                                         }
                                                     }
                                                 )
@@ -508,11 +772,14 @@ class MainActivity : ComponentActivity() {
                                         onSetThemeMode = viewModel::setThemeMode,
                                         onSetTickSoundEnabled = viewModel::setTickSoundEnabled,
                                         onSetTickVolume = viewModel::setTickVolume,
+                                        onSetVoiceCoachEnabled = viewModel::setVoiceCoachEnabled,
                                         onSetDefaultDistance = viewModel::setDefaultDistance,
                                         onSetVolumeControlsEnabled = viewModel::setVolumeControlsEnabled,
                                         onSetStopConfirmation = viewModel::setStopConfirmation,
                                         onSetKeepScreenAwake = viewModel::setKeepScreenAwake,
                                         onSetAutoPauseEnabled = viewModel::setAutoPauseEnabled,
+                                        onSetWarmUpGuideEnabled = viewModel::setWarmUpGuideEnabled,
+                                        onSetCoolDownGuideEnabled = viewModel::setCoolDownGuideEnabled,
                                         onSetShowCentiseconds = viewModel::setShowCentiseconds,
                                         onSetAnimationsEnabled = viewModel::setAnimationsEnabled,
                                         onSetHapticFeedbackEnabled = viewModel::setHapticFeedbackEnabled,
@@ -520,6 +787,8 @@ class MainActivity : ComponentActivity() {
                                         onResetSettings = viewModel::resetSettings,
                                         modifier = Modifier.padding(top = 8.dp)
                                     )
+                                }
+                                    }
                                 }
                             }
                         }
@@ -550,6 +819,7 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val isHomeActive = currentRoute == ROUTE_HOME
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            !warmUpVisible &&
             viewModel.canInterceptVolumeKeys(isOnHomeScreen = isHomeActive, isSplashVisible = splashVisible)
         ) {
             if (event.repeatCount == 0) {
@@ -566,6 +836,7 @@ class MainActivity : ComponentActivity() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         val isHomeActive = currentRoute == ROUTE_HOME
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            !warmUpVisible &&
             viewModel.canInterceptVolumeKeys(isOnHomeScreen = isHomeActive, isSplashVisible = splashVisible)
         ) {
             return true
@@ -574,11 +845,13 @@ class MainActivity : ComponentActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun triggerHaptic(context: Context, view: View, strong: Boolean) {
-        val hapticConst = if (strong) {
-            HapticFeedbackConstants.LONG_PRESS
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
+    private fun triggerHaptic(context: Context, view: View, pattern: HapticPattern) {
+        val hapticConst = when (pattern) {
+            HapticPattern.TAP, HapticPattern.COUNTDOWN_TICK -> HapticFeedbackConstants.CLOCK_TICK
+            HapticPattern.PAUSE_SINGLE -> HapticFeedbackConstants.CONTEXT_CLICK
+            HapticPattern.START_DOUBLE,
+            HapticPattern.SWITCH_TRIPLE,
+            HapticPattern.FINISH_CELEBRATE -> HapticFeedbackConstants.LONG_PRESS
         }
         view.performHapticFeedback(hapticConst)
 
@@ -590,12 +863,38 @@ class MainActivity : ComponentActivity() {
                 context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
             if (vibrator?.hasVibrator() == true) {
-                val durationMs = if (strong) 35L else 16L
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    val amplitude = if (strong) 180 else 90
-                    vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+                    val effect = when (pattern) {
+                        HapticPattern.TAP -> VibrationEffect.createOneShot(14L, 85)
+                        HapticPattern.COUNTDOWN_TICK -> VibrationEffect.createOneShot(22L, 130)
+                        HapticPattern.PAUSE_SINGLE -> VibrationEffect.createOneShot(32L, 145)
+                        HapticPattern.START_DOUBLE -> VibrationEffect.createWaveform(
+                            longArrayOf(0L, 28L, 55L, 42L),
+                            intArrayOf(0, 175, 0, 240),
+                            -1
+                        )
+                        HapticPattern.SWITCH_TRIPLE -> VibrationEffect.createWaveform(
+                            longArrayOf(0L, 34L, 60L, 34L, 60L, 52L),
+                            intArrayOf(0, 180, 0, 180, 0, 245),
+                            -1
+                        )
+                        HapticPattern.FINISH_CELEBRATE -> VibrationEffect.createWaveform(
+                            longArrayOf(0L, 42L, 65L, 42L, 65L, 88L),
+                            intArrayOf(0, 190, 0, 190, 0, 255),
+                            -1
+                        )
+                    }
+                    vibrator.vibrate(effect)
                 } else {
-                    vibrator.vibrate(durationMs)
+                    val timings = when (pattern) {
+                        HapticPattern.TAP -> longArrayOf(0L, 14L)
+                        HapticPattern.COUNTDOWN_TICK -> longArrayOf(0L, 22L)
+                        HapticPattern.PAUSE_SINGLE -> longArrayOf(0L, 32L)
+                        HapticPattern.START_DOUBLE -> longArrayOf(0L, 28L, 55L, 42L)
+                        HapticPattern.SWITCH_TRIPLE -> longArrayOf(0L, 34L, 60L, 34L, 60L, 52L)
+                        HapticPattern.FINISH_CELEBRATE -> longArrayOf(0L, 42L, 65L, 42L, 65L, 88L)
+                    }
+                    vibrator.vibrate(timings, -1)
                 }
             }
         } catch (_: Throwable) {
@@ -606,7 +905,8 @@ class MainActivity : ComponentActivity() {
     private fun shareTrainingCsv(
         context: Context,
         sessions: List<StopwatchSession>,
-        showCentiseconds: Boolean
+        showCentiseconds: Boolean,
+        noAppMessage: String
     ) {
         val csv = buildString {
             appendLine("id,date,time,distance,elapsed_ms,formatted_time,distance_meters,avg_pace_sec_per_km,top_speed_kmh,elevation_gain_m,calories_kcal,cadence_spm,notes")
@@ -619,11 +919,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/csv"
-            putExtra(Intent.EXTRA_SUBJECT, "Athletimer Training Log")
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Athletimer Training Log (CSV)")
             putExtra(Intent.EXTRA_TEXT, csv)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Export Athletimer Log"))
+        try {
+            context.startActivity(Intent.createChooser(shareIntent, "Export Athletimer Log"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, noAppMessage, Toast.LENGTH_SHORT).show()
+        }
     }
 
     companion object {
@@ -845,5 +1149,80 @@ private fun AthletimerBottomBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AthletimerNavigationRail(
+    currentRoute: String,
+    onNavigate: (String) -> Unit
+) {
+    val colors = LocalAthletimerColors.current
+    val activeContentColor = if (colors.isDark) colors.background else Color.White
+    val tabs = listOf(
+        BottomNavTab(
+            route = ROUTE_HOME,
+            label = stringResource(R.string.nav_home),
+            selectedIcon = Icons.Filled.Timer,
+            unselectedIcon = Icons.Outlined.Timer,
+            testTag = "rail_home"
+        ),
+        BottomNavTab(
+            route = ROUTE_HISTORY,
+            label = stringResource(R.string.nav_history),
+            selectedIcon = Icons.Filled.EmojiEvents,
+            unselectedIcon = Icons.Outlined.EmojiEvents,
+            testTag = "rail_history"
+        ),
+        BottomNavTab(
+            route = ROUTE_SETTINGS,
+            label = stringResource(R.string.nav_settings),
+            selectedIcon = Icons.Filled.Settings,
+            unselectedIcon = Icons.Outlined.Settings,
+            testTag = "rail_settings"
+        )
+    )
+
+    Row(modifier = Modifier.fillMaxHeight()) {
+        NavigationRail(
+            containerColor = colors.secondaryBackground,
+            contentColor = colors.primaryText
+        ) {
+            tabs.forEach { tab ->
+                val isSelected = currentRoute == tab.route
+                NavigationRailItem(
+                    selected = isSelected,
+                    onClick = { onNavigate(tab.route) },
+                    icon = {
+                        Icon(
+                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = tab.label
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        )
+                    },
+                    colors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = activeContentColor,
+                        selectedTextColor = colors.primaryText,
+                        indicatorColor = colors.accent,
+                        unselectedIconColor = colors.secondaryText,
+                        unselectedTextColor = colors.secondaryText
+                    ),
+                    modifier = Modifier.testTag(tab.testTag)
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(colors.divider)
+        )
     }
 }
