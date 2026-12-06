@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ads.AthletimerNativeAdCard
 import com.example.domain.model.AppSettings
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
@@ -75,6 +76,7 @@ import com.example.ui.components.RouteTraceCanvas
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +90,10 @@ fun HistoryScreen(
     best400m: StopwatchSession?,
     longestRunSession: StopwatchSession?,
     totalLongRunMeters: Int,
+    isFocusModeActive: Boolean,
+    proInsightsUnlocked: Boolean,
+    onUnlockProInsights: () -> Unit,
+    onExportCsv: () -> Unit,
     onSelectFilter: (HistoryFilter) -> Unit,
     onUpdateNotes: (Long, String?) -> Unit,
     onDeleteSession: (Long) -> Unit,
@@ -290,6 +296,24 @@ fun HistoryScreen(
                         }
                     }
                 }
+            }
+
+            // Native Ad Card (collapses cleanly when unloaded or in Focus Mode)
+            item {
+                AthletimerNativeAdCard(isFocusModeActive = isFocusModeActive)
+            }
+
+            // Rewarded Pro Split Insights & CSV Export Card
+            item {
+                ProSplitInsightsCard(
+                    proInsightsUnlocked = proInsightsUnlocked,
+                    best100m = best100m,
+                    best200m = best200m,
+                    best400m = best400m,
+                    hasSessions = allSessionsCount > 0,
+                    onUnlockClick = onUnlockProInsights,
+                    onExportCsvClick = onExportCsv
+                )
             }
 
             // F. Empty State or C. History Records
@@ -925,6 +949,173 @@ private fun EmptyHistoryState(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProSplitInsightsCard(
+    proInsightsUnlocked: Boolean,
+    best100m: StopwatchSession?,
+    best200m: StopwatchSession?,
+    best400m: StopwatchSession?,
+    hasSessions: Boolean,
+    onUnlockClick: () -> Unit,
+    onExportCsvClick: () -> Unit
+) {
+    val colors = LocalAthletimerColors.current
+    val primaryContentColor = if (colors.isDark) colors.background else Color.White
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("pro_split_insights_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.cardBackground,
+        border = BorderStroke(
+            1.dp,
+            if (proInsightsUnlocked) colors.accent.copy(alpha = 0.55f) else colors.divider
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.history_pro_splits_title),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = colors.secondaryAccent,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp
+                    )
+                )
+                if (proInsightsUnlocked && hasSessions) {
+                    OutlinedButton(
+                        onClick = onExportCsvClick,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
+                        modifier = Modifier.testTag("export_csv_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reward_export_share_cta),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = colors.accent,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (!proInsightsUnlocked) {
+                Text(
+                    text = stringResource(R.string.history_pro_splits_locked),
+                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                )
+                Button(
+                    onClick = onUnlockClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = primaryContentColor
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("unlock_pro_insights_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_pro_splits_unlock),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                val speed100 = best100m?.takeIf { it.elapsedTimeMs > 0 }?.let {
+                    100.0 / (it.elapsedTimeMs / 1000.0)
+                }
+                val speed200 = best200m?.takeIf { it.elapsedTimeMs > 0 }?.let {
+                    200.0 / (it.elapsedTimeMs / 1000.0)
+                }
+                val speed400 = best400m?.takeIf { it.elapsedTimeMs > 0 }?.let {
+                    400.0 / (it.elapsedTimeMs / 1000.0)
+                }
+                if (speed100 == null && speed200 == null && speed400 == null) {
+                    Text(
+                        text = "Record a 100M, 200M, or 400M sprint to compute peak sprint velocity & 100m split projections.",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SplitProjectionPill(
+                            label = "100M PACE",
+                            value = speed100?.let { String.format(Locale.US, "%.2f m/s", it) } ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                        SplitProjectionPill(
+                            label = "200M/100",
+                            value = best200m?.let {
+                                String.format(Locale.US, "%.2fs", it.elapsedTimeMs / 2000.0)
+                            } ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                        SplitProjectionPill(
+                            label = "400M/100",
+                            value = best400m?.let {
+                                String.format(Locale.US, "%.2fs", it.elapsedTimeMs / 4000.0)
+                            } ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SplitProjectionPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = colors.background,
+        border = BorderStroke(1.dp, colors.divider)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = colors.secondaryText,
+                    fontSize = 9.sp
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                style = TextStyle(
+                    fontFamily = BebasNeueFontFamily,
+                    fontSize = 18.sp,
+                    letterSpacing = 0.8.sp,
+                    color = colors.primaryText
+                ),
+                maxLines = 1
+            )
         }
     }
 }

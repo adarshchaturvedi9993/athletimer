@@ -84,6 +84,11 @@ import com.example.widget.PersonalBestWidgetProvider
 fun SettingsScreen(
     settings: AppSettings,
     totalSessionCount: Int,
+    isFocusModeActive: Boolean,
+    remainingFocusMinutes: Int,
+    proInsightsUnlocked: Boolean,
+    onActivateFocusMode: () -> Unit,
+    onUnlockOrExportCsv: () -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetTickSoundEnabled: (Boolean) -> Unit,
     onSetTickVolume: (TickVolume) -> Unit,
@@ -385,6 +390,118 @@ fun SettingsScreen(
                     },
                     testTag = "add_pb_widget_button"
                 )
+            }
+
+            // Pro Tools & Ad-Free Focus Mode (Rewarded & Rewarded Interstitial Ads)
+            SettingsSection(title = stringResource(R.string.settings_section_rewards)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reward_focus_title),
+                            style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+                        )
+                        Text(
+                            text = if (isFocusModeActive) {
+                                stringResource(R.string.reward_focus_active_desc, remainingFocusMinutes.coerceAtLeast(1))
+                            } else {
+                                stringResource(R.string.reward_focus_desc)
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                        )
+                    }
+
+                    if (isFocusModeActive) {
+                        Surface(
+                            color = colors.accent.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reward_focus_active_badge),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = if (colors.isDark) colors.accent else colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onActivateFocusMode,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
+                            modifier = Modifier.testTag("activate_focus_mode_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reward_focus_cta),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reward_export_title),
+                            style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+                        )
+                        Text(
+                            text = if (proInsightsUnlocked) {
+                                stringResource(R.string.reward_export_unlocked_desc)
+                            } else {
+                                stringResource(R.string.reward_export_desc)
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onUnlockOrExportCsv,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
+                        modifier = Modifier.testTag("settings_export_csv_button")
+                    ) {
+                        Text(
+                            text = if (proInsightsUnlocked) {
+                                stringResource(R.string.reward_export_share_cta)
+                            } else {
+                                stringResource(R.string.reward_export_cta)
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = colors.accent,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
             }
 
             // Connect Us

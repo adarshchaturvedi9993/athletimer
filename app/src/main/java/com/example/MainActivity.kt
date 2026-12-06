@@ -105,7 +105,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ads.AthletimerBannerAd
 import com.example.domain.model.SprintDistance
+import com.example.domain.model.StopwatchSession
+import com.example.domain.model.StopwatchStatus
 import com.example.domain.model.ThemeMode
 import com.example.ui.AthletimerViewModel
 import com.example.ui.UiFeedbackEvent
@@ -115,6 +118,9 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.AthletimerTheme
 import com.example.ui.theme.LocalAthletimerColors
+import com.example.util.TimeFormatter
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -144,6 +150,8 @@ class MainActivity : ComponentActivity() {
         handleWidgetLaunchIntent(intent)
 
         setContent {
+            val app = application as AthletimerApp
+            val adManager = app.adManager
             val isAppReady by viewModel.isAppReady.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val stopwatchState by viewModel.stopwatchState.collectAsStateWithLifecycle()
@@ -153,9 +161,12 @@ class MainActivity : ComponentActivity() {
             val best400m by viewModel.personalBest400m.collectAsStateWithLifecycle()
             val longestRunSession by viewModel.longestRunSession.collectAsStateWithLifecycle()
             val totalLongRunMeters by viewModel.totalLongRunMeters.collectAsStateWithLifecycle()
+            val allSessions by viewModel.allSessions.collectAsStateWithLifecycle()
             val filteredSessions by viewModel.filteredSessions.collectAsStateWithLifecycle()
             val historyFilter by viewModel.historyFilter.collectAsStateWithLifecycle()
             val totalSessionCount by viewModel.totalSessionCount.collectAsStateWithLifecycle()
+            val isFocusModeActive by adManager.isFocusModeActive.collectAsStateWithLifecycle()
+            val proInsightsUnlocked by adManager.proInsightsUnlocked.collectAsStateWithLifecycle()
 
             var showSplash by rememberSaveable { mutableStateOf(true) }
             splashVisible = showSplash
@@ -181,6 +192,23 @@ class MainActivity : ComponentActivity() {
 
             val view = LocalView.current
             val snackbarHostState = remember { SnackbarHostState() }
+            val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+            val adLoadingMsg = stringResource(R.string.ad_loading_try_again)
+            val focusGrantedMsg = stringResource(R.string.reward_focus_granted)
+            val exportGrantedMsg = stringResource(R.string.reward_export_granted)
+
+            var previousStopwatchStatus by remember { mutableStateOf(stopwatchState.status) }
+            LaunchedEffect(stopwatchState.status) {
+                val prev = previousStopwatchStatus
+                val current = stopwatchState.status
+                previousStopwatchStatus = current
+                if ((prev == StopwatchStatus.RUNNING || prev == StopwatchStatus.PAUSED) &&
+                    current == StopwatchStatus.COMPLETED
+                ) {
+                    delay(450L)
+                    adManager.showInterstitialAfterRun(this@MainActivity)
+                }
+            }
 
             LaunchedEffect(Unit) {
                 viewModel.feedbackEvents.collect { event ->
@@ -213,6 +241,7 @@ class MainActivity : ComponentActivity() {
                             onFinished = {
                                 splashVisible = false
                                 showSplash = false
+                                adManager.markColdStartSplashFinished(this@MainActivity)
                             }
                         )
                     } else {
@@ -229,22 +258,25 @@ class MainActivity : ComponentActivity() {
                             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                             contentWindowInsets = WindowInsets.safeDrawing,
                             bottomBar = {
-                                AthletimerBottomBar(
-                                    currentRoute = activeRoute,
-                                    animationsEnabled = settings.animationsEnabled,
-                                    hapticEnabled = settings.hapticFeedbackEnabled,
-                                    onNavigate = { route ->
-                                        if (route != activeRoute) {
-                                            navController.navigate(route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
+                                Column {
+                                    AthletimerBannerAd(isFocusModeActive = isFocusModeActive)
+                                    AthletimerBottomBar(
+                                        currentRoute = activeRoute,
+                                        animationsEnabled = settings.animationsEnabled,
+                                        hapticEnabled = settings.hapticFeedbackEnabled,
+                                        onNavigate = { route ->
+                                            if (route != activeRoute) {
+                                                navController.navigate(route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
                                                 }
-                                                launchSingleTop = true
-                                                restoreState = true
                                             }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         ) { innerPadding ->
                             NavHost(
@@ -393,6 +425,26 @@ class MainActivity : ComponentActivity() {
                                         best400m = best400m,
                                         longestRunSession = longestRunSession,
                                         totalLongRunMeters = totalLongRunMeters,
+                                        isFocusModeActive = isFocusModeActive,
+                                        proInsightsUnlocked = proInsightsUnlocked,
+                                        onUnlockProInsights = {
+                                            adManager.showRewardedAd(
+                                                activity = this@MainActivity,
+                                                onRewardEarned = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(exportGrantedMsg)
+                                                    }
+                                                },
+                                                onUnavailable = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(adLoadingMsg)
+                                                    }
+                                                }
+                                            )
+                                        },
+                                        onExportCsv = {
+                                            shareTrainingCsv(this@MainActivity, allSessions, settings.showCentiseconds)
+                                        },
                                         onSelectFilter = viewModel::setHistoryFilter,
                                         onUpdateNotes = viewModel::updateSessionNotes,
                                         onDeleteSession = viewModel::deleteSession,
@@ -413,6 +465,46 @@ class MainActivity : ComponentActivity() {
                                     SettingsScreen(
                                         settings = settings,
                                         totalSessionCount = totalSessionCount,
+                                        isFocusModeActive = isFocusModeActive,
+                                        remainingFocusMinutes = adManager.remainingFocusMinutes(),
+                                        proInsightsUnlocked = proInsightsUnlocked,
+                                        onActivateFocusMode = {
+                                            adManager.showRewardedInterstitialAd(
+                                                activity = this@MainActivity,
+                                                onRewardEarned = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(focusGrantedMsg)
+                                                    }
+                                                },
+                                                onUnavailable = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(adLoadingMsg)
+                                                    }
+                                                }
+                                            )
+                                        },
+                                        onUnlockOrExportCsv = {
+                                            if (proInsightsUnlocked) {
+                                                shareTrainingCsv(this@MainActivity, allSessions, settings.showCentiseconds)
+                                            } else {
+                                                adManager.showRewardedAd(
+                                                    activity = this@MainActivity,
+                                                    onRewardEarned = {
+                                                        coroutineScope.launch {
+                                                            snackbarHostState.showSnackbar(exportGrantedMsg)
+                                                        }
+                                                        if (allSessions.isNotEmpty()) {
+                                                            shareTrainingCsv(this@MainActivity, allSessions, settings.showCentiseconds)
+                                                        }
+                                                    },
+                                                    onUnavailable = {
+                                                        coroutineScope.launch {
+                                                            snackbarHostState.showSnackbar(adLoadingMsg)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                        },
                                         onSetThemeMode = viewModel::setThemeMode,
                                         onSetTickSoundEnabled = viewModel::setTickSoundEnabled,
                                         onSetTickVolume = viewModel::setTickVolume,
@@ -509,6 +601,29 @@ class MainActivity : ComponentActivity() {
         } catch (_: Throwable) {
             // Ignore on devices/emulators without vibrator hardware
         }
+    }
+
+    private fun shareTrainingCsv(
+        context: Context,
+        sessions: List<StopwatchSession>,
+        showCentiseconds: Boolean
+    ) {
+        val csv = buildString {
+            appendLine("id,date,time,distance,elapsed_ms,formatted_time,distance_meters,avg_pace_sec_per_km,top_speed_kmh,elevation_gain_m,calories_kcal,cadence_spm,notes")
+            sessions.forEach { s ->
+                val date = TimeFormatter.formatDateUpper(s.sessionTimestamp)
+                val time = TimeFormatter.formatTimeOfDay(s.sessionTimestamp)
+                val formatted = TimeFormatter.formatStopwatch(s.elapsedTimeMs, showCentiseconds)
+                val cleanNotes = (s.notes ?: "").replace("\"", "\"\"").replace("\n", " ")
+                appendLine("${s.id},\"$date\",\"$time\",${s.distance.code},${s.elapsedTimeMs},\"$formatted\",${s.distanceMeters},${s.avgPaceSecPerKm},${s.topSpeedKmh},${s.elevationGainMeters},${s.caloriesKcal},${s.cadenceSpm},\"$cleanNotes\"")
+            }
+        }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_SUBJECT, "Athletimer Training Log")
+            putExtra(Intent.EXTRA_TEXT, csv)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Export Athletimer Log"))
     }
 
     companion object {

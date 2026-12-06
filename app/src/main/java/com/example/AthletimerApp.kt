@@ -1,11 +1,13 @@
 package com.example
 
 import android.app.Application
+import com.example.ads.AthletimerAdManager
 import com.example.audio.SoundPoolTickPlayer
 import com.example.audio.TickSoundPlayer
 import com.example.data.local.AthletimerDatabase
 import com.example.data.local.PreferencesRepository
 import com.example.data.repository.HistoryRepository
+import com.example.domain.model.StopwatchStatus
 import com.example.engine.StopwatchCoordinator
 import com.example.engine.StopwatchEngine
 import com.example.location.GpsRunTracker
@@ -26,6 +28,8 @@ class AthletimerApp : Application() {
         private set
     lateinit var stopwatchCoordinator: StopwatchCoordinator
         private set
+    lateinit var adManager: AthletimerAdManager
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -43,6 +47,13 @@ class AthletimerApp : Application() {
             preferencesRepository = preferencesRepository,
             tickSoundPlayer = tickSoundPlayer
         )
+        adManager = AthletimerAdManager(
+            application = this,
+            shouldBlockInterruptiveAd = {
+                stopwatchCoordinator.state.value.status == StopwatchStatus.RUNNING
+            }
+        )
+        adManager.initialize()
     }
 
     override fun onTerminate() {

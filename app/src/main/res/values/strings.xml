@@ -183,4 +183,24 @@
     <string name="target_reached_notice">CUSTOM TARGET REACHED!</string>
     <string name="settings_auto_pause">Auto-Pause When Still</string>
     <string name="settings_auto_pause_desc">Automatically pause Long or Custom 1cm runs after 4.5s stationary</string>
+
+    <!-- AdMob Rewards & Native Ad Labels -->
+    <string name="ad_badge_label">AD</string>
+    <string name="settings_section_rewards">PRO TOOLS &amp; FOCUS MODE</string>
+    <string name="reward_focus_title">15-Min Ad-Free Track Focus</string>
+    <string name="reward_focus_desc">Watch a short video to pause banner &amp; interstitial ads while training</string>
+    <string name="reward_focus_active_desc">Focus Mode active · %1$d min remaining without ads</string>
+    <string name="reward_focus_cta">Activate</string>
+    <string name="reward_focus_active_badge">ACTIVE</string>
+    <string name="reward_export_title">Export Performance Log (CSV)</string>
+    <string name="reward_export_desc">Watch a short rewarded video to unlock &amp; share your full CSV training log</string>
+    <string name="reward_export_unlocked_desc">Pro Export unlocked · Tap to share your CSV training log</string>
+    <string name="reward_export_cta">Unlock</string>
+    <string name="reward_export_share_cta">Export CSV</string>
+    <string name="ad_loading_try_again">Ad is still loading — please try again in a moment.</string>
+    <string name="reward_focus_granted">15-minute Ad-Free Track Focus activated!</string>
+    <string name="reward_export_granted">Pro CSV Export &amp; Split Insights unlocked!</string>
+    <string name="history_pro_splits_title">PRO SPLIT PROJECTIONS</string>
+    <string name="history_pro_splits_locked">Watch a short rewarded video to unlock split pace projections &amp; CSV export</string>
+    <string name="history_pro_splits_unlock">Unlock Insights</string>
 </resources>
