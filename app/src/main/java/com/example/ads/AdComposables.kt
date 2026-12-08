@@ -7,17 +7,14 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.RatingBar
 import android.widget.TextView
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,8 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -58,6 +57,7 @@ import com.google.android.gms.ads.nativead.NativeAdView
 import kotlinx.coroutines.delay
 
 private enum class InlineAdState {
+    IDLE,
     LOADING,
     LOADED,
     FAILED
@@ -68,17 +68,21 @@ fun AthletimerBannerAd(
     isFocusModeActive: Boolean,
     isTimerRunning: Boolean = false,
     isNetworkConnected: Boolean = true,
+    isSdkInitialized: Boolean = true,
     isDialogOpen: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    if (isFocusModeActive || isTimerRunning || isDialogOpen) return
+    if (isFocusModeActive || isDialogOpen) return
 
     val colors = LocalAthletimerColors.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var adState by remember { mutableStateOf(InlineAdState.LOADING) }
+    var adState by remember { mutableStateOf(InlineAdState.IDLE) }
     var retryAttempts by remember { mutableIntStateOf(0) }
     var pendingRetry by remember { mutableStateOf(false) }
+
+    // Hide empty container only when device is offline and no cached banner has loaded
+    if (!isNetworkConnected && adState != InlineAdState.LOADED) return
 
     BoxWithConstraints(
         modifier = modifier
@@ -88,14 +92,19 @@ fun AthletimerBannerAd(
         contentAlignment = Alignment.Center
     ) {
         val adWidthDp = maxWidth.value.toInt().coerceIn(320, 600)
-        val adView = remember(adWidthDp) {
+        val adaptiveSize = remember(adWidthDp) {
+            try {
+                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, adWidthDp)
+            } catch (_: Throwable) {
+                AdSize.BANNER
+            }
+        }
+        val bannerHeightDp = remember(adaptiveSize) {
+            adaptiveSize.getHeight().coerceAtLeast(50).dp
+        }
+        val adView = remember(adWidthDp, adaptiveSize) {
             AdView(context).apply {
                 adUnitId = AdUnitIds.BANNER
-                val adaptiveSize = try {
-                    AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, adWidthDp)
-                } catch (_: Throwable) {
-                    AdSize.BANNER
-                }
                 setAdSize(adaptiveSize)
                 adListener = object : AdListener() {
                     override fun onAdLoaded() {
@@ -106,23 +115,32 @@ fun AthletimerBannerAd(
 
                     override fun onAdFailedToLoad(error: LoadAdError) {
                         adState = InlineAdState.FAILED
-                        if (retryAttempts < 3) {
+                        if (retryAttempts < 5) {
                             pendingRetry = true
                         }
                     }
                 }
+            }
+        }
+
+        // Load as soon as MobileAds SDK is ready (and retry if network returns)
+        LaunchedEffect(adView, isSdkInitialized, isNetworkConnected) {
+            if (isSdkInitialized && isNetworkConnected &&
+                (adState == InlineAdState.IDLE || (adState == InlineAdState.FAILED && !pendingRetry))
+            ) {
+                adState = InlineAdState.LOADING
                 try {
-                    loadAd(AdRequest.Builder().build())
+                    adView.loadAd(AdRequest.Builder().build())
                 } catch (_: Throwable) {
                     adState = InlineAdState.FAILED
                 }
             }
         }
 
-        // Exponential retry while online, plus instant retry when connectivity comes back
-        LaunchedEffect(pendingRetry, isNetworkConnected, adView) {
-            if (isNetworkConnected && pendingRetry && retryAttempts < 3) {
-                val delayMs = 15_000L * (retryAttempts + 1)
+        // Exponential retry while online
+        LaunchedEffect(pendingRetry, isSdkInitialized, isNetworkConnected, adView) {
+            if (isSdkInitialized && isNetworkConnected && pendingRetry && retryAttempts < 5) {
+                val delayMs = (6_000L * (retryAttempts + 1)).coerceAtMost(24_000L)
                 delay(delayMs)
                 retryAttempts += 1
                 pendingRetry = false
@@ -132,24 +150,17 @@ fun AthletimerBannerAd(
                 } catch (_: Throwable) {
                     adState = InlineAdState.FAILED
                 }
-            } else if (isNetworkConnected && adState == InlineAdState.FAILED && !pendingRetry) {
-                retryAttempts = 0
-                adState = InlineAdState.LOADING
-                try {
-                    adView.loadAd(AdRequest.Builder().build())
-                } catch (_: Throwable) {
-                    adState = InlineAdState.FAILED
-                }
             }
         }
 
-        DisposableEffect(lifecycleOwner, adView) {
+        DisposableEffect(lifecycleOwner, adView, isSdkInitialized) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_RESUME -> {
                         try {
                             adView.resume()
-                            if (adState == InlineAdState.FAILED && isNetworkConnected) {
+                            if (isSdkInitialized && adState != InlineAdState.LOADED && isNetworkConnected) {
+                                adState = InlineAdState.LOADING
                                 adView.loadAd(AdRequest.Builder().build())
                             }
                         } catch (_: Throwable) {
@@ -174,28 +185,24 @@ fun AthletimerBannerAd(
             }
         }
 
-        AnimatedVisibility(
-            visible = adState == InlineAdState.LOADED,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
+        // Always keep AdView laid out with real non-zero bounds so Google Mobile Ads loads and renders reliably
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            HorizontalDivider(color = colors.divider.copy(alpha = 0.65f), thickness = 1.dp)
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 620.dp)
+                    .fillMaxWidth()
+                    .height(bannerHeightDp)
+                    .padding(vertical = 2.dp),
+                contentAlignment = Alignment.Center
             ) {
-                HorizontalDivider(color = colors.divider.copy(alpha = 0.65f), thickness = 1.dp)
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = 620.dp)
-                        .fillMaxWidth()
-                        .padding(vertical = 3.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AndroidView(
-                        factory = { adView },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                AndroidView(
+                    factory = { adView },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
@@ -205,88 +212,72 @@ fun AthletimerBannerAd(
 fun AthletimerNativeAdCard(
     isFocusModeActive: Boolean,
     isNetworkConnected: Boolean = true,
+    isSdkInitialized: Boolean = true,
+    cachedNativeAd: NativeAd? = null,
+    onRequestNativeLoad: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (isFocusModeActive) return
 
     val context = LocalContext.current
     val colors = LocalAthletimerColors.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var loadedNativeAd by remember { mutableStateOf<NativeAd?>(null) }
-    var nativeState by remember { mutableStateOf(InlineAdState.LOADING) }
-    var retryCount by remember { mutableIntStateOf(0) }
-    var scheduleRetry by remember { mutableStateOf(false) }
 
-    LaunchedEffect(scheduleRetry, isNetworkConnected) {
-        if (isNetworkConnected && scheduleRetry && retryCount < 3) {
-            delay(15_000L * (retryCount + 1))
-            retryCount += 1
-            scheduleRetry = false
-        } else if (isNetworkConnected && nativeState == InlineAdState.FAILED && !scheduleRetry) {
-            retryCount += 1
-        }
-    }
+    // If caller provides a cached NativeAd from AthletimerAdManager, trigger load when needed and render it directly
+    var standaloneAd by remember { mutableStateOf<NativeAd?>(null) }
+    var standaloneFailed by remember { mutableStateOf(false) }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && nativeState == InlineAdState.FAILED && isNetworkConnected) {
-                retryCount += 1
+    if (onRequestNativeLoad != null) {
+        LaunchedEffect(isSdkInitialized, isNetworkConnected, cachedNativeAd) {
+            if (isSdkInitialized && isNetworkConnected && cachedNativeAd == null) {
+                onRequestNativeLoad()
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    DisposableEffect(context, retryCount) {
-        var disposed = false
-        nativeState = InlineAdState.LOADING
-        try {
-            val adLoader = AdLoader.Builder(context, AdUnitIds.NATIVE)
-                .forNativeAd { nativeAd ->
-                    if (disposed) {
-                        nativeAd.destroy()
-                    } else {
-                        loadedNativeAd?.destroy()
-                        loadedNativeAd = nativeAd
-                        nativeState = InlineAdState.LOADED
-                    }
-                }
-                .withAdListener(object : AdListener() {
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        if (!disposed) {
-                            nativeState = InlineAdState.FAILED
-                            if (retryCount < 3) {
-                                scheduleRetry = true
+    } else if (cachedNativeAd == null) {
+        DisposableEffect(context, isSdkInitialized, isNetworkConnected) {
+            var disposed = false
+            if (isSdkInitialized && isNetworkConnected) {
+                try {
+                    val adLoader = AdLoader.Builder(context, AdUnitIds.NATIVE)
+                        .forNativeAd { nativeAd ->
+                            if (disposed) {
+                                nativeAd.destroy()
+                            } else {
+                                standaloneAd?.destroy()
+                                standaloneAd = nativeAd
+                                standaloneFailed = false
                             }
                         }
-                    }
-                })
-                .withNativeAdOptions(
-                    NativeAdOptions.Builder()
-                        .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
+                        .withAdListener(object : AdListener() {
+                            override fun onAdFailedToLoad(error: LoadAdError) {
+                                if (!disposed) standaloneFailed = true
+                            }
+                        })
+                        .withNativeAdOptions(
+                            NativeAdOptions.Builder()
+                                .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
+                                .build()
+                        )
                         .build()
-                )
-                .build()
-            adLoader.loadAd(AdRequest.Builder().build())
-        } catch (_: Throwable) {
-            nativeState = InlineAdState.FAILED
-        }
-        onDispose {
-            disposed = true
-            loadedNativeAd?.destroy()
-            loadedNativeAd = null
+                    adLoader.loadAd(AdRequest.Builder().build())
+                } catch (_: Throwable) {
+                    standaloneFailed = true
+                }
+            }
+            onDispose {
+                disposed = true
+                standaloneAd?.destroy()
+                standaloneAd = null
+            }
         }
     }
 
-    val nativeAd = loadedNativeAd ?: return
+    val nativeAd = cachedNativeAd ?: standaloneAd ?: return
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("admob_native_card"),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = colors.cardBackground,
         border = BorderStroke(1.dp, colors.divider)
     ) {

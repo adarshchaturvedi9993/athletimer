@@ -89,9 +89,9 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="settings_section_sound">SOUND EFFECTS</string>
-    <string name="settings_tick_sound">Clock &amp; Sound Effects</string>
-    <string name="settings_tick_sound_desc">Mechanical clock ticks, starter whistle, pause tone &amp; stretch chimes</string>
-    <string name="settings_tick_volume">Tick Volume</string>
+    <string name="settings_tick_sound">Run &amp; Completion SFX</string>
+    <string name="settings_tick_sound_desc">Silent while timing · Start, pace alerts, stretches &amp; completion SFX</string>
+    <string name="settings_tick_volume">SFX Volume</string>
     <string name="volume_low">Low</string>
     <string name="volume_medium">Medium</string>
     <string name="volume_high">High</string>
@@ -141,50 +141,53 @@
     <string name="settings_section_widget">UNIQUE HOME WIDGETS</string>
     <string name="settings_add_widget_title">Pin to Home Screen</string>
     <string name="settings_add_widget_desc">Add custom Burgundy &amp; Cream widgets to your launcher</string>
+    <string name="widget_studio_subtitle">Live burgundy &amp; cream instruments with instant home-screen telemetry</string>
+    <string name="widget_size_4x2">4×2 WIDGET</string>
+    <string name="widget_pin_cta">Pin</string>
     <string name="widget_pin_requested">Widget prompt sent — confirm on your home screen.</string>
     <string name="widget_pin_manual">Long-press your home screen and choose Widgets → Athletimer.</string>
 
     <!-- GPS Long Run Tracking -->
     <string name="distance_long_run">LONG RUN</string>
-    <string name="distance_long_run_title">LONG RUN GPS</string>
-    <string name="distance_long_run_desc">Live metres, pace &amp; route</string>
-    <string name="long_run_mode_badge">GPS TELEMETRY</string>
-    <string name="gps_distance_label">EXACT DISTANCE (1CM)</string>
+    <string name="distance_long_run_title">LONG RUN</string>
+    <string name="distance_long_run_desc">GPS route &amp; pace</string>
+    <string name="long_run_mode_badge">GPS</string>
+    <string name="gps_distance_label">DISTANCE</string>
     <string name="gps_pace_label">CURRENT PACE</string>
     <string name="gps_avg_pace_label">AVG PACE</string>
     <string name="gps_speed_label">SPEED</string>
     <string name="gps_cadence_label">CADENCE</string>
     <string name="gps_elevation_label">ELEVATION GAIN</string>
     <string name="gps_calories_label">CALORIES</string>
-    <string name="gps_signal_searching">Acquiring GPS signal…</string>
-    <string name="gps_signal_ready">GPS locked · ±%1$d m</string>
-    <string name="gps_signal_permission_needed">Enable GPS for 1cm tracking</string>
+    <string name="gps_signal_searching">GPS…</string>
+    <string name="gps_signal_ready">±%1$d m</string>
+    <string name="gps_signal_permission_needed">Enable GPS</string>
     <string name="gps_grant_permission">Enable GPS</string>
-    <string name="gps_route_title">LIVE ROUTE TRACE</string>
-    <string name="gps_route_waiting">Start running outdoors to trace your route 1cm by 1cm</string>
+    <string name="gps_route_title">TERRAIN ROUTE</string>
+    <string name="gps_route_waiting">Start running outdoors to trace your route</string>
     <string name="gps_splits_label">500M / 1KM SPLITS</string>
     <string name="best_long_label">LONGEST RUN</string>
     <string name="notification_channel_tracking">Active Run GPS Tracking</string>
     <string name="notification_tracking_title">Athletimer Live Run</string>
     <string name="notification_tracking_paused">Athletimer Run Paused</string>
 
-    <!-- Quick + Run Picker & Custom 1cm Features -->
+    <!-- Target Run (Distance & Time) -->
     <string name="action_choose_run_mode">Choose Run Mode</string>
-    <string name="picker_sheet_title">CHOOSE RUN DISTANCE</string>
-    <string name="picker_sheet_subtitle">100M, 200M, 400M sprints, Custom target, or 1cm Long Run</string>
-    <string name="distance_custom">CUSTOM</string>
-    <string name="distance_custom_title">CUSTOM %1$dM</string>
-    <string name="custom_meters_label">Target Distance (metres)</string>
+    <string name="picker_sheet_title">TARGET RUN GOAL</string>
+    <string name="picker_sheet_subtitle">Enter distance and target time</string>
+    <string name="distance_custom">TARGET RUN</string>
+    <string name="distance_custom_title">TARGET %1$dM</string>
+    <string name="custom_meters_label">Distance (metres)</string>
     <string name="custom_meters_placeholder">e.g. 800</string>
-    <string name="custom_gps_fusion_toggle">1cm GPS + IMU Sensor Fusion</string>
-    <string name="custom_gps_fusion_desc">Track exact centimetre progress, pace &amp; cadence</string>
-    <string name="action_set_custom_run">SELECT CUSTOM %1$dM</string>
-    <string name="sensor_fusion_badge">1CM IMU+GPS</string>
+    <string name="custom_gps_fusion_toggle">GPS Tracking</string>
+    <string name="custom_gps_fusion_desc">Track distance, live pace &amp; route</string>
+    <string name="action_set_custom_run">START TARGET %1$dM</string>
+    <string name="sensor_fusion_badge">LIVE</string>
     <string name="target_reached_badge">TARGET REACHED!</string>
-    <string name="auto_paused_notice">AUTO-PAUSED (STATIONARY)</string>
-    <string name="target_reached_notice">CUSTOM TARGET REACHED!</string>
+    <string name="auto_paused_notice">AUTO-PAUSED</string>
+    <string name="target_reached_notice">TARGET REACHED!</string>
     <string name="settings_auto_pause">Auto-Pause When Still</string>
-    <string name="settings_auto_pause_desc">Automatically pause Long or Custom 1cm runs after 4.5s stationary</string>
+    <string name="settings_auto_pause_desc">Automatically pause Long or Target runs after 4.5s stationary</string>
 
     <!-- AdMob Rewards & Native Ad Labels -->
     <string name="ad_badge_label">AD</string>
@@ -243,4 +246,100 @@
     <string name="breathe_inhale">BREATHE IN SLOWLY</string>
     <string name="breathe_exhale">EXHALE &amp; RELAX</string>
     <string name="studio_live_form_label">LIVE 3D FORM</string>
+
+    <!-- Target Run Time & Pace Feedback -->
+    <string name="custom_target_time_label">Target Time</string>
+    <string name="custom_target_time_hint">Minutes &amp; Seconds</string>
+    <string name="custom_target_time_off">Clear</string>
+    <string name="custom_target_minutes_label">Min</string>
+    <string name="custom_target_seconds_label">Sec</string>
+    <string name="custom_target_pace_preview">Target Pace: %1$s /km</string>
+    <string name="pace_status_on_pace">ON TARGET PACE</string>
+    <string name="pace_status_ahead">AHEAD OF PACE</string>
+    <string name="pace_status_slower">SLOWER THAN TARGET</string>
+
+    <!-- 360 Camera Controls -->
+    <string name="camera_orbit_auto">Auto 360°</string>
+    <string name="camera_orbit_front">Front</string>
+    <string name="camera_orbit_quarter">3/4 View</string>
+    <string name="camera_orbit_side">Side</string>
+    <string name="camera_orbit_back">Back</string>
+    <string name="camera_drag_hint">Drag 360°</string>
+
+    <!-- Background Run & Battery Guard -->
+    <string name="bg_guard_title">UNLIMITED BACKGROUND RUN</string>
+    <string name="bg_guard_subtitle">Grant always-on GPS and unrestricted battery so runs never pause or throttle in your pocket</string>
+    <string name="bg_guard_ready_badge">UNLIMITED READY</string>
+    <string name="bg_guard_limited_badge">LIMITED</string>
+    <string name="bg_guard_blocked_badge">GPS OFF</string>
+    <string name="bg_perm_fine_title">Precise GPS Location</string>
+    <string name="bg_perm_fine_desc">Tracks real 1cm outdoor distance, splits, and live pace</string>
+    <string name="bg_perm_background_title">Location Access All The Time</string>
+    <string name="bg_perm_background_desc">Keeps GPS route recording active when your screen is locked or minimized</string>
+    <string name="bg_perm_notif_title">Active Run Notification</string>
+    <string name="bg_perm_notif_desc">Keeps foreground tracking priority high during long runs</string>
+    <string name="bg_perm_battery_title">Unrestricted Battery Access</string>
+    <string name="bg_perm_battery_desc">Prevents Android battery optimization from sleeping GPS or timing</string>
+    <string name="bg_perm_grant">Allow</string>
+    <string name="bg_perm_granted">Granted</string>
+    <string name="bg_perm_done">Continue</string>
+
+    <!-- B&W Terrain Map & 10 km Offline Area -->
+    <string name="map_section_title">B&amp;W TERRAIN &amp; 10KM AREA</string>
+    <string name="map_auto_download_title">Auto-Cache 10 km Terrain Area</string>
+    <string name="map_auto_download_desc">Silently cache B&amp;W terrain tiles across 10 km radius while online</string>
+    <string name="map_download_10km_cta">Cache 10 km</string>
+    <string name="map_redownload_10km_cta">Refresh 10 km</string>
+    <string name="map_cancel_cta">Cancel</string>
+    <string name="map_clear_cache_cta">Clear Cache</string>
+    <string name="map_status_ready">10KM READY</string>
+    <string name="map_status_syncing">CACHING</string>
+    <string name="map_status_waiting_gps">GPS LOCK</string>
+    <string name="map_status_waiting_net">LOCAL</string>
+    <string name="map_status_not_cached">STANDARD</string>
+
+    <!-- Pro Analytics Studio -->
+    <string name="analytics_studio_title">PRO PERFORMANCE ANALYTICS</string>
+    <string name="analytics_studio_locked_desc">Watch 1 short ad to unlock Consistency Score, 7-Run Form Graph, AI Race Predictor &amp; CSV Export</string>
+    <string name="analytics_studio_unlock_cta">Watch Ad to Unlock Analytics</string>
+
+    <!-- Physical Activity & Health Connect -->
+    <string name="bg_perm_activity_title">Physical Activity Recognition</string>
+    <string name="bg_perm_activity_desc">Uses hardware step &amp; cadence sensors for accurate stride metrics and auto-pause</string>
+    <string name="bg_perm_hc_title">Health Connect Workout Sync</string>
+    <string name="bg_perm_hc_desc">Read &amp; write workouts, GPS routes, steps, distance, speed &amp; calories</string>
+    <string name="bg_perm_hc_install">Install / Enable</string>
+    <string name="bg_perm_hc_unsupported">Unsupported</string>
+    <string name="hc_section_title">HEALTH CONNECT &amp; ACTIVITY SYNC</string>
+    <string name="hc_status_connected">CONNECTED (%1$d/%2$d)</string>
+    <string name="hc_status_needs_perm">PERMISSION NEEDED</string>
+    <string name="hc_status_install_needed">INSTALL HEALTH CONNECT</string>
+    <string name="hc_status_unsupported">ANDROID 8+ REQUIRED</string>
+    <string name="hc_today_summary_label">Today in Health Connect</string>
+    <string name="hc_sync_now_cta">Sync Past Runs</string>
+    <string name="hc_syncing_cta">Syncing…</string>
+    <string name="hc_open_settings_cta">Open Health Connect</string>
+    <string name="hc_rationale_title">HEALTH CONNECT PRIVACY &amp; ACCESS</string>
+    <string name="hc_rationale_subtitle">Athletimer integrates securely with Android Health Connect so all your runs and sprints stay synced with your personal health dashboard.</string>
+    <string name="hc_rationale_workout_title">Workouts &amp; Sprints</string>
+    <string name="hc_rationale_workout_desc">Saves completed sprints and long runs as Exercise Sessions with exact duration, splits, and run type.</string>
+    <string name="hc_rationale_route_title">Outdoor GPS Routes</string>
+    <string name="hc_rationale_route_desc">Attaches your filtered GPS track to outdoor Long Runs so your route renders in Health Connect.</string>
+    <string name="hc_rationale_metrics_title">Steps, Distance, Speed &amp; Calories</string>
+    <string name="hc_rationale_metrics_desc">Writes workout telemetry and reads your daily steps, distance, and active burn inside Settings.</string>
+    <string name="hc_rationale_privacy_title">On-Device Control</string>
+    <string name="hc_rationale_privacy_desc">Athletimer never uploads or sells your health records. You can revoke or edit permissions anytime inside Health Connect.</string>
+
+    <!-- Target Run Dedicated Screen & Haptic Pacing -->
+    <string name="custom_run_screen_title">TARGET RUN</string>
+    <string name="custom_run_card_badge">GOAL</string>
+    <string name="custom_run_card_desc">Distance &amp; time goal</string>
+    <string name="custom_run_edit_target">Edit Goal</string>
+    <string name="custom_run_set_goal_prompt">Tap Edit Goal to set target time</string>
+    <string name="custom_run_haptic_well_timed">Well Timed</string>
+    <string name="custom_run_haptic_slower">Slower</string>
+    <string name="custom_run_haptic_legend_hint">Pace vibration active</string>
+    <string name="custom_run_manual_mode_label">TARGET CHRONOGRAPH</string>
+    <string name="custom_run_pace_waiting">Run 10m+ for pace</string>
+    <string name="custom_run_target_pace_short">TARGET %1$s/km</string>
 </resources>

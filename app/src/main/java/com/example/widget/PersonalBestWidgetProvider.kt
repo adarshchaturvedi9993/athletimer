@@ -79,7 +79,10 @@ class PersonalBestWidgetProvider : AppWidgetProvider() {
                     )
                     views.setTextViewText(
                         R.id.pb_long_value,
-                        longest?.let { TimeFormatter.formatExactMeters(it.distanceMeters) } ?: "0 m"
+                        longest?.let {
+                            val meters = it.distanceMeters.coerceAtLeast((it.effectiveDistanceCm / 100L).toInt())
+                            TimeFormatter.formatExactMeters(meters)
+                        } ?: "0 m"
                     )
                     views.setTextViewText(
                         R.id.pb_total_runs_text,

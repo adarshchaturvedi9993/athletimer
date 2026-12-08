@@ -33,7 +33,10 @@ data class GpsRunTelemetry(
     val stationaryDurationMs: Long = 0L,
     val routePoints: List<RoutePoint> = emptyList(),
     val splits: List<RunSplit> = emptyList(),
-    val lastFixTimestampMs: Long = 0L
+    val lastFixTimestampMs: Long = 0L,
+    val currentLatitude: Double? = null,
+    val currentLongitude: Double? = null,
+    val currentBearingDeg: Float = 0f
 )
 
 data class StopwatchSession(

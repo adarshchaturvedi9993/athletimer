@@ -39,12 +39,15 @@ class PreferencesRepository(private val context: Context) {
         val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
         val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
         val CUSTOM_TARGET_METERS = intPreferencesKey("custom_target_meters")
+        val CUSTOM_TARGET_TIME_SECONDS = intPreferencesKey("custom_target_time_seconds")
         val CUSTOM_GPS_ENABLED = booleanPreferencesKey("custom_gps_enabled")
         val AUTO_PAUSE_ENABLED = booleanPreferencesKey("auto_pause_enabled")
         val WARM_UP_GUIDE_ENABLED = booleanPreferencesKey("warm_up_guide_enabled")
         val COOL_DOWN_GUIDE_ENABLED = booleanPreferencesKey("cool_down_guide_enabled")
         val VOICE_COACH_ENABLED = booleanPreferencesKey("voice_coach_enabled")
+        val AUTO_DOWNLOAD_OFFLINE_MAP = booleanPreferencesKey("auto_download_offline_map")
         val HAS_PROMPTED_INITIAL_PERMISSIONS = booleanPreferencesKey("has_prompted_initial_permissions")
+        val HAS_PROMPTED_HEALTH_ACTIVITY = booleanPreferencesKey("has_prompted_health_activity")
 
         // Unfinished session interruption recovery
         val ACTIVE_DISTANCE = stringPreferencesKey("active_session_distance")
@@ -67,11 +70,13 @@ class PreferencesRepository(private val context: Context) {
             animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
             customTargetMeters = (prefs[Keys.CUSTOM_TARGET_METERS] ?: 800).coerceIn(1, 100_000),
+            customTargetTimeSeconds = (prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] ?: 0).coerceIn(0, 86_400),
             customGpsEnabled = prefs[Keys.CUSTOM_GPS_ENABLED] ?: true,
             autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: false,
             warmUpGuideEnabled = prefs[Keys.WARM_UP_GUIDE_ENABLED] ?: true,
             coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
-            voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true
+            voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true,
+            autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: true
         )
     }
 
@@ -79,10 +84,22 @@ class PreferencesRepository(private val context: Context) {
         prefs[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] ?: false
     }
 
+    val hasPromptedHealthActivityFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] ?: false
+    }
+
     suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
 
     suspend fun markInitialPermissionsPrompted() {
-        context.dataStore.edit { it[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] = true }
+        context.dataStore.edit {
+            it[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] = true
+        }
+    }
+
+    suspend fun markHealthActivityPrompted() {
+        context.dataStore.edit {
+            it[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] = true
+        }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -125,9 +142,14 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
     }
 
-    suspend fun setCustomRunConfig(targetMeters: Int, gpsEnabled: Boolean) {
+    suspend fun setCustomRunConfig(
+        targetMeters: Int,
+        gpsEnabled: Boolean,
+        targetTimeSeconds: Int = 0
+    ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.CUSTOM_TARGET_METERS] = targetMeters.coerceIn(1, 100_000)
+            prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] = targetTimeSeconds.coerceIn(0, 86_400)
             prefs[Keys.CUSTOM_GPS_ENABLED] = gpsEnabled
         }
     }
@@ -148,6 +170,10 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.VOICE_COACH_ENABLED] = enabled }
     }
 
+    suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = enabled }
+    }
+
     suspend fun resetSettings() {
         context.dataStore.edit { prefs ->
             prefs.remove(Keys.THEME_MODE)
@@ -161,11 +187,13 @@ class PreferencesRepository(private val context: Context) {
             prefs.remove(Keys.ANIMATIONS_ENABLED)
             prefs.remove(Keys.HAPTIC_FEEDBACK_ENABLED)
             prefs.remove(Keys.CUSTOM_TARGET_METERS)
+            prefs.remove(Keys.CUSTOM_TARGET_TIME_SECONDS)
             prefs.remove(Keys.CUSTOM_GPS_ENABLED)
             prefs.remove(Keys.AUTO_PAUSE_ENABLED)
             prefs.remove(Keys.WARM_UP_GUIDE_ENABLED)
             prefs.remove(Keys.COOL_DOWN_GUIDE_ENABLED)
             prefs.remove(Keys.VOICE_COACH_ENABLED)
+            prefs.remove(Keys.AUTO_DOWNLOAD_OFFLINE_MAP)
         }
     }
 

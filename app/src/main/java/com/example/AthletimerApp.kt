@@ -12,7 +12,9 @@ import com.example.data.repository.HistoryRepository
 import com.example.domain.model.StopwatchStatus
 import com.example.engine.StopwatchCoordinator
 import com.example.engine.StopwatchEngine
+import com.example.health.HealthConnectManager
 import com.example.location.GpsRunTracker
+import com.example.map.OfflineSatelliteTileRepository
 
 class AthletimerApp : Application() {
 
@@ -30,6 +32,10 @@ class AthletimerApp : Application() {
         private set
     lateinit var gpsRunTracker: GpsRunTracker
         private set
+    lateinit var offlineMapRepository: OfflineSatelliteTileRepository
+        private set
+    lateinit var healthConnectManager: HealthConnectManager
+        private set
     lateinit var stopwatchCoordinator: StopwatchCoordinator
         private set
     lateinit var adManager: AthletimerAdManager
@@ -44,6 +50,8 @@ class AthletimerApp : Application() {
         voiceCoach = VoiceCoachManager(this)
         stopwatchEngine = StopwatchEngine()
         gpsRunTracker = GpsRunTracker()
+        offlineMapRepository = OfflineSatelliteTileRepository(this)
+        healthConnectManager = HealthConnectManager(this)
         stopwatchCoordinator = StopwatchCoordinator(
             appContext = this,
             engine = stopwatchEngine,
@@ -51,7 +59,9 @@ class AthletimerApp : Application() {
             historyRepository = historyRepository,
             preferencesRepository = preferencesRepository,
             tickSoundPlayer = tickSoundPlayer,
-            voiceCoach = voiceCoach
+            voiceCoach = voiceCoach,
+            offlineMapRepository = offlineMapRepository,
+            healthConnectManager = healthConnectManager
         )
         adManager = AthletimerAdManager(
             application = this,
@@ -69,6 +79,8 @@ class AthletimerApp : Application() {
 
     override fun onTerminate() {
         adManager.release()
+        healthConnectManager.release()
+        offlineMapRepository.release()
         voiceCoach.release()
         tickSoundPlayer.release()
         super.onTerminate()

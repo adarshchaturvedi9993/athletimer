@@ -5,8 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -118,14 +120,20 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ads.AthletimerBannerAd
+import androidx.health.connect.client.PermissionController
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
 import com.example.domain.model.StopwatchStatus
 import com.example.domain.model.ThemeMode
+import com.example.health.HealthConnectAvailability
+import com.example.health.HealthConnectManager
+import com.example.location.BackgroundPowerHelper
 import com.example.ui.AthletimerViewModel
 import com.example.ui.HapticPattern
 import com.example.ui.UiFeedbackEvent
+import com.example.ui.components.BackgroundRunPermissionsDialog
 import com.example.ui.screens.CoolDownStretchScreen
+import com.example.ui.screens.CustomRunFullScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LongRunFullScreen
@@ -185,14 +193,21 @@ class MainActivity : ComponentActivity() {
             val historyFilter by viewModel.historyFilter.collectAsStateWithLifecycle()
             val totalSessionCount by viewModel.totalSessionCount.collectAsStateWithLifecycle()
             val adsUiState by adManager.adsUiState.collectAsStateWithLifecycle()
+            val cachedNativeAd by adManager.nativeAd.collectAsStateWithLifecycle()
             val isFocusModeActive = adsUiState.isFocusModeActive
             val proInsightsUnlocked = adsUiState.proInsightsUnlocked
             val hasPromptedInitialPermissions by viewModel.hasPromptedInitialPermissions.collectAsStateWithLifecycle()
+            val hasPromptedHealthActivity by viewModel.hasPromptedHealthActivity.collectAsStateWithLifecycle()
+            val backgroundReadiness by viewModel.backgroundReadiness.collectAsStateWithLifecycle()
+            val offlineMapState by viewModel.offlineMapState.collectAsStateWithLifecycle()
+            val healthConnectState by viewModel.healthConnectState.collectAsStateWithLifecycle()
 
             var showSplash by rememberSaveable { mutableStateOf(true) }
             splashVisible = showSplash
             var showWarmUpGuide by rememberSaveable { mutableStateOf(false) }
             var showCoolDownGuide by rememberSaveable { mutableStateOf(false) }
+            var showBackgroundPermissionsDialog by rememberSaveable { mutableStateOf(false) }
+            var backgroundLocationAttempted by rememberSaveable { mutableStateOf(false) }
             warmUpVisible = showWarmUpGuide || showCoolDownGuide
             var warmUpCompletedForSelection by rememberSaveable { mutableStateOf(false) }
             var openHistoryOnMain by rememberSaveable { mutableStateOf(false) }
@@ -201,8 +216,10 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(stopwatchState.selectedDistance, settings.warmUpGuideEnabled, showSplash) {
                 val dist = stopwatchState.selectedDistance
-                if (dist != SprintDistance.LONG_RUN) {
+                if (dist != SprintDistance.LONG_RUN && dist != SprintDistance.CUSTOM) {
                     lastNonLongDistance = dist
+                }
+                if (dist != SprintDistance.LONG_RUN) {
                     warmUpCompletedForSelection = false
                     showWarmUpGuide = false
                     showCoolDownGuide = false
@@ -221,6 +238,9 @@ class MainActivity : ComponentActivity() {
                 buildList {
                     add(Manifest.permission.ACCESS_FINE_LOCATION)
                     add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        add(Manifest.permission.ACTIVITY_RECOGNITION)
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         add(Manifest.permission.POST_NOTIFICATIONS)
                     }
@@ -230,17 +250,100 @@ class MainActivity : ComponentActivity() {
                 contract = ActivityResultContracts.RequestMultiplePermissions()
             ) {
                 viewModel.onLocationPermissionResult()
+                viewModel.refreshBackgroundReadiness()
+                val fineGranted = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                val currentReadiness = BackgroundPowerHelper.readState(this@MainActivity)
+                if (fineGranted && (!currentReadiness.isFullyUnrestricted || !healthConnectState.hasAllPermissions)) {
+                    showBackgroundPermissionsDialog = true
+                }
+            }
+            val backgroundLocationLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) {
+                viewModel.onLocationPermissionResult()
+                viewModel.refreshBackgroundReadiness()
+            }
+            val activityRecognitionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) {
+                viewModel.refreshBackgroundReadiness()
+            }
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) {
+                viewModel.refreshBackgroundReadiness()
+            }
+            val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+                contract = PermissionController.createRequestPermissionResultContract()
+            ) {
+                viewModel.refreshHealthConnectStatus()
             }
 
-            LaunchedEffect(showSplash, hasPromptedInitialPermissions) {
-                if (!showSplash && hasPromptedInitialPermissions == false) {
+            val onGrantFineLocation: () -> Unit = {
+                initialPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            }
+            val onGrantBackgroundLocation: () -> Unit = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    if (!backgroundLocationAttempted) {
+                        backgroundLocationAttempted = true
+                        backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    } else {
+                        BackgroundPowerHelper.openAppSettings(this@MainActivity)
+                    }
+                }
+            }
+            val onGrantActivityRecognition: () -> Unit = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    activityRecognitionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                }
+            }
+            val onRequestHealthConnectPermissions: () -> Unit = {
+                when (healthConnectState.availability) {
+                    HealthConnectAvailability.AVAILABLE -> {
+                        try {
+                            healthConnectPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                        } catch (_: Throwable) {
+                            viewModel.openHealthConnectSettings(this@MainActivity)
+                        }
+                    }
+                    HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED -> {
+                        viewModel.openHealthConnectSettings(this@MainActivity)
+                    }
+                    HealthConnectAvailability.NOT_SUPPORTED -> Unit
+                }
+            }
+            val onGrantNotifications: () -> Unit = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            val onRequestUnrestrictedBattery: () -> Unit = {
+                BackgroundPowerHelper.requestBatteryOptimizationExemption(this@MainActivity)
+            }
+
+            LaunchedEffect(showSplash, hasPromptedInitialPermissions, hasPromptedHealthActivity) {
+                if (!showSplash && (hasPromptedInitialPermissions == false || hasPromptedHealthActivity == false)) {
                     viewModel.markInitialPermissionsPrompted()
+                    viewModel.markHealthActivityPrompted()
                     val missingPermissions = requiredRuntimePermissions.filter { perm ->
                         ContextCompat.checkSelfPermission(this@MainActivity, perm) !=
                             PackageManager.PERMISSION_GRANTED
                     }
                     if (missingPermissions.isNotEmpty()) {
                         initialPermissionLauncher.launch(missingPermissions.toTypedArray())
+                    } else {
+                        val currentReadiness = BackgroundPowerHelper.readState(this@MainActivity)
+                        if (!currentReadiness.isFullyUnrestricted || !healthConnectState.hasAllPermissions) {
+                            showBackgroundPermissionsDialog = true
+                        }
                     }
                 }
             }
@@ -274,7 +377,8 @@ class MainActivity : ComponentActivity() {
 
             val hasActiveModal = stopwatchState.pendingStopConfirmation ||
                 stopwatchState.pendingDiscardConfirmation ||
-                stopwatchState.interruptedSession != null
+                stopwatchState.interruptedSession != null ||
+                showBackgroundPermissionsDialog
 
             LaunchedEffect(showSplash, showWarmUpGuide, showCoolDownGuide, hasActiveModal) {
                 adManager.setUiSurfaceBlocked(
@@ -410,6 +514,13 @@ class MainActivity : ComponentActivity() {
                             gpsTelemetry = gpsTelemetry,
                             settings = settings,
                             longestRunSession = longestRunSession,
+                            backgroundReadiness = backgroundReadiness,
+                            offlineMapState = offlineMapState,
+                            tileLookup = viewModel::lookupSatelliteTile,
+                            onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                            onCancelMapDownload = viewModel::cancelOfflineMapDownload,
+                            onClearMapCache = viewModel::clearOfflineMapCache,
+                            onOpenBackgroundPermissions = { showBackgroundPermissionsDialog = true },
                             onExitLongRun = { lockedMsg ->
                                 viewModel.selectDistance(lastNonLongDistance, lockedMsg)
                             },
@@ -422,6 +533,35 @@ class MainActivity : ComponentActivity() {
                                     openHistoryOnMain = true
                                     viewModel.selectDistance(lastNonLongDistance, "")
                                 }
+                            },
+                            onLocationPermissionResult = viewModel::onLocationPermissionResult,
+                            onStartOrResume = viewModel::onStartOrResumeClicked,
+                            onPause = viewModel::onPauseClicked,
+                            onStop = viewModel::onStopClicked,
+                            onNewRun = viewModel::onNewRunClicked,
+                            onConfirmStop = viewModel::confirmStopSession,
+                            onDismissStopConfirmation = viewModel::dismissStopConfirmation,
+                            onConfirmDiscard = viewModel::confirmDiscardSession,
+                            onDismissDiscard = viewModel::dismissDiscardDialog,
+                            onSaveInterrupted = viewModel::saveInterruptedSession,
+                            onResumeInterrupted = viewModel::resumeInterruptedSession,
+                            onDiscardInterrupted = viewModel::discardInterruptedSession
+                        )
+                    } else if (stopwatchState.selectedDistance == SprintDistance.CUSTOM && currentRoute == ROUTE_HOME) {
+                        CustomRunFullScreen(
+                            uiState = stopwatchState,
+                            gpsTelemetry = gpsTelemetry,
+                            settings = settings,
+                            offlineMapState = offlineMapState,
+                            tileLookup = viewModel::lookupSatelliteTile,
+                            onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                            onCancelMapDownload = viewModel::cancelOfflineMapDownload,
+                            onClearMapCache = viewModel::clearOfflineMapCache,
+                            onUpdateCustomRun = { meters, useGps, targetTimeSec, lockedMsg ->
+                                viewModel.selectCustomRun(meters, useGps, lockedMsg, targetTimeSec)
+                            },
+                            onExitCustomRun = { lockedMsg ->
+                                viewModel.selectDistance(lastNonLongDistance, lockedMsg)
                             },
                             onLocationPermissionResult = viewModel::onLocationPermissionResult,
                             onStartOrResume = viewModel::onStartOrResumeClicked,
@@ -481,8 +621,9 @@ class MainActivity : ComponentActivity() {
                                     Column {
                                         AthletimerBannerAd(
                                             isFocusModeActive = isFocusModeActive,
-                                            isTimerRunning = stopwatchState.status == StopwatchStatus.RUNNING,
+                                            isTimerRunning = false,
                                             isNetworkConnected = adsUiState.isNetworkConnected,
+                                            isSdkInitialized = adsUiState.isSdkInitialized,
                                             isDialogOpen = hasActiveModal
                                         )
                                         if (!useRailLayout) {
@@ -611,10 +752,13 @@ class MainActivity : ComponentActivity() {
                                         uiState = stopwatchState,
                                         gpsTelemetry = gpsTelemetry,
                                         settings = settings,
-                                        best100m = best100m,
-                                        best200m = best200m,
-                                        best400m = best400m,
-                                        longestRunSession = longestRunSession,
+                                        backgroundReadiness = backgroundReadiness,
+                                        offlineMapState = offlineMapState,
+                                        tileLookup = viewModel::lookupSatelliteTile,
+                                        onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                                        onCancelMapDownload = viewModel::cancelOfflineMapDownload,
+                                        onClearMapCache = viewModel::clearOfflineMapCache,
+                                        onOpenBackgroundPermissions = { showBackgroundPermissionsDialog = true },
                                         onSelectDistance = { dist, msg ->
                                             viewModel.selectDistance(dist, msg)
                                             if (dist == SprintDistance.LONG_RUN &&
@@ -625,8 +769,8 @@ class MainActivity : ComponentActivity() {
                                                 showWarmUpGuide = true
                                             }
                                         },
-                                        onSelectCustomRun = { meters, useGps, msg ->
-                                            viewModel.selectCustomRun(meters, useGps, msg)
+                                        onSelectCustomRun = { meters, useGps, targetTimeSeconds, msg ->
+                                            viewModel.selectCustomRun(meters, useGps, msg, targetTimeSeconds)
                                         },
                                         onLocationPermissionResult = viewModel::onLocationPermissionResult,
                                         onStartOrResume = viewModel::onStartOrResumeClicked,
@@ -656,6 +800,7 @@ class MainActivity : ComponentActivity() {
                                 composable(ROUTE_HISTORY) {
                                     HistoryScreen(
                                         sessions = filteredSessions,
+                                        allSessions = allSessions,
                                         allSessionsCount = totalSessionCount,
                                         activeFilter = historyFilter,
                                         settings = settings,
@@ -669,6 +814,12 @@ class MainActivity : ComponentActivity() {
                                         historyUiState = historyUiState,
                                         rewardedAdStatus = adsUiState.rewardedStatus,
                                         isNetworkConnected = adsUiState.isNetworkConnected,
+                                        isSdkInitialized = adsUiState.isSdkInitialized,
+                                        cachedNativeAd = cachedNativeAd,
+                                        offlineMapState = offlineMapState,
+                                        tileLookup = viewModel::lookupSatelliteTile,
+                                        onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                                        onRequestNativeLoad = { adManager.loadNativeAd() },
                                         onUnlockProInsights = {
                                             adManager.showRewardedAd(
                                                 activity = this@MainActivity,
@@ -718,6 +869,21 @@ class MainActivity : ComponentActivity() {
                                         remainingFocusMinutes = adsUiState.remainingFocusMinutes,
                                         proInsightsUnlocked = proInsightsUnlocked,
                                         adsUiState = adsUiState,
+                                        backgroundReadiness = backgroundReadiness,
+                                        offlineMapState = offlineMapState,
+                                        healthConnectState = healthConnectState,
+                                        onGrantFineLocation = onGrantFineLocation,
+                                        onGrantBackgroundLocation = onGrantBackgroundLocation,
+                                        onGrantActivityRecognition = onGrantActivityRecognition,
+                                        onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                                        onOpenHealthConnectSettings = { viewModel.openHealthConnectSettings(this@MainActivity) },
+                                        onSyncAllToHealthConnect = viewModel::syncAllHistoryToHealthConnect,
+                                        onGrantNotifications = onGrantNotifications,
+                                        onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
+                                        onSetAutoDownloadOfflineMap = viewModel::setAutoDownloadOfflineMap,
+                                        onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                                        onCancelMapDownload = viewModel::cancelOfflineMapDownload,
+                                        onClearMapCache = viewModel::clearOfflineMapCache,
                                         onActivateFocusMode = {
                                             adManager.showRewardedInterstitialAd(
                                                 activity = this@MainActivity,
@@ -794,6 +960,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (showBackgroundPermissionsDialog) {
+                    BackgroundRunPermissionsDialog(
+                        readiness = backgroundReadiness,
+                        healthConnectState = healthConnectState,
+                        onGrantFineLocation = onGrantFineLocation,
+                        onGrantBackgroundLocation = onGrantBackgroundLocation,
+                        onGrantActivityRecognition = onGrantActivityRecognition,
+                        onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                        onGrantNotifications = onGrantNotifications,
+                        onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
+                        onDismiss = { showBackgroundPermissionsDialog = false }
+                    )
+                }
             }
         }
     }
@@ -801,6 +980,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.onLocationPermissionResult()
+        viewModel.refreshBackgroundReadiness()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -846,15 +1026,6 @@ class MainActivity : ComponentActivity() {
 
     @Suppress("DEPRECATION")
     private fun triggerHaptic(context: Context, view: View, pattern: HapticPattern) {
-        val hapticConst = when (pattern) {
-            HapticPattern.TAP, HapticPattern.COUNTDOWN_TICK -> HapticFeedbackConstants.CLOCK_TICK
-            HapticPattern.PAUSE_SINGLE -> HapticFeedbackConstants.CONTEXT_CLICK
-            HapticPattern.START_DOUBLE,
-            HapticPattern.SWITCH_TRIPLE,
-            HapticPattern.FINISH_CELEBRATE -> HapticFeedbackConstants.LONG_PRESS
-        }
-        view.performHapticFeedback(hapticConst)
-
         try {
             val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -862,40 +1033,109 @@ class MainActivity : ComponentActivity() {
             } else {
                 context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
-            if (vibrator?.hasVibrator() == true) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    val effect = when (pattern) {
-                        HapticPattern.TAP -> VibrationEffect.createOneShot(14L, 85)
-                        HapticPattern.COUNTDOWN_TICK -> VibrationEffect.createOneShot(22L, 130)
-                        HapticPattern.PAUSE_SINGLE -> VibrationEffect.createOneShot(32L, 145)
-                        HapticPattern.START_DOUBLE -> VibrationEffect.createWaveform(
-                            longArrayOf(0L, 28L, 55L, 42L),
-                            intArrayOf(0, 175, 0, 240),
-                            -1
-                        )
-                        HapticPattern.SWITCH_TRIPLE -> VibrationEffect.createWaveform(
-                            longArrayOf(0L, 34L, 60L, 34L, 60L, 52L),
-                            intArrayOf(0, 180, 0, 180, 0, 245),
-                            -1
-                        )
-                        HapticPattern.FINISH_CELEBRATE -> VibrationEffect.createWaveform(
-                            longArrayOf(0L, 42L, 65L, 42L, 65L, 88L),
-                            intArrayOf(0, 190, 0, 190, 0, 255),
-                            -1
-                        )
+            if (vibrator?.hasVibrator() != true) {
+                val hapticConst = when (pattern) {
+                    HapticPattern.TAP, HapticPattern.COUNTDOWN_TICK -> HapticFeedbackConstants.CLOCK_TICK
+                    HapticPattern.PAUSE_SINGLE -> HapticFeedbackConstants.CONTEXT_CLICK
+                    HapticPattern.PACE_ON_TARGET -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        HapticFeedbackConstants.CONFIRM
+                    } else {
+                        HapticFeedbackConstants.CONTEXT_CLICK
                     }
-                    vibrator.vibrate(effect)
-                } else {
-                    val timings = when (pattern) {
-                        HapticPattern.TAP -> longArrayOf(0L, 14L)
-                        HapticPattern.COUNTDOWN_TICK -> longArrayOf(0L, 22L)
-                        HapticPattern.PAUSE_SINGLE -> longArrayOf(0L, 32L)
-                        HapticPattern.START_DOUBLE -> longArrayOf(0L, 28L, 55L, 42L)
-                        HapticPattern.SWITCH_TRIPLE -> longArrayOf(0L, 34L, 60L, 34L, 60L, 52L)
-                        HapticPattern.FINISH_CELEBRATE -> longArrayOf(0L, 42L, 65L, 42L, 65L, 88L)
+                    HapticPattern.PACE_SLOWER_ALERT -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        HapticFeedbackConstants.REJECT
+                    } else {
+                        HapticFeedbackConstants.LONG_PRESS
                     }
-                    vibrator.vibrate(timings, -1)
+                    HapticPattern.START_DOUBLE,
+                    HapticPattern.SWITCH_TRIPLE,
+                    HapticPattern.FINISH_CELEBRATE -> HapticFeedbackConstants.LONG_PRESS
                 }
+                view.performHapticFeedback(hapticConst)
+                return
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val supportsAmplitude = vibrator.hasAmplitudeControl()
+                val effect = when (pattern) {
+                    HapticPattern.TAP -> VibrationEffect.createOneShot(
+                        20L,
+                        if (supportsAmplitude) 110 else VibrationEffect.DEFAULT_AMPLITUDE
+                    )
+                    HapticPattern.COUNTDOWN_TICK -> VibrationEffect.createOneShot(
+                        30L,
+                        if (supportsAmplitude) 160 else VibrationEffect.DEFAULT_AMPLITUDE
+                    )
+                    HapticPattern.PAUSE_SINGLE -> VibrationEffect.createOneShot(
+                        55L,
+                        if (supportsAmplitude) 195 else VibrationEffect.DEFAULT_AMPLITUDE
+                    )
+                    HapticPattern.START_DOUBLE -> {
+                        val timings = longArrayOf(0L, 65L, 80L, 90L)
+                        if (supportsAmplitude) {
+                            VibrationEffect.createWaveform(timings, intArrayOf(0, 210, 0, 255), -1)
+                        } else {
+                            VibrationEffect.createWaveform(timings, -1)
+                        }
+                    }
+                    HapticPattern.SWITCH_TRIPLE -> {
+                        val timings = longArrayOf(0L, 65L, 70L, 65L, 70L, 100L)
+                        if (supportsAmplitude) {
+                            VibrationEffect.createWaveform(timings, intArrayOf(0, 210, 0, 210, 0, 255), -1)
+                        } else {
+                            VibrationEffect.createWaveform(timings, -1)
+                        }
+                    }
+                    HapticPattern.FINISH_CELEBRATE -> {
+                        val timings = longArrayOf(0L, 90L, 70L, 90L, 70L, 240L)
+                        if (supportsAmplitude) {
+                            VibrationEffect.createWaveform(timings, intArrayOf(0, 230, 0, 245, 0, 255), -1)
+                        } else {
+                            VibrationEffect.createWaveform(timings, -1)
+                        }
+                    }
+                    HapticPattern.PACE_ON_TARGET -> {
+                        val timings = longArrayOf(0L, 70L, 95L, 70L)
+                        if (supportsAmplitude) {
+                            VibrationEffect.createWaveform(timings, intArrayOf(0, 235, 0, 235), -1)
+                        } else {
+                            VibrationEffect.createWaveform(timings, -1)
+                        }
+                    }
+                    HapticPattern.PACE_SLOWER_ALERT -> {
+                        val timings = longArrayOf(0L, 230L, 110L, 230L, 110L, 380L)
+                        if (supportsAmplitude) {
+                            VibrationEffect.createWaveform(timings, intArrayOf(0, 255, 0, 255, 0, 255), -1)
+                        } else {
+                            VibrationEffect.createWaveform(timings, -1)
+                        }
+                    }
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val attrs = VibrationAttributes.Builder()
+                        .setUsage(VibrationAttributes.USAGE_ALARM)
+                        .build()
+                    vibrator.vibrate(effect, attrs)
+                } else {
+                    val audioAttrs = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    vibrator.vibrate(effect, audioAttrs)
+                }
+            } else {
+                val timings = when (pattern) {
+                    HapticPattern.TAP -> longArrayOf(0L, 20L)
+                    HapticPattern.COUNTDOWN_TICK -> longArrayOf(0L, 30L)
+                    HapticPattern.PAUSE_SINGLE -> longArrayOf(0L, 55L)
+                    HapticPattern.START_DOUBLE -> longArrayOf(0L, 65L, 80L, 90L)
+                    HapticPattern.SWITCH_TRIPLE -> longArrayOf(0L, 65L, 70L, 65L, 70L, 100L)
+                    HapticPattern.FINISH_CELEBRATE -> longArrayOf(0L, 90L, 70L, 90L, 70L, 240L)
+                    HapticPattern.PACE_ON_TARGET -> longArrayOf(0L, 70L, 95L, 70L)
+                    HapticPattern.PACE_SLOWER_ALERT -> longArrayOf(0L, 230L, 110L, 230L, 110L, 380L)
+                }
+                vibrator.vibrate(timings, -1)
             }
         } catch (_: Throwable) {
             // Ignore on devices/emulators without vibrator hardware

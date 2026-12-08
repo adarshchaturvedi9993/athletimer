@@ -49,12 +49,12 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
                         if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
                             engine?.setLanguage(Locale.getDefault())
                         }
-                        engine?.setPitch(1.02f)
-                        engine?.setSpeechRate(1.04f)
+                        engine?.setPitch(1.0f)
+                        engine?.setSpeechRate(0.92f)
                         isReady = true
                         pendingCue?.let { queued ->
                             pendingCue = null
-                            speakInternal(queued, flush = true, rate = 1.04f)
+                            speakInternal(queued, flush = true, rate = 0.92f)
                         }
                     } catch (_: Throwable) {
                         isReady = false
@@ -75,12 +75,12 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
             pendingCue = text
             return
         }
-        speakInternal(text, flush = flush, rate = 1.04f)
+        speakInternal(text, flush = flush, rate = 0.92f)
     }
 
     override fun speakCountdown(secondsLeft: Int) {
         if (released || secondsLeft !in 1..10 || !isReady) return
-        speakInternal(secondsLeft.toString(), flush = true, rate = 1.18f)
+        speakInternal(secondsLeft.toString(), flush = true, rate = 1.02f)
     }
 
     private fun speakInternal(text: String, flush: Boolean, rate: Float) {

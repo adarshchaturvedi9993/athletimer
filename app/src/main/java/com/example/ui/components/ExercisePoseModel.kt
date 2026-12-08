@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -36,6 +37,12 @@ internal data class LimbCallout(
     val isPrimary: Boolean
 )
 
+internal data class Vec3(
+    val x: Float,
+    val y: Float,
+    val z: Float
+)
+
 internal data class HumanAvatarPose(
     val pelvisCenter: Offset,
     val leftHip: Offset,
@@ -47,10 +54,14 @@ internal data class HumanAvatarPose(
     val neckBase: Offset,
     val headCenter: Offset,
     val headAngleRad: Float,
-    /** -1f = facing Left, +1f = facing Right */
+    /** -1f = facing Left on screen, +1f = facing Right on screen */
     val facingSign: Float,
-    /** 0f = full front camera, 0.55f = 3/4 studio view, 0.92f = side profile */
+    /** 0f = straight front/back, 1f = full side profile */
     val profileTurn: Float,
+    /** Camera-space orientation of the athlete's forward (+Z) vector */
+    val forwardCamX: Float,
+    val forwardCamZ: Float,
+    val isBackView: Boolean,
     // Left side anatomy
     val leftKnee: Offset,
     val leftAnkle: Offset,
@@ -63,9 +74,22 @@ internal data class HumanAvatarPose(
     val rightToe: Offset,
     val rightElbow: Offset,
     val rightHand: Offset,
-    // Depth sorting: true if Left side is closer to viewer
+    // Depth sorting & perspective sizing (higher depth = nearer camera)
     val leftArmInFront: Boolean,
     val leftLegInFront: Boolean,
+    val torsoDepth: Float,
+    val headDepth: Float,
+    val leftArmDepth: Float,
+    val rightArmDepth: Float,
+    val leftLegDepth: Float,
+    val rightLegDepth: Float,
+    val torsoScale: Float,
+    val headScale: Float,
+    val leftArmScale: Float,
+    val rightArmScale: Float,
+    val leftLegScale: Float,
+    val rightLegScale: Float,
+    val cameraYawDeg: Float,
     // Highlight & guidance overlays
     val highlightLeftLeg: Boolean = false,
     val highlightRightLeg: Boolean = false,
@@ -74,11 +98,14 @@ internal data class HumanAvatarPose(
     val focusPoint: Offset,
     val secondaryFocusPoint: Offset? = null,
     val leftRightCallouts: List<LimbCallout> = emptyList(),
-    val shadowCenterX: Float,
+    val shadowCenter: Offset,
     val shadowSpread: Float = 1f,
     val propLineStart: Offset? = null,
     val propLineEnd: Offset? = null,
-    val hasFloorMat: Boolean = false,
+    val propSecondaryStart: Offset? = null,
+    val propSecondaryEnd: Offset? = null,
+    val propDepth: Float = 0f,
+    val floorMatCorners: List<Offset> = emptyList(),
     val arcCenter: Offset? = null,
     val arcRadius: Float = 0f,
     val arcStartAngle: Float = 0f,
@@ -95,809 +122,731 @@ internal fun computeHumanPose(
     activeSide: ActiveSide,
     cx: Float,
     groundY: Float,
-    unit: Float
+    unit: Float,
+    cameraYawDeg: Float = 38f
 ): HumanAvatarPose {
     val wrapped = ((phase % (2f * PI.toFloat())) + 2f * PI.toFloat()) % (2f * PI.toFloat())
     val osc = sin(phase) // -1..1
     val smoothPulse = (osc + 1f) * 0.5f // 0..1
     val breath = (sin(phase * 0.75f) + 1f) * 0.5f // 0..1
+    val normYaw = ((cameraYawDeg % 360f) + 360f) % 360f
 
-    val torsoLen = unit * 0.94f
-    val neckHeadDist = unit * 0.39f
+    val torsoLen = 0.94f
+    val neckHeadDist = 0.39f
     val isLeftActive = activeSide == ActiveSide.LEFT
-    val dir = if (isLeftActive) -1f else 1f
+    val chestLift = breath * 0.016f
 
-    // 3/4 camera perspective helper: computes front/back hip & shoulder separation
-    fun shoulderOffset(center: Offset, turn: Float, facing: Float, slopeX: Float = 0f, slopeY: Float = 0f): Pair<Offset, Offset> {
-        val halfW = unit * (0.23f * (1f - turn * 0.62f)).coerceAtLeast(0.06f)
-        val depthY = unit * 0.025f * turn
-        // If facing Right (+1), Left shoulder is further/slightly higher-back, Right is nearer; mirrored when facing Left
-        val left = Offset(center.x - halfW + slopeX * 0.3f, center.y - depthY * facing + slopeY)
-        val right = Offset(center.x + halfW + slopeX * 0.3f, center.y + depthY * facing + slopeY)
-        return left to right
-    }
+    // 3D World Space Pose (+x = Athlete Left, +y = Up, +z = Athlete Forward)
+    var pelvis = Vec3(0f, 1.30f, 0f)
+    var spineMid = Vec3(0f, 1.30f + torsoLen * 0.48f, 0f)
+    var chest = Vec3(0f, 1.30f + torsoLen * 0.74f, 0f)
+    var neckBase = Vec3(0f, 1.30f + torsoLen, 0f)
+    var head = Vec3(0f, 1.30f + torsoLen + neckHeadDist, 0f)
+    var headPitchRad = 0f
 
-    fun hipOffset(center: Offset, turn: Float, facing: Float): Pair<Offset, Offset> {
-        val halfW = unit * (0.14f * (1f - turn * 0.52f)).coerceAtLeast(0.045f)
-        val depthY = unit * 0.015f * turn
-        val left = Offset(center.x - halfW, center.y - depthY * facing)
-        val right = Offset(center.x + halfW, center.y + depthY * facing)
-        return left to right
-    }
+    var lShoulder = Vec3(0.22f, neckBase.y - 0.02f, 0f)
+    var rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, 0f)
+    var lHip = Vec3(0.135f, pelvis.y, 0f)
+    var rHip = Vec3(-0.135f, pelvis.y, 0f)
 
-    // Natural subtle idle torso breathing micro-motion
-    val chestLift = breath * unit * 0.016f
+    var lKnee = Vec3(0.15f, 0.65f, 0f)
+    var lAnkle = Vec3(0.15f, 0.06f, 0f)
+    var lToe = Vec3(0.15f, 0.03f, 0.21f)
+    var lElbow = Vec3(0.28f, neckBase.y - 0.34f, 0.02f)
+    var lHand = Vec3(0.26f, pelvis.y + 0.04f, 0.08f)
 
-    return when (type) {
+    var rKnee = Vec3(-0.15f, 0.65f, 0f)
+    var rAnkle = Vec3(-0.15f, 0.06f, 0f)
+    var rToe = Vec3(-0.15f, 0.03f, 0.21f)
+    var rElbow = Vec3(-0.28f, neckBase.y - 0.34f, 0.02f)
+    var rHand = Vec3(-0.26f, pelvis.y + 0.04f, 0.08f)
+
+    var hlLeftLeg = false
+    var hlRightLeg = false
+    var hlLeftArm = false
+    var hlRightArm = false
+    var focus3D = Vec3(0f, 1f, 0f)
+    var secondaryFocus3D: Vec3? = null
+    val callouts3D = mutableListOf<Triple<Vec3, String, Boolean>>()
+
+    var propStart3D: Vec3? = null
+    var propEnd3D: Vec3? = null
+    var prop2Start3D: Vec3? = null
+    var prop2End3D: Vec3? = null
+    var hasFloorMat = false
+    var arcCenter3D: Vec3? = null
+    var arcRadiusUnits = 0f
+    var arcStartDeg = 0f
+    var arcSweepDeg = 0f
+    var arrowStart3D: Vec3? = null
+    var arrowEnd3D: Vec3? = null
+    var breathingProgress: Float? = null
+    var showTrail = false
+    var shadowSpread = 1f
+
+    when (type) {
         ExerciseAnimType.LEG_SWINGS -> {
-            // Athlete in 3/4 side view holding wall/bar with support arm while active leg swings smoothly
-            val turn = 0.72f
-            val wallX = cx - dir * unit * 0.96f
-            val pelvisShiftX = osc * dir * unit * 0.03f
-            val hip = Offset(cx + pelvisShiftX, groundY - unit * 1.30f - chestLift * 0.3f)
-            val spineLean = -osc * 0.055f * dir // Subtle natural athletic counterbalance
-            val spineMid = Offset(hip.x + sin(spineLean) * torsoLen * 0.48f, hip.y - cos(spineLean) * torsoLen * 0.48f)
-            val chest = Offset(hip.x + sin(spineLean) * torsoLen * 0.74f, hip.y - cos(spineLean) * torsoLen * 0.74f)
-            val neckBase = Offset(hip.x + sin(spineLean) * torsoLen, hip.y - cos(spineLean) * torsoLen - chestLift)
-            val head = Offset(neckBase.x + dir * unit * 0.035f, neckBase.y - neckHeadDist)
+            // Athlete faces +z; support bar stands to the support-hand side
+            val sideSign = if (isLeftActive) -1f else 1f // Right active -> bar on Left (+x)
+            val barX = sideSign * 0.86f
+            val barZ = 0.22f
+            pelvis = Vec3(osc * 0.025f, 1.30f - chestLift * 0.3f, osc * 0.03f)
+            val leanZ = -osc * 0.055f
+            spineMid = Vec3(pelvis.x, pelvis.y + cos(leanZ) * torsoLen * 0.48f, pelvis.z + sin(leanZ) * torsoLen * 0.48f)
+            chest = Vec3(pelvis.x, pelvis.y + cos(leanZ) * torsoLen * 0.74f, pelvis.z + sin(leanZ) * torsoLen * 0.74f)
+            neckBase = Vec3(pelvis.x, pelvis.y + cos(leanZ) * torsoLen + chestLift, pelvis.z + sin(leanZ) * torsoLen)
+            head = Vec3(neckBase.x, neckBase.y + neckHeadDist, neckBase.z + 0.025f)
+            headPitchRad = leanZ * 0.35f
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, dir)
-            val (lHip, rHip) = hipOffset(hip, turn, dir)
+            lShoulder = Vec3(neckBase.x + 0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(neckBase.x - 0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(pelvis.x + 0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(pelvis.x - 0.135f, pelvis.y, pelvis.z)
+
+            val swing = osc * 0.74f
+            val thigh = 0.65f
+            val shin = 0.61f
+            val kneeLag = if (osc < 0f) osc * 0.14f else 0f
             val activeHip = if (isLeftActive) lHip else rHip
-            val supportHip = if (isLeftActive) rHip else lHip
-            val supportShoulder = if (isLeftActive) rShoulder else lShoulder
-            val freeShoulder = if (isLeftActive) lShoulder else rShoulder
-
-            val swing = osc * 0.74f * dir
-            val thigh = unit * 0.65f
-            val shin = unit * 0.61f
-            val kneeLag = if (osc * dir < 0f) osc * 0.14f * dir else 0f // natural slight knee soften on backswing
-            val activeKnee = Offset(activeHip.x + sin(swing) * thigh, activeHip.y + cos(swing) * thigh)
-            val activeAnkle = Offset(activeKnee.x + sin(swing * 1.04f - kneeLag) * shin, activeKnee.y + cos(swing * 1.04f - kneeLag) * shin)
-            val activeToe = Offset(activeAnkle.x + dir * cos(swing) * unit * 0.21f, activeAnkle.y - dir * sin(swing) * unit * 0.14f)
-
-            val supportKnee = Offset(supportHip.x - dir * unit * 0.02f, groundY - unit * 0.64f)
-            val supportAnkle = Offset(supportHip.x - dir * unit * 0.04f, groundY - unit * 0.06f)
-            val supportToe = Offset(supportAnkle.x + dir * unit * 0.22f, groundY - unit * 0.03f)
-
-            val supportElbow = Offset((supportShoulder.x + wallX) * 0.52f, supportShoulder.y + unit * 0.15f)
-            val supportHand = Offset(wallX + dir * unit * 0.04f, supportShoulder.y + unit * 0.09f)
-            val freeElbow = Offset(freeShoulder.x + dir * unit * 0.22f, freeShoulder.y + unit * 0.34f)
-            val freeHand = Offset(freeShoulder.x + dir * unit * 0.18f, hip.y - unit * 0.05f)
-
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = spineLean * 0.4f,
-                facingSign = dir,
-                profileTurn = turn,
-                leftKnee = if (isLeftActive) activeKnee else supportKnee,
-                leftAnkle = if (isLeftActive) activeAnkle else supportAnkle,
-                leftToe = if (isLeftActive) activeToe else supportToe,
-                leftElbow = if (isLeftActive) freeElbow else supportElbow,
-                leftHand = if (isLeftActive) freeHand else supportHand,
-                rightKnee = if (isLeftActive) supportKnee else activeKnee,
-                rightAnkle = if (isLeftActive) supportAnkle else activeAnkle,
-                rightToe = if (isLeftActive) supportToe else activeToe,
-                rightElbow = if (isLeftActive) supportElbow else freeElbow,
-                rightHand = if (isLeftActive) supportHand else freeHand,
-                leftArmInFront = isLeftActive,
-                leftLegInFront = isLeftActive,
-                highlightLeftLeg = isLeftActive,
-                highlightRightLeg = !isLeftActive,
-                highlightLeftArm = !isLeftActive,
-                highlightRightArm = isLeftActive,
-                focusPoint = Offset((activeHip.x + activeKnee.x) * 0.5f, (activeHip.y + activeKnee.y) * 0.5f),
-                secondaryFocusPoint = supportHand,
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(activeAnkle.x, activeAnkle.y - unit * 0.28f),
-                        label = if (isLeftActive) "L LEG SWING" else "R LEG SWING",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(supportHand.x + dir * unit * 0.30f, supportHand.y - unit * 0.22f),
-                        label = if (isLeftActive) "R HAND HOLD" else "L HAND HOLD",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx + osc * unit * 0.12f,
-                shadowSpread = 1.10f,
-                propLineStart = Offset(wallX, groundY),
-                propLineEnd = Offset(wallX, groundY - unit * 2.15f),
-                arcCenter = activeHip,
-                arcRadius = unit * 1.18f,
-                arcStartAngle = 45f,
-                arcSweepAngle = 90f,
-                showTrail = true
+            val actKnee = Vec3(activeHip.x, activeHip.y - cos(swing) * thigh, activeHip.z + sin(swing) * thigh)
+            val actAnkle = Vec3(
+                actKnee.x,
+                actKnee.y - cos(swing * 1.04f - kneeLag) * shin,
+                actKnee.z + sin(swing * 1.04f - kneeLag) * shin
             )
+            val actToe = Vec3(
+                actAnkle.x,
+                actAnkle.y - 0.04f + sin(swing) * 0.10f,
+                actAnkle.z + cos(swing) * 0.20f
+            )
+
+            val supportHip = if (isLeftActive) rHip else lHip
+            val supKnee = Vec3(supportHip.x, 0.64f, -0.02f)
+            val supAnkle = Vec3(supportHip.x, 0.06f, -0.03f)
+            val supToe = Vec3(supportHip.x, 0.03f, 0.19f)
+
+            val supShoulder = if (isLeftActive) rShoulder else lShoulder
+            val freeShoulder = if (isLeftActive) lShoulder else rShoulder
+            val supElbow = Vec3((supShoulder.x + barX) * 0.54f, supShoulder.y - 0.16f, (supShoulder.z + barZ) * 0.55f)
+            val supHand = Vec3(barX - sideSign * 0.04f, supShoulder.y - 0.09f, barZ)
+            val freeElbow = Vec3(freeShoulder.x + (if (isLeftActive) 0.12f else -0.12f), freeShoulder.y - 0.34f, -0.04f)
+            val freeHand = Vec3(freeShoulder.x + (if (isLeftActive) 0.10f else -0.10f), pelvis.y + 0.05f, 0.16f)
+
+            if (isLeftActive) {
+                lKnee = actKnee; lAnkle = actAnkle; lToe = actToe; lElbow = freeElbow; lHand = freeHand
+                rKnee = supKnee; rAnkle = supAnkle; rToe = supToe; rElbow = supElbow; rHand = supHand
+            } else {
+                rKnee = actKnee; rAnkle = actAnkle; rToe = actToe; rElbow = freeElbow; rHand = freeHand
+                lKnee = supKnee; lAnkle = supAnkle; lToe = supToe; lElbow = supElbow; lHand = supHand
+            }
+
+            hlLeftLeg = isLeftActive
+            hlRightLeg = !isLeftActive
+            hlLeftArm = !isLeftActive
+            hlRightArm = isLeftActive
+            focus3D = Vec3((activeHip.x + actKnee.x) * 0.5f, (activeHip.y + actKnee.y) * 0.5f, (activeHip.z + actKnee.z) * 0.5f)
+            secondaryFocus3D = supHand
+            callouts3D += Triple(Vec3(actAnkle.x, actAnkle.y + 0.28f, actAnkle.z), if (isLeftActive) "L LEG SWING" else "R LEG SWING", true)
+            callouts3D += Triple(Vec3(supHand.x, supHand.y + 0.22f, supHand.z), if (isLeftActive) "R HAND HOLD" else "L HAND HOLD", false)
+            propStart3D = Vec3(barX, 0f, barZ)
+            propEnd3D = Vec3(barX, 2.18f, barZ)
+            arcCenter3D = activeHip
+            arcRadiusUnits = 1.15f
+            arcStartDeg = 42f
+            arcSweepDeg = 96f
+            showTrail = true
+            shadowSpread = 1.12f
         }
 
         ExerciseAnimType.QUAD_STRETCH,
         ExerciseAnimType.STANDING_QUAD_HOLD -> {
-            val turn = 0.68f
             val gentlePull = if (type == ExerciseAnimType.STANDING_QUAD_HOLD) breath * 0.45f else smoothPulse
-            val balanceSway = sin(wrapped * 0.5f) * unit * 0.015f
-            val hip = Offset(cx + balanceSway, groundY - unit * 1.30f - chestLift * 0.3f)
-            val spineMid = Offset(hip.x + dir * unit * 0.01f, hip.y - torsoLen * 0.48f)
-            val chest = Offset(hip.x + dir * unit * 0.015f, hip.y - torsoLen * 0.74f)
-            val neckBase = Offset(hip.x + dir * unit * 0.01f, hip.y - torsoLen - chestLift)
-            val head = Offset(neckBase.x + dir * unit * 0.03f, neckBase.y - neckHeadDist)
+            val swayX = sin(wrapped * 0.5f) * 0.015f
+            pelvis = Vec3(swayX, 1.30f - chestLift * 0.3f, 0f)
+            spineMid = Vec3(swayX, pelvis.y + torsoLen * 0.48f, 0.01f)
+            chest = Vec3(swayX, pelvis.y + torsoLen * 0.74f, 0.015f)
+            neckBase = Vec3(swayX, pelvis.y + torsoLen + chestLift, 0.01f)
+            head = Vec3(swayX, neckBase.y + neckHeadDist, 0.03f)
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, dir)
-            val (lHip, rHip) = hipOffset(hip, turn, dir)
+            lShoulder = Vec3(neckBase.x + 0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(neckBase.x - 0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(pelvis.x + 0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(pelvis.x - 0.135f, pelvis.y, pelvis.z)
+
             val activeHip = if (isLeftActive) lHip else rHip
             val supportHip = if (isLeftActive) rHip else lHip
             val grabShoulder = if (isLeftActive) lShoulder else rShoulder
-            val balanceShoulder = if (isLeftActive) rShoulder else lShoulder
+            val balShoulder = if (isLeftActive) rShoulder else lShoulder
 
-            val activeKnee = Offset(activeHip.x + dir * unit * 0.04f, activeHip.y + unit * 0.66f)
-            val activeAnkle = Offset(
-                activeKnee.x - dir * unit * (0.48f + gentlePull * 0.16f),
-                activeKnee.y - unit * (0.44f + gentlePull * 0.15f)
-            )
-            val activeToe = Offset(activeAnkle.x - dir * unit * 0.14f, activeAnkle.y + unit * 0.08f)
+            val actKnee = Vec3(activeHip.x, activeHip.y - 0.66f, 0.04f)
+            val actAnkle = Vec3(activeHip.x, actKnee.y + (0.44f + gentlePull * 0.15f), -(0.48f + gentlePull * 0.16f))
+            val actToe = Vec3(activeHip.x, actAnkle.y - 0.08f, actAnkle.z - 0.14f)
 
-            val supportKnee = Offset(supportHip.x + dir * unit * 0.04f, groundY - unit * 0.64f)
-            val supportAnkle = Offset(supportHip.x, groundY - unit * 0.06f)
-            val supportToe = Offset(supportAnkle.x + dir * unit * 0.22f, groundY - unit * 0.03f)
+            val supKnee = Vec3(supportHip.x, 0.64f, 0.04f)
+            val supAnkle = Vec3(supportHip.x, 0.06f, 0f)
+            val supToe = Vec3(supportHip.x, 0.03f, 0.22f)
 
-            val grabElbow = Offset(grabShoulder.x - dir * unit * 0.22f, grabShoulder.y + unit * 0.42f)
-            val grabHand = activeAnkle
-            val balanceElbow = Offset(balanceShoulder.x + dir * unit * 0.25f, balanceShoulder.y + unit * 0.22f)
-            val balanceHand = Offset(balanceShoulder.x + dir * unit * 0.44f, balanceShoulder.y + unit * 0.04f)
+            val grabSign = if (isLeftActive) 1f else -1f
+            val grabElbow = Vec3(grabShoulder.x + grabSign * 0.06f, grabShoulder.y - 0.42f, -0.22f)
+            val grabHand = actAnkle
+            val balElbow = Vec3(balShoulder.x - grabSign * 0.14f, balShoulder.y - 0.22f, 0.22f)
+            val balHand = Vec3(balShoulder.x - grabSign * 0.20f, balShoulder.y - 0.04f, 0.42f)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = 0f,
-                facingSign = dir,
-                profileTurn = turn,
-                leftKnee = if (isLeftActive) activeKnee else supportKnee,
-                leftAnkle = if (isLeftActive) activeAnkle else supportAnkle,
-                leftToe = if (isLeftActive) activeToe else supportToe,
-                leftElbow = if (isLeftActive) grabElbow else balanceElbow,
-                leftHand = if (isLeftActive) grabHand else balanceHand,
-                rightKnee = if (isLeftActive) supportKnee else activeKnee,
-                rightAnkle = if (isLeftActive) supportAnkle else activeAnkle,
-                rightToe = if (isLeftActive) supportToe else activeToe,
-                rightElbow = if (isLeftActive) balanceElbow else grabElbow,
-                rightHand = if (isLeftActive) balanceHand else grabHand,
-                leftArmInFront = isLeftActive,
-                leftLegInFront = isLeftActive,
-                highlightLeftLeg = isLeftActive,
-                highlightRightLeg = !isLeftActive,
-                highlightLeftArm = isLeftActive,
-                highlightRightArm = !isLeftActive,
-                focusPoint = Offset((activeHip.x + activeKnee.x) * 0.5f, (activeHip.y + activeKnee.y) * 0.5f),
-                secondaryFocusPoint = activeAnkle,
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(activeAnkle.x - dir * unit * 0.22f, activeAnkle.y - unit * 0.26f),
-                        label = if (isLeftActive) "L FOOT · L HAND" else "R FOOT · R HAND",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(supportAnkle.x + dir * unit * 0.30f, supportAnkle.y - unit * 0.16f),
-                        label = if (isLeftActive) "R FOOT STAND" else "L FOOT STAND",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx - dir * unit * 0.06f,
-                motionArrowStart = Offset(activeAnkle.x, activeAnkle.y + unit * 0.22f),
-                motionArrowEnd = Offset(activeAnkle.x, activeAnkle.y - unit * 0.20f),
-                breathingProgress = if (type == ExerciseAnimType.STANDING_QUAD_HOLD) breath else null
-            )
+            if (isLeftActive) {
+                lKnee = actKnee; lAnkle = actAnkle; lToe = actToe; lElbow = grabElbow; lHand = grabHand
+                rKnee = supKnee; rAnkle = supAnkle; rToe = supToe; rElbow = balElbow; rHand = balHand
+            } else {
+                rKnee = actKnee; rAnkle = actAnkle; rToe = actToe; rElbow = grabElbow; rHand = grabHand
+                lKnee = supKnee; lAnkle = supAnkle; lToe = supToe; lElbow = balElbow; lHand = balHand
+            }
+
+            hlLeftLeg = isLeftActive
+            hlRightLeg = !isLeftActive
+            hlLeftArm = isLeftActive
+            hlRightArm = !isLeftActive
+            focus3D = Vec3((activeHip.x + actKnee.x) * 0.5f, (activeHip.y + actKnee.y) * 0.5f, (activeHip.z + actKnee.z) * 0.5f)
+            secondaryFocus3D = actAnkle
+            callouts3D += Triple(Vec3(actAnkle.x, actAnkle.y + 0.26f, actAnkle.z - 0.12f), if (isLeftActive) "L FOOT · L HAND" else "R FOOT · R HAND", true)
+            callouts3D += Triple(Vec3(supAnkle.x, supAnkle.y + 0.18f, supAnkle.z + 0.22f), if (isLeftActive) "R FOOT STAND" else "L FOOT STAND", false)
+            arrowStart3D = Vec3(actAnkle.x, actAnkle.y - 0.22f, actAnkle.z)
+            arrowEnd3D = Vec3(actAnkle.x, actAnkle.y + 0.20f, actAnkle.z)
+            breathingProgress = if (type == ExerciseAnimType.STANDING_QUAD_HOLD) breath else null
         }
 
         ExerciseAnimType.CALF_RAISES -> {
-            // Athletic 3/4 front view showing both calves contracting symmetrically
-            val turn = 0.22f
-            val rise = smoothPulse * smoothPulse * unit * 0.28f // crisp top contraction curve
-            val ankleY = groundY - rise - unit * 0.06f
-            val hip = Offset(cx, ankleY - unit * 1.24f)
-            val spineMid = Offset(cx, hip.y - torsoLen * 0.48f)
-            val chest = Offset(cx, hip.y - torsoLen * 0.74f)
-            val neckBase = Offset(cx, hip.y - torsoLen - chestLift)
-            val head = Offset(cx, neckBase.y - neckHeadDist)
+            val rise = smoothPulse * smoothPulse * 0.27f
+            val ankleY = 0.06f + rise
+            pelvis = Vec3(0f, ankleY + 1.24f, 0f)
+            spineMid = Vec3(0f, pelvis.y + torsoLen * 0.48f, 0f)
+            chest = Vec3(0f, pelvis.y + torsoLen * 0.74f, 0f)
+            neckBase = Vec3(0f, pelvis.y + torsoLen + chestLift, 0f)
+            head = Vec3(0f, neckBase.y + neckHeadDist, 0.01f)
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, 1f)
-            val (lHip, rHip) = hipOffset(hip, turn, 1f)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, 0f)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, 0f)
+            lHip = Vec3(0.145f, pelvis.y, 0f)
+            rHip = Vec3(-0.145f, pelvis.y, 0f)
 
-            val lKnee = Offset(cx - unit * 0.16f, (lHip.y + ankleY) * 0.5f)
-            val lAnkle = Offset(cx - unit * 0.17f, ankleY)
-            val lToe = Offset(lAnkle.x - unit * 0.10f, groundY - unit * 0.03f)
+            lKnee = Vec3(0.16f, (lHip.y + ankleY) * 0.5f, 0.02f)
+            lAnkle = Vec3(0.165f, ankleY, 0f)
+            lToe = Vec3(0.165f, 0.03f, 0.21f)
 
-            val rKnee = Offset(cx + unit * 0.16f, (rHip.y + ankleY) * 0.5f)
-            val rAnkle = Offset(cx + unit * 0.17f, ankleY)
-            val rToe = Offset(rAnkle.x + unit * 0.10f, groundY - unit * 0.03f)
+            rKnee = Vec3(-0.16f, (rHip.y + ankleY) * 0.5f, 0.02f)
+            rAnkle = Vec3(-0.165f, ankleY, 0f)
+            rToe = Vec3(-0.165f, 0.03f, 0.21f)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = 0f,
-                facingSign = 1f,
-                profileTurn = turn,
-                leftKnee = lKnee,
-                leftAnkle = lAnkle,
-                leftToe = lToe,
-                leftElbow = Offset(lShoulder.x - unit * 0.13f, lShoulder.y + unit * 0.36f),
-                leftHand = Offset(lShoulder.x - unit * 0.12f, hip.y + unit * 0.06f),
-                rightKnee = rKnee,
-                rightAnkle = rAnkle,
-                rightToe = rToe,
-                rightElbow = Offset(rShoulder.x + unit * 0.13f, rShoulder.y + unit * 0.36f),
-                rightHand = Offset(rShoulder.x + unit * 0.12f, hip.y + unit * 0.06f),
-                leftArmInFront = false,
-                leftLegInFront = false,
-                highlightLeftLeg = true,
-                highlightRightLeg = true,
-                focusPoint = Offset((rKnee.x + rAnkle.x) * 0.5f, (rKnee.y + rAnkle.y) * 0.5f),
-                secondaryFocusPoint = Offset((lKnee.x + lAnkle.x) * 0.5f, (lKnee.y + lAnkle.y) * 0.5f),
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(lAnkle.x - unit * 0.44f, lAnkle.y - unit * 0.04f),
-                        label = "L HEEL UP",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(rAnkle.x + unit * 0.46f, rAnkle.y - unit * 0.04f),
-                        label = "R HEEL UP",
-                        isPrimary = true
-                    )
-                ),
-                shadowCenterX = cx,
-                shadowSpread = 1f - rise / (unit * 1.1f),
-                motionArrowStart = Offset(cx + unit * 0.72f, groundY - unit * 0.08f),
-                motionArrowEnd = Offset(cx + unit * 0.72f, groundY - unit * 0.55f),
-                showTrail = true
-            )
+            lElbow = Vec3(lShoulder.x + 0.11f, lShoulder.y - 0.36f, 0f)
+            lHand = Vec3(lShoulder.x + 0.10f, pelvis.y - 0.06f, 0.08f)
+            rElbow = Vec3(rShoulder.x - 0.11f, rShoulder.y - 0.36f, 0f)
+            rHand = Vec3(rShoulder.x - 0.10f, pelvis.y - 0.06f, 0.08f)
+
+            hlLeftLeg = true
+            hlRightLeg = true
+            focus3D = Vec3(-0.165f, (rKnee.y + rAnkle.y) * 0.5f, 0f)
+            secondaryFocus3D = Vec3(0.165f, (lKnee.y + lAnkle.y) * 0.5f, 0f)
+            callouts3D += Triple(Vec3(lAnkle.x + 0.30f, lAnkle.y + 0.08f, 0f), "L HEEL UP", true)
+            callouts3D += Triple(Vec3(rAnkle.x - 0.30f, rAnkle.y + 0.08f, 0f), "R HEEL UP", true)
+            arrowStart3D = Vec3(-0.56f, 0.08f, 0f)
+            arrowEnd3D = Vec3(-0.56f, 0.55f, 0f)
+            shadowSpread = 1f - rise * 0.9f
+            showTrail = true
         }
 
         ExerciseAnimType.HAMSTRING_SWEEP,
         ExerciseAnimType.HAMSTRING_HOLD -> {
-            val turn = 0.74f
             val hinge = if (type == ExerciseAnimType.HAMSTRING_SWEEP) smoothPulse else 0.78f + breath * 0.16f
-            val hip = Offset(cx - dir * unit * (0.18f + hinge * 0.10f), groundY - unit * (1.16f - hinge * 0.04f))
-            val leanAngle = hinge * 0.92f * dir
-            val spineMid = Offset(hip.x + sin(leanAngle) * torsoLen * 0.48f, hip.y - cos(leanAngle) * torsoLen * 0.48f)
-            val chest = Offset(hip.x + sin(leanAngle) * torsoLen * 0.74f, hip.y - cos(leanAngle) * torsoLen * 0.74f)
-            val neckBase = Offset(hip.x + sin(leanAngle) * torsoLen, hip.y - cos(leanAngle) * torsoLen)
-            val head = Offset(neckBase.x + sin(leanAngle * 0.78f) * neckHeadDist, neckBase.y - cos(leanAngle * 0.78f) * neckHeadDist)
+            pelvis = Vec3(0f, 1.16f - hinge * 0.04f, -(0.16f + hinge * 0.10f))
+            val lean = hinge * 0.92f
+            spineMid = Vec3(0f, pelvis.y + cos(lean) * torsoLen * 0.48f, pelvis.z + sin(lean) * torsoLen * 0.48f)
+            chest = Vec3(0f, pelvis.y + cos(lean) * torsoLen * 0.74f, pelvis.z + sin(lean) * torsoLen * 0.74f)
+            neckBase = Vec3(0f, pelvis.y + cos(lean) * torsoLen, pelvis.z + sin(lean) * torsoLen)
+            head = Vec3(0f, neckBase.y + cos(lean * 0.78f) * neckHeadDist, neckBase.z + sin(lean * 0.78f) * neckHeadDist)
+            headPitchRad = lean * 0.65f
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, dir)
-            val (lHip, rHip) = hipOffset(hip, turn, dir)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
+
             val activeHip = if (isLeftActive) lHip else rHip
             val supportHip = if (isLeftActive) rHip else lHip
 
-            val supportKnee = Offset(supportHip.x - dir * unit * 0.10f, groundY - unit * 0.58f)
-            val supportAnkle = Offset(supportHip.x - dir * unit * 0.05f, groundY - unit * 0.06f)
-            val supportToe = Offset(supportAnkle.x + dir * unit * 0.21f, groundY - unit * 0.03f)
+            val supKnee = Vec3(supportHip.x, 0.58f, supportHip.z - 0.08f)
+            val supAnkle = Vec3(supportHip.x, 0.06f, supportHip.z - 0.04f)
+            val supToe = Vec3(supportHip.x, 0.03f, supAnkle.z + 0.21f)
 
-            val activeAnkle = Offset(cx + dir * unit * 0.70f, groundY - unit * 0.07f)
-            val activeKnee = Offset((activeHip.x + activeAnkle.x) * 0.5f, (activeHip.y + activeAnkle.y) * 0.5f)
-            val activeToe = Offset(activeAnkle.x + dir * unit * 0.14f, groundY - unit * 0.24f)
+            val actAnkle = Vec3(activeHip.x, 0.07f, 0.66f)
+            val actKnee = Vec3(activeHip.x, (activeHip.y + actAnkle.y) * 0.5f, (activeHip.z + actAnkle.z) * 0.5f)
+            val actToe = Vec3(activeHip.x, 0.24f, actAnkle.z + 0.14f)
 
-            val handBaseX = cx + dir * unit * (0.28f + hinge * 0.36f)
-            val handBaseY = neckBase.y + unit * (0.48f + hinge * 0.44f)
-            val lHand = Offset(handBaseX - unit * 0.055f, handBaseY - unit * 0.02f)
-            val rHand = Offset(handBaseX + unit * 0.055f, handBaseY + unit * 0.02f)
-            val lElbow = Offset((lShoulder.x + lHand.x) * 0.52f, (lShoulder.y + lHand.y) * 0.50f)
-            val rElbow = Offset((rShoulder.x + rHand.x) * 0.52f, (rShoulder.y + rHand.y) * 0.50f)
+            val handZ = 0.28f + hinge * 0.34f
+            val handY = (neckBase.y - (0.48f + hinge * 0.42f)).coerceAtLeast(0.18f)
+            lHand = Vec3(0.14f, handY, handZ)
+            rHand = Vec3(-0.14f, handY, handZ)
+            lElbow = Vec3((lShoulder.x + lHand.x) * 0.52f, (lShoulder.y + lHand.y) * 0.50f, (lShoulder.z + lHand.z) * 0.50f)
+            rElbow = Vec3((rShoulder.x + rHand.x) * 0.52f, (rShoulder.y + rHand.y) * 0.50f, (rShoulder.z + rHand.z) * 0.50f)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = leanAngle * 0.65f,
-                facingSign = dir,
-                profileTurn = turn,
-                leftKnee = if (isLeftActive) activeKnee else supportKnee,
-                leftAnkle = if (isLeftActive) activeAnkle else supportAnkle,
-                leftToe = if (isLeftActive) activeToe else supportToe,
-                leftElbow = lElbow,
-                leftHand = lHand,
-                rightKnee = if (isLeftActive) supportKnee else activeKnee,
-                rightAnkle = if (isLeftActive) supportAnkle else activeAnkle,
-                rightToe = if (isLeftActive) supportToe else activeToe,
-                rightElbow = rElbow,
-                rightHand = rHand,
-                leftArmInFront = isLeftActive,
-                leftLegInFront = isLeftActive,
-                highlightLeftLeg = isLeftActive,
-                highlightRightLeg = !isLeftActive,
-                highlightLeftArm = true,
-                highlightRightArm = true,
-                focusPoint = activeKnee,
-                secondaryFocusPoint = Offset(handBaseX, handBaseY),
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(activeAnkle.x, activeAnkle.y - unit * 0.34f),
-                        label = if (isLeftActive) "L HEEL FORWARD" else "R HEEL FORWARD",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(handBaseX, handBaseY - unit * 0.24f),
-                        label = "BOTH HANDS SWEEP",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx + dir * unit * 0.16f,
-                shadowSpread = 1.28f,
-                breathingProgress = if (type == ExerciseAnimType.HAMSTRING_HOLD) breath else null,
-                showTrail = type == ExerciseAnimType.HAMSTRING_SWEEP
-            )
+            if (isLeftActive) {
+                lKnee = actKnee; lAnkle = actAnkle; lToe = actToe
+                rKnee = supKnee; rAnkle = supAnkle; rToe = supToe
+            } else {
+                rKnee = actKnee; rAnkle = actAnkle; rToe = actToe
+                lKnee = supKnee; lAnkle = supAnkle; lToe = supToe
+            }
+
+            hlLeftLeg = isLeftActive
+            hlRightLeg = !isLeftActive
+            hlLeftArm = true
+            hlRightArm = true
+            focus3D = actKnee
+            secondaryFocus3D = Vec3(0f, handY, handZ)
+            callouts3D += Triple(Vec3(actAnkle.x, actAnkle.y + 0.34f, actAnkle.z), if (isLeftActive) "L HEEL FORWARD" else "R HEEL FORWARD", true)
+            callouts3D += Triple(Vec3(0f, handY + 0.24f, handZ), "BOTH HANDS SWEEP", false)
+            breathingProgress = if (type == ExerciseAnimType.HAMSTRING_HOLD) breath else null
+            showTrail = type == ExerciseAnimType.HAMSTRING_SWEEP
+            shadowSpread = 1.26f
         }
 
         ExerciseAnimType.HIGH_KNEE_MARCH -> {
-            // Dynamic 3/4 athletic sprint march: Left Knee + Right Arm drive, then Right Knee + Left Arm drive
-            val turn = 0.52f
             val lLift = osc.coerceAtLeast(0f)
             val rLift = (-osc).coerceAtLeast(0f)
             val leftDriving = lLift >= rLift
-            val bounce = (lLift + rLift) * unit * 0.055f
+            val bounce = (lLift + rLift) * 0.055f
 
-            val hip = Offset(cx, groundY - unit * 1.28f - bounce)
-            val spineMid = Offset(hip.x + unit * 0.025f, hip.y - torsoLen * 0.48f)
-            val chest = Offset(hip.x + unit * 0.04f, hip.y - torsoLen * 0.74f)
-            val neckBase = Offset(hip.x + unit * 0.045f, hip.y - torsoLen - chestLift)
-            val head = Offset(neckBase.x + unit * 0.03f, neckBase.y - neckHeadDist)
+            pelvis = Vec3(0f, 1.28f + bounce, 0f)
+            spineMid = Vec3(0f, pelvis.y + torsoLen * 0.48f, 0.025f)
+            chest = Vec3(0f, pelvis.y + torsoLen * 0.74f, 0.04f)
+            neckBase = Vec3(0f, pelvis.y + torsoLen + chestLift, 0.045f)
+            head = Vec3(0f, neckBase.y + neckHeadDist, 0.07f)
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, 1f)
-            val (lHip, rHip) = hipOffset(hip, turn, 1f)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
 
-            val lKnee = Offset(lHip.x + unit * (0.04f + lLift * 0.44f), lHip.y + unit * (0.62f - lLift * 0.64f))
-            val lAnkle = Offset(
-                if (lLift > 0.05f) lKnee.x - unit * 0.05f else lHip.x,
-                if (lLift > 0.05f) lKnee.y + unit * 0.55f else groundY - unit * 0.06f
+            lKnee = Vec3(lHip.x, lHip.y - (0.62f - lLift * 0.64f), 0.04f + lLift * 0.44f)
+            lAnkle = Vec3(
+                lHip.x,
+                if (lLift > 0.05f) lKnee.y - 0.55f else 0.06f,
+                if (lLift > 0.05f) lKnee.z - 0.05f else 0f
             )
-            val lToe = Offset(lAnkle.x + unit * 0.20f, lAnkle.y + unit * 0.02f)
+            lToe = Vec3(lHip.x, lAnkle.y - 0.02f, lAnkle.z + 0.20f)
 
-            val rKnee = Offset(rHip.x + unit * (0.04f + rLift * 0.44f), rHip.y + unit * (0.62f - rLift * 0.64f))
-            val rAnkle = Offset(
-                if (rLift > 0.05f) rKnee.x - unit * 0.05f else rHip.x,
-                if (rLift > 0.05f) rKnee.y + unit * 0.55f else groundY - unit * 0.06f
+            rKnee = Vec3(rHip.x, rHip.y - (0.62f - rLift * 0.64f), 0.04f + rLift * 0.44f)
+            rAnkle = Vec3(
+                rHip.x,
+                if (rLift > 0.05f) rKnee.y - 0.55f else 0.06f,
+                if (rLift > 0.05f) rKnee.z - 0.05f else 0f
             )
-            val rToe = Offset(rAnkle.x + unit * 0.20f, rAnkle.y + unit * 0.02f)
+            rToe = Vec3(rHip.x, rAnkle.y - 0.02f, rAnkle.z + 0.20f)
 
-            val armSwing = osc * unit * 0.34f
-            val lElbow = Offset(lShoulder.x - armSwing * 0.52f, lShoulder.y + unit * 0.40f)
-            val rElbow = Offset(rShoulder.x + armSwing * 0.52f, rShoulder.y + unit * 0.40f)
-            val lHand = Offset(lShoulder.x + unit * 0.14f - armSwing, lShoulder.y + unit * 0.22f + lLift * 0.08f)
-            val rHand = Offset(rShoulder.x + unit * 0.16f + armSwing, rShoulder.y + unit * 0.22f + rLift * 0.08f)
+            val armSwing = osc * 0.34f
+            lElbow = Vec3(lShoulder.x + 0.05f, lShoulder.y - 0.36f, -armSwing * 0.55f)
+            rElbow = Vec3(rShoulder.x - 0.05f, rShoulder.y - 0.36f, armSwing * 0.55f)
+            lHand = Vec3(lShoulder.x + 0.03f, lShoulder.y - (0.20f + lLift * 0.08f), 0.14f - armSwing)
+            rHand = Vec3(rShoulder.x - 0.03f, rShoulder.y - (0.20f + rLift * 0.08f), 0.16f + armSwing)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = 0f,
-                facingSign = 1f,
-                profileTurn = turn,
-                leftKnee = lKnee,
-                leftAnkle = lAnkle,
-                leftToe = lToe,
-                leftElbow = lElbow,
-                leftHand = lHand,
-                rightKnee = rKnee,
-                rightAnkle = rAnkle,
-                rightToe = rToe,
-                rightElbow = rElbow,
-                rightHand = rHand,
-                leftArmInFront = !leftDriving,
-                leftLegInFront = leftDriving,
-                highlightLeftLeg = leftDriving,
-                highlightRightLeg = !leftDriving,
-                highlightLeftArm = !leftDriving,
-                highlightRightArm = leftDriving,
-                focusPoint = if (leftDriving) lKnee else rKnee,
-                secondaryFocusPoint = if (leftDriving) rHand else lHand,
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset((if (leftDriving) lKnee.x else rKnee.x) + unit * 0.45f, if (leftDriving) lKnee.y else rKnee.y),
-                        label = if (leftDriving) "L KNEE UP" else "R KNEE UP",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset((if (leftDriving) rHand.x else lHand.x) + unit * 0.42f, (if (leftDriving) rHand.y else lHand.y) - unit * 0.16f),
-                        label = if (leftDriving) "R ARM DRIVE" else "L ARM DRIVE",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx,
-                shadowSpread = 1.10f,
-                showTrail = true
-            )
+            hlLeftLeg = leftDriving
+            hlRightLeg = !leftDriving
+            hlLeftArm = !leftDriving
+            hlRightArm = leftDriving
+            focus3D = if (leftDriving) lKnee else rKnee
+            secondaryFocus3D = if (leftDriving) rHand else lHand
+            callouts3D += Triple(if (leftDriving) lKnee else rKnee, if (leftDriving) "L KNEE UP" else "R KNEE UP", true)
+            callouts3D += Triple(if (leftDriving) rHand else lHand, if (leftDriving) "R ARM DRIVE" else "L ARM DRIVE", false)
+            showTrail = true
+            shadowSpread = 1.10f
         }
 
         ExerciseAnimType.RECOVERY_WALK_BREATH -> {
-            val turn = 0.28f
             val stride = osc * 0.34f
-            val hip = Offset(cx, groundY - unit * 1.28f - breath * unit * 0.045f)
-            val spineMid = Offset(hip.x + unit * 0.015f, hip.y - torsoLen * 0.48f)
-            val chest = Offset(hip.x + unit * 0.02f, hip.y - torsoLen * 0.74f)
-            val neckBase = Offset(hip.x + unit * 0.025f, hip.y - torsoLen - chestLift)
-            val head = Offset(neckBase.x + unit * 0.02f, neckBase.y - neckHeadDist)
+            pelvis = Vec3(0f, 1.28f + breath * 0.045f, 0f)
+            spineMid = Vec3(0f, pelvis.y + torsoLen * 0.48f, 0.015f)
+            chest = Vec3(0f, pelvis.y + torsoLen * 0.74f, 0.02f)
+            neckBase = Vec3(0f, pelvis.y + torsoLen + chestLift, 0.025f)
+            head = Vec3(0f, neckBase.y + neckHeadDist, 0.04f)
+            headPitchRad = -breath * 0.09f
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, 1f)
-            val (lHip, rHip) = hipOffset(hip, turn, 1f)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
 
-            val lKnee = Offset(lHip.x + stride * unit * 0.52f, lHip.y + unit * 0.62f)
-            val lAnkle = Offset(lHip.x + stride * unit * 0.86f, groundY - unit * 0.06f - maxOf(0f, osc) * unit * 0.08f)
-            val lToe = Offset(lAnkle.x + unit * 0.18f, lAnkle.y + unit * 0.02f)
+            lKnee = Vec3(lHip.x, pelvis.y - 0.62f, stride * 0.45f)
+            lAnkle = Vec3(lHip.x, 0.06f + maxOf(0f, osc) * 0.08f, stride * 0.78f)
+            lToe = Vec3(lHip.x, lAnkle.y - 0.02f, lAnkle.z + 0.18f)
 
-            val rKnee = Offset(rHip.x - stride * unit * 0.52f, rHip.y + unit * 0.62f)
-            val rAnkle = Offset(rHip.x - stride * unit * 0.86f, groundY - unit * 0.06f - maxOf(0f, -osc) * unit * 0.08f)
-            val rToe = Offset(rAnkle.x + unit * 0.18f, rAnkle.y + unit * 0.02f)
+            rKnee = Vec3(rHip.x, pelvis.y - 0.62f, -stride * 0.45f)
+            rAnkle = Vec3(rHip.x, 0.06f + maxOf(0f, -osc) * 0.08f, -stride * 0.78f)
+            rToe = Vec3(rHip.x, rAnkle.y - 0.02f, rAnkle.z + 0.18f)
 
             val armLift = breath * 1.15f
-            val lHand = Offset(lShoulder.x - unit * (0.28f + sin(breath * PI.toFloat()) * 0.12f), lShoulder.y + unit * (0.58f - armLift * 0.85f))
-            val rHand = Offset(rShoulder.x + unit * (0.28f + sin(breath * PI.toFloat()) * 0.12f), rShoulder.y + unit * (0.58f - armLift * 0.85f))
+            val wideArc = sin(breath * PI.toFloat()) * 0.24f
+            lHand = Vec3(lShoulder.x + 0.20f + wideArc, lShoulder.y - 0.56f + armLift * 0.85f, 0.08f)
+            rHand = Vec3(rShoulder.x - 0.20f - wideArc, rShoulder.y - 0.56f + armLift * 0.85f, 0.08f)
+            lElbow = Vec3((lShoulder.x + lHand.x) * 0.54f + 0.08f, lShoulder.y - 0.34f + armLift * 0.45f, 0.05f)
+            rElbow = Vec3((rShoulder.x + rHand.x) * 0.54f - 0.08f, rShoulder.y - 0.34f + armLift * 0.45f, 0.05f)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = -breath * 0.09f,
-                facingSign = 1f,
-                profileTurn = turn,
-                leftKnee = lKnee,
-                leftAnkle = lAnkle,
-                leftToe = lToe,
-                leftElbow = Offset((lShoulder.x + lHand.x) * 0.54f - unit * 0.06f, lShoulder.y + unit * (0.34f - armLift * 0.45f)),
-                leftHand = lHand,
-                rightKnee = rKnee,
-                rightAnkle = rAnkle,
-                rightToe = rToe,
-                rightElbow = Offset((rShoulder.x + rHand.x) * 0.54f + unit * 0.06f, rShoulder.y + unit * (0.34f - armLift * 0.45f)),
-                rightHand = rHand,
-                leftArmInFront = false,
-                leftLegInFront = osc >= 0f,
-                highlightLeftArm = true,
-                highlightRightArm = true,
-                focusPoint = chest,
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(lHand.x - unit * 0.26f, lHand.y),
-                        label = "L ARM LIFT",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(rHand.x + unit * 0.26f, rHand.y),
-                        label = "R ARM LIFT",
-                        isPrimary = true
-                    )
-                ),
-                shadowCenterX = cx,
-                shadowSpread = 1.15f,
-                breathingProgress = breath,
-                showTrail = true
-            )
+            hlLeftArm = true
+            hlRightArm = true
+            focus3D = chest
+            callouts3D += Triple(lHand, "L ARM LIFT", true)
+            callouts3D += Triple(rHand, "R ARM LIFT", true)
+            breathingProgress = breath
+            showTrail = true
+            shadowSpread = 1.15f
         }
 
         ExerciseAnimType.WALL_CALF_STRETCH -> {
-            val turn = 0.72f
             val leanPulse = breath * 0.08f
-            val wallX = cx + dir * unit * 0.94f
-            val hip = Offset(cx - dir * unit * (0.18f - leanPulse), groundY - unit * 1.16f)
-            val torsoAngle = (0.44f + leanPulse) * dir
-            val spineMid = Offset(hip.x + sin(torsoAngle) * torsoLen * 0.48f, hip.y - cos(torsoAngle) * torsoLen * 0.48f)
-            val chest = Offset(hip.x + sin(torsoAngle) * torsoLen * 0.74f, hip.y - cos(torsoAngle) * torsoLen * 0.74f)
-            val neckBase = Offset(hip.x + sin(torsoAngle) * torsoLen, hip.y - cos(torsoAngle) * torsoLen)
-            val head = Offset(neckBase.x + sin(torsoAngle) * neckHeadDist, neckBase.y - cos(torsoAngle) * neckHeadDist)
+            val wallZ = 0.90f
+            pelvis = Vec3(0f, 1.16f, -(0.18f - leanPulse))
+            val torsoAngle = 0.44f + leanPulse
+            spineMid = Vec3(0f, pelvis.y + cos(torsoAngle) * torsoLen * 0.48f, pelvis.z + sin(torsoAngle) * torsoLen * 0.48f)
+            chest = Vec3(0f, pelvis.y + cos(torsoAngle) * torsoLen * 0.74f, pelvis.z + sin(torsoAngle) * torsoLen * 0.74f)
+            neckBase = Vec3(0f, pelvis.y + cos(torsoAngle) * torsoLen, pelvis.z + sin(torsoAngle) * torsoLen)
+            head = Vec3(0f, neckBase.y + cos(torsoAngle) * neckHeadDist, neckBase.z + sin(torsoAngle) * neckHeadDist)
+            headPitchRad = torsoAngle * 0.55f
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, dir)
-            val (lHip, rHip) = hipOffset(hip, turn, dir)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
+
             val stretchedHip = if (isLeftActive) lHip else rHip
+            val frontHip = if (isLeftActive) rHip else lHip
 
-            val bentFrontKnee = Offset(cx + dir * unit * 0.34f, groundY - unit * 0.56f)
-            val bentFrontAnkle = Offset(cx + dir * unit * 0.28f, groundY - unit * 0.06f)
-            val bentFrontToe = Offset(bentFrontAnkle.x + dir * unit * 0.22f, groundY - unit * 0.03f)
+            val frontKnee = Vec3(frontHip.x, 0.56f, 0.34f)
+            val frontAnkle = Vec3(frontHip.x, 0.06f, 0.28f)
+            val frontToe = Vec3(frontHip.x, 0.03f, 0.50f)
 
-            val stretchedBackAnkle = Offset(cx - dir * unit * 0.74f, groundY - unit * 0.06f)
-            val stretchedBackKnee = Offset((stretchedHip.x + stretchedBackAnkle.x) * 0.5f, (stretchedHip.y + stretchedBackAnkle.y) * 0.5f)
-            val stretchedBackToe = Offset(stretchedBackAnkle.x + dir * unit * 0.20f, groundY - unit * 0.03f)
+            val backAnkle = Vec3(stretchedHip.x, 0.06f, -0.70f)
+            val backKnee = Vec3(stretchedHip.x, (stretchedHip.y + backAnkle.y) * 0.5f, (stretchedHip.z + backAnkle.z) * 0.5f)
+            val backToe = Vec3(stretchedHip.x, 0.03f, -0.50f)
 
-            val lWallHand = Offset(wallX - dir * unit * 0.03f, lShoulder.y + unit * 0.04f)
-            val rWallHand = Offset(wallX - dir * unit * 0.03f, rShoulder.y + unit * 0.14f)
+            if (isLeftActive) {
+                lKnee = backKnee; lAnkle = backAnkle; lToe = backToe
+                rKnee = frontKnee; rAnkle = frontAnkle; rToe = frontToe
+            } else {
+                rKnee = backKnee; rAnkle = backAnkle; rToe = backToe
+                lKnee = frontKnee; lAnkle = frontAnkle; lToe = frontToe
+            }
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = torsoAngle * 0.55f,
-                facingSign = dir,
-                profileTurn = turn,
-                leftKnee = if (isLeftActive) stretchedBackKnee else bentFrontKnee,
-                leftAnkle = if (isLeftActive) stretchedBackAnkle else bentFrontAnkle,
-                leftToe = if (isLeftActive) stretchedBackToe else bentFrontToe,
-                leftElbow = Offset((lShoulder.x + lWallHand.x) * 0.52f, lShoulder.y + unit * 0.09f),
-                leftHand = lWallHand,
-                rightKnee = if (isLeftActive) bentFrontKnee else stretchedBackKnee,
-                rightAnkle = if (isLeftActive) bentFrontAnkle else stretchedBackAnkle,
-                rightToe = if (isLeftActive) bentFrontToe else stretchedBackToe,
-                rightElbow = Offset((rShoulder.x + rWallHand.x) * 0.52f, rShoulder.y + unit * 0.16f),
-                rightHand = rWallHand,
-                leftArmInFront = isLeftActive,
-                leftLegInFront = isLeftActive,
-                highlightLeftLeg = isLeftActive,
-                highlightRightLeg = !isLeftActive,
-                highlightLeftArm = true,
-                highlightRightArm = true,
-                focusPoint = Offset((stretchedBackKnee.x + stretchedBackAnkle.x) * 0.5f, (stretchedBackKnee.y + stretchedBackAnkle.y) * 0.5f),
-                secondaryFocusPoint = stretchedBackAnkle,
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(stretchedBackAnkle.x, stretchedBackAnkle.y - unit * 0.34f),
-                        label = if (isLeftActive) "L HEEL FLAT" else "R HEEL FLAT",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(bentFrontKnee.x + dir * unit * 0.20f, bentFrontKnee.y - unit * 0.16f),
-                        label = if (isLeftActive) "R KNEE BENT" else "L KNEE BENT",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx - dir * unit * 0.12f,
-                shadowSpread = 1.38f,
-                propLineStart = Offset(wallX, groundY),
-                propLineEnd = Offset(wallX, groundY - unit * 2.12f),
-                breathingProgress = breath
-            )
+            lHand = Vec3(0.22f, lShoulder.y - 0.06f, wallZ - 0.03f)
+            rHand = Vec3(-0.22f, rShoulder.y - 0.06f, wallZ - 0.03f)
+            lElbow = Vec3(0.24f, lShoulder.y - 0.09f, (lShoulder.z + wallZ) * 0.52f)
+            rElbow = Vec3(-0.24f, rShoulder.y - 0.09f, (rShoulder.z + wallZ) * 0.52f)
+
+            hlLeftLeg = isLeftActive
+            hlRightLeg = !isLeftActive
+            hlLeftArm = true
+            hlRightArm = true
+            focus3D = Vec3((backKnee.x + backAnkle.x) * 0.5f, (backKnee.y + backAnkle.y) * 0.5f, (backKnee.z + backAnkle.z) * 0.5f)
+            secondaryFocus3D = backAnkle
+            callouts3D += Triple(Vec3(backAnkle.x, backAnkle.y + 0.34f, backAnkle.z), if (isLeftActive) "L HEEL FLAT" else "R HEEL FLAT", true)
+            callouts3D += Triple(Vec3(frontKnee.x, frontKnee.y + 0.20f, frontKnee.z), if (isLeftActive) "R KNEE BENT" else "L KNEE BENT", false)
+            // Wall uprights on left & right of hands
+            propStart3D = Vec3(0.45f, 0f, wallZ)
+            propEnd3D = Vec3(0.45f, 2.15f, wallZ)
+            prop2Start3D = Vec3(-0.45f, 0f, wallZ)
+            prop2End3D = Vec3(-0.45f, 2.15f, wallZ)
+            breathingProgress = breath
+            shadowSpread = 1.38f
         }
 
         ExerciseAnimType.HIP_FLEXOR_LUNGE -> {
-            val turn = 0.70f
-            val sink = breath * unit * 0.09f
-            val hip = Offset(cx - dir * unit * 0.06f, groundY - unit * 0.80f + sink)
-            val spineMid = Offset(hip.x - dir * unit * 0.01f, hip.y - torsoLen * 0.45f)
-            val chest = Offset(hip.x - dir * unit * 0.015f, hip.y - torsoLen * 0.70f)
-            val neckBase = Offset(hip.x - dir * unit * 0.02f, hip.y - torsoLen * 0.94f - chestLift)
-            val head = Offset(neckBase.x + dir * unit * 0.02f, neckBase.y - neckHeadDist)
+            val sink = breath * 0.09f
+            pelvis = Vec3(0f, 0.80f - sink, -0.06f)
+            spineMid = Vec3(0f, pelvis.y + torsoLen * 0.45f, -0.07f)
+            chest = Vec3(0f, pelvis.y + torsoLen * 0.70f, -0.075f)
+            neckBase = Vec3(0f, pelvis.y + torsoLen * 0.94f + chestLift, -0.08f)
+            head = Vec3(0f, neckBase.y + neckHeadDist, -0.05f)
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, dir)
-            val (lHip, rHip) = hipOffset(hip, turn, dir)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
 
-            val frontKnee = Offset(cx + dir * unit * 0.54f, groundY - unit * 0.60f + sink * 0.5f)
-            val frontAnkle = Offset(cx + dir * unit * 0.54f, groundY - unit * 0.06f)
-            val frontToe = Offset(frontAnkle.x + dir * unit * 0.22f, groundY - unit * 0.03f)
+            val frontHip = if (isLeftActive) rHip else lHip
+            val backHip = if (isLeftActive) lHip else rHip
 
-            val kneelBackKnee = Offset(cx - dir * unit * 0.44f, groundY - unit * 0.12f)
-            val kneelBackAnkle = Offset(cx - dir * unit * 0.88f, groundY - unit * 0.08f)
-            val kneelBackToe = Offset(kneelBackAnkle.x - dir * unit * 0.12f, groundY - unit * 0.03f)
+            val frontKnee = Vec3(frontHip.x, 0.60f - sink * 0.5f, 0.52f)
+            val frontAnkle = Vec3(frontHip.x, 0.06f, 0.52f)
+            val frontToe = Vec3(frontHip.x, 0.03f, 0.74f)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = 0f,
-                facingSign = dir,
-                profileTurn = turn,
-                leftKnee = if (isLeftActive) kneelBackKnee else frontKnee,
-                leftAnkle = if (isLeftActive) kneelBackAnkle else frontAnkle,
-                leftToe = if (isLeftActive) kneelBackToe else frontToe,
-                leftElbow = Offset(lShoulder.x - unit * 0.14f, lShoulder.y - unit * 0.34f),
-                leftHand = Offset(lShoulder.x - unit * 0.06f, lShoulder.y - unit * 0.70f),
-                rightKnee = if (isLeftActive) frontKnee else kneelBackKnee,
-                rightAnkle = if (isLeftActive) frontAnkle else kneelBackAnkle,
-                rightToe = if (isLeftActive) frontToe else kneelBackToe,
-                rightElbow = Offset(rShoulder.x + unit * 0.14f, rShoulder.y - unit * 0.34f),
-                rightHand = Offset(rShoulder.x + unit * 0.06f, rShoulder.y - unit * 0.70f),
-                leftArmInFront = isLeftActive,
-                leftLegInFront = !isLeftActive,
-                highlightLeftLeg = isLeftActive,
-                highlightRightLeg = !isLeftActive,
-                focusPoint = Offset(hip.x - dir * unit * 0.08f, hip.y + unit * 0.14f),
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(kneelBackKnee.x, kneelBackKnee.y - unit * 0.28f),
-                        label = if (isLeftActive) "L KNEE DOWN" else "R KNEE DOWN",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(frontKnee.x, frontKnee.y - unit * 0.28f),
-                        label = if (isLeftActive) "R FOOT FRONT" else "L FOOT FRONT",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx - dir * unit * 0.10f,
-                shadowSpread = 1.48f,
-                hasFloorMat = true,
-                breathingProgress = breath
-            )
+            val backKnee = Vec3(backHip.x, 0.12f, -0.44f)
+            val backAnkle = Vec3(backHip.x, 0.08f, -0.88f)
+            val backToe = Vec3(backHip.x, 0.03f, -1.00f)
+
+            if (isLeftActive) {
+                lKnee = backKnee; lAnkle = backAnkle; lToe = backToe
+                rKnee = frontKnee; rAnkle = frontAnkle; rToe = frontToe
+            } else {
+                rKnee = backKnee; rAnkle = backAnkle; rToe = backToe
+                lKnee = frontKnee; lAnkle = frontAnkle; lToe = frontToe
+            }
+
+            lElbow = Vec3(lShoulder.x + 0.06f, lShoulder.y + 0.34f, -0.10f)
+            lHand = Vec3(lShoulder.x + 0.02f, lShoulder.y + 0.70f, -0.08f)
+            rElbow = Vec3(rShoulder.x - 0.06f, rShoulder.y + 0.34f, -0.10f)
+            rHand = Vec3(rShoulder.x - 0.02f, rShoulder.y + 0.70f, -0.08f)
+
+            hlLeftLeg = isLeftActive
+            hlRightLeg = !isLeftActive
+            focus3D = Vec3(pelvis.x, pelvis.y - 0.10f, pelvis.z + 0.04f)
+            callouts3D += Triple(Vec3(backKnee.x, backKnee.y + 0.28f, backKnee.z), if (isLeftActive) "L KNEE DOWN" else "R KNEE DOWN", true)
+            callouts3D += Triple(Vec3(frontKnee.x, frontKnee.y + 0.28f, frontKnee.z), if (isLeftActive) "R FOOT FRONT" else "L FOOT FRONT", false)
+            hasFloorMat = true
+            breathingProgress = breath
+            shadowSpread = 1.48f
         }
 
         ExerciseAnimType.FIGURE_FOUR_GLUTE -> {
-            val turn = 0.56f
             val sit = 0.55f + breath * 0.28f
-            val hip = Offset(cx - dir * unit * 0.14f * sit, groundY - unit * (1.24f - sit * 0.26f))
-            val torsoLean = sit * 0.24f * dir
-            val spineMid = Offset(hip.x + sin(torsoLean) * torsoLen * 0.48f, hip.y - cos(torsoLean) * torsoLen * 0.48f)
-            val chest = Offset(hip.x + sin(torsoLean) * torsoLen * 0.74f, hip.y - cos(torsoLean) * torsoLen * 0.74f)
-            val neckBase = Offset(hip.x + sin(torsoLean) * torsoLen, hip.y - cos(torsoLean) * torsoLen)
-            val head = Offset(neckBase.x + sin(torsoLean) * neckHeadDist, neckBase.y - cos(torsoLean) * neckHeadDist)
+            pelvis = Vec3(0f, 1.24f - sit * 0.26f, -0.14f * sit)
+            val lean = sit * 0.24f
+            spineMid = Vec3(0f, pelvis.y + cos(lean) * torsoLen * 0.48f, pelvis.z + sin(lean) * torsoLen * 0.48f)
+            chest = Vec3(0f, pelvis.y + cos(lean) * torsoLen * 0.74f, pelvis.z + sin(lean) * torsoLen * 0.74f)
+            neckBase = Vec3(0f, pelvis.y + cos(lean) * torsoLen, pelvis.z + sin(lean) * torsoLen)
+            head = Vec3(0f, neckBase.y + cos(lean) * neckHeadDist, neckBase.z + sin(lean) * neckHeadDist)
+            headPitchRad = lean * 0.5f
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, dir)
-            val (lHip, rHip) = hipOffset(hip, turn, dir)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
 
-            val standKnee = Offset(cx + dir * unit * 0.16f * sit, groundY - unit * (0.58f - sit * 0.10f))
-            val standAnkle = Offset(cx, groundY - unit * 0.06f)
-            val standToe = Offset(standAnkle.x + dir * unit * 0.22f, groundY - unit * 0.03f)
+            val standHip = if (isLeftActive) rHip else lHip
+            val crossSign = if (isLeftActive) 1f else -1f
 
-            val crossKnee = Offset(cx + dir * unit * 0.38f, hip.y + unit * 0.38f)
-            val crossAnkle = Offset(standKnee.x - dir * unit * 0.02f, standKnee.y - unit * 0.04f)
-            val crossToe = Offset(crossAnkle.x - dir * unit * 0.14f, crossAnkle.y + unit * 0.08f)
+            val standKnee = Vec3(standHip.x, 0.58f - sit * 0.10f, 0.16f * sit)
+            val standAnkle = Vec3(standHip.x, 0.06f, 0f)
+            val standToe = Vec3(standHip.x, 0.03f, 0.22f)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = torsoLean * 0.5f,
-                facingSign = dir,
-                profileTurn = turn,
-                leftKnee = if (isLeftActive) crossKnee else standKnee,
-                leftAnkle = if (isLeftActive) crossAnkle else standAnkle,
-                leftToe = if (isLeftActive) crossToe else standToe,
-                leftElbow = Offset(lShoulder.x + dir * unit * 0.22f, lShoulder.y + unit * 0.32f),
-                leftHand = crossAnkle,
-                rightKnee = if (isLeftActive) standKnee else crossKnee,
-                rightAnkle = if (isLeftActive) standAnkle else crossAnkle,
-                rightToe = if (isLeftActive) standToe else crossToe,
-                rightElbow = Offset(rShoulder.x + dir * unit * 0.30f, rShoulder.y + unit * 0.30f),
-                rightHand = crossKnee,
-                leftArmInFront = isLeftActive,
-                leftLegInFront = isLeftActive,
-                highlightLeftLeg = isLeftActive,
-                highlightRightLeg = !isLeftActive,
-                focusPoint = hip,
-                secondaryFocusPoint = Offset((hip.x + crossKnee.x) * 0.5f, (hip.y + crossKnee.y) * 0.5f),
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(crossKnee.x + dir * unit * 0.30f, crossKnee.y - unit * 0.18f),
-                        label = if (isLeftActive) "L ANKLE CROSSED" else "R ANKLE CROSSED",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(standAnkle.x - dir * unit * 0.28f, standAnkle.y - unit * 0.18f),
-                        label = if (isLeftActive) "R FOOT BASE" else "L FOOT BASE",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx,
-                shadowSpread = 1.12f,
-                breathingProgress = breath
-            )
+            val crossKnee = Vec3(crossSign * 0.36f, pelvis.y - 0.34f, 0.24f)
+            val crossAnkle = Vec3(standKnee.x, standKnee.y + 0.06f, standKnee.z + 0.04f)
+            val crossToe = Vec3(standKnee.x - crossSign * 0.14f, crossAnkle.y - 0.06f, crossAnkle.z + 0.12f)
+
+            if (isLeftActive) {
+                lKnee = crossKnee; lAnkle = crossAnkle; lToe = crossToe
+                rKnee = standKnee; rAnkle = standAnkle; rToe = standToe
+                lHand = crossAnkle
+                rHand = crossKnee
+            } else {
+                rKnee = crossKnee; rAnkle = crossAnkle; rToe = crossToe
+                lKnee = standKnee; lAnkle = standAnkle; lToe = standToe
+                lHand = crossAnkle
+                rHand = crossKnee
+            }
+            lElbow = Vec3((lShoulder.x + lHand.x) * 0.55f + 0.06f, lShoulder.y - 0.32f, (lShoulder.z + lHand.z) * 0.55f)
+            rElbow = Vec3((rShoulder.x + rHand.x) * 0.55f - 0.06f, rShoulder.y - 0.32f, (rShoulder.z + rHand.z) * 0.55f)
+
+            hlLeftLeg = isLeftActive
+            hlRightLeg = !isLeftActive
+            focus3D = pelvis
+            secondaryFocus3D = Vec3((pelvis.x + crossKnee.x) * 0.5f, (pelvis.y + crossKnee.y) * 0.5f, (pelvis.z + crossKnee.z) * 0.5f)
+            callouts3D += Triple(Vec3(crossKnee.x, crossKnee.y + 0.22f, crossKnee.z + 0.14f), if (isLeftActive) "L ANKLE CROSSED" else "R ANKLE CROSSED", true)
+            callouts3D += Triple(Vec3(standAnkle.x, standAnkle.y + 0.18f, standAnkle.z - 0.14f), if (isLeftActive) "R FOOT BASE" else "L FOOT BASE", false)
+            breathingProgress = breath
+            shadowSpread = 1.12f
         }
 
         ExerciseAnimType.SPINE_ROLL_FOLD -> {
-            val turn = 0.68f
             val fold = smoothPulse
-            val hip = Offset(cx - unit * 0.08f, groundY - unit * 1.26f)
-            // Segmented spinal flexion curve (mid-spine arches softly before neck hangs)
+            pelvis = Vec3(0f, 1.26f, -0.08f)
             val lowerAngle = fold * 1.35f
             val upperAngle = fold * 1.88f
-            val spineMid = Offset(hip.x + sin(lowerAngle * 0.72f) * torsoLen * 0.48f, hip.y - cos(lowerAngle * 0.72f) * torsoLen * 0.48f)
-            val chest = Offset(spineMid.x + sin(upperAngle * 0.85f) * torsoLen * 0.28f, spineMid.y - cos(upperAngle * 0.85f) * torsoLen * 0.28f)
-            val neckBase = Offset(chest.x + sin(upperAngle) * torsoLen * 0.26f, chest.y - cos(upperAngle) * torsoLen * 0.26f)
-            val head = Offset(neckBase.x + sin(upperAngle * 1.08f) * neckHeadDist, neckBase.y - cos(upperAngle * 1.08f) * neckHeadDist)
+            spineMid = Vec3(0f, pelvis.y + cos(lowerAngle * 0.72f) * torsoLen * 0.48f, pelvis.z + sin(lowerAngle * 0.72f) * torsoLen * 0.48f)
+            chest = Vec3(0f, spineMid.y + cos(upperAngle * 0.85f) * torsoLen * 0.28f, spineMid.z + sin(upperAngle * 0.85f) * torsoLen * 0.28f)
+            neckBase = Vec3(0f, chest.y + cos(upperAngle) * torsoLen * 0.26f, chest.z + sin(upperAngle) * torsoLen * 0.26f)
+            head = Vec3(0f, neckBase.y + cos(upperAngle * 1.08f) * neckHeadDist, neckBase.z + sin(upperAngle * 1.08f) * neckHeadDist)
+            headPitchRad = upperAngle * 0.85f
 
-            val (lShoulder, rShoulder) = shoulderOffset(neckBase, turn, 1f)
-            val (lHip, rHip) = hipOffset(hip, turn, 1f)
+            lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z)
+            rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z)
+            lHip = Vec3(0.135f, pelvis.y, pelvis.z)
+            rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
 
-            val lKnee = Offset(lHip.x + unit * 0.04f, groundY - unit * 0.62f)
-            val lAnkle = Offset(lHip.x + unit * 0.02f, groundY - unit * 0.06f)
-            val lToe = Offset(lAnkle.x + unit * 0.21f, groundY - unit * 0.03f)
+            lKnee = Vec3(lHip.x, 0.62f, lHip.z + 0.04f)
+            lAnkle = Vec3(lHip.x, 0.06f, lHip.z + 0.02f)
+            lToe = Vec3(lHip.x, 0.03f, lAnkle.z + 0.21f)
 
-            val rKnee = Offset(rHip.x + unit * 0.04f, groundY - unit * 0.62f)
-            val rAnkle = Offset(rHip.x + unit * 0.02f, groundY - unit * 0.06f)
-            val rToe = Offset(rAnkle.x + unit * 0.21f, groundY - unit * 0.03f)
+            rKnee = Vec3(rHip.x, 0.62f, rHip.z + 0.04f)
+            rAnkle = Vec3(rHip.x, 0.06f, rHip.z + 0.02f)
+            rToe = Vec3(rHip.x, 0.03f, rAnkle.z + 0.21f)
 
-            val hangDist = unit * (0.58f + fold * 0.24f)
-            val lHand = Offset(lShoulder.x + unit * 0.06f, (lShoulder.y + hangDist).coerceAtMost(groundY - unit * 0.06f))
-            val rHand = Offset(rShoulder.x + unit * 0.06f, (rShoulder.y + hangDist).coerceAtMost(groundY - unit * 0.06f))
+            val hangDist = 0.58f + fold * 0.24f
+            lHand = Vec3(lShoulder.x, (lShoulder.y - hangDist).coerceAtLeast(0.06f), lShoulder.z + 0.06f)
+            rHand = Vec3(rShoulder.x, (rShoulder.y - hangDist).coerceAtLeast(0.06f), rShoulder.z + 0.06f)
+            lElbow = Vec3(lShoulder.x, (lShoulder.y + lHand.y) * 0.5f, (lShoulder.z + lHand.z) * 0.5f)
+            rElbow = Vec3(rShoulder.x, (rShoulder.y + rHand.y) * 0.5f, (rShoulder.z + rHand.z) * 0.5f)
 
-            HumanAvatarPose(
-                pelvisCenter = hip,
-                leftHip = lHip,
-                rightHip = rHip,
-                spineMid = spineMid,
-                chestCenter = chest,
-                leftShoulder = lShoulder,
-                rightShoulder = rShoulder,
-                neckBase = neckBase,
-                headCenter = head,
-                headAngleRad = upperAngle * 0.85f,
-                facingSign = 1f,
-                profileTurn = turn,
-                leftKnee = lKnee,
-                leftAnkle = lAnkle,
-                leftToe = lToe,
-                leftElbow = Offset((lShoulder.x + lHand.x) * 0.5f, (lShoulder.y + lHand.y) * 0.5f),
-                leftHand = lHand,
-                rightKnee = rKnee,
-                rightAnkle = rAnkle,
-                rightToe = rToe,
-                rightElbow = Offset((rShoulder.x + rHand.x) * 0.5f, (rShoulder.y + rHand.y) * 0.5f),
-                rightHand = rHand,
-                leftArmInFront = false,
-                leftLegInFront = false,
-                highlightLeftArm = true,
-                highlightRightArm = true,
-                focusPoint = spineMid,
-                secondaryFocusPoint = neckBase,
-                leftRightCallouts = listOf(
-                    LimbCallout(
-                        anchor = Offset(rHand.x + unit * 0.34f, rHand.y - unit * 0.12f),
-                        label = "ARMS RELAX",
-                        isPrimary = true
-                    ),
-                    LimbCallout(
-                        anchor = Offset(rKnee.x - unit * 0.38f, rKnee.y),
-                        label = "SOFT KNEES",
-                        isPrimary = false
-                    )
-                ),
-                shadowCenterX = cx + fold * unit * 0.22f,
-                shadowSpread = 1.15f,
-                breathingProgress = breath,
-                showTrail = true
-            )
+            hlLeftArm = true
+            hlRightArm = true
+            focus3D = spineMid
+            secondaryFocus3D = neckBase
+            callouts3D += Triple(Vec3(rHand.x, rHand.y + 0.18f, rHand.z + 0.16f), "ARMS RELAX", true)
+            callouts3D += Triple(Vec3(rKnee.x, rKnee.y, rKnee.z - 0.24f), "SOFT KNEES", false)
+            breathingProgress = breath
+            showTrail = true
+            shadowSpread = 1.15f
         }
     }
+
+    // 360° Camera Orbit Projection
+    val theta = (normYaw * PI / 180.0).toFloat()
+    val cosT = cos(theta)
+    val sinT = sin(theta)
+    val focal = 6.2f
+
+    fun rotateCam(p: Vec3): Vec3 {
+        val xCam = p.x * cosT - p.z * sinT
+        val zCam = p.x * sinT + p.z * cosT
+        return Vec3(xCam, p.y, zCam)
+    }
+
+    fun projectPoint(p: Vec3): Pair<Offset, Float> {
+        val cam = rotateCam(p)
+        val persp = focal / (focal - cam.z).coerceAtLeast(2.0f)
+        val sx = cx + cam.x * unit * persp
+        val sy = groundY - (cam.y * unit * persp) + cam.z * unit * 0.085f
+        return Offset(sx, sy) to cam.z
+    }
+
+    fun depthScale(avgZ: Float): Float = (focal / (focal - avgZ).coerceAtLeast(2.2f)).coerceIn(0.84f, 1.16f)
+
+    // Forward vector of athlete (+Z in world) rotated into camera space
+    val forwardCamX = -sinT
+    val forwardCamZ = cosT
+    val isBackView = forwardCamZ < -0.10f
+    val facingSign = if (forwardCamX >= 0f) 1f else -1f
+    val profileTurn = abs(forwardCamX).coerceIn(0f, 1f)
+
+    val (pelvis2D, pelvisZ) = projectPoint(pelvis)
+    val (lHip2D, lHipZ) = projectPoint(lHip)
+    val (rHip2D, rHipZ) = projectPoint(rHip)
+    val (spine2D, spineZ) = projectPoint(spineMid)
+    val (chest2D, chestZ) = projectPoint(chest)
+    val (lShoulder2D, lShZ) = projectPoint(lShoulder)
+    val (rShoulder2D, rShZ) = projectPoint(rShoulder)
+    val (neck2D, neckZ) = projectPoint(neckBase)
+    val (head2D, headZ) = projectPoint(head)
+
+    val (lKnee2D, lKneeZ) = projectPoint(lKnee)
+    val (lAnkle2D, lAnkleZ) = projectPoint(lAnkle)
+    val (lToe2D, lToeZ) = projectPoint(lToe)
+    val (lElbow2D, lElbowZ) = projectPoint(lElbow)
+    val (lHand2D, lHandZ) = projectPoint(lHand)
+
+    val (rKnee2D, rKneeZ) = projectPoint(rKnee)
+    val (rAnkle2D, rAnkleZ) = projectPoint(rAnkle)
+    val (rToe2D, rToeZ) = projectPoint(rToe)
+    val (rElbow2D, rElbowZ) = projectPoint(rElbow)
+    val (rHand2D, rHandZ) = projectPoint(rHand)
+
+    val torsoDepth = (pelvisZ + spineZ + chestZ + neckZ) * 0.25f
+    val headDepth = (neckZ * 0.25f + headZ * 0.75f)
+    val leftArmDepth = (lShZ + lElbowZ + lHandZ) / 3f
+    val rightArmDepth = (rShZ + rElbowZ + rHandZ) / 3f
+    val leftLegDepth = (lHipZ + lKneeZ + lAnkleZ + lToeZ) * 0.25f
+    val rightLegDepth = (rHipZ + rKneeZ + rAnkleZ + rToeZ) * 0.25f
+
+    val shadowCenter2D = projectPoint(Vec3(pelvis.x, 0f, pelvis.z)).first
+    val propStart2D = propStart3D?.let { projectPoint(it) }
+    val propEnd2D = propEnd3D?.let { projectPoint(it) }
+    val prop2Start2D = prop2Start3D?.let { projectPoint(it).first }
+    val prop2End2D = prop2End3D?.let { projectPoint(it).first }
+
+    val floorMat2D = if (hasFloorMat) {
+        listOf(
+            projectPoint(Vec3(-0.62f, 0f, 1.10f)).first,
+            projectPoint(Vec3(0.62f, 0f, 1.10f)).first,
+            projectPoint(Vec3(0.62f, 0f, -1.22f)).first,
+            projectPoint(Vec3(-0.62f, 0f, -1.22f)).first
+        )
+    } else {
+        emptyList()
+    }
+
+    val projectedCallouts = callouts3D.map { (pos3D, label, primary) ->
+        LimbCallout(
+            anchor = projectPoint(pos3D).first,
+            label = label,
+            isPrimary = primary
+        )
+    }
+
+    // Arc only displays cleanly when camera sees side swing component
+    val arcCenter2D = if (arcCenter3D != null && profileTurn > 0.22f) {
+        projectPoint(arcCenter3D).first
+    } else {
+        null
+    }
+    val adjustedArcStart = if (facingSign < 0f) 180f - arcStartDeg - arcSweepDeg else arcStartDeg
+
+    return HumanAvatarPose(
+        pelvisCenter = pelvis2D,
+        leftHip = lHip2D,
+        rightHip = rHip2D,
+        spineMid = spine2D,
+        chestCenter = chest2D,
+        leftShoulder = lShoulder2D,
+        rightShoulder = rShoulder2D,
+        neckBase = neck2D,
+        headCenter = head2D,
+        headAngleRad = headPitchRad * forwardCamX,
+        facingSign = facingSign,
+        profileTurn = profileTurn,
+        forwardCamX = forwardCamX,
+        forwardCamZ = forwardCamZ,
+        isBackView = isBackView,
+        leftKnee = lKnee2D,
+        leftAnkle = lAnkle2D,
+        leftToe = lToe2D,
+        leftElbow = lElbow2D,
+        leftHand = lHand2D,
+        rightKnee = rKnee2D,
+        rightAnkle = rAnkle2D,
+        rightToe = rToe2D,
+        rightElbow = rElbow2D,
+        rightHand = rHand2D,
+        leftArmInFront = leftArmDepth >= rightArmDepth,
+        leftLegInFront = leftLegDepth >= rightLegDepth,
+        torsoDepth = torsoDepth,
+        headDepth = headDepth,
+        leftArmDepth = leftArmDepth,
+        rightArmDepth = rightArmDepth,
+        leftLegDepth = leftLegDepth,
+        rightLegDepth = rightLegDepth,
+        torsoScale = depthScale(torsoDepth),
+        headScale = depthScale(headDepth),
+        leftArmScale = depthScale(leftArmDepth),
+        rightArmScale = depthScale(rightArmDepth),
+        leftLegScale = depthScale(leftLegDepth),
+        rightLegScale = depthScale(rightLegDepth),
+        cameraYawDeg = normYaw,
+        highlightLeftLeg = hlLeftLeg,
+        highlightRightLeg = hlRightLeg,
+        highlightLeftArm = hlLeftArm,
+        highlightRightArm = hlRightArm,
+        focusPoint = projectPoint(focus3D).first,
+        secondaryFocusPoint = secondaryFocus3D?.let { projectPoint(it).first },
+        leftRightCallouts = projectedCallouts,
+        shadowCenter = shadowCenter2D,
+        shadowSpread = shadowSpread,
+        propLineStart = propStart2D?.first,
+        propLineEnd = propEnd2D?.first,
+        propSecondaryStart = prop2Start2D,
+        propSecondaryEnd = prop2End2D,
+        propDepth = ((propStart2D?.second ?: 0f) + (propEnd2D?.second ?: 0f)) * 0.5f,
+        floorMatCorners = floorMat2D,
+        arcCenter = arcCenter2D,
+        arcRadius = unit * arcRadiusUnits * (0.55f + 0.45f * profileTurn),
+        arcStartAngle = adjustedArcStart,
+        arcSweepAngle = arcSweepDeg,
+        motionArrowStart = arrowStart3D?.let { projectPoint(it).first },
+        motionArrowEnd = arrowEnd3D?.let { projectPoint(it).first },
+        breathingProgress = breathingProgress,
+        showTrail = showTrail
+    )
 }

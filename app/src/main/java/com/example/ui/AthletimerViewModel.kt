@@ -15,6 +15,10 @@ import com.example.domain.model.StopwatchStatus
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.TickVolume
 import com.example.engine.StopwatchCoordinator
+import com.example.health.HealthConnectUiState
+import com.example.location.BackgroundReadinessState
+import com.example.map.OfflineMapUiState
+import com.example.map.TileLookupResult
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,7 +36,7 @@ enum class HistoryFilter(val label: String, val distance: SprintDistance?) {
     D100M("100M", SprintDistance.D100M),
     D200M("200M", SprintDistance.D200M),
     D400M("400M", SprintDistance.D400M),
-    CUSTOM("CUSTOM", SprintDistance.CUSTOM),
+    CUSTOM("TARGET", SprintDistance.CUSTOM),
     LONG("LONG", SprintDistance.LONG_RUN)
 }
 
@@ -50,12 +54,22 @@ data class VolumeBannerMessage(
     val type: VolumeBannerType
 )
 
+enum class TargetPaceStatus {
+    NONE,
+    AHEAD,
+    ON_PACE,
+    SLOWER
+}
+
 data class StopwatchUiState(
     val status: StopwatchStatus = StopwatchStatus.READY,
     val selectedDistance: SprintDistance = SprintDistance.D100M,
     val elapsedMs: Long = 0L,
     val customTargetMeters: Int = 800,
+    val customTargetTimeSeconds: Int = 0,
     val customGpsEnabled: Boolean = true,
+    val targetPaceStatus: TargetPaceStatus = TargetPaceStatus.NONE,
+    val paceDeltaSecPerKm: Int = 0,
     val targetReached: Boolean = false,
     val autoPausedByInactivity: Boolean = false,
     val lastCompletedIsPersonalBest: Boolean = false,
@@ -67,6 +81,13 @@ data class StopwatchUiState(
     val isGpsActiveForCurrentRun: Boolean
         get() = selectedDistance == SprintDistance.LONG_RUN ||
             (selectedDistance == SprintDistance.CUSTOM && customGpsEnabled)
+
+    val targetPaceSecPerKm: Int
+        get() = if (customTargetTimeSeconds > 0 && customTargetMeters > 0) {
+            ((customTargetTimeSeconds * 1000.0) / customTargetMeters).toInt().coerceIn(60, 3599)
+        } else {
+            0
+        }
 }
 
 enum class HapticPattern {
@@ -75,7 +96,9 @@ enum class HapticPattern {
     PAUSE_SINGLE,
     COUNTDOWN_TICK,
     SWITCH_TRIPLE,
-    FINISH_CELEBRATE
+    FINISH_CELEBRATE,
+    PACE_ON_TARGET,
+    PACE_SLOWER_ALERT
 }
 
 sealed interface UiFeedbackEvent {
@@ -99,9 +122,17 @@ class AthletimerViewModel(
     val stopwatchState: StateFlow<StopwatchUiState> = coordinator.state
     val gpsTelemetry: StateFlow<GpsRunTelemetry> = coordinator.gpsTelemetry
     val settings: StateFlow<AppSettings> = coordinator.settings
+    val backgroundReadiness: StateFlow<BackgroundReadinessState> = coordinator.backgroundReadiness
+    val offlineMapState: StateFlow<OfflineMapUiState> = coordinator.offlineMapState
+    val healthConnectState: StateFlow<HealthConnectUiState> = coordinator.healthConnectState
 
     val hasPromptedInitialPermissions: StateFlow<Boolean?> =
         preferencesRepository.hasPromptedInitialPermissionsFlow
+            .map<Boolean, Boolean?> { it }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val hasPromptedHealthActivity: StateFlow<Boolean?> =
+        preferencesRepository.hasPromptedHealthActivityFlow
             .map<Boolean, Boolean?> { it }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -170,17 +201,65 @@ class AthletimerViewModel(
         coordinator.selectDistance(distance, lockedMessage)
     }
 
-    fun selectCustomRun(targetMeters: Int, useGps: Boolean, lockedMessage: String) {
-        coordinator.selectCustomRun(targetMeters, useGps, lockedMessage)
+    fun selectCustomRun(
+        targetMeters: Int,
+        useGps: Boolean,
+        lockedMessage: String,
+        targetTimeSeconds: Int = 0
+    ) {
+        coordinator.selectCustomRun(targetMeters, useGps, lockedMessage, targetTimeSeconds)
     }
 
     fun onLocationPermissionResult() {
         coordinator.refreshLocationPermissionState()
     }
 
+    fun refreshBackgroundReadiness() {
+        coordinator.refreshBackgroundReadiness()
+    }
+
+    fun refreshHealthConnectStatus() {
+        coordinator.refreshHealthConnectStatus()
+    }
+
+    fun syncAllHistoryToHealthConnect() {
+        coordinator.syncAllHistoryToHealthConnect(allSessions.value)
+    }
+
+    fun openHealthConnectSettings(context: android.content.Context) {
+        coordinator.openHealthConnectSettings(context)
+    }
+
+    fun download10KmOfflineMap(forceRefresh: Boolean = false) {
+        coordinator.download10KmOfflineMap(forceRefresh)
+    }
+
+    fun cancelOfflineMapDownload() {
+        coordinator.cancelOfflineMapDownload()
+    }
+
+    fun clearOfflineMapCache() {
+        coordinator.clearOfflineMapCache()
+    }
+
+    fun lookupSatelliteTile(z: Int, x: Int, y: Int): TileLookupResult? {
+        return coordinator.lookupSatelliteTile(z, x, y)
+    }
+
+    fun setAutoDownloadOfflineMap(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setAutoDownloadOfflineMap(enabled) }
+    }
+
     fun markInitialPermissionsPrompted() {
         viewModelScope.launch {
             preferencesRepository.markInitialPermissionsPrompted()
+        }
+    }
+
+    fun markHealthActivityPrompted() {
+        viewModelScope.launch {
+            preferencesRepository.markHealthActivityPrompted()
         }
     }
 
@@ -418,6 +497,11 @@ class AthletimerViewModel(
     fun playUiClick() {
         coordinator.playUiClickSound()
         emitHaptic(HapticPattern.TAP)
+    }
+
+    fun previewPaceHaptic(pattern: HapticPattern) {
+        coordinator.playUiClickSound()
+        _localFeedbackEvents.tryEmit(UiFeedbackEvent.Haptic(pattern))
     }
 
     fun resetSettings() {

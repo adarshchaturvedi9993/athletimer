@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="280dp"
+    android:height="140dp"
+    android:viewportWidth="280"
+    android:viewportHeight="140">
+    <!-- Outer Card -->
+    <path
+        android:fillColor="#1A070D"
+        android:pathData="M24,2 L256,2 A22,22 0 0 1 278,24 L278,116 A22,22 0 0 1 256,138 L24,138 A22,22 0 0 1 2,116 L2,24 A22,22 0 0 1 24,2 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#642537" />
+    <!-- Header Emblem Circle -->
+    <path
+        android:fillColor="#36131E"
+        android:pathData="M24,14 A10,10 0 1 1 24,34 A10,10 0 1 1 24,14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#6A2C3E" />
+    <path
+        android:fillColor="#F3E5CF"
+        android:pathData="M24,18.5 A5.5,5.5 0 1 1 24,29.5 A5.5,5.5 0 1 1 24,18.5 Z" />
+    <path
+        android:fillColor="#E85C75"
+        android:pathData="M23.2,20.5 L24.8,20.5 L24.8,24.5 L27,25.8 L26,27 L23.2,25 Z" />
+    <!-- Brand Bar & Status Dot -->
+    <path
+        android:fillColor="#FBF7F0"
+        android:pathData="M42,17 h72 a2.5,2.5 0 0 1 0,5 h-72 a2.5,2.5 0 0 1 0,-5 z" />
+    <path
+        android:fillColor="#32D583"
+        android:pathData="M44.5,27 A2.5,2.5 0 1 1 44.5,32 A2.5,2.5 0 1 1 44.5,27 Z" />
+    <path
+        android:fillColor="#5FE3A1"
+        android:pathData="M50,27.5 h44 a2,2 0 0 1 0,4 h-44 a2,2 0 0 1 0,-4 z" />
+    <!-- 100M Pill -->
+    <path
+        android:fillColor="#7D1628"
+        android:pathData="M224,14 h38 a10,10 0 0 1 0,20 h-38 a10,10 0 0 1 0,-20 z"
+        android:strokeWidth="1"
+        android:strokeColor="#BA3B52" />
+    <path
+        android:fillColor="#FBF7F0"
+        android:pathData="M233,22 h20 a2,2 0 0 1 0,4 h-20 a2,2 0 0 1 0,-4 z" />
+    <!-- Chronograph Dial Well -->
+    <path
+        android:fillColor="#2A0E17"
+        android:pathData="M26,44 h228 a12,12 0 0 1 12,12 v26 a12,12 0 0 1 -12,12 h-228 a12,12 0 0 1 -12,-12 v-26 a12,12 0 0 1 12,-12 z"
+        android:strokeWidth="1"
+        android:strokeColor="#612536" />
+    <!-- Caption & Time Digits Representation -->
+    <path
+        android:fillColor="#9E737D"
+        android:pathData="M106,50 h68 a1.5,1.5 0 0 1 0,3 h-68 a1.5,1.5 0 0 1 0,-3 z" />
+    <path
+        android:fillColor="#F8ECD9"
+        android:pathData="M78,61 h24 a3,3 0 0 1 0,20 h-24 a3,3 0 0 1 0,-20 z M110,61 h24 a3,3 0 0 1 0,20 h-24 a3,3 0 0 1 0,-20 z M140,65 a3,3 0 1 1 0,6 a3,3 0 1 1 0,-6 z M140,74 a3,3 0 1 1 0,6 a3,3 0 1 1 0,-6 z M150,61 h24 a3,3 0 0 1 0,20 h-24 a3,3 0 0 1 0,-20 z M182,66 h20 a3,3 0 0 1 0,15 h-20 a3,3 0 0 1 0,-15 z" />
+    <!-- Bottom CTA Buttons -->
+    <path
+        android:fillColor="#F3E5CF"
+        android:pathData="M26,102 h156 a12,12 0 0 1 12,12 v2 a12,12 0 0 1 -12,12 h-156 a12,12 0 0 1 -12,-12 v-2 a12,12 0 0 1 12,-12 z" />
+    <path
+        android:fillColor="#24090E"
+        android:pathData="M82,113 h44 a2,2 0 0 1 0,4 h-44 a2,2 0 0 1 0,-4 z" />
+    <path
+        android:fillColor="#B3261E"
+        android:pathData="M214,102 h40 a12,12 0 0 1 12,12 v2 a12,12 0 0 1 -12,12 h-40 a12,12 0 0 1 -12,-12 v-2 a12,12 0 0 1 12,-12 z" />
+    <path
+        android:fillColor="#FBF7F0"
+        android:pathData="M222,113 h24 a2,2 0 0 1 0,4 h-24 a2,2 0 0 1 0,-4 z" />
+</vector>

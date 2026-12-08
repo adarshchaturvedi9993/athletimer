@@ -128,20 +128,44 @@ fun SplashScreen(
                     val stroke = 3.5.dp.toPx()
                     val pad = stroke / 2f
                     val arcSize = Size(size.width - stroke, size.height - stroke)
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val outerRadius = size.minDimension / 2f
                     drawCircle(
                         color = BurgundyRoseAccent.copy(alpha = glowPulse * 0.28f),
-                        radius = (size.minDimension / 2f) + 6.dp.toPx(),
-                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = outerRadius + 7.dp.toPx(),
+                        center = center,
                         style = Stroke(width = 6.dp.toPx())
                     )
+                    // Subtle precision bezel tick marks around splash ring
+                    for (i in 0 until 24) {
+                        val angleRad = (i * 15.0 - 90.0) * (kotlin.math.PI / 180.0)
+                        val r0 = outerRadius - if (i % 6 == 0) 8.dp.toPx() else 4.dp.toPx()
+                        val r1 = outerRadius - 1.dp.toPx()
+                        drawLine(
+                            color = CreamAccent.copy(alpha = if (i % 6 == 0) 0.42f else 0.18f),
+                            start = Offset(
+                                center.x + (r0 * kotlin.math.cos(angleRad)).toFloat(),
+                                center.y + (r0 * kotlin.math.sin(angleRad)).toFloat()
+                            ),
+                            end = Offset(
+                                center.x + (r1 * kotlin.math.cos(angleRad)).toFloat(),
+                                center.y + (r1 * kotlin.math.sin(angleRad)).toFloat()
+                            ),
+                            strokeWidth = if (i % 6 == 0) 2.dp.toPx() else 1.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
                     drawCircle(
-                        color = BurgundyRoseAccent.copy(alpha = 0.22f),
+                        color = BurgundyRoseAccent.copy(alpha = 0.24f),
                         radius = (size.minDimension - stroke) / 2f,
-                        center = Offset(size.width / 2f, size.height / 2f),
+                        center = center,
                         style = Stroke(width = stroke)
                     )
                     drawArc(
-                        color = CreamAccent,
+                        brush = Brush.sweepGradient(
+                            colors = listOf(CreamAccent, BurgundyRoseAccent, CreamAccent),
+                            center = center
+                        ),
                         startAngle = -90f,
                         sweepAngle = 360f * ringProgress.value,
                         useCenter = false,

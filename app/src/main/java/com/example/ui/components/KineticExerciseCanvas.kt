@@ -18,6 +18,16 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
 
+private enum class AvatarLayer {
+    LEFT_LEG,
+    RIGHT_LEG,
+    TORSO,
+    HEAD,
+    LEFT_ARM,
+    RIGHT_ARM,
+    PROP
+}
+
 @Composable
 fun KineticExerciseCanvas(
     type: ExerciseAnimType,
@@ -29,6 +39,7 @@ fun KineticExerciseCanvas(
     secondaryColor: Color,
     guideColor: Color,
     showCalloutBadges: Boolean = true,
+    cameraYawDeg: Float = 38f,
     modifier: Modifier = Modifier
 ) {
     // Reusable scratch Path & Paint objects to keep 60fps rendering lightweight on low-end devices
@@ -39,9 +50,10 @@ fun KineticExerciseCanvas(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
+    val sortedLayers = remember { ArrayList<Pair<AvatarLayer, Float>>(7) }
 
     Canvas(modifier = modifier) {
-        val cx = size.width * 0.48f
+        val cx = size.width * 0.50f
         val groundY = size.height * 0.85f
         val unit = size.minDimension * 0.242f
         val activeGlow = if (isCoolDown) secondaryColor else accentColor
@@ -54,16 +66,25 @@ fun KineticExerciseCanvas(
             0f
         }
 
-        val pose = computeHumanPose(type, phase, activeSide, cx, groundY, unit)
+        val pose = computeHumanPose(
+            type = type,
+            phase = phase,
+            activeSide = activeSide,
+            cx = cx,
+            groundY = groundY,
+            unit = unit,
+            cameraYawDeg = cameraYawDeg
+        )
 
-        // 1. Studio spotlight cone, horizon, perspective track floor & mat
+        // 1. Studio spotlight cone, turntable floor ring, horizon, perspective track floor & mat
         drawStudioEnvironment(
+            path = scratchPath,
             cx = cx,
             groundY = groundY,
             unit = unit,
             activeGlow = activeGlow,
             guideColor = guideColor,
-            hasFloorMat = pose.hasFloorMat
+            pose = pose
         )
 
         // 2. Subtle mirror floor reflection of feet/ankles
@@ -73,25 +94,7 @@ fun KineticExerciseCanvas(
             unit = unit
         )
 
-        // 3. Optional wall/support bar prop with 3D studio bevel highlight
-        if (pose.propLineStart != null && pose.propLineEnd != null) {
-            drawLine(
-                color = guideColor.copy(alpha = 0.92f),
-                start = pose.propLineStart,
-                end = pose.propLineEnd,
-                strokeWidth = 6.5.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = Color.White.copy(alpha = 0.28f),
-                start = Offset(pose.propLineStart.x + 1.5.dp.toPx(), pose.propLineStart.y),
-                end = Offset(pose.propLineEnd.x + 1.5.dp.toPx(), pose.propLineEnd.y),
-                strokeWidth = 1.5.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-
-        // 4. Dynamic soft ground contact shadow oval
+        // 3. Dynamic soft ground contact shadow oval
         val shadowWidth = unit * 1.12f * pose.shadowSpread
         val shadowHeight = unit * 0.20f
         drawOval(
@@ -101,14 +104,14 @@ fun KineticExerciseCanvas(
                     Color.Black.copy(alpha = 0.14f),
                     Color.Transparent
                 ),
-                center = Offset(pose.shadowCenterX, groundY + shadowHeight * 0.25f),
+                center = Offset(pose.shadowCenter.x, pose.shadowCenter.y + shadowHeight * 0.25f),
                 radius = shadowWidth * 0.72f
             ),
-            topLeft = Offset(pose.shadowCenterX - shadowWidth * 0.5f, groundY - shadowHeight * 0.25f),
+            topLeft = Offset(pose.shadowCenter.x - shadowWidth * 0.5f, pose.shadowCenter.y - shadowHeight * 0.25f),
             size = Size(shadowWidth, shadowHeight)
         )
 
-        // 5. Trajectory arcs & linear motion guide arrows
+        // 4. Trajectory arcs & linear motion guide arrows
         if (pose.arcCenter != null && pose.arcRadius > 0f) {
             drawArc(
                 color = activeGlow.copy(alpha = 0.50f),
@@ -150,7 +153,7 @@ fun KineticExerciseCanvas(
             )
         }
 
-        // 6. Breathing chest halo (for cool-down recovery breath exercises)
+        // 5. Breathing chest halo (for cool-down recovery breath exercises)
         pose.breathingProgress?.let { breath ->
             val haloRadius = unit * (0.36f + breath * 0.28f)
             drawCircle(
@@ -173,10 +176,18 @@ fun KineticExerciseCanvas(
             )
         }
 
-        // 7. Subtle fluid motion trail for dynamic warm-ups
+        // 6. Subtle fluid motion trail for dynamic warm-ups
         if (pose.showTrail) {
             listOf(0.40f to 0.07f, 0.19f to 0.14f).forEach { (lag, alpha) ->
-                val ghost = computeHumanPose(type, phase - lag, activeSide, cx, groundY, unit)
+                val ghost = computeHumanPose(
+                    type = type,
+                    phase = phase - lag,
+                    activeSide = activeSide,
+                    cx = cx,
+                    groundY = groundY,
+                    unit = unit,
+                    cameraYawDeg = cameraYawDeg
+                )
                 val ghostHip = if (ghost.highlightLeftLeg) ghost.leftHip else ghost.rightHip
                 val ghostKnee = if (ghost.highlightLeftLeg) ghost.leftKnee else ghost.rightKnee
                 val ghostAnkle = if (ghost.highlightLeftLeg) ghost.leftAnkle else ghost.rightAnkle
@@ -207,133 +218,126 @@ fun KineticExerciseCanvas(
             }
         }
 
-        // 8. Depth-ordered photorealistic 3D athlete anatomy
-        // Back arm
-        if (pose.leftArmInFront) {
-            drawPhotorealArm(
-                path = scratchPath,
-                shoulder = pose.rightShoulder,
-                elbow = pose.rightElbow,
-                hand = pose.rightHand,
-                unit = unit,
-                isNearLayer = false,
-                isHighlighted = pose.highlightRightArm,
-                highlightColor = partnerGlow
-            )
-        } else {
-            drawPhotorealArm(
-                path = scratchPath,
-                shoulder = pose.leftShoulder,
-                elbow = pose.leftElbow,
-                hand = pose.leftHand,
-                unit = unit,
-                isNearLayer = false,
-                isHighlighted = pose.highlightLeftArm,
-                highlightColor = partnerGlow
-            )
+        // 7. True 3D Z-sorted anatomical rendering (painter's algorithm: farthest back -> nearest camera)
+        sortedLayers.clear()
+        sortedLayers.add(AvatarLayer.TORSO to pose.torsoDepth)
+        sortedLayers.add(AvatarLayer.HEAD to pose.headDepth)
+        sortedLayers.add(AvatarLayer.LEFT_LEG to pose.leftLegDepth)
+        sortedLayers.add(AvatarLayer.RIGHT_LEG to pose.rightLegDepth)
+        sortedLayers.add(AvatarLayer.LEFT_ARM to pose.leftArmDepth)
+        sortedLayers.add(AvatarLayer.RIGHT_ARM to pose.rightArmDepth)
+        if (pose.propLineStart != null && pose.propLineEnd != null) {
+            sortedLayers.add(AvatarLayer.PROP to pose.propDepth)
+        }
+        sortedLayers.sortBy { it.second }
+
+        for (i in sortedLayers.indices) {
+            when (sortedLayers[i].first) {
+                AvatarLayer.PROP -> {
+                    val pStart = pose.propLineStart
+                    val pEnd = pose.propLineEnd
+                    if (pStart != null && pEnd != null) {
+                        drawLine(
+                            color = guideColor.copy(alpha = 0.92f),
+                            start = pStart,
+                            end = pEnd,
+                            strokeWidth = 6.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.28f),
+                            start = Offset(pStart.x + 1.5.dp.toPx(), pStart.y),
+                            end = Offset(pEnd.x + 1.5.dp.toPx(), pEnd.y),
+                            strokeWidth = 1.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    val p2Start = pose.propSecondaryStart
+                    val p2End = pose.propSecondaryEnd
+                    if (p2Start != null && p2End != null) {
+                        drawLine(
+                            color = guideColor.copy(alpha = 0.92f),
+                            start = p2Start,
+                            end = p2End,
+                            strokeWidth = 6.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        if (pEnd != null) {
+                            drawLine(
+                                color = guideColor.copy(alpha = 0.85f),
+                                start = Offset((pStart!!.x + pEnd.x) * 0.5f, pEnd.y * 0.65f + pStart.y * 0.35f),
+                                end = Offset((p2Start.x + p2End.x) * 0.5f, p2End.y * 0.65f + p2Start.y * 0.35f),
+                                strokeWidth = 5.5.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                }
+                AvatarLayer.LEFT_LEG -> drawPhotorealLeg(
+                    path = scratchPath,
+                    hip = pose.leftHip,
+                    knee = pose.leftKnee,
+                    ankle = pose.leftAnkle,
+                    toe = pose.leftToe,
+                    unit = unit,
+                    limbScale = pose.leftLegScale,
+                    limbDepth = pose.leftLegDepth,
+                    isHighlighted = pose.highlightLeftLeg,
+                    highlightColor = activeGlow,
+                    shoeAccent = accentColor
+                )
+                AvatarLayer.RIGHT_LEG -> drawPhotorealLeg(
+                    path = scratchPath,
+                    hip = pose.rightHip,
+                    knee = pose.rightKnee,
+                    ankle = pose.rightAnkle,
+                    toe = pose.rightToe,
+                    unit = unit,
+                    limbScale = pose.rightLegScale,
+                    limbDepth = pose.rightLegDepth,
+                    isHighlighted = pose.highlightRightLeg,
+                    highlightColor = activeGlow,
+                    shoeAccent = accentColor
+                )
+                AvatarLayer.TORSO -> drawPhotorealTorso(
+                    path = scratchPath,
+                    pose = pose,
+                    unit = unit,
+                    trimColor = activeGlow
+                )
+                AvatarLayer.HEAD -> drawPhotorealHead(
+                    path = scratchPath,
+                    pose = pose,
+                    unit = unit,
+                    blinkFactor = blinkFactor,
+                    headbandColor = activeGlow
+                )
+                AvatarLayer.LEFT_ARM -> drawPhotorealArm(
+                    path = scratchPath,
+                    shoulder = pose.leftShoulder,
+                    elbow = pose.leftElbow,
+                    hand = pose.leftHand,
+                    unit = unit,
+                    limbScale = pose.leftArmScale,
+                    limbDepth = pose.leftArmDepth,
+                    isHighlighted = pose.highlightLeftArm,
+                    highlightColor = partnerGlow
+                )
+                AvatarLayer.RIGHT_ARM -> drawPhotorealArm(
+                    path = scratchPath,
+                    shoulder = pose.rightShoulder,
+                    elbow = pose.rightElbow,
+                    hand = pose.rightHand,
+                    unit = unit,
+                    limbScale = pose.rightArmScale,
+                    limbDepth = pose.rightArmDepth,
+                    isHighlighted = pose.highlightRightArm,
+                    highlightColor = partnerGlow
+                )
+            }
         }
 
-        // Back leg
-        if (pose.leftLegInFront) {
-            drawPhotorealLeg(
-                path = scratchPath,
-                hip = pose.rightHip,
-                knee = pose.rightKnee,
-                ankle = pose.rightAnkle,
-                toe = pose.rightToe,
-                unit = unit,
-                isNearLayer = false,
-                isHighlighted = pose.highlightRightLeg,
-                highlightColor = activeGlow,
-                shoeAccent = accentColor
-            )
-        } else {
-            drawPhotorealLeg(
-                path = scratchPath,
-                hip = pose.leftHip,
-                knee = pose.leftKnee,
-                ankle = pose.leftAnkle,
-                toe = pose.leftToe,
-                unit = unit,
-                isNearLayer = false,
-                isHighlighted = pose.highlightLeftLeg,
-                highlightColor = activeGlow,
-                shoeAccent = accentColor
-            )
-        }
-
-        // Fitted performance torso
-        drawPhotorealTorso(
-            path = scratchPath,
-            pose = pose,
-            unit = unit,
-            trimColor = activeGlow
-        )
-
-        // Front leg
-        if (pose.leftLegInFront) {
-            drawPhotorealLeg(
-                path = scratchPath,
-                hip = pose.leftHip,
-                knee = pose.leftKnee,
-                ankle = pose.leftAnkle,
-                toe = pose.leftToe,
-                unit = unit,
-                isNearLayer = true,
-                isHighlighted = pose.highlightLeftLeg,
-                highlightColor = activeGlow,
-                shoeAccent = accentColor
-            )
-        } else {
-            drawPhotorealLeg(
-                path = scratchPath,
-                hip = pose.rightHip,
-                knee = pose.rightKnee,
-                ankle = pose.rightAnkle,
-                toe = pose.rightToe,
-                unit = unit,
-                isNearLayer = true,
-                isHighlighted = pose.highlightRightLeg,
-                highlightColor = activeGlow,
-                shoeAccent = accentColor
-            )
-        }
-
-        // Sculpted head & expressive face with natural eye blink
-        drawPhotorealHead(
-            path = scratchPath,
-            pose = pose,
-            unit = unit,
-            blinkFactor = blinkFactor,
-            headbandColor = activeGlow
-        )
-
-        // Front arm
-        if (pose.leftArmInFront) {
-            drawPhotorealArm(
-                path = scratchPath,
-                shoulder = pose.leftShoulder,
-                elbow = pose.leftElbow,
-                hand = pose.leftHand,
-                unit = unit,
-                isNearLayer = true,
-                isHighlighted = pose.highlightLeftArm,
-                highlightColor = partnerGlow
-            )
-        } else {
-            drawPhotorealArm(
-                path = scratchPath,
-                shoulder = pose.rightShoulder,
-                elbow = pose.rightElbow,
-                hand = pose.rightHand,
-                unit = unit,
-                isNearLayer = true,
-                isHighlighted = pose.highlightRightArm,
-                highlightColor = partnerGlow
-            )
-        }
-
-        // 9. Target muscle pulse focus rings
+        // 8. Target muscle pulse focus rings
         val pulse = (sin(phase * 2f) + 1f) * 0.5f
         drawMuscleFocus(
             center = pose.focusPoint,
@@ -352,7 +356,7 @@ fun KineticExerciseCanvas(
             )
         }
 
-        // 10. Floating L / R callout badges
+        // 9. Floating L / R callout badges
         if (showCalloutBadges) {
             pose.leftRightCallouts.forEach { callout ->
                 drawLimbCalloutBadge(

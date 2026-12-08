@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -73,19 +74,25 @@ import com.example.ads.AthletimerNativeAdCard
 import com.example.domain.model.AppSettings
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
+import com.example.map.OfflineMapUiState
+import com.example.map.TileLookupResult
 import com.example.ui.HistoryFilter
 import com.example.ui.HistoryUiState
 import com.example.ui.components.AthletimerMark
+import com.example.ui.components.ProAnalyticsCard
 import com.example.ui.components.RouteTraceCanvas
+import com.example.ui.components.Satellite3DMapView
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
+import com.google.android.gms.ads.nativead.NativeAd
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     sessions: List<StopwatchSession>,
+    allSessions: List<StopwatchSession> = sessions,
     allSessionsCount: Int,
     activeFilter: HistoryFilter,
     settings: AppSettings,
@@ -103,6 +110,12 @@ fun HistoryScreen(
     },
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
+    isSdkInitialized: Boolean = true,
+    cachedNativeAd: NativeAd? = null,
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
+    onDownload10KmMap: () -> Unit = {},
+    onRequestNativeLoad: (() -> Unit)? = null,
     onUnlockProInsights: () -> Unit,
     onExportCsv: () -> Unit,
     onSelectFilter: (HistoryFilter) -> Unit,
@@ -309,10 +322,11 @@ fun HistoryScreen(
                 }
             }
 
-            // Rewarded Pro Split Insights & CSV Export Card
+            // Rewarded Pro Performance Analytics Studio & CSV Export Card
             item {
-                ProSplitInsightsCard(
+                ProAnalyticsCard(
                     proInsightsUnlocked = proInsightsUnlocked,
+                    sessions = allSessions,
                     best100m = best100m,
                     best200m = best200m,
                     best400m = best400m,
@@ -365,7 +379,10 @@ fun HistoryScreen(
                             if (contentSessions.size >= 2 && index == 1) {
                                 AthletimerNativeAdCard(
                                     isFocusModeActive = isFocusModeActive,
-                                    isNetworkConnected = isNetworkConnected
+                                    isNetworkConnected = isNetworkConnected,
+                                    isSdkInitialized = isSdkInitialized,
+                                    cachedNativeAd = cachedNativeAd,
+                                    onRequestNativeLoad = onRequestNativeLoad
                                 )
                             }
                         }
@@ -375,7 +392,10 @@ fun HistoryScreen(
                         item(key = "native_ad_single_post") {
                             AthletimerNativeAdCard(
                                 isFocusModeActive = isFocusModeActive,
-                                isNetworkConnected = isNetworkConnected
+                                isNetworkConnected = isNetworkConnected,
+                                isSdkInitialized = isSdkInitialized,
+                                cachedNativeAd = cachedNativeAd,
+                                onRequestNativeLoad = onRequestNativeLoad
                             )
                         }
                     }
@@ -410,14 +430,16 @@ fun HistoryScreen(
                 ) {
                     Text(
                         text = if (session.distance == SprintDistance.CUSTOM && session.targetMeters > 0) {
-                            "CUSTOM ${session.targetMeters}M"
+                            "TARGET ${session.targetMeters}M"
                         } else {
                             session.distance.title
                         },
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = colors.secondaryAccent,
                             letterSpacing = 1.4.sp
-                        )
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (isPb) {
                         Row(
@@ -511,14 +533,22 @@ fun HistoryScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(130.dp)
+                                .height(165.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .border(1.dp, colors.divider, RoundedCornerShape(14.dp))
                         ) {
-                            RouteTraceCanvas(
+                            Satellite3DMapView(
                                 points = session.routePoints,
+                                currentLat = session.routePoints.lastOrNull()?.latitude,
+                                currentLon = session.routePoints.lastOrNull()?.longitude,
+                                currentBearingDeg = 0f,
                                 isActive = false,
                                 animationsEnabled = settings.animationsEnabled,
+                                mapState = offlineMapState,
+                                tileLookup = tileLookup,
+                                onDownload10Km = onDownload10KmMap,
+                                interactiveGestures = true,
+                                compactHud = true,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -685,6 +715,14 @@ private fun PersonalBestCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                if (session != null) colors.accent.copy(alpha = 0.09f) else colors.maroonSurface.copy(alpha = if (colors.isDark) 0.12f else 0.03f),
+                                Color.Transparent
+                            )
+                        )
+                    )
                     .padding(horizontal = if (isTight) 7.dp else 10.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -754,7 +792,16 @@ private fun HistoryRecordCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            if (isPersonalBest) colors.accent.copy(alpha = 0.09f) else colors.maroonSurface.copy(alpha = if (colors.isDark) 0.14f else 0.03f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -768,14 +815,16 @@ private fun HistoryRecordCard(
                 ) {
                     Text(
                         text = if (session.distance == SprintDistance.CUSTOM && session.targetMeters > 0) {
-                            "CUSTOM ${session.targetMeters}M"
+                            "TARGET ${session.targetMeters}M"
                         } else {
                             session.distance.title
                         },
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = colors.secondaryAccent,
                             letterSpacing = 1.2.sp
-                        )
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = stringResource(R.string.session_number_format, sessionNumber),
@@ -1022,220 +1071,6 @@ private fun LoadingHistoryState() {
             Text(
                 text = stringResource(R.string.history_loading_label),
                 style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProSplitInsightsCard(
-    proInsightsUnlocked: Boolean,
-    best100m: StopwatchSession?,
-    best200m: StopwatchSession?,
-    best400m: StopwatchSession?,
-    hasSessions: Boolean,
-    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
-    isNetworkConnected: Boolean = true,
-    onUnlockClick: () -> Unit,
-    onExportCsvClick: () -> Unit
-) {
-    val colors = LocalAthletimerColors.current
-    val primaryContentColor = if (colors.isDark) colors.background else Color.White
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("pro_split_insights_card"),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            1.dp,
-            if (proInsightsUnlocked) colors.accent.copy(alpha = 0.55f) else colors.divider
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.history_pro_splits_title),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = colors.secondaryAccent,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
-                    )
-                )
-                if (proInsightsUnlocked && hasSessions) {
-                    OutlinedButton(
-                        onClick = onExportCsvClick,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
-                        modifier = Modifier.testTag("export_csv_button")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.reward_export_share_cta),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = colors.accent,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                } else if (!proInsightsUnlocked) {
-                    val statusLabel = when {
-                        !isNetworkConnected -> stringResource(R.string.ad_status_offline)
-                        rewardedAdStatus == AdLoadStatus.READY -> stringResource(R.string.ad_status_ready)
-                        rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
-                        rewardedAdStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
-                        else -> stringResource(R.string.ad_status_loading)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (rewardedAdStatus == AdLoadStatus.READY && isNetworkConnected) {
-                            colors.accent.copy(alpha = 0.16f)
-                        } else {
-                            colors.background
-                        },
-                        border = BorderStroke(1.dp, colors.divider)
-                    ) {
-                        Text(
-                            text = statusLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (rewardedAdStatus == AdLoadStatus.READY && isNetworkConnected) {
-                                    if (colors.isDark) colors.accent else colors.primaryText
-                                } else {
-                                    colors.secondaryText
-                                },
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.sp
-                            ),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-            }
-
-            if (!proInsightsUnlocked) {
-                Text(
-                    text = stringResource(R.string.history_pro_splits_locked),
-                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-                )
-                val ctaLabel = when {
-                    !isNetworkConnected -> stringResource(R.string.ad_status_offline)
-                    rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
-                    rewardedAdStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
-                    else -> stringResource(R.string.history_pro_splits_unlock)
-                }
-                Button(
-                    onClick = onUnlockClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = primaryContentColor
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("unlock_pro_insights_button")
-                ) {
-                    if (rewardedAdStatus == AdLoadStatus.LOADING && isNetworkConnected) {
-                        CircularProgressIndicator(
-                            color = primaryContentColor,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = ctaLabel,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            } else {
-                val speed100 = best100m?.takeIf { it.elapsedTimeMs > 0 }?.let {
-                    100.0 / (it.elapsedTimeMs / 1000.0)
-                }
-                val speed200 = best200m?.takeIf { it.elapsedTimeMs > 0 }?.let {
-                    200.0 / (it.elapsedTimeMs / 1000.0)
-                }
-                val speed400 = best400m?.takeIf { it.elapsedTimeMs > 0 }?.let {
-                    400.0 / (it.elapsedTimeMs / 1000.0)
-                }
-                if (speed100 == null && speed200 == null && speed400 == null) {
-                    Text(
-                        text = "Record a 100M, 200M, or 400M sprint to compute peak sprint velocity & 100m split projections.",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SplitProjectionPill(
-                            label = "100M PACE",
-                            value = speed100?.let { String.format(Locale.US, "%.2f m/s", it) } ?: "—",
-                            modifier = Modifier.weight(1f)
-                        )
-                        SplitProjectionPill(
-                            label = "200M/100",
-                            value = best200m?.let {
-                                String.format(Locale.US, "%.2fs", it.elapsedTimeMs / 2000.0)
-                            } ?: "—",
-                            modifier = Modifier.weight(1f)
-                        )
-                        SplitProjectionPill(
-                            label = "400M/100",
-                            value = best400m?.let {
-                                String.format(Locale.US, "%.2fs", it.elapsedTimeMs / 4000.0)
-                            } ?: "—",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SplitProjectionPill(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    val colors = LocalAthletimerColors.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = colors.background,
-        border = BorderStroke(1.dp, colors.divider)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = colors.secondaryText,
-                    fontSize = 9.sp
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = value,
-                style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
-                    fontSize = 18.sp,
-                    letterSpacing = 0.8.sp,
-                    color = colors.primaryText
-                ),
-                maxLines = 1
             )
         }
     }

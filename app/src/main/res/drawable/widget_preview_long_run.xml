@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="280dp"
+    android:height="156dp"
+    android:viewportWidth="280"
+    android:viewportHeight="156">
+    <!-- Cream Card -->
+    <path
+        android:fillColor="#FAF4EA"
+        android:pathData="M24,2 L256,2 A22,22 0 0 1 278,24 L278,132 A22,22 0 0 1 256,154 L24,154 A22,22 0 0 1 2,132 L2,24 A22,22 0 0 1 24,2 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#6E0F1F" />
+    <!-- Header Pin Badge -->
+    <path
+        android:fillColor="#F1E2CE"
+        android:pathData="M24,14 A10,10 0 1 1 24,34 A10,10 0 1 1 24,14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#D6BE9E" />
+    <path
+        android:fillColor="#6E0F1F"
+        android:pathData="M24,18 c-2.5,0 -4.5,2 -4.5,4.5 c0,3.2 4.5,7.5 4.5,7.5 s4.5,-4.3 4.5,-7.5 C28.5,20 26.5,18 24,18 Z" />
+    <!-- Title & GPS Locked Status -->
+    <path
+        android:fillColor="#6E0F1F"
+        android:pathData="M42,17 h86 a2.5,2.5 0 0 1 0,5 h-86 a2.5,2.5 0 0 1 0,-5 z" />
+    <path
+        android:fillColor="#1E9E63"
+        android:pathData="M44.5,27 A2.5,2.5 0 1 1 44.5,32 A2.5,2.5 0 1 1 44.5,27 Z" />
+    <path
+        android:fillColor="#157F4D"
+        android:pathData="M50,27.5 h60 a2,2 0 0 1 0,4 h-60 a2,2 0 0 1 0,-4 z" />
+    <!-- Elevation Pill -->
+    <path
+        android:fillColor="#7D1628"
+        android:pathData="M224,14 h38 a10,10 0 0 1 0,20 h-38 a10,10 0 0 1 0,-20 z" />
+    <path
+        android:fillColor="#FBF7F0"
+        android:pathData="M233,22 h20 a2,2 0 0 1 0,4 h-20 a2,2 0 0 1 0,-4 z" />
+    <!-- 3 Metric Cells -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,44 h72 a10,10 0 0 1 10,10 v44 a10,10 0 0 1 -10,10 h-72 a10,10 0 0 1 -10,-10 v-44 a10,10 0 0 1 10,-10 z"
+        android:strokeWidth="1"
+        android:strokeColor="#DDC8AE" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M122,44 h40 a10,10 0 0 1 10,10 v44 a10,10 0 0 1 -10,10 h-40 a10,10 0 0 1 -10,-10 v-44 a10,10 0 0 1 10,-10 z"
+        android:strokeWidth="1"
+        android:strokeColor="#DDC8AE" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M188,44 h68 a10,10 0 0 1 10,10 v44 a10,10 0 0 1 -10,10 h-68 a10,10 0 0 1 -10,-10 v-44 a10,10 0 0 1 10,-10 z"
+        android:strokeWidth="1"
+        android:strokeColor="#DDC8AE" />
+    <!-- Accent Bars & Value Blocks -->
+    <path
+        android:fillColor="#84182B"
+        android:pathData="M51,52 h18 v2.5 h-18 z M133,52 h18 v2.5 h-18 z M213,52 h18 v2.5 h-18 z" />
+    <path
+        android:fillColor="#24090E"
+        android:pathData="M30,68 h60 a3,3 0 0 1 0,14 h-60 a3,3 0 0 1 0,-14 z M122,68 h40 a3,3 0 0 1 0,14 h-40 a3,3 0 0 1 0,-14 z" />
+    <path
+        android:fillColor="#6E0F1F"
+        android:pathData="M196,68 h52 a3,3 0 0 1 0,14 h-52 a3,3 0 0 1 0,-14 z" />
+    <path
+        android:fillColor="#8A1529"
+        android:pathData="M42,89 h36 a2,2 0 0 1 0,4 h-36 a2,2 0 0 1 0,-4 z" />
+    <!-- Bottom Maroon Button -->
+    <path
+        android:fillColor="#730F20"
+        android:pathData="M26,118 h228 a12,12 0 0 1 12,12 v2 a12,12 0 0 1 -12,12 h-228 a12,12 0 0 1 -12,-12 v-2 a12,12 0 0 1 12,-12 z" />
+    <path
+        android:fillColor="#FBF7F0"
+        android:pathData="M104,129 h72 a2,2 0 0 1 0,4 h-72 a2,2 0 0 1 0,-4 z" />
+</vector>

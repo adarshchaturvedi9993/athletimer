@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
-import kotlin.math.atan2
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -43,44 +43,46 @@ private val SockWhite = Color(0xFFF3ECE2)
 private val SockShadow = Color(0xFFC2B7AB)
 
 internal fun DrawScope.drawStudioEnvironment(
+    path: Path,
     cx: Float,
     groundY: Float,
     unit: Float,
     activeGlow: Color,
     guideColor: Color,
-    hasFloorMat: Boolean
+    pose: HumanAvatarPose
 ) {
     // 1. Deep studio wall & overhead softbox spotlight cone
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color.Black.copy(alpha = 0.12f),
+                Color.Black.copy(alpha = 0.14f),
                 Color.Transparent,
-                Color.Black.copy(alpha = 0.22f)
+                Color.Black.copy(alpha = 0.24f)
             ),
             startY = 0f,
             endY = size.height
         )
     )
 
-    // Top studio key-light beam falling onto the athlete
+    // Top studio key-light beam shifting subtly with camera orbit
+    val lightShiftX = -pose.forwardCamX * unit * 0.24f
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.14f),
-                activeGlow.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.15f),
+                activeGlow.copy(alpha = 0.17f),
                 SingletMid.copy(alpha = 0.06f),
                 Color.Transparent
             ),
-            center = Offset(cx + unit * 0.25f, groundY - unit * 1.55f),
+            center = Offset(cx + lightShiftX + unit * 0.16f, groundY - unit * 1.55f),
             radius = unit * 2.55f
         ),
         radius = unit * 2.55f,
-        center = Offset(cx + unit * 0.25f, groundY - unit * 1.55f)
+        center = Offset(cx + lightShiftX + unit * 0.16f, groundY - unit * 1.55f)
     )
 
     // Studio horizon baseboard line
-    val horizonY = groundY - unit * 0.20f
+    val horizonY = groundY - unit * 0.22f
     drawLine(
         color = guideColor.copy(alpha = 0.26f),
         start = Offset(0f, horizonY),
@@ -92,8 +94,8 @@ internal fun DrawScope.drawStudioEnvironment(
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                guideColor.copy(alpha = 0.12f),
-                Color.Black.copy(alpha = 0.18f)
+                guideColor.copy(alpha = 0.13f),
+                Color.Black.copy(alpha = 0.20f)
             ),
             startY = horizonY,
             endY = size.height
@@ -102,49 +104,54 @@ internal fun DrawScope.drawStudioEnvironment(
         size = Size(size.width, (size.height - horizonY).coerceAtLeast(0f))
     )
 
-    // Subtle perspective track lane markings
-    val vanishX = cx
-    val vanishY = horizonY - unit * 1.1f
-    listOf(-1.55f, -0.82f, 0.82f, 1.55f).forEach { factor ->
-        val startX = cx + unit * factor * 0.58f
-        val endX = cx + unit * factor * 1.45f
-        val endY = size.height
-        val t = ((horizonY - vanishY) / (endY - vanishY)).coerceIn(0f, 1f)
-        val clippedX = vanishX + (endX - vanishX) * t
-        drawLine(
-            color = guideColor.copy(alpha = 0.18f),
-            start = Offset(clippedX.coerceIn(0f, size.width), horizonY),
-            end = Offset(startX + (endX - startX) * 0.8f, endY),
-            strokeWidth = 1.dp.toPx()
-        )
-    }
+    // 360° Turntable ring on the gym floor centered beneath athlete
+    val ringW = unit * 2.08f
+    val ringH = unit * 0.34f
+    drawOval(
+        color = guideColor.copy(alpha = 0.28f),
+        topLeft = Offset(cx - ringW * 0.5f, groundY - ringH * 0.42f),
+        size = Size(ringW, ringH),
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+    val yawRad = pose.cameraYawDeg * (PI / 180.0)
+    val tickX = cx + (ringW * 0.5f * sin(-yawRad)).toFloat()
+    val tickY = groundY + (ringH * 0.08f) + (ringH * 0.5f * cos(-yawRad)).toFloat() * 0.45f
+    drawCircle(
+        color = activeGlow.copy(alpha = 0.72f),
+        radius = 3.dp.toPx(),
+        center = Offset(tickX, tickY)
+    )
 
-    // Studio cushioned exercise mat (if floor/lunge exercise) or subtle track stripe
-    if (hasFloorMat) {
-        drawRoundRect(
+    // 3D Projected Floor Mat (if floor/lunge exercise) or crisp horizon track stripe
+    val mat = pose.floorMatCorners
+    if (mat.size == 4) {
+        path.reset()
+        path.moveTo(mat[0].x, mat[0].y)
+        path.lineTo(mat[1].x, mat[1].y)
+        path.lineTo(mat[2].x, mat[2].y)
+        path.lineTo(mat[3].x, mat[3].y)
+        path.close()
+        drawPath(
+            path = path,
             brush = Brush.verticalGradient(
                 colors = listOf(
                     SingletShadow.copy(alpha = 0.85f),
-                    ShortsShadow.copy(alpha = 0.92f)
+                    ShortsShadow.copy(alpha = 0.94f)
                 )
-            ),
-            topLeft = Offset(cx - unit * 1.42f, groundY - unit * 0.045f),
-            size = Size(unit * 2.84f, unit * 0.11f),
-            cornerRadius = CornerRadius(unit * 0.05f, unit * 0.05f)
+            )
         )
-        drawLine(
-            color = activeGlow.copy(alpha = 0.40f),
-            start = Offset(cx - unit * 1.38f, groundY - unit * 0.035f),
-            end = Offset(cx + unit * 1.38f, groundY - unit * 0.035f),
-            strokeWidth = 1.5.dp.toPx()
+        drawPath(
+            path = path,
+            color = activeGlow.copy(alpha = 0.45f),
+            style = Stroke(width = 1.5.dp.toPx())
         )
     } else {
         drawLine(
             brush = Brush.horizontalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    guideColor.copy(alpha = 0.85f),
-                    guideColor.copy(alpha = 0.85f),
+                    guideColor.copy(alpha = 0.82f),
+                    guideColor.copy(alpha = 0.82f),
                     Color.Transparent
                 ),
                 startX = size.width * 0.06f,
@@ -163,10 +170,8 @@ internal fun DrawScope.drawFloorReflection(
     groundY: Float,
     unit: Float
 ) {
-    // Subtle realistic floor reflection of lower legs & shoes on polished gym floor
-    fun reflectY(y: Float): Float = groundY + (groundY - y) * 0.42f
-
-    val refAlpha = 0.12f
+    fun reflectY(y: Float): Float = groundY + (groundY - y) * 0.40f
+    val refAlpha = 0.11f
     listOf(
         Triple(pose.leftKnee, pose.leftAnkle, pose.leftToe),
         Triple(pose.rightKnee, pose.rightAnkle, pose.rightToe)
@@ -180,14 +185,14 @@ internal fun DrawScope.drawFloorReflection(
                 ),
                 start = Offset(ankle.x, reflectY(ankle.y)),
                 end = Offset(knee.x, reflectY(knee.y)),
-                strokeWidth = unit * 0.16f,
+                strokeWidth = unit * 0.15f,
                 cap = StrokeCap.Round
             )
             drawLine(
                 color = SingletMid.copy(alpha = refAlpha * 1.15f),
                 start = Offset(ankle.x, reflectY(ankle.y)),
                 end = Offset(toe.x, reflectY(toe.y)),
-                strokeWidth = unit * 0.11f,
+                strokeWidth = unit * 0.10f,
                 cap = StrokeCap.Round
             )
         }
@@ -201,25 +206,28 @@ internal fun DrawScope.drawPhotorealLeg(
     ankle: Offset,
     toe: Offset,
     unit: Float,
-    isNearLayer: Boolean,
+    limbScale: Float,
+    limbDepth: Float,
     isHighlighted: Boolean,
     highlightColor: Color,
     shoeAccent: Color
 ) {
-    val depth = if (isNearLayer) 1f else 0.78f
-    val skinHi = SkinHighlight.scaleLum(depth)
-    val skinLight = SkinLight.scaleLum(depth)
-    val skinMid = SkinMid.scaleLum(depth)
-    val skinShadow = SkinShadow.scaleLum(depth)
+    val u = unit * limbScale
+    val depthLum = (0.87f + limbDepth * 0.14f).coerceIn(0.72f, 1.05f)
+    val isNearLayer = limbDepth >= 0f
+    val skinHi = SkinHighlight.scaleLum(depthLum)
+    val skinLight = SkinLight.scaleLum(depthLum)
+    val skinMid = SkinMid.scaleLum(depthLum)
+    val skinShadow = SkinShadow.scaleLum(depthLum)
 
     if (isHighlighted) {
         drawOrganicMuscleSegment(
             path = path,
             start = hip,
             end = knee,
-            startR = unit * 0.25f,
-            midR = unit * 0.23f,
-            endR = unit * 0.18f,
+            startR = u * 0.245f,
+            midR = u * 0.225f,
+            endR = u * 0.175f,
             midRatio = 0.36f,
             lightColor = highlightColor.copy(alpha = 0.24f),
             midColor = highlightColor.copy(alpha = 0.18f),
@@ -230,9 +238,9 @@ internal fun DrawScope.drawPhotorealLeg(
             path = path,
             start = knee,
             end = ankle,
-            startR = unit * 0.175f,
-            midR = unit * 0.19f,
-            endR = unit * 0.125f,
+            startR = u * 0.172f,
+            midR = u * 0.188f,
+            endR = u * 0.122f,
             midRatio = 0.32f,
             lightColor = highlightColor.copy(alpha = 0.26f),
             midColor = highlightColor.copy(alpha = 0.18f),
@@ -241,20 +249,19 @@ internal fun DrawScope.drawPhotorealLeg(
         )
     }
 
-    // Compression shorts cuff (56% down thigh) + realistic lower quad/knee taper
     val shortsEnd = Offset(
         hip.x + (knee.x - hip.x) * 0.56f,
         hip.y + (knee.y - hip.y) * 0.56f
     )
 
-    // Lower thigh (quadriceps vastus medialis contour above knee)
+    // Lower thigh (quadriceps / hamstring contour)
     drawOrganicMuscleSegment(
         path = path,
         start = shortsEnd,
         end = knee,
-        startR = unit * 0.158f,
-        midR = unit * 0.148f,
-        endR = unit * 0.118f,
+        startR = u * 0.156f,
+        midR = u * 0.146f,
+        endR = u * 0.116f,
         midRatio = 0.42f,
         lightColor = skinLight,
         midColor = skinMid,
@@ -268,18 +275,18 @@ internal fun DrawScope.drawPhotorealLeg(
         path = path,
         start = hip,
         end = shortsEnd,
-        startR = unit * 0.202f,
-        midR = unit * 0.188f,
-        endR = unit * 0.166f,
+        startR = u * 0.200f,
+        midR = u * 0.186f,
+        endR = u * 0.164f,
         midRatio = 0.48f,
-        lightColor = if (isHighlighted) highlightColor.copy(alpha = 0.85f) else ShortsHighlight.scaleLum(depth),
-        midColor = ShortsMid.scaleLum(depth),
+        lightColor = if (isHighlighted) highlightColor.copy(alpha = 0.85f) else ShortsHighlight.scaleLum(depthLum),
+        midColor = ShortsMid.scaleLum(depthLum),
         shadowColor = ShortsShadow,
         rimHighlight = isNearLayer,
         rimColor = Color.White.copy(alpha = 0.22f)
     )
 
-    // Curved gastrocnemius calf belly tapering cleanly to Achilles & ankle
+    // Curved calf tapering cleanly to Achilles & ankle
     val sockTop = Offset(
         knee.x + (ankle.x - knee.x) * 0.78f,
         knee.y + (ankle.y - knee.y) * 0.78f
@@ -288,9 +295,9 @@ internal fun DrawScope.drawPhotorealLeg(
         path = path,
         start = knee,
         end = sockTop,
-        startR = unit * 0.115f,
-        midR = unit * 0.142f,
-        endR = unit * 0.085f,
+        startR = u * 0.114f,
+        midR = u * 0.140f,
+        endR = u * 0.084f,
         midRatio = 0.34f,
         lightColor = skinLight,
         midColor = skinMid,
@@ -299,14 +306,14 @@ internal fun DrawScope.drawPhotorealLeg(
         rimColor = skinHi
     )
 
-    // Subtle patella / kneecap specular shadow
+    // Subtle knee cap highlight
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(skinHi.copy(alpha = 0.48f), skinShadow.copy(alpha = 0.18f), Color.Transparent),
-            center = Offset(knee.x + unit * 0.02f, knee.y - unit * 0.02f),
-            radius = unit * 0.095f
+            colors = listOf(skinHi.copy(alpha = 0.44f), skinShadow.copy(alpha = 0.16f), Color.Transparent),
+            center = Offset(knee.x + u * 0.02f, knee.y - u * 0.02f),
+            radius = u * 0.092f
         ),
-        radius = unit * 0.095f,
+        radius = u * 0.092f,
         center = knee
     )
 
@@ -315,20 +322,20 @@ internal fun DrawScope.drawPhotorealLeg(
         path = path,
         start = sockTop,
         end = ankle,
-        startR = unit * 0.088f,
-        midR = unit * 0.084f,
-        endR = unit * 0.080f,
+        startR = u * 0.086f,
+        midR = u * 0.082f,
+        endR = u * 0.078f,
         midRatio = 0.5f,
-        lightColor = SockWhite.scaleLum(depth),
-        midColor = SockShadow.scaleLum(depth),
-        shadowColor = SockShadow.scaleLum(depth * 0.82f),
+        lightColor = SockWhite.scaleLum(depthLum),
+        midColor = SockShadow.scaleLum(depthLum),
+        shadowColor = SockShadow.scaleLum(depthLum * 0.82f),
         rimHighlight = false
     )
 
     if (isHighlighted) {
         drawCircle(
             color = highlightColor.copy(alpha = 0.85f),
-            radius = unit * 0.072f,
+            radius = u * 0.070f,
             center = knee,
             style = Stroke(width = 1.9.dp.toPx())
         )
@@ -338,10 +345,10 @@ internal fun DrawScope.drawPhotorealLeg(
         path = path,
         ankle = ankle,
         toe = toe,
-        unit = unit,
+        unit = u,
         isNearLayer = isNearLayer,
         isHighlighted = isHighlighted,
-        shoeUpper = if (isHighlighted) highlightColor else SingletMid.scaleLum(depth),
+        shoeUpper = if (isHighlighted) highlightColor else SingletMid.scaleLum(depthLum),
         accentTrim = shoeAccent
     )
 }
@@ -352,24 +359,27 @@ internal fun DrawScope.drawPhotorealArm(
     elbow: Offset,
     hand: Offset,
     unit: Float,
-    isNearLayer: Boolean,
+    limbScale: Float,
+    limbDepth: Float,
     isHighlighted: Boolean,
     highlightColor: Color
 ) {
-    val depth = if (isNearLayer) 1f else 0.78f
-    val skinHi = SkinHighlight.scaleLum(depth)
-    val skinLight = SkinLight.scaleLum(depth)
-    val skinMid = SkinMid.scaleLum(depth)
-    val skinShadow = SkinShadow.scaleLum(depth)
+    val u = unit * limbScale
+    val depthLum = (0.87f + limbDepth * 0.14f).coerceIn(0.72f, 1.05f)
+    val isNearLayer = limbDepth >= 0f
+    val skinHi = SkinHighlight.scaleLum(depthLum)
+    val skinLight = SkinLight.scaleLum(depthLum)
+    val skinMid = SkinMid.scaleLum(depthLum)
+    val skinShadow = SkinShadow.scaleLum(depthLum)
 
     if (isHighlighted) {
         drawOrganicMuscleSegment(
             path = path,
             start = shoulder,
             end = elbow,
-            startR = unit * 0.145f,
-            midR = unit * 0.135f,
-            endR = unit * 0.115f,
+            startR = u * 0.142f,
+            midR = u * 0.132f,
+            endR = u * 0.112f,
             midRatio = 0.42f,
             lightColor = highlightColor.copy(alpha = 0.26f),
             midColor = highlightColor.copy(alpha = 0.18f),
@@ -380,9 +390,9 @@ internal fun DrawScope.drawPhotorealArm(
             path = path,
             start = elbow,
             end = hand,
-            startR = unit * 0.115f,
-            midR = unit * 0.108f,
-            endR = unit * 0.088f,
+            startR = u * 0.112f,
+            midR = u * 0.105f,
+            endR = u * 0.086f,
             midRatio = 0.34f,
             lightColor = highlightColor.copy(alpha = 0.26f),
             midColor = highlightColor.copy(alpha = 0.18f),
@@ -396,9 +406,9 @@ internal fun DrawScope.drawPhotorealArm(
         path = path,
         start = shoulder,
         end = elbow,
-        startR = unit * 0.112f,
-        midR = unit * 0.104f,
-        endR = unit * 0.082f,
+        startR = u * 0.110f,
+        midR = u * 0.102f,
+        endR = u * 0.080f,
         midRatio = 0.40f,
         lightColor = skinLight,
         midColor = skinMid,
@@ -407,14 +417,14 @@ internal fun DrawScope.drawPhotorealArm(
         rimColor = skinHi
     )
 
-    // Forearm with brachioradialis taper to wrist
+    // Forearm tapering smoothly to wrist
     drawOrganicMuscleSegment(
         path = path,
         start = elbow,
         end = hand,
-        startR = unit * 0.084f,
-        midR = unit * 0.088f,
-        endR = unit * 0.056f,
+        startR = u * 0.082f,
+        midR = u * 0.086f,
+        endR = u * 0.055f,
         midRatio = 0.30f,
         lightColor = skinLight,
         midColor = skinMid,
@@ -423,19 +433,17 @@ internal fun DrawScope.drawPhotorealArm(
         rimColor = skinHi
     )
 
-    // Subtle elbow joint fold
     drawCircle(
         color = skinShadow.copy(alpha = 0.28f),
-        radius = unit * 0.036f,
+        radius = u * 0.035f,
         center = elbow
     )
 
-    // Articulated human hand (palm + thumb + fingers oriented along wrist direction)
     drawPhotorealHand(
         path = path,
         wrist = hand,
         elbow = elbow,
-        unit = unit,
+        unit = u,
         skinLight = skinLight,
         skinMid = skinMid,
         skinShadow = skinShadow,
@@ -463,8 +471,8 @@ private fun DrawScope.drawPhotorealHand(
     val rx = -fy
     val ry = fx
 
-    val palmLen = unit * 0.115f
-    val palmW = unit * 0.055f
+    val palmLen = unit * 0.112f
+    val palmW = unit * 0.054f
     val tip = Offset(wrist.x + fx * palmLen, wrist.y + fy * palmLen)
     val thumbTip = Offset(wrist.x + fx * palmLen * 0.65f + rx * palmW * 1.45f, wrist.y + fy * palmLen * 0.65f + ry * palmW * 1.45f)
 
@@ -493,7 +501,7 @@ private fun DrawScope.drawPhotorealHand(
     if (isHighlighted) {
         drawCircle(
             color = highlightColor.copy(alpha = 0.88f),
-            radius = unit * 0.095f,
+            radius = unit * 0.092f,
             center = Offset(wrist.x + fx * palmLen * 0.42f, wrist.y + fy * palmLen * 0.42f),
             style = Stroke(width = 2.dp.toPx())
         )
@@ -506,6 +514,7 @@ internal fun DrawScope.drawPhotorealTorso(
     unit: Float,
     trimColor: Color
 ) {
+    val u = unit * pose.torsoScale
     val turn = pose.profileTurn
     val facing = pose.facingSign
     val dx = pose.neckBase.x - pose.pelvisCenter.x
@@ -514,24 +523,32 @@ internal fun DrawScope.drawPhotorealTorso(
     val nx = -dy / len
     val ny = dx / len
 
-    // Anatomical Bezier torso widths modulated by camera angle
+    // Anatomical Bezier torso widths modulated smoothly by 360° camera angle
     val widthScale = (1f - turn * 0.36f).coerceIn(0.62f, 1f)
-    val chestW = unit * 0.245f * widthScale
-    val waistW = unit * 0.162f * widthScale
-    val pelvisW = unit * 0.192f * widthScale
+    val chestW = u * 0.242f * widthScale
+    val waistW = u * 0.160f * widthScale
+    val pelvisW = u * 0.190f * widthScale
 
-    val frontShift = facing * unit * 0.035f * turn
+    val frontShift = facing * u * 0.032f * turn
     val chest = Offset(pose.chestCenter.x + frontShift, pose.chestCenter.y)
     val mid = Offset(pose.spineMid.x + frontShift * 0.4f, pose.spineMid.y)
 
-    // Ensure left/right shoulder endpoints align with (-nx, -ny) vs (+nx, +ny) even past 90° spine fold
+    // Projected shoulder span (ensures clean silhouette even at full 90° side profile)
     val leftDot = (pose.leftShoulder.x - pose.neckBase.x) * nx + (pose.leftShoulder.y - pose.neckBase.y) * ny
-    val shoulderMinusN = if (leftDot <= 0f) pose.leftShoulder else pose.rightShoulder
-    val shoulderPlusN = if (leftDot <= 0f) pose.rightShoulder else pose.leftShoulder
+    val rawMinusN = if (leftDot <= 0f) pose.leftShoulder else pose.rightShoulder
+    val rawPlusN = if (leftDot <= 0f) pose.rightShoulder else pose.leftShoulder
+    val minSideChest = u * 0.135f
+    val shoulderMinusN = Offset(
+        if (abs(rawMinusN.x - pose.neckBase.x) < minSideChest) pose.neckBase.x - nx * minSideChest else rawMinusN.x,
+        rawMinusN.y
+    )
+    val shoulderPlusN = Offset(
+        if (abs(rawPlusN.x - pose.neckBase.x) < minSideChest) pose.neckBase.x + nx * minSideChest else rawPlusN.x,
+        rawPlusN.y
+    )
 
     path.reset()
     path.moveTo(shoulderMinusN.x, shoulderMinusN.y)
-    // Curved latissimus -> obliques -> pelvis
     path.cubicTo(
         chest.x - nx * chestW, chest.y - ny * chestW,
         mid.x - nx * waistW, mid.y - ny * waistW,
@@ -543,14 +560,12 @@ internal fun DrawScope.drawPhotorealTorso(
         chest.x + nx * chestW, chest.y + ny * chestW,
         shoulderPlusN.x, shoulderPlusN.y
     )
-    // Smooth collar neckline scoop
     path.quadraticTo(
-        pose.neckBase.x, pose.neckBase.y + unit * 0.075f,
+        pose.neckBase.x, pose.neckBase.y + u * 0.072f,
         shoulderMinusN.x, shoulderMinusN.y
     )
     path.close()
 
-    // 3-point cylindrical studio lighting across fitted performance singlet
     drawPath(
         path = path,
         brush = Brush.linearGradient(
@@ -560,30 +575,50 @@ internal fun DrawScope.drawPhotorealTorso(
         )
     )
 
-    // Subtle collarbone/upper chest skin V-scoop above singlet collar
-    path.reset()
-    path.moveTo(pose.neckBase.x - nx * unit * 0.105f, pose.neckBase.y - ny * unit * 0.105f)
-    path.quadraticTo(
-        pose.neckBase.x, pose.neckBase.y + unit * 0.085f,
-        pose.neckBase.x + nx * unit * 0.105f, pose.neckBase.y + ny * unit * 0.105f
-    )
-    path.lineTo(pose.neckBase.x, pose.neckBase.y - unit * 0.02f)
-    path.close()
-    drawPath(path = path, color = SkinMid)
+    if (pose.isBackView) {
+        // Back View: Athlete racerback upper-back trapezius skin V-cutout + subtle spine seam
+        path.reset()
+        path.moveTo(pose.neckBase.x - nx * u * 0.10f, pose.neckBase.y - ny * u * 0.10f)
+        path.lineTo(chest.x - nx * u * 0.055f, chest.y - ny * u * 0.055f)
+        path.lineTo(chest.x + nx * u * 0.055f, chest.y + ny * u * 0.055f)
+        path.lineTo(pose.neckBase.x + nx * u * 0.10f, pose.neckBase.y + ny * u * 0.10f)
+        path.close()
+        drawPath(path = path, color = SkinMid)
 
-    // Diagonal athletic trim stripe & waistband
-    drawLine(
-        color = trimColor.copy(alpha = 0.85f),
-        start = Offset(pose.neckBase.x + nx * chestW * 0.35f, pose.neckBase.y + ny * chestW * 0.35f + unit * 0.06f),
-        end = Offset(pose.pelvisCenter.x - nx * waistW * 0.40f, pose.pelvisCenter.y - ny * waistW * 0.40f),
-        strokeWidth = 2.6.dp.toPx(),
-        cap = StrokeCap.Round
-    )
+        drawLine(
+            color = SkinShadow.copy(alpha = 0.52f),
+            start = pose.neckBase,
+            end = mid,
+            strokeWidth = 1.6.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    } else {
+        // Front / 3/4 View: Collarbone skin V-scoop above singlet collar + athletic diagonal stripe
+        path.reset()
+        path.moveTo(pose.neckBase.x - nx * u * 0.102f, pose.neckBase.y - ny * u * 0.102f)
+        path.quadraticTo(
+            pose.neckBase.x, pose.neckBase.y + u * 0.082f,
+            pose.neckBase.x + nx * u * 0.102f, pose.neckBase.y + ny * u * 0.102f
+        )
+        path.lineTo(pose.neckBase.x, pose.neckBase.y - u * 0.02f)
+        path.close()
+        drawPath(path = path, color = SkinMid)
+
+        drawLine(
+            color = trimColor.copy(alpha = 0.85f),
+            start = Offset(pose.neckBase.x + nx * chestW * 0.35f, pose.neckBase.y + ny * chestW * 0.35f + u * 0.06f),
+            end = Offset(pose.pelvisCenter.x - nx * waistW * 0.40f, pose.pelvisCenter.y - ny * waistW * 0.40f),
+            strokeWidth = 2.5.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
+
+    // Performance waistband
     drawLine(
         color = trimColor,
         start = Offset(pose.pelvisCenter.x - nx * pelvisW, pose.pelvisCenter.y - ny * pelvisW),
         end = Offset(pose.pelvisCenter.x + nx * pelvisW, pose.pelvisCenter.y + ny * pelvisW),
-        strokeWidth = 3.2.dp.toPx(),
+        strokeWidth = 3.0.dp.toPx(),
         cap = StrokeCap.Round
     )
 
@@ -608,20 +643,23 @@ internal fun DrawScope.drawPhotorealHead(
     blinkFactor: Float,
     headbandColor: Color
 ) {
+    val u = unit * pose.headScale
     val neckBase = pose.neckBase
     val head = pose.headCenter
     val angle = pose.headAngleRad
     val facing = pose.facingSign
     val turn = pose.profileTurn
+    val forwardX = pose.forwardCamX
+    val forwardZ = pose.forwardCamZ
 
     // 1. Anatomical neck with sternocleidomastoid shading
     drawOrganicMuscleSegment(
         path = path,
         start = neckBase,
         end = head,
-        startR = unit * 0.088f,
-        midR = unit * 0.075f,
-        endR = unit * 0.068f,
+        startR = u * 0.086f,
+        midR = u * 0.074f,
+        endR = u * 0.066f,
         midRatio = 0.45f,
         lightColor = SkinLight,
         midColor = SkinMid,
@@ -630,10 +668,9 @@ internal fun DrawScope.drawPhotorealHead(
         rimColor = SkinHighlight
     )
 
-    val headR = unit * 0.228f
+    val headR = u * 0.228f
     val cosA = cos(angle)
     val sinA = sin(angle)
-    // Local head axes: ux,uy = face-right/forward axis; vx,vy = down axis
     val ux = cosA
     val uy = sinA
     val vx = -sinA
@@ -644,14 +681,91 @@ internal fun DrawScope.drawPhotorealHead(
         head.y + uy * localX * headR + vy * localY * headR
     )
 
-    // 2. Sculpted organic cranium + cheek + jawline + chin contour (NOT a plain circle!)
+    if (pose.isBackView) {
+        // BACK VIEW (camera behind athlete: 100°..260°): ears on both sides, full hair dome, nape, headband
+        val leftEar = headPt(-0.96f, 0.12f)
+        val rightEar = headPt(0.96f, 0.12f)
+        listOf(leftEar, rightEar).forEach { ear ->
+            drawOval(
+                color = SkinMid,
+                topLeft = Offset(ear.x - headR * 0.12f, ear.y - headR * 0.21f),
+                size = Size(headR * 0.24f, headR * 0.42f)
+            )
+            drawOval(
+                color = SkinDeepShadow.copy(alpha = 0.35f),
+                topLeft = Offset(ear.x - headR * 0.06f, ear.y - headR * 0.11f),
+                size = Size(headR * 0.12f, headR * 0.22f)
+            )
+        }
+
+        // Back-of-head lower neck / cranium skin base
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(SkinMid, SkinShadow, SkinDeepShadow),
+                center = headPt(0f, 0.45f),
+                radius = headR * 1.15f
+            ),
+            topLeft = Offset(head.x - headR * 0.90f, head.y - headR * 0.96f),
+            size = Size(headR * 1.80f, headR * 1.92f)
+        )
+
+        // Full sculpted back-of-head athletic hair tapering cleanly into the nape
+        path.reset()
+        path.moveTo(headPt(-0.88f, 0.28f).x, headPt(-0.88f, 0.28f).y)
+        path.cubicTo(
+            headPt(-1.02f, -0.58f).x, headPt(-1.02f, -0.58f).y,
+            headPt(-0.52f, -1.12f).x, headPt(-0.52f, -1.12f).y,
+            headPt(0f, -1.14f).x, headPt(0f, -1.14f).y
+        )
+        path.cubicTo(
+            headPt(0.52f, -1.12f).x, headPt(0.52f, -1.12f).y,
+            headPt(1.02f, -0.58f).x, headPt(1.02f, -0.58f).y,
+            headPt(0.88f, 0.28f).x, headPt(0.88f, 0.28f).y
+        )
+        path.quadraticTo(
+            headPt(0.52f, 0.72f).x, headPt(0.52f, 0.72f).y,
+            headPt(0f, 0.78f).x, headPt(0f, 0.78f).y
+        )
+        path.quadraticTo(
+            headPt(-0.52f, 0.72f).x, headPt(-0.52f, 0.72f).y,
+            headPt(-0.88f, 0.28f).x, headPt(-0.88f, 0.28f).y
+        )
+        path.close()
+        drawPath(
+            path = path,
+            brush = Brush.radialGradient(
+                colors = listOf(HairSheen, HairBase, Color(0xFF150E10)),
+                center = headPt(0f, -0.38f),
+                radius = headR * 1.28f
+            )
+        )
+
+        // Headband wrapping cleanly around the back of the head
+        drawLine(
+            color = headbandColor,
+            start = headPt(-0.92f, -0.34f),
+            end = headPt(0.92f, -0.34f),
+            strokeWidth = 3.8.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.22f),
+            start = headPt(-0.58f, -0.38f),
+            end = headPt(0.58f, -0.38f),
+            strokeWidth = 1.1.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        return
+    }
+
+    // FRONT / 3/4 / SIDE VIEW
     val browL = headPt(-0.92f, -0.30f)
     val browR = headPt(0.92f, -0.30f)
     val topHead = headPt(0f, -1.04f)
     val cheekBack = headPt(-facing * 0.88f, 0.35f)
     val cheekFront = headPt(facing * 0.96f, 0.30f)
     val jawBack = headPt(-facing * 0.48f, 0.82f)
-    val chin = headPt(facing * 0.22f * turn, 1.06f)
+    val chin = headPt(forwardX * 0.22f, 1.06f)
     val jawFront = headPt(facing * 0.72f, 0.78f)
 
     path.reset()
@@ -679,14 +793,14 @@ internal fun DrawScope.drawPhotorealHead(
         path = path,
         brush = Brush.radialGradient(
             colors = listOf(SkinHighlight, SkinLight, SkinMid, SkinShadow),
-            center = headPt(facing * 0.32f, -0.22f),
+            center = headPt(forwardX * 0.34f, -0.22f),
             radius = headR * 1.48f
         )
     )
 
-    // 3. Ear on rear cheek side in 3/4 view
-    if (turn > 0.25f) {
-        val earCenter = headPt(-facing * 0.76f * turn, 0.14f)
+    // Ears (front shows both gently; 3/4 & side emphasizes rear cheek ear)
+    if (turn > 0.20f) {
+        val earCenter = headPt(-facing * 0.78f * turn.coerceAtLeast(0.45f), 0.14f)
         drawOval(
             color = SkinMid,
             topLeft = Offset(earCenter.x - headR * 0.12f, earCenter.y - headR * 0.20f),
@@ -697,12 +811,21 @@ internal fun DrawScope.drawPhotorealHead(
             topLeft = Offset(earCenter.x - headR * 0.06f, earCenter.y - headR * 0.11f),
             size = Size(headR * 0.12f, headR * 0.22f)
         )
+    } else {
+        listOf(-0.92f, 0.92f).forEach { sideX ->
+            val earCenter = headPt(sideX, 0.12f)
+            drawOval(
+                color = SkinMid,
+                topLeft = Offset(earCenter.x - headR * 0.10f, earCenter.y - headR * 0.18f),
+                size = Size(headR * 0.20f, headR * 0.36f)
+            )
+        }
     }
 
-    // 4. Sculpted Nose Bridge & Tip
-    val noseBridge = headPt(facing * 0.56f * turn, -0.02f)
-    val noseTip = headPt(facing * (0.12f + 0.94f * turn), 0.20f)
-    val noseBase = headPt(facing * (0.04f + 0.62f * turn), 0.34f)
+    // Sculpted Nose Bridge & Tip
+    val noseBridge = headPt(forwardX * 0.56f, -0.02f)
+    val noseTip = headPt(forwardX * 0.94f + facing * 0.10f * forwardZ.coerceAtLeast(0f), 0.20f)
+    val noseBase = headPt(forwardX * 0.62f, 0.34f)
     path.reset()
     path.moveTo(noseBridge.x, noseBridge.y)
     path.quadraticTo(noseTip.x, noseTip.y, noseBase.x, noseBase.y)
@@ -712,20 +835,25 @@ internal fun DrawScope.drawPhotorealHead(
         style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
     )
 
-    // 5. Realistic Eyes (sclera, iris, pupil, specular catchlight + blink!)
+    // Realistic Eyes (true 3D lateral projection: eyeX = ±0.35 * cos(yaw) + forwardX * 0.52)
     val eyeOpenScale = (1f - blinkFactor).coerceIn(0.08f, 1f)
-    val frontEyeX = facing * (0.34f + 0.26f * turn)
-    val farEyeX = facing * (0.26f * turn - 0.34f * (1f - turn * 0.7f))
-    val eyeCenters = if (turn > 0.70f) listOf(frontEyeX to 1f) else listOf(frontEyeX to 1f, farEyeX to 0.82f)
+    val cosYaw = forwardZ.coerceIn(0f, 1f)
+    val leftEyeLocalX = 0.35f * cosYaw + forwardX * 0.42f
+    val rightEyeLocalX = -0.35f * cosYaw + forwardX * 0.42f
 
-    eyeCenters.forEach { (ex, scaleX) ->
+    val visibleEyes = buildList {
+        val nearIsLeft = forwardX < 0f
+        if (cosYaw > 0.26f || nearIsLeft) add(leftEyeLocalX to (0.68f + 0.32f * cosYaw))
+        if (cosYaw > 0.26f || !nearIsLeft) add(rightEyeLocalX to (0.68f + 0.32f * cosYaw))
+    }
+
+    visibleEyes.forEach { (ex, scaleX) ->
         val eyeC = headPt(ex, -0.06f)
-        val eyeRx = headR * 0.15f * scaleX
-        val eyeRy = headR * 0.085f * eyeOpenScale
+        val eyeRx = headR * 0.145f * scaleX
+        val eyeRy = headR * 0.084f * eyeOpenScale
 
-        // Brow ridge + eyebrow
-        val browStart = headPt(ex - 0.18f * scaleX, -0.22f)
-        val browEnd = headPt(ex + 0.18f * scaleX, -0.20f)
+        val browStart = headPt(ex - 0.17f * scaleX, -0.22f)
+        val browEnd = headPt(ex + 0.17f * scaleX, -0.20f)
         drawLine(
             color = HairBase,
             start = browStart,
@@ -735,25 +863,21 @@ internal fun DrawScope.drawPhotorealHead(
         )
 
         if (eyeOpenScale > 0.2f) {
-            // Sclera
             drawOval(
                 color = Color(0xFFFDF8F4),
                 topLeft = Offset(eyeC.x - eyeRx, eyeC.y - eyeRy),
                 size = Size(eyeRx * 2f, eyeRy * 2f)
             )
-            // Iris + pupil
-            val irisC = Offset(eyeC.x + facing * eyeRx * 0.14f, eyeC.y)
+            val irisC = Offset(eyeC.x + forwardX * eyeRx * 0.18f, eyeC.y)
             val irisR = (eyeRx * 0.56f).coerceAtMost(eyeRy * 1.05f)
             drawCircle(color = EyeIris, radius = irisR, center = irisC)
             drawCircle(color = Color(0xFF120C0A), radius = irisR * 0.52f, center = irisC)
-            // Catchlight sparkle (brings eyes to life!)
             drawCircle(
                 color = Color.White.copy(alpha = 0.92f),
                 radius = irisR * 0.24f,
                 center = Offset(irisC.x - irisR * 0.28f, irisC.y - irisR * 0.28f)
             )
         } else {
-            // Closed eyelid line on blink
             drawLine(
                 color = SkinDeepShadow,
                 start = Offset(eyeC.x - eyeRx, eyeC.y),
@@ -764,8 +888,8 @@ internal fun DrawScope.drawPhotorealHead(
         }
     }
 
-    // 6. Natural athletic mouth/lips (parts subtly during deep exhale)
-    val mouthCenter = headPt(facing * 0.44f * turn, 0.58f)
+    // Natural athletic mouth/lips
+    val mouthCenter = headPt(forwardX * 0.44f, 0.58f)
     val mouthHalf = headR * (0.20f - turn * 0.05f)
     drawLine(
         color = LipTone,
@@ -775,7 +899,7 @@ internal fun DrawScope.drawPhotorealHead(
         cap = StrokeCap.Round
     )
 
-    // 7. Layered Sculpted Athletic Hair + Studio Sheen (adapts cleanly between near-front & 3/4 profile)
+    // Layered Sculpted Athletic Hair
     path.reset()
     val napeDrop = 0.05f + turn * 0.56f
     val backReach = 0.90f + turn * 0.06f
@@ -811,13 +935,11 @@ internal fun DrawScope.drawPhotorealHead(
         )
     )
 
-    // 8. Athletic Sweatband across forehead
-    val bandStart = headPt(-0.92f, -0.40f)
-    val bandEnd = headPt(0.92f, -0.40f)
+    // Athletic Sweatband across forehead
     drawLine(
         color = headbandColor,
-        start = bandStart,
-        end = bandEnd,
+        start = headPt(-0.92f, -0.40f),
+        end = headPt(0.92f, -0.40f),
         strokeWidth = 3.8.dp.toPx(),
         cap = StrokeCap.Round
     )
@@ -846,7 +968,6 @@ private fun DrawScope.drawPhotorealSneaker(
     val fx = dx / len
     val fy = dy / len
 
-    // Knit shoe upper contour
     drawOrganicMuscleSegment(
         path = path,
         start = Offset(ankle.x - fx * unit * 0.03f, ankle.y),
@@ -862,7 +983,6 @@ private fun DrawScope.drawPhotorealSneaker(
         rimColor = Color.White.copy(alpha = 0.35f)
     )
 
-    // Sculpted white responsive EVA foam midsole
     val heelBase = Offset(ankle.x - fx * unit * 0.04f, ankle.y + unit * 0.058f)
     val toeBase = Offset(toe.x + fx * unit * 0.02f, toe.y + unit * 0.044f)
     drawLine(
@@ -872,7 +992,6 @@ private fun DrawScope.drawPhotorealSneaker(
         strokeWidth = 3.8.dp.toPx(),
         cap = StrokeCap.Round
     )
-    // Dark rubber outsole tread edge
     drawLine(
         color = Color(0xFF1C1618),
         start = Offset(heelBase.x, heelBase.y + unit * 0.022f),

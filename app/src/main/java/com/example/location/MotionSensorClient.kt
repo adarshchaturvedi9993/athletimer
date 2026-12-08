@@ -1,30 +1,38 @@
 package com.example.location
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Build
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import kotlin.math.sqrt
 
 /**
- * Zero-permission hardware IMU accelerometer listener for 1-cm micro-displacement fusion
- * and stride cadence detection using Sensor.TYPE_LINEAR_ACCELERATION (with filtered
- * Sensor.TYPE_ACCELEROMETER fallback on devices without a fused gravity sensor).
+ * Hardware IMU accelerometer + optional Android 10+ ACTIVITY_RECOGNITION step detector
+ * for 1-cm micro-displacement fusion and ultra-reliable pocket stride cadence tracking.
  */
 class MotionSensorClient(
     context: Context,
-    private val onMotionSample: (linearMagnitudeMps2: Float, dtSec: Double, timestampMs: Long) -> Unit
+    private val onMotionSample: (linearMagnitudeMps2: Float, dtSec: Double, timestampMs: Long) -> Unit,
+    private val onHardwareStep: (() -> Unit)? = null
 ) {
+    private val appContext = context.applicationContext
     private val sensorManager: SensorManager? =
-        context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
 
     private val linearSensor: Sensor? =
         sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
 
     private val accelSensor: Sensor? =
         if (linearSensor == null) sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
+
+    private val stepDetectorSensor: Sensor? =
+        sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
 
     private var isStarted = false
     private var lastEventNanos: Long = 0L
@@ -33,6 +41,11 @@ class MotionSensorClient(
 
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
+            if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
+                onHardwareStep?.invoke()
+                return
+            }
+
             val nowNanos = if (event.timestamp > 0L) event.timestamp else SystemClock.elapsedRealtimeNanos()
             val dtSec = if (lastEventNanos > 0L && nowNanos > lastEventNanos) {
                 ((nowNanos - lastEventNanos) / 1_000_000_000.0).coerceIn(0.005, 0.20)
@@ -77,6 +90,17 @@ class MotionSensorClient(
 
     fun isAvailable(): Boolean = linearSensor != null || accelSensor != null
 
+    fun hasActivityRecognitionPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.ACTIVITY_RECOGNITION
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
     fun start(): Boolean {
         if (isStarted) return true
         val manager = sensorManager ?: return false
@@ -87,6 +111,12 @@ class MotionSensorClient(
             manager.registerListener(listener, targetSensor, SensorManager.SENSOR_DELAY_GAME)
         } catch (_: Throwable) {
             false
+        }
+        if (registered && stepDetectorSensor != null && hasActivityRecognitionPermission()) {
+            try {
+                manager.registerListener(listener, stepDetectorSensor, SensorManager.SENSOR_DELAY_NORMAL)
+            } catch (_: Throwable) {
+            }
         }
         isStarted = registered
         return registered

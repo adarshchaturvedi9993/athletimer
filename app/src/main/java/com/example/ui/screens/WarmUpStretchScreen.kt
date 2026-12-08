@@ -19,6 +19,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +50,7 @@ import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
@@ -63,6 +67,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -91,6 +97,7 @@ import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 data class GuidedExercise(
@@ -255,6 +262,8 @@ fun GuidedExerciseCoach(
     var secondsLeft by remember(currentIndex) { mutableIntStateOf(exercise.durationSeconds) }
     var isPlaying by remember { mutableStateOf(true) }
     var lastAnnouncedIndex by remember { mutableIntStateOf(-1) }
+    var autoOrbit360 by remember { mutableStateOf(false) }
+    var manualCameraYawDeg by remember { mutableFloatStateOf(40f) }
     val halfwayPoint = exercise.durationSeconds / 2
 
     BackHandler {
@@ -308,6 +317,26 @@ fun GuidedExerciseCoach(
         ),
         label = "stretch_phase"
     )
+    val orbitDegAnim by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbit_360"
+    )
+    val animatedManualYaw by animateFloatAsState(
+        targetValue = manualCameraYawDeg,
+        animationSpec = tween(durationMillis = 160),
+        label = "manual_yaw"
+    )
+    val activeCameraYawDeg = if (autoOrbit360 && animationsEnabled) {
+        orbitDegAnim
+    } else {
+        animatedManualYaw
+    }
+    val displayYawDeg = (((activeCameraYawDeg % 360f) + 360f) % 360f).roundToInt()
     val effectivePhase = if (animationsEnabled && isPlaying) animPhase else 0.9f
 
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
@@ -683,7 +712,7 @@ fun GuidedExerciseCoach(
                         }
                     }
 
-                    // Full-Stage Real-Time 3D Human Avatar Animation (No static poster)
+                    // Full-Stage Real-Time 360° 3D Human Avatar Animation (Drag to orbit 360°)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -696,7 +725,13 @@ fun GuidedExerciseCoach(
                                         colors.background.copy(alpha = 0.45f)
                                     )
                                 )
-                            ),
+                            )
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures { _, dragAmount ->
+                                    autoOrbit360 = false
+                                    manualCameraYawDeg += dragAmount * 0.65f
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         AnimatedContent(
@@ -718,15 +753,16 @@ fun GuidedExerciseCoach(
                                 secondaryColor = colors.secondaryAccent,
                                 guideColor = colors.divider,
                                 showCalloutBadges = true,
+                                cameraYawDeg = activeCameraYawDeg,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(4.dp)
                             )
                         }
 
-                        // Subtle Live Studio Trainer Indicator in Top-Left corner
+                        // Subtle Live Studio Trainer + 360° Angle Indicator in Top-Left corner
                         Surface(
-                            color = colors.background.copy(alpha = 0.72f),
+                            color = colors.background.copy(alpha = 0.78f),
                             shape = RoundedCornerShape(50),
                             border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.55f)),
                             modifier = Modifier
@@ -745,15 +781,96 @@ fun GuidedExerciseCoach(
                                         .background(if (!isPlaying) colors.secondaryText else ringAccent)
                                 )
                                 Text(
-                                    text = stringResource(R.string.studio_live_form_label),
+                                    text = "${stringResource(R.string.studio_live_form_label)} · ${displayYawDeg}°",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = colors.primaryText.copy(alpha = 0.88f),
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.6.sp,
+                                        letterSpacing = 0.5.sp,
                                         fontSize = 9.sp
                                     ),
                                     maxLines = 1
                                 )
+                            }
+                        }
+
+                        // Interactive 360° Camera Orbit Preset Strip at Bottom-Center of Stage
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = {
+                                    onUiClick()
+                                    autoOrbit360 = !autoOrbit360
+                                },
+                                color = if (autoOrbit360) ringAccent else colors.background.copy(alpha = 0.80f),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (autoOrbit360) ringAccent else colors.divider.copy(alpha = 0.7f)
+                                ),
+                                modifier = Modifier.testTag("${tagPrefix}_camera_auto_360")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Refresh,
+                                        contentDescription = null,
+                                        tint = if (autoOrbit360) primaryContentColor else ringAccent,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.camera_orbit_auto),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = if (autoOrbit360) primaryContentColor else colors.primaryText,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 9.5.sp
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            val cameraPresets = listOf(
+                                stringResource(R.string.camera_orbit_front) to 0f,
+                                stringResource(R.string.camera_orbit_quarter) to 40f,
+                                stringResource(R.string.camera_orbit_side) to 90f,
+                                stringResource(R.string.camera_orbit_back) to 180f
+                            )
+                            cameraPresets.forEach { (presetLabel, yawTarget) ->
+                                val isSelected = !autoOrbit360 &&
+                                    kotlin.math.abs((((manualCameraYawDeg - yawTarget) % 360f) + 540f) % 360f - 180f) < 12f
+                                Surface(
+                                    onClick = {
+                                        onUiClick()
+                                        autoOrbit360 = false
+                                        manualCameraYawDeg = yawTarget
+                                    },
+                                    color = if (isSelected) ringAccent else colors.background.copy(alpha = 0.76f),
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) ringAccent else colors.divider.copy(alpha = 0.65f)
+                                    )
+                                ) {
+                                    Text(
+                                        text = presetLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = if (isSelected) primaryContentColor else colors.primaryText,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 9.5.sp
+                                        ),
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
 

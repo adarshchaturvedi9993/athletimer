@@ -68,7 +68,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,9 +92,14 @@ import com.example.domain.model.GpsRunTelemetry
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
 import com.example.domain.model.StopwatchStatus
+import com.example.location.BackgroundReadinessState
+import com.example.map.OfflineMapUiState
+import com.example.map.TileLookupResult
 import com.example.ui.StopwatchUiState
 import com.example.ui.VolumeBannerType
-import com.example.ui.components.RouteTraceCanvas
+import com.example.ui.components.BackgroundStatusPill
+import com.example.ui.components.FullScreenSatelliteMapDialog
+import com.example.ui.components.Satellite3DMapView
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
@@ -104,6 +111,13 @@ fun LongRunFullScreen(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     longestRunSession: StopwatchSession?,
+    backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
+    onDownload10KmMap: () -> Unit = {},
+    onCancelMapDownload: () -> Unit = {},
+    onClearMapCache: () -> Unit = {},
+    onOpenBackgroundPermissions: () -> Unit = {},
     onExitLongRun: (String) -> Unit,
     onOpenWarmUp: () -> Unit,
     onOpenCoolDown: () -> Unit,
@@ -127,6 +141,7 @@ fun LongRunFullScreen(
     val isRunning = uiState.status == StopwatchStatus.RUNNING
     val isCompleted = uiState.status == StopwatchStatus.COMPLETED
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
+    var showFullScreenMap by remember { mutableStateOf(false) }
 
     val liveTransition = rememberInfiniteTransition(label = "long_run_live")
     val livePulse by liveTransition.animateFloat(
@@ -176,10 +191,23 @@ fun LongRunFullScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         val isCompactScreen = maxHeight < 680.dp || maxWidth < 360.dp
-        val heroMetersSp = if (isCompactScreen) 38.sp else 46.sp
+        val isWideScreen = maxWidth >= 600.dp
+        val heroMetersSp = when {
+            isCompactScreen -> 38.sp
+            isWideScreen -> 52.sp
+            else -> 46.sp
+        }
         val heroCmSp = if (isCompactScreen) 15.sp else 18.sp
-        val durationSp = if (isCompactScreen) 27.sp else 32.sp
-        val statTileValueSp = if (isCompactScreen) 16.sp else 19.sp
+        val durationSp = when {
+            isCompactScreen -> 27.sp
+            isWideScreen -> 36.sp
+            else -> 32.sp
+        }
+        val statTileValueSp = when {
+            isCompactScreen -> 16.sp
+            isWideScreen -> 21.sp
+            else -> 19.sp
+        }
         val btnHeight = if (isCompactScreen) 48.dp else 54.dp
 
         Column(
@@ -256,8 +284,9 @@ fun LongRunFullScreen(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+
                     Surface(
                         color = colors.accent.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(50),
@@ -268,22 +297,22 @@ fun LongRunFullScreen(
                             .testTag("long_run_warmup_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.SelfImprovement,
                                 contentDescription = stringResource(R.string.long_run_warmup_pill),
                                 tint = colors.accent,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "5 Stretches",
+                                text = "WarmUp",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = if (colors.isDark) colors.accent else colors.primaryText,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp
+                                    fontSize = 9.5.sp
                                 )
                             )
                         }
@@ -327,44 +356,14 @@ fun LongRunFullScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.gps_distance_label),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.secondaryAccent,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                        Text(
+                            text = stringResource(R.string.gps_distance_label),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryAccent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                            if (gpsTelemetry.sensorFusionActive) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(colors.accent.copy(alpha = 0.14f))
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Sensors,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(10.dp)
-                                    )
-                                    Text(
-                                        text = "IMU+GPS",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = if (colors.isDark) colors.accent else colors.primaryText,
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    )
-                                }
-                            }
-                        }
+                        )
 
                         Row(
                             verticalAlignment = Alignment.Bottom,
@@ -646,11 +645,11 @@ fun LongRunFullScreen(
                         }
 
                         val rightText = if (gpsTelemetry.routePoints.isNotEmpty()) {
-                            "${gpsTelemetry.routePoints.size} GPS pts · Top ${TimeFormatter.formatSpeedKmh(gpsTelemetry.topSpeedKmh)}"
+                            "${gpsTelemetry.routePoints.size} pts · Top ${TimeFormatter.formatSpeedKmh(gpsTelemetry.topSpeedKmh)}"
                         } else if (longestRunSession != null && longestRunSession.effectiveDistanceCm > 0L) {
                             "Best ${TimeFormatter.formatCentimeterDistance(longestRunSession.effectiveDistanceCm)}"
                         } else {
-                            "OFFLINE GPS"
+                            "LIVE TERRAIN"
                         }
                         Text(
                             text = rightText,
@@ -668,25 +667,24 @@ fun LongRunFullScreen(
                             .fillMaxWidth()
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, colors.divider, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
+                            .border(1.dp, colors.divider, RoundedCornerShape(12.dp))
                     ) {
-                        RouteTraceCanvas(
+                        Satellite3DMapView(
                             points = gpsTelemetry.routePoints,
+                            currentLat = gpsTelemetry.currentLatitude,
+                            currentLon = gpsTelemetry.currentLongitude,
+                            currentBearingDeg = gpsTelemetry.currentBearingDeg,
                             isActive = isRunning,
                             animationsEnabled = settings.animationsEnabled,
+                            mapState = offlineMapState,
+                            tileLookup = tileLookup,
+                            onDownload10Km = onDownload10KmMap,
+                            onCancelDownload = onCancelMapDownload,
+                            interactiveGestures = true,
+                            onExpandClick = { showFullScreenMap = true },
+                            compactHud = true,
                             modifier = Modifier.fillMaxSize()
                         )
-                        if (gpsTelemetry.routePoints.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.gps_route_waiting),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    color = colors.secondaryText,
-                                    fontSize = 12.sp
-                                ),
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
                     }
 
                     if (gpsTelemetry.splits.isNotEmpty()) {
@@ -960,6 +958,25 @@ fun LongRunFullScreen(
                 }
             }
         }
+    }
+
+    if (showFullScreenMap) {
+        FullScreenSatelliteMapDialog(
+            points = gpsTelemetry.routePoints,
+            currentLat = gpsTelemetry.currentLatitude,
+            currentLon = gpsTelemetry.currentLongitude,
+            currentBearingDeg = gpsTelemetry.currentBearingDeg,
+            exactDistanceCm = gpsTelemetry.exactDistanceCm,
+            avgPaceSecPerKm = gpsTelemetry.avgPaceSecPerKm,
+            isActive = isRunning,
+            animationsEnabled = settings.animationsEnabled,
+            mapState = offlineMapState,
+            tileLookup = tileLookup,
+            onDownload10Km = onDownload10KmMap,
+            onCancelDownload = onCancelMapDownload,
+            onClearCache = onClearMapCache,
+            onDismiss = { showFullScreenMap = false }
+        )
     }
 
     // Dialogs (Stop Confirmation, Discard Confirmation, Interrupted Session)

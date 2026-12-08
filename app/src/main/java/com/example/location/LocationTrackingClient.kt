@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.Granularity
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -22,7 +23,8 @@ import com.google.android.gms.location.Priority
 
 class LocationTrackingClient(
     private val context: Context,
-    private val onSample: (GpsSample) -> Unit
+    private val onSample: (GpsSample) -> Unit,
+    private val onMapSeed: ((Double, Double) -> Unit)? = null
 ) {
     private val fusedClient: FusedLocationProviderClient by lazy {
         LocationServices.getFusedLocationProviderClient(context)
@@ -99,7 +101,9 @@ class LocationTrackingClient(
     @SuppressLint("MissingPermission")
     private fun startFusedUpdates() {
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+            .setGranularity(Granularity.GRANULARITY_FINE)
             .setMinUpdateIntervalMillis(500L)
+            .setMaxUpdateDelayMillis(1500L)
             .setMinUpdateDistanceMeters(0.0f)
             .setWaitForAccurateLocation(false)
             .build()
@@ -114,8 +118,11 @@ class LocationTrackingClient(
         fusedCallback = callback
 
         fusedClient.lastLocation.addOnSuccessListener { last ->
-            if (last != null && isLocationFresh(last)) {
-                dispatchLocation(last)
+            if (last != null) {
+                onMapSeed?.invoke(last.latitude, last.longitude)
+                if (isLocationFresh(last)) {
+                    dispatchLocation(last)
+                }
             }
         }
         fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
@@ -144,8 +151,12 @@ class LocationTrackingClient(
             try {
                 if (manager.isProviderEnabled(provider)) {
                     manager.getLastKnownLocation(provider)
-                        ?.takeIf { isLocationFresh(it) }
-                        ?.let { dispatchLocation(it) }
+                        ?.let { last ->
+                            onMapSeed?.invoke(last.latitude, last.longitude)
+                            if (isLocationFresh(last)) {
+                                dispatchLocation(last)
+                            }
+                        }
                     manager.requestLocationUpdates(
                         provider,
                         1000L,
@@ -184,6 +195,6 @@ class LocationTrackingClient(
     }
 
     companion object {
-        private const val MAX_CACHED_LOCATION_AGE_NANOS = 10_000_000_000L
+        private const val MAX_CACHED_LOCATION_AGE_NANOS = 2_500_000_000L
     }
 }

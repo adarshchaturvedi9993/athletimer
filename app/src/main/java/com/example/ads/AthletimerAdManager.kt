@@ -9,6 +9,8 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.util.Log
 import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
@@ -16,6 +18,8 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAd
@@ -31,7 +35,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 
 enum class AdLoadStatus {
@@ -49,6 +52,8 @@ data class AdsUiState(
     val interstitialStatus: AdLoadStatus = AdLoadStatus.IDLE,
     val rewardedStatus: AdLoadStatus = AdLoadStatus.IDLE,
     val rewardedInterstitialStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    val nativeStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    val lastAdError: String? = null,
     val isFocusModeActive: Boolean = false,
     val remainingFocusMinutes: Int = 0,
     val proInsightsUnlocked: Boolean = false
@@ -64,11 +69,14 @@ class AthletimerAdManager(
     private var currentActivityRef: WeakReference<Activity>? = null
     private var startedActivityCount = 0
     private var hasCompletedColdStart = false
+    private var hasShownColdStartAppOpen = false
+    private var pendingColdStartShowUntilMs = 0L
 
     @Volatile
     private var uiSurfaceBlocked = false
 
     private var isMobileAdsInitialized = false
+    private var isMobileAdsInitializing = false
     private var isShowingFullScreenAd = false
 
     private var appOpenAd: AppOpenAd? = null
@@ -85,6 +93,9 @@ class AthletimerAdManager(
 
     private var rewardedInterstitialAd: RewardedInterstitialAd? = null
     private var rewardedInterstitialRetryCount = 0
+
+    private var cachedNativeAd: NativeAd? = null
+    private var nativeRetryCount = 0
 
     private var lastAutoRunAdShownAtMs = 0L
 
@@ -105,6 +116,14 @@ class AthletimerAdManager(
 
     private val _rewardedInterstitialStatus = MutableStateFlow(AdLoadStatus.IDLE)
     val rewardedInterstitialStatus: StateFlow<AdLoadStatus> = _rewardedInterstitialStatus.asStateFlow()
+
+    private val _nativeStatus = MutableStateFlow(AdLoadStatus.IDLE)
+    val nativeStatus: StateFlow<AdLoadStatus> = _nativeStatus.asStateFlow()
+
+    private val _nativeAd = MutableStateFlow<NativeAd?>(null)
+    val nativeAd: StateFlow<NativeAd?> = _nativeAd.asStateFlow()
+
+    private val _lastAdError = MutableStateFlow<String?>(null)
 
     private val _isRewardedReady = MutableStateFlow(false)
     val isRewardedReady: StateFlow<Boolean> = _isRewardedReady.asStateFlow()
@@ -128,24 +147,34 @@ class AthletimerAdManager(
         _appOpenStatus,
         _interstitialStatus,
         _rewardedStatus,
-        _rewardedInterstitialStatus
-    ) { appOpen, interstitial, rewarded, rewardedInter ->
-        listOf(appOpen, interstitial, rewarded, rewardedInter)
+        _rewardedInterstitialStatus,
+        _nativeStatus
+    ) { appOpen, interstitial, rewarded, rewardedInter, native ->
+        listOf(appOpen, interstitial, rewarded, rewardedInter, native)
     }
 
-    val adsUiState: StateFlow<AdsUiState> = combine(
-        _isSdkInitialized,
-        _isNetworkConnected,
-        adStatusesFlow,
+    private val focusAndFlagsFlow = combine(
         _isFocusModeActive,
-        _focusModeUntilMs
-    ) { sdkReady, netConnected, statuses, focusActive, focusUntil ->
+        _focusModeUntilMs,
+        _proInsightsUnlocked,
+        _lastAdError
+    ) { focusActive, focusUntil, proUnlocked, lastError ->
         val remainingMins = if (focusActive) {
             val diff = focusUntil - System.currentTimeMillis()
             if (diff <= 0L) 0 else ((diff + 59_999L) / 60_000L).toInt()
         } else {
             0
         }
+        Triple(Pair(focusActive, remainingMins), proUnlocked, lastError)
+    }
+
+    val adsUiState: StateFlow<AdsUiState> = combine(
+        _isSdkInitialized,
+        _isNetworkConnected,
+        adStatusesFlow,
+        focusAndFlagsFlow
+    ) { sdkReady, netConnected, statuses, meta ->
+        val (focusPair, proUnlocked, lastError) = meta
         AdsUiState(
             isSdkInitialized = sdkReady,
             isNetworkConnected = netConnected,
@@ -153,33 +182,21 @@ class AthletimerAdManager(
             interstitialStatus = statuses[1],
             rewardedStatus = statuses[2],
             rewardedInterstitialStatus = statuses[3],
-            isFocusModeActive = focusActive,
-            remainingFocusMinutes = remainingMins,
-            proInsightsUnlocked = _proInsightsUnlocked.value
+            nativeStatus = statuses[4],
+            lastAdError = lastError,
+            isFocusModeActive = focusPair.first,
+            remainingFocusMinutes = focusPair.second,
+            proInsightsUnlocked = proUnlocked
         )
-    }.combine(_proInsightsUnlocked) { state, proUnlocked ->
-        state.copy(proInsightsUnlocked = proUnlocked)
     }.stateIn(scope, SharingStarted.Eagerly, AdsUiState())
 
     fun initialize() {
         application.registerActivityLifecycleCallbacks(this)
         registerNetworkMonitor()
         _isNetworkConnected.value = checkNetworkConnected()
+        initializeMobileAdsSdk()
 
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    MobileAds.initialize(application)
-                }
-                isMobileAdsInitialized = true
-                _isSdkInitialized.value = true
-                preloadAll()
-            } catch (t: Throwable) {
-                Log.w(TAG, "MobileAds initialization skipped or failed: ${t.message}")
-            }
-        }
-
-        // Periodically refresh focus-mode expiry state & retry unavailable ads when back online
+        // Periodically refresh focus-mode expiry state
         scope.launch {
             while (true) {
                 val now = System.currentTimeMillis()
@@ -188,6 +205,29 @@ class AthletimerAdManager(
                     _isFocusModeActive.value = active
                 }
                 delay(5_000L)
+            }
+        }
+    }
+
+    private fun initializeMobileAdsSdk() {
+        if (isMobileAdsInitialized || isMobileAdsInitializing) return
+        isMobileAdsInitializing = true
+        scope.launch {
+            try {
+                // Google Mobile Ads SDK MUST be initialized on the Main thread with its completion callback
+                MobileAds.initialize(application) {
+                    scope.launch {
+                        isMobileAdsInitializing = false
+                        isMobileAdsInitialized = true
+                        _isSdkInitialized.value = true
+                        _lastAdError.value = null
+                        preloadAll()
+                    }
+                }
+            } catch (t: Throwable) {
+                isMobileAdsInitializing = false
+                _lastAdError.value = t.message
+                Log.w(TAG, "MobileAds initialization skipped or failed: ${t.message}")
             }
         }
     }
@@ -203,6 +243,12 @@ class AthletimerAdManager(
         } catch (_: Throwable) {
         }
         networkCallback = null
+        try {
+            cachedNativeAd?.destroy()
+        } catch (_: Throwable) {
+        }
+        cachedNativeAd = null
+        _nativeAd.value = null
     }
 
     fun setUiSurfaceBlocked(blocked: Boolean) {
@@ -222,7 +268,9 @@ class AthletimerAdManager(
                     scope.launch {
                         val wasOffline = !_isNetworkConnected.value
                         _isNetworkConnected.value = true
-                        if (wasOffline || hasUnloadedAds()) {
+                        if (!isMobileAdsInitialized) {
+                            initializeMobileAdsSdk()
+                        } else if (wasOffline || hasUnloadedAds()) {
                             resetRetryCounters()
                             preloadAll()
                         }
@@ -255,7 +303,11 @@ class AthletimerAdManager(
     }
 
     private fun hasUnloadedAds(): Boolean {
-        return appOpenAd == null || interstitialAd == null || rewardedAd == null || rewardedInterstitialAd == null
+        return appOpenAd == null ||
+            interstitialAd == null ||
+            rewardedAd == null ||
+            rewardedInterstitialAd == null ||
+            cachedNativeAd == null
     }
 
     private fun resetRetryCounters() {
@@ -263,19 +315,42 @@ class AthletimerAdManager(
         interstitialRetryCount = 0
         rewardedRetryCount = 0
         rewardedInterstitialRetryCount = 0
+        nativeRetryCount = 0
     }
 
     fun preloadAll() {
-        if (!isMobileAdsInitialized) return
+        if (!isMobileAdsInitialized) {
+            initializeMobileAdsSdk()
+            return
+        }
         loadAppOpenAd()
         loadInterstitialAd()
         loadRewardedAd()
         loadRewardedInterstitialAd()
+        loadNativeAd()
+    }
+
+    fun retryAllAds() {
+        _lastAdError.value = null
+        resetRetryCounters()
+        if (!isMobileAdsInitialized) {
+            initializeMobileAdsSdk()
+        } else {
+            preloadAll()
+        }
     }
 
     fun markColdStartSplashFinished(activity: Activity) {
         hasCompletedColdStart = true
-        showAppOpenIfAvailable(activity)
+        if (isAppOpenAdAvailable()) {
+            hasShownColdStartAppOpen = true
+            pendingColdStartShowUntilMs = 0L
+            showAppOpenIfAvailable(activity)
+        } else {
+            // Give the initial App Open request up to 7 seconds to finish loading after splash
+            pendingColdStartShowUntilMs = System.currentTimeMillis() + COLD_START_APP_OPEN_WINDOW_MS
+            loadAppOpenAd()
+        }
     }
 
     /**
@@ -284,6 +359,8 @@ class AthletimerAdManager(
      */
     fun enableForegroundAppOpenOnly() {
         hasCompletedColdStart = true
+        hasShownColdStartAppOpen = true
+        pendingColdStartShowUntilMs = 0L
     }
 
     fun isAdFreeFocusActive(): Boolean {
@@ -350,11 +427,26 @@ class AthletimerAdManager(
                         appOpenLoadTimeMs = System.currentTimeMillis()
                         appOpenRetryCount = 0
                         _appOpenStatus.value = AdLoadStatus.READY
+                        _lastAdError.value = null
+
+                        val now = System.currentTimeMillis()
+                        if (!hasShownColdStartAppOpen &&
+                            hasCompletedColdStart &&
+                            now <= pendingColdStartShowUntilMs
+                        ) {
+                            pendingColdStartShowUntilMs = 0L
+                            val activeActivity = currentActivityRef?.get()
+                            if (activeActivity != null && !isInterruptiveBlocked() && !isAdFreeFocusActive()) {
+                                hasShownColdStartAppOpen = true
+                                showAppOpenIfAvailable(activeActivity)
+                            }
+                        }
                     }
 
                     override fun onAdFailedToLoad(loadAdError: LoadAdError) {
                         appOpenAd = null
                         _appOpenStatus.value = AdLoadStatus.UNAVAILABLE
+                        _lastAdError.value = "AppOpen(${loadAdError.code}): ${loadAdError.message}"
                         Log.d(TAG, "AppOpen failed to load: ${loadAdError.message}")
                         appOpenRetryCount++
                         scheduleRetry(appOpenRetryCount - 1) { loadAppOpenAd() }
@@ -363,6 +455,7 @@ class AthletimerAdManager(
             )
         } catch (t: Throwable) {
             _appOpenStatus.value = AdLoadStatus.UNAVAILABLE
+            _lastAdError.value = t.message
             Log.w(TAG, "AppOpen load error: ${t.message}")
         }
     }
@@ -402,6 +495,8 @@ class AthletimerAdManager(
             return
         }
         isShowingFullScreenAd = true
+        hasShownColdStartAppOpen = true
+        pendingColdStartShowUntilMs = 0L
         _appOpenStatus.value = AdLoadStatus.SHOWING
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
@@ -417,6 +512,7 @@ class AthletimerAdManager(
                 appOpenAd = null
                 isShowingFullScreenAd = false
                 _appOpenStatus.value = AdLoadStatus.UNAVAILABLE
+                _lastAdError.value = "AppOpen show(${adError.code}): ${adError.message}"
                 loadAppOpenAd()
                 onComplete()
             }
@@ -451,12 +547,14 @@ class AthletimerAdManager(
                         interstitialRetryCount = 0
                         _isInterstitialReady.value = true
                         _interstitialStatus.value = AdLoadStatus.READY
+                        _lastAdError.value = null
                     }
 
                     override fun onAdFailedToLoad(loadAdError: LoadAdError) {
                         interstitialAd = null
                         _isInterstitialReady.value = false
                         _interstitialStatus.value = AdLoadStatus.UNAVAILABLE
+                        _lastAdError.value = "Interstitial(${loadAdError.code}): ${loadAdError.message}"
                         Log.d(TAG, "Interstitial failed to load: ${loadAdError.message}")
                         interstitialRetryCount++
                         scheduleRetry(interstitialRetryCount - 1) { loadInterstitialAd() }
@@ -466,6 +564,7 @@ class AthletimerAdManager(
         } catch (t: Throwable) {
             _isInterstitialReady.value = false
             _interstitialStatus.value = AdLoadStatus.UNAVAILABLE
+            _lastAdError.value = t.message
             Log.w(TAG, "Interstitial load error: ${t.message}")
         }
     }
@@ -540,12 +639,14 @@ class AthletimerAdManager(
                         rewardedRetryCount = 0
                         _isRewardedReady.value = true
                         _rewardedStatus.value = AdLoadStatus.READY
+                        _lastAdError.value = null
                     }
 
                     override fun onAdFailedToLoad(loadAdError: LoadAdError) {
                         rewardedAd = null
                         _isRewardedReady.value = false
                         _rewardedStatus.value = AdLoadStatus.UNAVAILABLE
+                        _lastAdError.value = "Rewarded(${loadAdError.code}): ${loadAdError.message}"
                         Log.d(TAG, "Rewarded failed to load: ${loadAdError.message}")
                         rewardedRetryCount++
                         scheduleRetry(rewardedRetryCount - 1) { loadRewardedAd() }
@@ -555,6 +656,7 @@ class AthletimerAdManager(
         } catch (t: Throwable) {
             _isRewardedReady.value = false
             _rewardedStatus.value = AdLoadStatus.UNAVAILABLE
+            _lastAdError.value = t.message
             Log.w(TAG, "Rewarded load error: ${t.message}")
         }
     }
@@ -719,12 +821,14 @@ class AthletimerAdManager(
                         rewardedInterstitialRetryCount = 0
                         _isRewardedInterstitialReady.value = true
                         _rewardedInterstitialStatus.value = AdLoadStatus.READY
+                        _lastAdError.value = null
                     }
 
                     override fun onAdFailedToLoad(loadAdError: LoadAdError) {
                         rewardedInterstitialAd = null
                         _isRewardedInterstitialReady.value = false
                         _rewardedInterstitialStatus.value = AdLoadStatus.UNAVAILABLE
+                        _lastAdError.value = "RewardedInt(${loadAdError.code}): ${loadAdError.message}"
                         Log.d(TAG, "RewardedInterstitial failed to load: ${loadAdError.message}")
                         rewardedInterstitialRetryCount++
                         scheduleRetry(rewardedInterstitialRetryCount - 1) { loadRewardedInterstitialAd() }
@@ -734,6 +838,7 @@ class AthletimerAdManager(
         } catch (t: Throwable) {
             _isRewardedInterstitialReady.value = false
             _rewardedInterstitialStatus.value = AdLoadStatus.UNAVAILABLE
+            _lastAdError.value = t.message
             Log.w(TAG, "RewardedInterstitial load error: ${t.message}")
         }
     }
@@ -791,6 +896,55 @@ class AthletimerAdManager(
     }
 
     // -------------------------------------------------------------------------
+    // 5. NATIVE AD (Preloaded & cached across tab switches and LazyColumn scroll)
+    // -------------------------------------------------------------------------
+    fun loadNativeAd(forceRetry: Boolean = false) {
+        if (!isMobileAdsInitialized || _nativeStatus.value == AdLoadStatus.LOADING) {
+            return
+        }
+        if (cachedNativeAd != null && !forceRetry) return
+        if (forceRetry) nativeRetryCount = 0
+        _nativeStatus.value = AdLoadStatus.LOADING
+        try {
+            val loader = AdLoader.Builder(application, AdUnitIds.NATIVE)
+                .forNativeAd { ad ->
+                    val old = cachedNativeAd
+                    cachedNativeAd = ad
+                    _nativeAd.value = ad
+                    nativeRetryCount = 0
+                    _nativeStatus.value = AdLoadStatus.READY
+                    _lastAdError.value = null
+                    if (old != null && old !== ad) {
+                        try {
+                            old.destroy()
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+                .withAdListener(object : AdListener() {
+                    override fun onAdFailedToLoad(loadAdError: LoadAdError) {
+                        _nativeStatus.value = AdLoadStatus.UNAVAILABLE
+                        _lastAdError.value = "Native(${loadAdError.code}): ${loadAdError.message}"
+                        Log.d(TAG, "Native failed to load: ${loadAdError.message}")
+                        nativeRetryCount++
+                        scheduleRetry(nativeRetryCount - 1) { loadNativeAd() }
+                    }
+                })
+                .withNativeAdOptions(
+                    NativeAdOptions.Builder()
+                        .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
+                        .build()
+                )
+                .build()
+            loader.loadAd(AdRequest.Builder().build())
+        } catch (t: Throwable) {
+            _nativeStatus.value = AdLoadStatus.UNAVAILABLE
+            _lastAdError.value = t.message
+            Log.w(TAG, "Native load error: ${t.message}")
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // ActivityLifecycleCallbacks for App Open Ads on foreground return
     // -------------------------------------------------------------------------
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
@@ -831,9 +985,10 @@ class AthletimerAdManager(
         private const val INTERSTITIAL_COOLDOWN_MS = 120_000L
         private const val AUTO_RUN_AD_COOLDOWN_MS = 120_000L
         private const val APP_OPEN_COOLDOWN_MS = 180_000L
+        private const val COLD_START_APP_OPEN_WINDOW_MS = 7_000L
         private const val MIN_ELAPSED_FOR_POST_RUN_AD_MS = 5_000L
-        private const val RETRY_BASE_DELAY_MS = 15_000L
-        private const val MAX_RETRY_DELAY_MS = 60_000L
+        private const val RETRY_BASE_DELAY_MS = 8_000L
+        private const val MAX_RETRY_DELAY_MS = 45_000L
         private const val MAX_LOAD_RETRIES = 4
         const val FOCUS_WINDOW_MINUTES = 15
     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -27,19 +28,32 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.SatelliteAlt
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -58,7 +72,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -76,6 +89,14 @@ import com.example.domain.model.AppSettings
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.TickVolume
+import com.example.health.HealthConnectAvailability
+import com.example.health.HealthConnectUiState
+import com.example.location.BackgroundReadinessState
+import com.example.map.MapDownloadStatus
+import com.example.map.MapNetworkState
+import com.example.map.OfflineMapUiState
+import com.example.ui.components.BackgroundStatusPill
+import com.example.ui.components.PermissionActionRow
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.widget.AthletimerWidgetProvider
@@ -94,6 +115,21 @@ fun SettingsScreen(
         remainingFocusMinutes = remainingFocusMinutes,
         proInsightsUnlocked = proInsightsUnlocked
     ),
+    backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    healthConnectState: HealthConnectUiState = HealthConnectUiState(),
+    onGrantFineLocation: () -> Unit = {},
+    onGrantBackgroundLocation: () -> Unit = {},
+    onGrantActivityRecognition: () -> Unit = {},
+    onRequestHealthConnectPermissions: () -> Unit = {},
+    onOpenHealthConnectSettings: () -> Unit = {},
+    onSyncAllToHealthConnect: () -> Unit = {},
+    onGrantNotifications: () -> Unit = {},
+    onRequestUnrestrictedBattery: () -> Unit = {},
+    onSetAutoDownloadOfflineMap: (Boolean) -> Unit = {},
+    onDownload10KmMap: () -> Unit = {},
+    onCancelMapDownload: () -> Unit = {},
+    onClearMapCache: () -> Unit = {},
     onActivateFocusMode: () -> Unit,
     onUnlockOrExportCsv: () -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -299,6 +335,466 @@ fun SettingsScreen(
                 )
             }
 
+            // Background Run & Battery Guard
+            SettingsSection(title = stringResource(R.string.bg_guard_title)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.bg_guard_subtitle),
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp)
+                    )
+                    BackgroundStatusPill(status = backgroundReadiness.status)
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                PermissionActionRow(
+                    icon = Icons.Filled.MyLocation,
+                    title = stringResource(R.string.bg_perm_fine_title),
+                    subtitle = stringResource(R.string.bg_perm_fine_desc),
+                    granted = backgroundReadiness.hasFineLocation,
+                    onGrantClick = onGrantFineLocation,
+                    testTag = "settings_grant_fine_location"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                PermissionActionRow(
+                    icon = Icons.Filled.LocationOn,
+                    title = stringResource(R.string.bg_perm_background_title),
+                    subtitle = stringResource(R.string.bg_perm_background_desc),
+                    granted = backgroundReadiness.hasBackgroundLocation,
+                    enabled = backgroundReadiness.hasFineLocation,
+                    onGrantClick = onGrantBackgroundLocation,
+                    testTag = "settings_grant_background_location"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                PermissionActionRow(
+                    icon = Icons.Filled.DirectionsRun,
+                    title = stringResource(R.string.bg_perm_activity_title),
+                    subtitle = stringResource(R.string.bg_perm_activity_desc),
+                    granted = backgroundReadiness.hasActivityRecognition,
+                    onGrantClick = onGrantActivityRecognition,
+                    testTag = "settings_grant_activity"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                PermissionActionRow(
+                    icon = Icons.Filled.NotificationsActive,
+                    title = stringResource(R.string.bg_perm_notif_title),
+                    subtitle = stringResource(R.string.bg_perm_notif_desc),
+                    granted = backgroundReadiness.hasNotifications,
+                    onGrantClick = onGrantNotifications,
+                    testTag = "settings_grant_notifications"
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                PermissionActionRow(
+                    icon = Icons.Filled.BatteryChargingFull,
+                    title = stringResource(R.string.bg_perm_battery_title),
+                    subtitle = stringResource(R.string.bg_perm_battery_desc),
+                    granted = backgroundReadiness.isIgnoringBatteryOptimizations,
+                    onGrantClick = onRequestUnrestrictedBattery,
+                    testTag = "settings_grant_battery"
+                )
+            }
+
+            // Health Connect & Activity Sync
+            SettingsSection(title = stringResource(R.string.hc_section_title)) {
+                val (hcBadgeLabel, hcBadgeTint) = when {
+                    healthConnectState.availability == HealthConnectAvailability.NOT_SUPPORTED ->
+                        stringResource(R.string.hc_status_unsupported) to colors.secondaryText
+                    healthConnectState.availability == HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED ->
+                        stringResource(R.string.hc_status_install_needed) to colors.danger
+                    healthConnectState.hasAllPermissions ->
+                        stringResource(
+                            R.string.hc_status_connected,
+                            healthConnectState.grantedPermissionsCount,
+                            healthConnectState.totalPermissionsCount
+                        ) to Color(0xFF22C55E)
+                    else ->
+                        stringResource(R.string.hc_status_needs_perm) to colors.accent
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.bg_perm_hc_desc),
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp)
+                    )
+                    Surface(
+                        color = hcBadgeTint.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, hcBadgeTint.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = hcBadgeLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = hcBadgeTint,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                PermissionActionRow(
+                    icon = Icons.Filled.Favorite,
+                    title = stringResource(R.string.bg_perm_hc_title),
+                    subtitle = "${healthConnectState.grantedPermissionsCount}/${healthConnectState.totalPermissionsCount} permissions active",
+                    granted = healthConnectState.hasAllPermissions,
+                    enabled = healthConnectState.availability != HealthConnectAvailability.NOT_SUPPORTED,
+                    actionLabel = when (healthConnectState.availability) {
+                        HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED ->
+                            stringResource(R.string.bg_perm_hc_install)
+                        HealthConnectAvailability.NOT_SUPPORTED ->
+                            stringResource(R.string.bg_perm_hc_unsupported)
+                        HealthConnectAvailability.AVAILABLE ->
+                            stringResource(R.string.bg_perm_grant)
+                    },
+                    onGrantClick = onRequestHealthConnectPermissions,
+                    testTag = "settings_grant_health_connect"
+                )
+
+                if (healthConnectState.grantedPermissionsCount > 0) {
+                    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                    Text(
+                        text = stringResource(R.string.hc_today_summary_label),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colors.secondaryAccent,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricPill(
+                            label = "STEPS",
+                            value = healthConnectState.todaySteps.toString(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricPill(
+                            label = "DISTANCE",
+                            value = "${healthConnectState.todayDistanceMeters} m",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricPill(
+                            label = "BURN",
+                            value = "${healthConnectState.todayCaloriesKcal} kcal",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                healthConnectState.lastSyncMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF22C55E)),
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                healthConnectState.lastError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelSmall.copy(color = colors.danger),
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onSyncAllToHealthConnect,
+                        enabled = healthConnectState.availability == HealthConnectAvailability.AVAILABLE &&
+                            healthConnectState.grantedPermissionsCount > 0 &&
+                            totalSessionCount > 0 &&
+                            !healthConnectState.isSyncing,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = if (colors.isDark) colors.background else Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1.15f)
+                            .testTag("settings_sync_health_connect_button")
+                    ) {
+                        if (healthConnectState.isSyncing) {
+                            CircularProgressIndicator(
+                                color = if (colors.isDark) colors.background else Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.hc_syncing_cta),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Sync,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.hc_sync_now_cta),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenHealthConnectSettings,
+                        enabled = healthConnectState.availability != HealthConnectAvailability.NOT_SUPPORTED,
+                        border = BorderStroke(1.dp, colors.divider),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_open_health_connect_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.hc_open_settings_cta),
+                            color = colors.primaryText,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // 3D Satellite & 10 km Offline Map
+            SettingsSection(title = stringResource(R.string.map_section_title)) {
+                val networkLabel = when (offlineMapState.networkState) {
+                    MapNetworkState.ONLINE_WIFI -> "ONLINE · WI-FI"
+                    MapNetworkState.ONLINE_CELLULAR -> "ONLINE · CELLULAR"
+                    MapNetworkState.OFFLINE -> "OFFLINE"
+                }
+                val networkTint = when (offlineMapState.networkState) {
+                    MapNetworkState.OFFLINE -> colors.danger
+                    else -> Color(0xFF22C55E)
+                }
+                val downloadLabel = when (offlineMapState.downloadStatus) {
+                    MapDownloadStatus.READY_OFFLINE -> stringResource(R.string.map_status_ready)
+                    MapDownloadStatus.DOWNLOADING -> stringResource(R.string.map_status_syncing)
+                    MapDownloadStatus.WAITING_FOR_GPS -> stringResource(R.string.map_status_waiting_gps)
+                    MapDownloadStatus.WAITING_FOR_NETWORK -> stringResource(R.string.map_status_waiting_net)
+                    MapDownloadStatus.NOT_DOWNLOADED -> stringResource(R.string.map_status_not_cached)
+                    MapDownloadStatus.FAILED -> "RETRY"
+                }
+                val downloadTint = when (offlineMapState.downloadStatus) {
+                    MapDownloadStatus.READY_OFFLINE -> Color(0xFF22C55E)
+                    MapDownloadStatus.DOWNLOADING -> colors.accent
+                    MapDownloadStatus.FAILED -> colors.danger
+                    else -> colors.secondaryAccent
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (offlineMapState.isOnline) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
+                            contentDescription = null,
+                            tint = networkTint,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = networkLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = networkTint,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+
+                    Surface(
+                        color = downloadTint.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, downloadTint.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = downloadLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = downloadTint,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SatelliteAlt,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${offlineMapState.cachedTileCount} tiles · ${offlineMapState.cachedSizeMbText}",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        )
+                    }
+                    if (offlineMapState.centerLatitude != null && offlineMapState.centerLongitude != null) {
+                        Text(
+                            text = String.format(
+                                java.util.Locale.US,
+                                "%.3f, %.3f",
+                                offlineMapState.centerLatitude,
+                                offlineMapState.centerLongitude
+                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
+                        )
+                    }
+                }
+
+                if (offlineMapState.downloadStatus == MapDownloadStatus.DOWNLOADING) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { offlineMapState.progressFraction },
+                        color = colors.accent,
+                        trackColor = colors.divider,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                    Text(
+                        text = "${offlineMapState.downloadedTiles} / ${offlineMapState.totalTiles} satellite tiles (${(offlineMapState.progressFraction * 100).toInt()}%)",
+                        style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText),
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
+                offlineMapState.errorMessage?.let { errorMsg ->
+                    Text(
+                        text = errorMsg,
+                        style = MaterialTheme.typography.labelSmall.copy(color = colors.danger),
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+
+                SettingsToggleRow(
+                    title = stringResource(R.string.map_auto_download_title),
+                    subtitle = stringResource(R.string.map_auto_download_desc),
+                    checked = settings.autoDownloadOfflineMap,
+                    onCheckedChange = onSetAutoDownloadOfflineMap,
+                    testTag = "switch_auto_download_map"
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (offlineMapState.downloadStatus == MapDownloadStatus.DOWNLOADING) {
+                        OutlinedButton(
+                            onClick = onCancelMapDownload,
+                            border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.6f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("cancel_10km_map_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.map_cancel_cta),
+                                color = colors.danger,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onDownload10KmMap,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = if (colors.isDark) colors.background else Color.White
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .testTag("download_10km_map_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (offlineMapState.downloadStatus == MapDownloadStatus.READY_OFFLINE) {
+                                    stringResource(R.string.map_redownload_10km_cta)
+                                } else {
+                                    stringResource(R.string.map_download_10km_cta)
+                                },
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onClearMapCache,
+                        enabled = offlineMapState.cachedTileCount > 0,
+                        border = BorderStroke(1.dp, colors.divider),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(0.9f)
+                            .testTag("clear_10km_map_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.map_clear_cache_cta),
+                            color = if (offlineMapState.cachedTileCount > 0) colors.primaryText else colors.secondaryText,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
             // Data Management
             SettingsSection(title = stringResource(R.string.settings_section_data)) {
                 Row(
@@ -373,11 +869,17 @@ fun SettingsScreen(
             val widgetRequestedMsg = stringResource(R.string.widget_pin_requested)
             val widgetManualMsg = stringResource(R.string.widget_pin_manual)
             SettingsSection(title = stringResource(R.string.settings_section_widget)) {
-                WidgetGalleryRow(
+                Text(
+                    text = stringResource(R.string.widget_studio_subtitle),
+                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                WidgetStudioCard(
                     title = stringResource(R.string.widget_compact_name),
                     subtitle = stringResource(R.string.widget_description),
-                    icon = Icons.Filled.Timer,
-                    swatchColors = listOf(Color(0xFF240B12), Color(0xFFF3E5CF)),
+                    sizeLabel = stringResource(R.string.widget_size_4x2),
+                    pinLabel = stringResource(R.string.widget_pin_cta),
                     onPinClick = {
                         requestHomeWidgetPin(
                             context = context,
@@ -386,16 +888,17 @@ fun SettingsScreen(
                             manualMsg = widgetManualMsg
                         )
                     },
-                    testTag = "add_widget_button"
+                    testTag = "add_widget_button",
+                    previewContent = { StopwatchWidgetMiniPreview() }
                 )
 
-                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 14.dp))
 
-                WidgetGalleryRow(
+                WidgetStudioCard(
                     title = stringResource(R.string.widget_telemetry_name),
                     subtitle = stringResource(R.string.widget_telemetry_description),
-                    icon = Icons.Filled.DirectionsRun,
-                    swatchColors = listOf(Color(0xFFFAF4EA), Color(0xFF6E0F1F)),
+                    sizeLabel = stringResource(R.string.widget_size_4x2),
+                    pinLabel = stringResource(R.string.widget_pin_cta),
                     onPinClick = {
                         requestHomeWidgetPin(
                             context = context,
@@ -404,16 +907,17 @@ fun SettingsScreen(
                             manualMsg = widgetManualMsg
                         )
                     },
-                    testTag = "add_telemetry_widget_button"
+                    testTag = "add_telemetry_widget_button",
+                    previewContent = { LiveRunWidgetMiniPreview() }
                 )
 
-                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 14.dp))
 
-                WidgetGalleryRow(
+                WidgetStudioCard(
                     title = stringResource(R.string.widget_pb_name),
                     subtitle = stringResource(R.string.widget_pb_description),
-                    icon = Icons.Filled.EmojiEvents,
-                    swatchColors = listOf(Color(0xFF6E0F1F), Color(0xFF2B0B13)),
+                    sizeLabel = stringResource(R.string.widget_size_4x2),
+                    pinLabel = stringResource(R.string.widget_pin_cta),
                     onPinClick = {
                         requestHomeWidgetPin(
                             context = context,
@@ -422,7 +926,8 @@ fun SettingsScreen(
                             manualMsg = widgetManualMsg
                         )
                     },
-                    testTag = "add_pb_widget_button"
+                    testTag = "add_pb_widget_button",
+                    previewContent = { TrophyBoardWidgetMiniPreview() }
                 )
             }
 
@@ -733,7 +1238,16 @@ private fun SettingsSection(
             border = BorderStroke(1.dp, colors.divider)
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                colors.maroonSurface.copy(alpha = if (colors.isDark) 0.14f else 0.03f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .padding(16.dp),
                 content = content
             )
         }
@@ -796,44 +1310,53 @@ private fun <T> SegmentedSelector(
     tagPrefix: String
 ) {
     val colors = LocalAthletimerColors.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        options.forEach { (value, label) ->
-            val isSelected = value == selected
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onSelect(value) }
-                    .testTag("${tagPrefix}_${label.lowercase()}"),
-                shape = RoundedCornerShape(12.dp),
-                color = if (isSelected) colors.accent else colors.background,
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) colors.accent else colors.divider
-                )
-            ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = when {
-                                isSelected && colors.isDark -> colors.background
-                                isSelected -> Color.White
-                                else -> colors.secondaryText
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (options.size >= 4) 12.sp else 13.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isCompactRow = maxWidth < 310.dp
+        val labelSp = when {
+            isCompactRow && options.size >= 4 -> 10.5.sp
+            isCompactRow -> 11.5.sp
+            options.size >= 4 -> 12.sp
+            else -> 13.sp
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (isCompactRow) 6.dp else 8.dp)
+        ) {
+            options.forEach { (value, label) ->
+                val isSelected = value == selected
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelect(value) }
+                        .testTag("${tagPrefix}_${label.lowercase()}"),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) colors.accent else colors.background,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) colors.accent else colors.divider
                     )
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = when {
+                                    isSelected && colors.isDark -> colors.background
+                                    isSelected -> Color.White
+                                    else -> colors.secondaryText
+                                },
+                                fontWeight = FontWeight.Bold,
+                                fontSize = labelSp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -919,78 +1442,570 @@ private fun openExternalLink(
 }
 
 @Composable
-private fun WidgetGalleryRow(
+private fun WidgetStudioCard(
     title: String,
     subtitle: String,
-    icon: ImageVector,
-    swatchColors: List<Color>,
+    sizeLabel: String,
+    pinLabel: String,
     onPinClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    previewContent: @Composable () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onPinClick)
-            .padding(vertical = 4.dp)
             .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
+        previewContent()
+
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(swatchColors)),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = if (swatchColors.first() == Color(0xFFFAF4EA)) Color(0xFF6E0F1F) else Color(0xFFF3E5CF),
-                modifier = Modifier.size(22.dp)
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+                    )
+                    Surface(
+                        color = colors.accent.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = sizeLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (colors.isDark) colors.accent else colors.primaryText,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.6.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            OutlinedButton(
+                onClick = onPinClick,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f))
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.AddCircleOutline,
+                    contentDescription = "$pinLabel $title",
+                    tint = colors.accent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = pinLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = colors.accent,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.width(12.dp))
-
+@Composable
+private fun StopwatchWidgetMiniPreview() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, Color(0xFF5E2334)),
+        color = Color.Transparent
+    ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF2C0C16), Color(0xFF1C080E), Color(0xFF110408))
+                    )
+                )
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF36131E)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Timer,
+                            contentDescription = null,
+                            tint = Color(0xFFF3E5CF),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "ATHLETIMER",
+                            color = Color(0xFFFBF7F0),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.4.sp
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF32D583))
+                            )
+                            Text(
+                                text = "RUNNING",
+                                color = Color(0xFF5FE3A1),
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF7D1628),
+                    border = BorderStroke(1.dp, Color(0xFFBA3B52))
+                ) {
+                    Text(
+                        text = "100M",
+                        color = Color(0xFFFBF7F0),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFF280C15),
+                border = BorderStroke(1.dp, Color(0xFF612536))
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "TRACK CHRONOGRAPH",
+                        color = Color(0xFF9E737D),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp
+                    )
+                    Text(
+                        text = "00:11.24",
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = 30.sp,
+                            letterSpacing = 1.5.sp,
+                            color = Color(0xFFF8ECD9)
+                        )
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFFFDF5E8), Color(0xFFEAD3B3)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "PAUSE",
+                        color = Color(0xFF24090E),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.9.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(74.dp)
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFFCC2E24), Color(0xFF9B1D16)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "STOP",
+                        color = Color(0xFFFBF7F0),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveRunWidgetMiniPreview() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.5.dp, Color(0xFF6E0F1F)),
+        color = Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFFFFFDF9), Color(0xFFF8F0E3), Color(0xFFEDE0CC))
+                    )
+                )
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF1E2CE)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DirectionsRun,
+                            contentDescription = null,
+                            tint = Color(0xFF6E0F1F),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "ATHLETIMER · LIVE RUN",
+                            color = Color(0xFF6E0F1F),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1E9E63))
+                            )
+                            Text(
+                                text = "RUNNING · GPS LOCKED",
+                                color = Color(0xFF157F4D),
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF7D1628)
+                ) {
+                    Text(
+                        text = "+48 m",
+                        color = Color(0xFFFBF7F0),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MiniTelemetryCell(
+                    label = "DISTANCE",
+                    value = "5,420.15 m",
+                    subValue = "5.42 km",
+                    subColor = Color(0xFF8A1529),
+                    modifier = Modifier.weight(1.2f)
+                )
+                MiniTelemetryCell(
+                    label = "AVG PACE",
+                    value = "04:12",
+                    subValue = "/km",
+                    subColor = Color(0xFF7A525B),
+                    modifier = Modifier.weight(0.95f)
+                )
+                MiniTelemetryCell(
+                    label = "DURATION",
+                    value = "22:45",
+                    subValue = "14.3 km/h",
+                    subColor = Color(0xFF7A525B),
+                    valueColor = Color(0xFF6E0F1F),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF881529), Color(0xFF5A0B18)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "START LONG RUN",
+                    color = Color(0xFFFBF7F0),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.9.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniTelemetryCell(
+    label: String,
+    value: String,
+    subValue: String,
+    subColor: Color,
+    modifier: Modifier = Modifier,
+    valueColor: Color = Color(0xFF24090E)
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFFFFFCF7),
+        border = BorderStroke(1.dp, Color(0xFFDDC8AE))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+            Box(
+                modifier = Modifier
+                    .width(16.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(Color(0xFF84182B))
             )
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                text = label,
+                color = Color(0xFF7A525B),
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp
+            )
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Text(
+                text = subValue,
+                color = subColor,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
         }
+    }
+}
 
-        Spacer(modifier = Modifier.width(8.dp))
-
-        OutlinedButton(
-            onClick = onPinClick,
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f))
-        ) {
-            Icon(
-                imageVector = Icons.Filled.AddCircleOutline,
-                contentDescription = "Pin $title",
-                tint = colors.accent,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = "Pin",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = colors.accent,
-                    fontWeight = FontWeight.Bold
+@Composable
+private fun TrophyBoardWidgetMiniPreview() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, Color(0xFFE3CEAE)),
+        color = Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF7C1325), Color(0xFF490B17), Color(0xFF1D060C))
+                    )
                 )
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF36131E)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = null,
+                            tint = Color(0xFFF3E5CF),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "TROPHY BOARD",
+                            color = Color(0xFFF8ECD9),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp
+                        )
+                        Text(
+                            text = "24 RECORDED SESSIONS",
+                            color = Color(0xFFD8BDC3),
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFFFDF5E8), Color(0xFFEAD3B3))))
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "START RUN",
+                        color = Color(0xFF24090E),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                MiniPbCell(label = "100M PB", value = "11.18", modifier = Modifier.weight(1f))
+                MiniPbCell(label = "200M PB", value = "22.84", modifier = Modifier.weight(1f))
+                MiniPbCell(label = "400M PB", value = "49.92", modifier = Modifier.weight(1f))
+                MiniPbCell(
+                    label = "LONGEST",
+                    value = "10,420 m",
+                    labelColor = Color(0xFFF8ECD9),
+                    valueColor = Color(0xFFF8ECD9),
+                    modifier = Modifier.weight(1.15f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPbCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    labelColor: Color = Color(0xFFE8899B),
+    valueColor: Color = Color(0xFFFBF7F0)
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFF280C15),
+        border = BorderStroke(1.dp, Color(0xFF612536))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(14.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(Color(0xFFE85C75))
+            )
+            Text(
+                text = label,
+                color = labelColor,
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
         }
     }
@@ -1040,5 +2055,45 @@ private fun AboutInfoRow(
                 fontWeight = FontWeight.Medium
             )
         )
+    }
+}
+
+@Composable
+private fun HealthMetricPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        modifier = modifier,
+        color = colors.background,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, colors.divider)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = colors.secondaryText,
+                    fontSize = 9.sp,
+                    letterSpacing = 0.6.sp
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    color = colors.primaryText,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.AthletimerApp
@@ -32,6 +33,7 @@ class RunTrackingService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var tickerJob: Job? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,6 +51,7 @@ class RunTrackingService : Service() {
         when (intent?.action) {
             ACTION_STOP_SERVICE -> {
                 tickerJob?.cancel()
+                releaseWakeLock()
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
@@ -62,6 +65,7 @@ class RunTrackingService : Service() {
             ACTION_FINISH_RUN -> {
                 app.stopwatchCoordinator.requestStop(fromVolume = false, respectConfirmation = false)
                 tickerJob?.cancel()
+                releaseWakeLock()
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
@@ -69,6 +73,7 @@ class RunTrackingService : Service() {
         }
 
         if (!hasLocationPermission()) {
+            releaseWakeLock()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -85,10 +90,16 @@ class RunTrackingService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
         } catch (_: Throwable) {
+            releaseWakeLock()
             stopSelf()
             return START_NOT_STICKY
         }
 
+        if (app.stopwatchEngine.snapshot().status == StopwatchStatus.RUNNING) {
+            acquireWakeLock()
+        } else {
+            releaseWakeLock()
+        }
         app.stopwatchCoordinator.ensureGpsUpdatesStarted()
         startNotificationUpdater(app)
         return START_STICKY
@@ -96,8 +107,35 @@ class RunTrackingService : Service() {
 
     override fun onDestroy() {
         tickerJob?.cancel()
+        releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun acquireWakeLock() {
+        try {
+            val existing = wakeLock
+            if (existing?.isHeld == true) return
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            val lock = existing ?: pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "Athletimer::RunTrackingWakeLock"
+            ).apply {
+                setReferenceCounted(false)
+            }
+            wakeLock = lock
+            lock.acquire(MAX_WAKELOCK_MS)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     private fun startNotificationUpdater(app: AthletimerApp) {
@@ -109,6 +147,7 @@ class RunTrackingService : Service() {
                 if (!app.stopwatchCoordinator.isCurrentSessionGpsTracked() ||
                     (snap.status != StopwatchStatus.RUNNING && snap.status != StopwatchStatus.PAUSED)
                 ) {
+                    releaseWakeLock()
                     stopForegroundCompat()
                     stopSelf()
                     break
@@ -218,6 +257,7 @@ class RunTrackingService : Service() {
     companion object {
         private const val CHANNEL_ID = "athletimer_live_run_tracking"
         private const val NOTIFICATION_ID = 4401
+        private const val MAX_WAKELOCK_MS = 6L * 60L * 60L * 1000L
 
         const val ACTION_START_OR_UPDATE = "com.luckydev.stopwatch.location.START"
         const val ACTION_STOP_SERVICE = "com.luckydev.stopwatch.location.STOP_SERVICE"

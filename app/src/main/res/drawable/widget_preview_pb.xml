@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="280dp"
+    android:height="136dp"
+    android:viewportWidth="280"
+    android:viewportHeight="136">
+    <!-- Maroon Trophy Card -->
+    <path
+        android:fillColor="#490B17"
+        android:pathData="M24,2 L256,2 A22,22 0 0 1 278,24 L278,112 A22,22 0 0 1 256,134 L24,134 A22,22 0 0 1 2,112 L2,24 A22,22 0 0 1 24,2 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#E3CEAE" />
+    <!-- Trophy Badge -->
+    <path
+        android:fillColor="#36131E"
+        android:pathData="M24,14 A10,10 0 1 1 24,34 A10,10 0 1 1 24,14 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#6A2C3E" />
+    <path
+        android:fillColor="#F3E5CF"
+        android:pathData="M20,19 h8 v4 c0,2.2 -1.8,4 -4,4 s-4,-1.8 -4,-4 z M22,28 h4 v2 h-4 z" />
+    <!-- Header Text Bars -->
+    <path
+        android:fillColor="#F8ECD9"
+        android:pathData="M42,17 h80 a2.5,2.5 0 0 1 0,5 h-80 a2.5,2.5 0 0 1 0,-5 z" />
+    <path
+        android:fillColor="#D8BDC3"
+        android:pathData="M42,27 h64 a2,2 0 0 1 0,4 h-64 a2,2 0 0 1 0,-4 z" />
+    <!-- Start Run Button -->
+    <path
+        android:fillColor="#F3E5CF"
+        android:pathData="M202,13 h54 a11,11 0 0 1 0,22 h-54 a11,11 0 0 1 0,-22 z" />
+    <path
+        android:fillColor="#24090E"
+        android:pathData="M214,22 h30 a2,2 0 0 1 0,4 h-30 a2,2 0 0 1 0,-4 z" />
+    <!-- 4 Podium Tiles -->
+    <path
+        android:fillColor="#280C15"
+        android:pathData="M24,46 h44 a10,10 0 0 1 10,10 v54 a10,10 0 0 1 -10,10 h-44 a10,10 0 0 1 -10,-10 v-54 a10,10 0 0 1 10,-10 z"
+        android:strokeWidth="1"
+        android:strokeColor="#612536" />
+    <path
+        android:fillColor="#280C15"
+        android:pathData="M94,46 h36 a10,10 0 0 1 10,10 v54 a10,10 0 0 1 -10,10 h-36 a10,10 0 0 1 -10,-10 v-54 a10,10 0 0 1 10,-10 z"
+        android:strokeWidth="1"
+        android:strokeColor="#612536" />
+    <path
+        android:fillColor="#280C15"
+        android:pathData="M156,46 h36 a10,10 0 0 1 10,10 v54 a10,10 0 0 1 -10,10 h-36 a10,10 0 0 1 -10,-10 v-54 a10,10 0 0 1 10,-10 z"
+        android:strokeWidth="1"
+        android:strokeColor="#612536" />
+    <path
+        android:fillColor="#280C15"
+        android:pathData="M218,46 h38 a10,10 0 0 1 10,10 v54 a10,10 0 0 1 -10,10 h-38 a10,10 0 0 1 -10,-10 v-54 a10,10 0 0 1 10,-10 z"
+        android:strokeWidth="1"
+        android:strokeColor="#612536" />
+    <!-- Accent Bars & Value Blocks -->
+    <path
+        android:fillColor="#E85C75"
+        android:pathData="M38,56 h16 v2.5 h-16 z M104,56 h16 v2.5 h-16 z M166,56 h16 v2.5 h-16 z M229,56 h16 v2.5 h-16 z" />
+    <path
+        android:fillColor="#FBF7F0"
+        android:pathData="M28,78 h36 a3,3 0 0 1 0,12 h-36 a3,3 0 0 1 0,-12 z M94,78 h36 a3,3 0 0 1 0,12 h-36 a3,3 0 0 1 0,-12 z M156,78 h36 a3,3 0 0 1 0,12 h-36 a3,3 0 0 1 0,-12 z" />
+    <path
+        android:fillColor="#F8ECD9"
+        android:pathData="M216,78 h42 a3,3 0 0 1 0,12 h-42 a3,3 0 0 1 0,-12 z" />
+</vector>

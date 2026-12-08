@@ -34,9 +34,11 @@ data class AppSettings(
     val animationsEnabled: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     val customTargetMeters: Int = 800,
+    val customTargetTimeSeconds: Int = 0,
     val customGpsEnabled: Boolean = true,
     val autoPauseEnabled: Boolean = false,
     val warmUpGuideEnabled: Boolean = true,
     val coolDownGuideEnabled: Boolean = true,
-    val voiceCoachEnabled: Boolean = true
+    val voiceCoachEnabled: Boolean = true,
+    val autoDownloadOfflineMap: Boolean = true
 )

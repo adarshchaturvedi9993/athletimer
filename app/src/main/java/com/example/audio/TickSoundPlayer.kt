@@ -16,6 +16,8 @@ interface TickSoundPlayer {
     fun playStartWhistle(volume: Float)
     fun playPauseTone(volume: Float)
     fun playFinishFanfare(volume: Float)
+    fun playPaceGoodCue(volume: Float)
+    fun playPaceSlowCue(volume: Float)
     fun playStretchTransition(volume: Float)
     fun playCountdownPip(volume: Float, urgent: Boolean)
     fun playUiClick(volume: Float)
@@ -28,17 +30,18 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     private val appContext = context.applicationContext
     private val audioLock = Any()
     private var soundPool: SoundPool? = null
-    private var soundId: Int = 0
-    @Volatile
-    private var isLoaded: Boolean = false
-    @Volatile
-    private var activeStreamId: Int = 0
-    @Volatile
-    private var fallbackTrack: AudioTrack? = null
+    private val loadedIds = HashSet<Int>()
+    private var idComplete: Int = 0
+    private var idTargetReached: Int = 0
+    private var idStart: Int = 0
+    private var idPause: Int = 0
+    private var idPaceGood: Int = 0
+    private var idPaceSlow: Int = 0
+    private var idUiTap: Int = 0
+
     @Volatile
     private var sfxTrack: AudioTrack? = null
 
-    private val fallbackPcm: ShortArray by lazy { generateTickPcm() }
     private val milestonePcm: ShortArray by lazy { generateMilestoneChimePcm() }
     private val startWhistlePcm: ShortArray by lazy { generateStartWhistlePcm() }
     private val pauseTonePcm: ShortArray by lazy { generatePauseTonePcm() }
@@ -55,81 +58,117 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     private fun initSoundPool() {
         try {
             val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             val pool = SoundPool.Builder()
-                .setMaxStreams(3)
+                .setMaxStreams(6)
                 .setAudioAttributes(attrs)
                 .build()
             pool.setOnLoadCompleteListener { _, sampleId, status ->
-                if (status == 0 && sampleId == soundId) {
-                    isLoaded = true
+                if (status == 0) {
+                    synchronized(audioLock) {
+                        loadedIds.add(sampleId)
+                    }
                 }
             }
-            soundId = pool.load(appContext, R.raw.tick_mechanical, 1)
+            idComplete = pool.load(appContext, R.raw.sfx_run_complete, 1)
+            idTargetReached = pool.load(appContext, R.raw.sfx_target_reached, 1)
+            idStart = pool.load(appContext, R.raw.sfx_start_pulse, 1)
+            idPause = pool.load(appContext, R.raw.sfx_pause_tone, 1)
+            idPaceGood = pool.load(appContext, R.raw.sfx_pace_good, 1)
+            idPaceSlow = pool.load(appContext, R.raw.sfx_pace_slow, 1)
+            idUiTap = pool.load(appContext, R.raw.sfx_ui_tap, 1)
             soundPool = pool
         } catch (_: Throwable) {
             soundPool = null
-            isLoaded = false
         }
     }
 
-    override fun playTick(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
-        if (clamped <= 0f) return
-
-        val pool = soundPool
-        if (pool != null && isLoaded && soundId != 0) {
-            try {
-                val streamId = pool.play(soundId, clamped, clamped, 1, 0, 1.0f)
-                if (streamId != 0) {
-                    activeStreamId = streamId
-                    return
-                }
-            } catch (_: Throwable) {
-                // Fall through to AudioTrack fallback
-            }
+    private fun tryPlayPool(sampleId: Int, volume: Float): Boolean {
+        val pool = soundPool ?: return false
+        val ready = synchronized(audioLock) { sampleId != 0 && sampleId in loadedIds }
+        if (!ready) return false
+        return try {
+            val clamped = volume.coerceIn(0f, 1f)
+            pool.play(sampleId, clamped, clamped, 1, 0, 1.0f) != 0
+        } catch (_: Throwable) {
+            false
         }
-
-        playPcmOnTrack(fallbackPcm, clamped, isTickTrack = true)
     }
+
+    /**
+     * Running clock is intentionally silent (no every-second tick-tick distraction);
+     * milestone, target pace, and completion SFX provide crisp cues instead.
+     */
+    override fun playTick(volume: Float) = Unit
 
     override fun playMilestoneChime(volume: Float) {
-        playPcmOnTrack(milestonePcm, volume.coerceIn(0.25f, 1f), isTickTrack = false)
+        val level = volume.coerceIn(0.3f, 1f)
+        if (!tryPlayPool(idTargetReached, level)) {
+            playPcmOnTrack(milestonePcm, level)
+        }
     }
 
     override fun playStartWhistle(volume: Float) {
-        playPcmOnTrack(startWhistlePcm, volume.coerceIn(0.25f, 1f), isTickTrack = false)
+        val level = volume.coerceIn(0.3f, 1f)
+        if (!tryPlayPool(idStart, level)) {
+            playPcmOnTrack(startWhistlePcm, level)
+        }
     }
 
     override fun playPauseTone(volume: Float) {
-        playPcmOnTrack(pauseTonePcm, volume.coerceIn(0.2f, 1f), isTickTrack = false)
+        val level = volume.coerceIn(0.25f, 1f)
+        if (!tryPlayPool(idPause, level)) {
+            playPcmOnTrack(pauseTonePcm, level)
+        }
     }
 
     override fun playFinishFanfare(volume: Float) {
-        playPcmOnTrack(finishFanfarePcm, volume.coerceIn(0.3f, 1f), isTickTrack = false)
+        val level = volume.coerceIn(0.4f, 1f)
+        if (!tryPlayPool(idComplete, level)) {
+            playPcmOnTrack(finishFanfarePcm, level)
+        }
+    }
+
+    override fun playPaceGoodCue(volume: Float) {
+        val level = (volume * 0.78f).coerceIn(0.25f, 0.9f)
+        if (!tryPlayPool(idPaceGood, level)) {
+            playPcmOnTrack(milestonePcm, level * 0.7f)
+        }
+    }
+
+    override fun playPaceSlowCue(volume: Float) {
+        val level = volume.coerceIn(0.35f, 1f)
+        if (!tryPlayPool(idPaceSlow, level)) {
+            playPcmOnTrack(pauseTonePcm, level)
+        }
     }
 
     override fun playStretchTransition(volume: Float) {
-        playPcmOnTrack(stretchTransitionPcm, volume.coerceIn(0.25f, 1f), isTickTrack = false)
+        val level = volume.coerceIn(0.25f, 1f)
+        if (!tryPlayPool(idTargetReached, level * 0.85f)) {
+            playPcmOnTrack(stretchTransitionPcm, level)
+        }
     }
 
     override fun playCountdownPip(volume: Float, urgent: Boolean) {
         val pcm = if (urgent) countdownUrgentPcm else countdownSoftPcm
         val level = if (urgent) volume.coerceIn(0.25f, 0.9f) else (volume * 0.55f).coerceIn(0.14f, 0.65f)
-        playPcmOnTrack(pcm, level, isTickTrack = false)
+        playPcmOnTrack(pcm, level)
     }
 
     override fun playUiClick(volume: Float) {
-        playPcmOnTrack(uiClickPcm, (volume * 0.65f).coerceIn(0.15f, 0.75f), isTickTrack = false)
+        val level = (volume * 0.6f).coerceIn(0.15f, 0.7f)
+        if (!tryPlayPool(idUiTap, level)) {
+            playPcmOnTrack(uiClickPcm, level)
+        }
     }
 
-    private fun playPcmOnTrack(pcm: ShortArray, volume: Float, isTickTrack: Boolean) {
+    private fun playPcmOnTrack(pcm: ShortArray, volume: Float) {
         synchronized(audioLock) {
             try {
-                val previous = if (isTickTrack) fallbackTrack else sfxTrack
-                previous?.let { prev ->
+                sfxTrack?.let { prev ->
                     try {
                         if (prev.playState == AudioTrack.PLAYSTATE_PLAYING) {
                             prev.stop()
@@ -142,7 +181,7 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
                 val sampleRate = SAMPLE_RATE
                 val byteCount = pcm.size * 2
                 val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
                 val format = AudioFormat.Builder()
@@ -160,11 +199,7 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
                 track.write(pcm, 0, pcm.size)
                 track.setVolume(volume.coerceIn(0f, 1f))
                 track.play()
-                if (isTickTrack) {
-                    fallbackTrack = track
-                } else {
-                    sfxTrack = track
-                }
+                sfxTrack = track
             } catch (_: Throwable) {
                 // Sound failure must never interrupt stopwatch precision
             }
@@ -173,19 +208,6 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
 
     override fun stopAll() {
         try {
-            val pool = soundPool
-            if (pool != null && activeStreamId != 0) {
-                pool.stop(activeStreamId)
-                activeStreamId = 0
-            }
-        } catch (_: Throwable) {
-        }
-        try {
-            fallbackTrack?.let { track ->
-                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                    track.stop()
-                }
-            }
             sfxTrack?.let { track ->
                 if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
                     track.stop()
@@ -199,31 +221,13 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         try {
             stopAll()
             soundPool?.release()
-            fallbackTrack?.release()
             sfxTrack?.release()
         } catch (_: Throwable) {
         } finally {
             soundPool = null
-            fallbackTrack = null
             sfxTrack = null
-            isLoaded = false
+            synchronized(audioLock) { loadedIds.clear() }
         }
-    }
-
-    private fun generateTickPcm(): ShortArray {
-        val count = (SAMPLE_RATE * 0.045).toInt()
-        val out = ShortArray(count)
-        for (i in 0 until count) {
-            val t = i.toDouble() / SAMPLE_RATE
-            val env = exp(-t * 95.0)
-            val sig = (
-                0.50 * sin(2.0 * PI * 1150.0 * t) +
-                    0.35 * sin(2.0 * PI * 2300.0 * t) +
-                    0.15 * sin(2.0 * PI * 3600.0 * t)
-                ) * env
-            out[i] = (sig * 31000.0).toInt().coerceIn(-32767, 32767).toShort()
-        }
-        return out
     }
 
     private fun generateMilestoneChimePcm(): ShortArray {
@@ -244,7 +248,6 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         return out
     }
 
-    /** Crisp athletic starter double-chirp beep (Go!). */
     private fun generateStartWhistlePcm(): ShortArray {
         val count = (SAMPLE_RATE * 0.28).toInt()
         val out = ShortArray(count)
@@ -267,7 +270,6 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         return out
     }
 
-    /** Warm descending two-note pause tone. */
     private fun generatePauseTonePcm(): ShortArray {
         val count = (SAMPLE_RATE * 0.24).toInt()
         val out = ShortArray(count)
@@ -286,7 +288,6 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         return out
     }
 
-    /** Uplifting 3-note athletic completion arpeggio (C5 - E5 - G5 - C6). */
     private fun generateFinishFanfarePcm(): ShortArray {
         val count = (SAMPLE_RATE * 0.56).toInt()
         val out = ShortArray(count)
@@ -306,7 +307,6 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         return out
     }
 
-    /** Gentle harmonic bell transition for warm-up & cool-down switches. */
     private fun generateStretchTransitionPcm(): ShortArray {
         val count = (SAMPLE_RATE * 0.36).toInt()
         val out = ShortArray(count)
@@ -325,7 +325,6 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         return out
     }
 
-    /** Crisp subtle countdown pip for final 10 seconds of guided stretches. */
     private fun generateCountdownPipPcm(urgent: Boolean): ShortArray {
         val durationSec = if (urgent) 0.095 else 0.055
         val freq = if (urgent) 1318.5 else 987.77
@@ -340,7 +339,6 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         return out
     }
 
-    /** Crisp subtle UI click for distance & tab interactions. */
     private fun generateUiClickPcm(): ShortArray {
         val count = (SAMPLE_RATE * 0.025).toInt()
         val out = ShortArray(count)

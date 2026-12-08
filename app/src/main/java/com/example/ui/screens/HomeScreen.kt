@@ -35,9 +35,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,43 +51,33 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,7 +97,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,12 +104,17 @@ import com.example.R
 import com.example.domain.model.AppSettings
 import com.example.domain.model.GpsRunTelemetry
 import com.example.domain.model.SprintDistance
-import com.example.domain.model.StopwatchSession
 import com.example.domain.model.StopwatchStatus
+import com.example.location.BackgroundReadinessState
+import com.example.map.OfflineMapUiState
+import com.example.map.TileLookupResult
 import com.example.ui.StopwatchUiState
+import com.example.ui.TargetPaceStatus
 import com.example.ui.VolumeBannerType
 import com.example.ui.components.AthletimerMark
-import com.example.ui.components.RouteTraceCanvas
+import com.example.ui.components.CustomTargetConfigModalSheet
+import com.example.ui.components.FullScreenSatelliteMapDialog
+import com.example.ui.components.Satellite3DMapView
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
@@ -132,12 +129,15 @@ fun HomeScreen(
     uiState: StopwatchUiState,
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
-    best100m: StopwatchSession?,
-    best200m: StopwatchSession?,
-    best400m: StopwatchSession?,
-    longestRunSession: StopwatchSession?,
+    backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
+    onDownload10KmMap: () -> Unit = {},
+    onCancelMapDownload: () -> Unit = {},
+    onClearMapCache: () -> Unit = {},
+    onOpenBackgroundPermissions: () -> Unit = {},
     onSelectDistance: (SprintDistance, String) -> Unit,
-    onSelectCustomRun: (Int, Boolean, String) -> Unit,
+    onSelectCustomRun: (Int, Boolean, Int, String) -> Unit,
     onLocationPermissionResult: () -> Unit,
     onStartOrResume: () -> Unit,
     onPause: () -> Unit,
@@ -156,7 +156,7 @@ fun HomeScreen(
     val colors = LocalAthletimerColors.current
     val isLocked = uiState.status == StopwatchStatus.RUNNING || uiState.status == StopwatchStatus.PAUSED
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
-    var showRunPickerSheet by remember { mutableStateOf(false) }
+    var showTargetConfigSheet by remember { mutableStateOf(false) }
 
     val permissionsToRequest = remember {
         buildList {
@@ -230,77 +230,23 @@ fun HomeScreen(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (settings.volumeControlsEnabled) {
-                        Surface(
-                            color = colors.cardBackground,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, colors.divider)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                    contentDescription = stringResource(R.string.settings_volume_controls),
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "VOL",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = colors.primaryText,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-
-                    IconButton(
-                        onClick = {
-                            if (isLocked) {
-                                onSelectDistance(uiState.selectedDistance, distanceLockedMsg)
-                            } else {
-                                showRunPickerSheet = true
-                            }
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("custom_distance_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = stringResource(R.string.action_choose_run_mode),
-                            tint = if (uiState.selectedDistance == SprintDistance.CUSTOM) {
-                                colors.accent
-                            } else {
-                                colors.primaryText
-                            }
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onNavigateToSettings,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("header_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = stringResource(R.string.nav_settings),
-                            tint = colors.primaryText
-                        )
-                    }
+                IconButton(
+                    onClick = onNavigateToSettings,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("header_settings_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.nav_settings),
+                        tint = colors.primaryText
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // B. Distance Selection Cards + Strava-style GPS Long Run Mode
+            // B. Sprint Distance Selection Row (100M / 200M / 400M)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -320,39 +266,53 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            LongRunSelectorCard(
-                isSelected = uiState.selectedDistance == SprintDistance.LONG_RUN,
-                isLocked = isLocked && uiState.selectedDistance != SprintDistance.LONG_RUN,
-                gpsTelemetry = gpsTelemetry,
-                animationsEnabled = settings.animationsEnabled,
-                onClick = {
-                    if (!isLocked && !gpsTelemetry.hasPermission) {
-                        permissionLauncher.launch(permissionsToRequest)
-                    }
-                    onSelectDistance(SprintDistance.LONG_RUN, distanceLockedMsg)
-                },
-                onRequestPermission = { permissionLauncher.launch(permissionsToRequest) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("distance_card_long")
-            )
-
-            AnimatedVisibility(visible = uiState.selectedDistance == SprintDistance.CUSTOM) {
-                Column {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    CustomRunActiveBanner(
+            // 50-50 Side-by-Side Pill Compartments: Target Run & Long Run
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val pillWidth = (maxWidth - 10.dp) / 2f
+                val isCompactPill = pillWidth < 164.dp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TargetRunPillCard(
                         targetMeters = uiState.customTargetMeters,
-                        gpsEnabled = uiState.customGpsEnabled,
-                        isLocked = isLocked,
-                        onEditClick = {
+                        targetTimeSeconds = uiState.customTargetTimeSeconds,
+                        isSelected = uiState.selectedDistance == SprintDistance.CUSTOM,
+                        isLocked = isLocked && uiState.selectedDistance != SprintDistance.CUSTOM,
+                        isCompact = isCompactPill,
+                        animationsEnabled = settings.animationsEnabled,
+                        onClick = {
                             if (isLocked) {
                                 onSelectDistance(uiState.selectedDistance, distanceLockedMsg)
                             } else {
-                                showRunPickerSheet = true
+                                showTargetConfigSheet = true
                             }
-                        }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("distance_card_custom")
+                    )
+
+                    LongRunPillCard(
+                        isSelected = uiState.selectedDistance == SprintDistance.LONG_RUN,
+                        isLocked = isLocked && uiState.selectedDistance != SprintDistance.LONG_RUN,
+                        isCompact = isCompactPill,
+                        animationsEnabled = settings.animationsEnabled,
+                        onClick = {
+                            if (!isLocked && !gpsTelemetry.hasPermission) {
+                                permissionLauncher.launch(permissionsToRequest)
+                            }
+                            onSelectDistance(SprintDistance.LONG_RUN, distanceLockedMsg)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("distance_card_long")
                     )
                 }
             }
@@ -378,6 +338,13 @@ fun HomeScreen(
                         gpsTelemetry = gpsTelemetry,
                         showCentiseconds = settings.showCentiseconds,
                         animationsEnabled = settings.animationsEnabled,
+                        backgroundReadiness = backgroundReadiness,
+                        offlineMapState = offlineMapState,
+                        tileLookup = tileLookup,
+                        onDownload10KmMap = onDownload10KmMap,
+                        onCancelMapDownload = onCancelMapDownload,
+                        onClearMapCache = onClearMapCache,
+                        onOpenBackgroundPermissions = onOpenBackgroundPermissions,
                         onRequestPermission = { permissionLauncher.launch(permissionsToRequest) }
                     )
                 } else {
@@ -447,88 +414,23 @@ fun HomeScreen(
                 onNewRun = onNewRun
             )
 
-            if (settings.volumeControlsEnabled) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.volume_hint_active),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = colors.secondaryText,
-                        fontSize = 12.sp
-                    )
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // F. Quick Statistics (Personal Bests)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PersonalBestMiniCard(
-                    label = stringResource(R.string.personal_best_100m),
-                    session = best100m,
-                    showCentiseconds = settings.showCentiseconds,
-                    isHighlighted = uiState.selectedDistance == SprintDistance.D100M,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_pb_100m")
-                )
-                PersonalBestMiniCard(
-                    label = stringResource(R.string.personal_best_200m),
-                    session = best200m,
-                    showCentiseconds = settings.showCentiseconds,
-                    isHighlighted = uiState.selectedDistance == SprintDistance.D200M,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_pb_200m")
-                )
-                PersonalBestMiniCard(
-                    label = stringResource(R.string.personal_best_400m),
-                    session = best400m,
-                    showCentiseconds = settings.showCentiseconds,
-                    isHighlighted = uiState.selectedDistance == SprintDistance.D400M,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_pb_400m")
-                )
-            }
-
-            if (uiState.selectedDistance == SprintDistance.LONG_RUN || longestRunSession != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                LongestRunMiniBanner(
-                    session = longestRunSession,
-                    isHighlighted = uiState.selectedDistance == SprintDistance.LONG_RUN,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("quick_pb_long")
-                )
-            }
-
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
-    if (showRunPickerSheet) {
-        RunModePickerSheet(
-            currentDistance = uiState.selectedDistance,
+    if (showTargetConfigSheet) {
+        CustomTargetConfigModalSheet(
             initialCustomMeters = uiState.customTargetMeters,
-            initialCustomGpsEnabled = uiState.customGpsEnabled,
-            onSelectStandardDistance = { distance ->
-                showRunPickerSheet = false
-                if (distance.isGpsTracked && !gpsTelemetry.hasPermission) {
-                    permissionLauncher.launch(permissionsToRequest)
-                }
-                onSelectDistance(distance, distanceLockedMsg)
-            },
-            onSelectCustomRun = { meters, useGps ->
-                showRunPickerSheet = false
+            initialCustomTargetTimeSeconds = uiState.customTargetTimeSeconds,
+            initialCustomGpsEnabled = true,
+            onConfirmCustomRun = { meters, useGps, targetTimeSec ->
+                showTargetConfigSheet = false
                 if (useGps && !gpsTelemetry.hasPermission) {
                     permissionLauncher.launch(permissionsToRequest)
                 }
-                onSelectCustomRun(meters, useGps, distanceLockedMsg)
+                onSelectCustomRun(meters, useGps, targetTimeSec, distanceLockedMsg)
             },
-            onDismiss = { showRunPickerSheet = false }
+            onDismiss = { showTargetConfigSheet = false }
         )
     }
 
@@ -874,6 +776,20 @@ private fun StopwatchDial(
                     )
                 }
 
+                // Precision outer instrument bezel ring
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            colors.accent.copy(alpha = 0.28f),
+                            colors.divider.copy(alpha = 0.55f),
+                            colors.secondaryAccent.copy(alpha = 0.22f)
+                        )
+                    ),
+                    radius = outerRadius + 3.dp.toPx(),
+                    center = center,
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+
                 // Inner chronograph progress track
                 val trackRadius = outerRadius - 16.dp.toPx()
                 drawCircle(
@@ -986,6 +902,16 @@ private fun StopwatchDial(
                     isPersonalBest = isCompleted && uiState.lastCompletedIsPersonalBest,
                     animationsEnabled = animationsEnabled
                 )
+
+                if (uiState.selectedDistance == SprintDistance.CUSTOM && uiState.customTargetTimeSeconds > 0) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TargetGoalCompactChip(
+                        targetTimeSeconds = uiState.customTargetTimeSeconds,
+                        targetPaceSecPerKm = uiState.targetPaceSecPerKm,
+                        elapsedMs = uiState.elapsedMs,
+                        isRunning = isRunning
+                    )
+                }
             }
         }
     }
@@ -1366,65 +1292,97 @@ private fun ScalePressButton(
 }
 
 @Composable
-private fun PersonalBestMiniCard(
-    label: String,
-    session: StopwatchSession?,
-    showCentiseconds: Boolean,
-    isHighlighted: Boolean,
+private fun TargetRunPillCard(
+    targetMeters: Int,
+    targetTimeSeconds: Int,
+    isSelected: Boolean,
+    isLocked: Boolean,
+    isCompact: Boolean,
+    animationsEnabled: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
-    val timeText = if (session != null) {
-        TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds)
+    val scale by animateFloatAsState(
+        targetValue = if (isSelected && animationsEnabled) 1.015f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "target_pill_scale"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) colors.accent else colors.divider,
+        animationSpec = tween(180),
+        label = "target_pill_border"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (isSelected) colors.accent.copy(alpha = 0.14f) else colors.cardBackground,
+        animationSpec = tween(180),
+        label = "target_pill_bg"
+    )
+    val subtitleText = if (targetTimeSeconds > 0) {
+        "${targetMeters}m · ${TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)}"
     } else {
-        stringResource(R.string.empty_time_placeholder)
+        "${targetMeters}m Goal"
     }
 
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            width = if (isHighlighted) 1.5.dp else 1.dp,
-            color = if (isHighlighted) colors.accent.copy(alpha = 0.55f) else colors.divider
-        )
+        modifier = modifier
+            .scale(scale)
+            .defaultMinSize(minHeight = 64.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = bgColor,
+        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
     ) {
-        BoxWithConstraints {
-            val isTight = maxWidth < 104.dp
-            Column(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isCompact) 10.dp else 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 10.dp)
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                if (isHighlighted) colors.accent.copy(alpha = 0.10f) else colors.maroonSurface.copy(alpha = if (colors.isDark) 0.16f else 0.03f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-                    .padding(horizontal = if (isTight) 7.dp else 10.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .size(if (isCompact) 32.dp else 36.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) colors.accent else colors.secondaryBackground),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isLocked) Icons.Filled.Lock else Icons.Filled.Flag,
+                    contentDescription = stringResource(R.string.distance_custom),
+                    tint = if (isSelected) {
+                        if (colors.isDark) colors.background else Color.White
+                    } else {
+                        colors.accent
+                    },
+                    modifier = Modifier.size(if (isCompact) 16.dp else 18.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = if (isHighlighted) colors.secondaryAccent else colors.secondaryText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (isTight) 10.sp else 11.sp
-                    ),
-                    maxLines = 1
-                )
-                Text(
-                    text = timeText,
+                    text = stringResource(R.string.distance_custom),
                     style = TextStyle(
                         fontFamily = BebasNeueFontFamily,
-                        fontSize = if (isTight) 18.sp else 22.sp,
-                        letterSpacing = 0.7.sp,
-                        fontFeatureSettings = "tnum",
-                        color = if (session != null) colors.primaryText else colors.secondaryText.copy(alpha = 0.65f)
+                        fontSize = if (isCompact) 17.sp else 20.sp,
+                        letterSpacing = 0.9.sp,
+                        color = if (isSelected && colors.isDark) colors.accent else colors.primaryText
                     ),
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = if (isCompact) 10.sp else 11.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1432,25 +1390,24 @@ private fun PersonalBestMiniCard(
 }
 
 @Composable
-private fun LongRunSelectorCard(
+private fun LongRunPillCard(
     isSelected: Boolean,
     isLocked: Boolean,
-    gpsTelemetry: GpsRunTelemetry,
+    isCompact: Boolean,
     animationsEnabled: Boolean,
     onClick: () -> Unit,
-    onRequestPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
     val scale by animateFloatAsState(
-        targetValue = if (isSelected && animationsEnabled) 1.01f else 1f,
+        targetValue = if (isSelected && animationsEnabled) 1.015f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
-        label = "long_run_scale"
+        label = "long_pill_scale"
     )
     val borderColor by animateColorAsState(
         targetValue = if (isSelected) colors.accent else colors.divider,
         animationSpec = tween(180),
-        label = "long_run_border"
+        label = "long_pill_border"
     )
     val bgColor by animateColorAsState(
         targetValue = if (isSelected) {
@@ -1459,126 +1416,68 @@ private fun LongRunSelectorCard(
             colors.cardBackground
         },
         animationSpec = tween(180),
-        label = "long_run_bg"
+        label = "long_pill_bg"
     )
 
     Surface(
         modifier = modifier
             .scale(scale)
-            .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(16.dp))
+            .defaultMinSize(minHeight = 64.dp)
+            .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(50),
         color = bgColor,
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = if (isSelected) {
-                            listOf(
-                                colors.accent.copy(alpha = 0.12f),
-                                Color.Transparent,
-                                colors.secondaryAccent.copy(alpha = 0.08f)
-                            )
-                        } else {
-                            listOf(Color.Transparent, Color.Transparent)
-                        }
-                    )
-                )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = if (isCompact) 10.dp else 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
+            Box(
+                modifier = Modifier
+                    .size(if (isCompact) 32.dp else 36.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) colors.accent else colors.secondaryBackground),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(
-                            if (isSelected) colors.accent else colors.secondaryBackground
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.DirectionsRun,
-                        contentDescription = stringResource(R.string.distance_long_run),
-                        tint = if (isSelected) {
-                            if (colors.isDark) colors.background else Color.White
-                        } else {
-                            colors.accent
-                        },
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.distance_long_run),
-                            style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
-                                fontSize = 22.sp,
-                                letterSpacing = 1.2.sp,
-                                color = if (isSelected && colors.isDark) colors.accent else colors.primaryText
-                            )
-                        )
-                        Surface(
-                            color = colors.secondaryAccent.copy(alpha = 0.18f),
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.long_run_mode_badge),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.secondaryAccent,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp
-                                ),
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.distance_long_run_desc),
-                        style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Icon(
+                    imageVector = if (isLocked) Icons.Filled.Lock else Icons.Filled.DirectionsRun,
+                    contentDescription = stringResource(R.string.distance_long_run),
+                    tint = if (isSelected) {
+                        if (colors.isDark) colors.background else Color.White
+                    } else {
+                        colors.accent
+                    },
+                    modifier = Modifier.size(if (isCompact) 16.dp else 18.dp)
+                )
             }
 
-            if (isLocked) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "Locked while running",
-                    tint = colors.secondaryText.copy(alpha = 0.6f),
-                    modifier = Modifier.size(16.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.distance_long_run),
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = if (isCompact) 17.sp else 20.sp,
+                        letterSpacing = 0.9.sp,
+                        color = if (isSelected && colors.isDark) colors.accent else colors.primaryText
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            } else if (isSelected && !gpsTelemetry.hasPermission) {
-                TextButton(onClick = onRequestPermission) {
-                    Text(
-                        text = stringResource(R.string.gps_grant_permission),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            color = colors.accent,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-            } else if (isSelected) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "Long Run Selected",
-                    tint = colors.accent,
-                    modifier = Modifier.size(18.dp)
+                Text(
+                    text = stringResource(R.string.distance_long_run_desc),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = if (isCompact) 10.sp else 11.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1591,6 +1490,13 @@ private fun LongRunTelemetryDeck(
     gpsTelemetry: GpsRunTelemetry,
     showCentiseconds: Boolean,
     animationsEnabled: Boolean,
+    backgroundReadiness: BackgroundReadinessState,
+    offlineMapState: OfflineMapUiState,
+    tileLookup: (Int, Int, Int) -> TileLookupResult?,
+    onDownload10KmMap: () -> Unit,
+    onCancelMapDownload: () -> Unit,
+    onClearMapCache: () -> Unit,
+    onOpenBackgroundPermissions: () -> Unit,
     onRequestPermission: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
@@ -1605,6 +1511,7 @@ private fun LongRunTelemetryDeck(
         0f
     }
     val remainingCm = (targetCm - gpsTelemetry.exactDistanceCm).coerceAtLeast(0L)
+    var showFullScreenMap by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -1642,51 +1549,18 @@ private fun LongRunTelemetryDeck(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = if (isCustomTarget) {
-                                "CUSTOM TARGET · ${targetMeters}M"
-                            } else {
-                                stringResource(R.string.gps_distance_label)
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.secondaryAccent,
-                                letterSpacing = 1.2.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                    Text(
+                        text = if (isCustomTarget) {
+                            "TARGET ${targetMeters}M"
+                        } else {
+                            stringResource(R.string.gps_distance_label)
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colors.secondaryAccent,
+                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                        if (gpsTelemetry.sensorFusionActive) {
-                            Surface(
-                                color = colors.accent.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Sensors,
-                                        contentDescription = stringResource(R.string.sensor_fusion_badge),
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(10.dp)
-                                    )
-                                    Text(
-                                        text = "1CM",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = if (colors.isDark) colors.accent else colors.primaryText,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    )
 
                     GpsSignalChip(
                         gpsTelemetry = gpsTelemetry,
@@ -1785,6 +1659,16 @@ private fun LongRunTelemetryDeck(
                             color = colors.accent,
                             trackColor = colors.divider
                         )
+
+                        if (uiState.customTargetTimeSeconds > 0) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            TargetPaceStatusBar(
+                                targetTimeSeconds = uiState.customTargetTimeSeconds,
+                                targetPaceSecPerKm = uiState.targetPaceSecPerKm,
+                                paceStatus = uiState.targetPaceStatus,
+                                paceDeltaSecPerKm = uiState.paceDeltaSecPerKm
+                            )
+                        }
                     }
                 }
 
@@ -1849,7 +1733,7 @@ private fun LongRunTelemetryDeck(
             )
         }
 
-        // Live Strava-style Route Trace Canvas Card
+        // 3D Live Satellite Route Card (with 10 km Offline Map & Background Guard pill)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
@@ -1881,40 +1765,31 @@ private fun LongRunTelemetryDeck(
                             )
                         )
                     }
-                    Text(
-                        text = if (gpsTelemetry.routePoints.isNotEmpty()) {
-                            "${gpsTelemetry.routePoints.size} pts"
-                        } else {
-                            "OFFLINE GPS"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
-                    )
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(145.dp)
+                        .height(176.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, colors.divider, RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center
+                        .border(1.dp, colors.divider, RoundedCornerShape(14.dp))
                 ) {
-                    RouteTraceCanvas(
+                    Satellite3DMapView(
                         points = gpsTelemetry.routePoints,
+                        currentLat = gpsTelemetry.currentLatitude,
+                        currentLon = gpsTelemetry.currentLongitude,
+                        currentBearingDeg = gpsTelemetry.currentBearingDeg,
                         isActive = isRunning,
                         animationsEnabled = animationsEnabled,
+                        mapState = offlineMapState,
+                        tileLookup = tileLookup,
+                        onDownload10Km = onDownload10KmMap,
+                        onCancelDownload = onCancelMapDownload,
+                        interactiveGestures = true,
+                        onExpandClick = { showFullScreenMap = true },
+                        compactHud = true,
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (gpsTelemetry.routePoints.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.gps_route_waiting),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = colors.secondaryText,
-                                fontSize = 12.sp
-                            ),
-                            modifier = Modifier.padding(horizontal = 20.dp)
-                        )
-                    }
                 }
 
                 if (gpsTelemetry.splits.isNotEmpty()) {
@@ -1944,6 +1819,25 @@ private fun LongRunTelemetryDeck(
                 }
             }
         }
+    }
+
+    if (showFullScreenMap) {
+        FullScreenSatelliteMapDialog(
+            points = gpsTelemetry.routePoints,
+            currentLat = gpsTelemetry.currentLatitude,
+            currentLon = gpsTelemetry.currentLongitude,
+            currentBearingDeg = gpsTelemetry.currentBearingDeg,
+            exactDistanceCm = gpsTelemetry.exactDistanceCm,
+            avgPaceSecPerKm = gpsTelemetry.avgPaceSecPerKm,
+            isActive = isRunning,
+            animationsEnabled = animationsEnabled,
+            mapState = offlineMapState,
+            tileLookup = tileLookup,
+            onDownload10Km = onDownload10KmMap,
+            onCancelDownload = onCancelMapDownload,
+            onClearCache = onClearMapCache,
+            onDismiss = { showFullScreenMap = false }
+        )
     }
 }
 
@@ -2046,450 +1940,89 @@ private fun TelemetryStatCell(
 }
 
 @Composable
-private fun LongestRunMiniBanner(
-    session: StopwatchSession?,
-    isHighlighted: Boolean,
-    modifier: Modifier = Modifier
+private fun TargetGoalCompactChip(
+    targetTimeSeconds: Int,
+    targetPaceSecPerKm: Int,
+    elapsedMs: Long,
+    isRunning: Boolean
 ) {
     val colors = LocalAthletimerColors.current
+    val targetMs = targetTimeSeconds * 1000L
+    val overBudget = isRunning && elapsedMs > targetMs
+    val tint = if (overBudget) colors.danger else colors.secondaryAccent
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            width = if (isHighlighted) 1.5.dp else 1.dp,
-            color = if (isHighlighted) colors.accent.copy(alpha = 0.55f) else colors.divider
-        )
+        color = tint.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.45f))
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.EmojiEvents,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = stringResource(R.string.best_long_label),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = colors.secondaryAccent,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                )
-            }
-            Text(
-                text = if (session != null && session.effectiveDistanceCm > 0L) {
-                    "${TimeFormatter.formatCentimeterDistance(session.effectiveDistanceCm)} · ${
-                        TimeFormatter.formatDurationCompact(session.elapsedTimeMs)
-                    }"
-                } else {
-                    "—"
-                },
-                style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
-                    fontSize = 20.sp,
-                    letterSpacing = 0.9.sp,
-                    fontFeatureSettings = "tnum",
-                    color = colors.primaryText
-                )
-            )
-        }
+        Text(
+            text = "GOAL ${TimeFormatter.formatDurationCompact(targetMs)} · ${
+                TimeFormatter.formatPace(targetPaceSecPerKm)
+            }/km",
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = if (overBudget) colors.danger else colors.primaryText,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp
+            ),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+        )
     }
 }
 
 @Composable
-private fun CustomRunActiveBanner(
-    targetMeters: Int,
-    gpsEnabled: Boolean,
-    isLocked: Boolean,
-    onEditClick: () -> Unit
+private fun TargetPaceStatusBar(
+    targetTimeSeconds: Int,
+    targetPaceSecPerKm: Int,
+    paceStatus: TargetPaceStatus,
+    paceDeltaSecPerKm: Int
 ) {
     val colors = LocalAthletimerColors.current
-    Surface(
+    val (statusLabel, badgeColor) = when (paceStatus) {
+        TargetPaceStatus.AHEAD -> stringResource(R.string.pace_status_ahead) to colors.accent
+        TargetPaceStatus.ON_PACE -> stringResource(R.string.pace_status_on_pace) to colors.accent
+        TargetPaceStatus.SLOWER -> stringResource(R.string.pace_status_slower) to colors.danger
+        TargetPaceStatus.NONE -> "GOAL ${TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)}" to colors.secondaryAccent
+    }
+    val deltaText = when (paceStatus) {
+        TargetPaceStatus.AHEAD -> "${paceDeltaSecPerKm}s/km"
+        TargetPaceStatus.ON_PACE -> if (paceDeltaSecPerKm <= 0) "${paceDeltaSecPerKm}s/km" else "+${paceDeltaSecPerKm}s/km"
+        TargetPaceStatus.SLOWER -> "+${paceDeltaSecPerKm}s/km"
+        TargetPaceStatus.NONE -> "${TimeFormatter.formatPace(targetPaceSecPerKm)} /km"
+    }
+
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onEditClick)
-            .testTag("custom_run_active_banner"),
-        shape = RoundedCornerShape(14.dp),
-        color = colors.accent.copy(alpha = 0.12f),
-        border = BorderStroke(1.5.dp, colors.accent.copy(alpha = 0.65f))
+            .testTag("custom_target_pace_status_bar"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Surface(
+            color = badgeColor.copy(alpha = 0.16f),
+            shape = RoundedCornerShape(50),
+            border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.55f))
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Tune,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(18.dp)
-                )
-                Column {
-                    Text(
-                        text = stringResource(R.string.distance_custom_title, targetMeters),
-                        style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
-                            fontSize = 20.sp,
-                            letterSpacing = 1.sp,
-                            color = colors.primaryText
-                        )
-                    )
-                    Text(
-                        text = if (gpsEnabled) "1cm GPS + IMU Fusion · Target Alert" else "Manual Track Stopwatch Mode",
-                        style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryAccent)
-                    )
-                }
-            }
-            if (!isLocked) {
-                Text(
-                    text = "EDIT",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = colors.accent,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = if (badgeColor == colors.accent && !colors.isDark) colors.primaryText else badgeColor,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp
+                ),
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+            )
         }
+        Text(
+            text = "Goal ${TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)} · $deltaText",
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = colors.secondaryText,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp
+            )
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RunModePickerSheet(
-    currentDistance: SprintDistance,
-    initialCustomMeters: Int,
-    initialCustomGpsEnabled: Boolean,
-    onSelectStandardDistance: (SprintDistance) -> Unit,
-    onSelectCustomRun: (Int, Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = LocalAthletimerColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var customInputText by remember { mutableStateOf(initialCustomMeters.toString()) }
-    var customUseGps by remember { mutableStateOf(initialCustomGpsEnabled) }
-    val parsedMeters = customInputText.toIntOrNull()?.coerceIn(1, 100_000)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.cardBackground,
-        contentColor = colors.primaryText
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.picker_sheet_title),
-                    style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
-                        fontSize = 28.sp,
-                        letterSpacing = 1.4.sp,
-                        color = colors.primaryText
-                    )
-                )
-                Text(
-                    text = stringResource(R.string.picker_sheet_subtitle),
-                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-                )
-            }
-
-            // Standard Sprints: 100M, 200M, 400M
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SprintDistance.sprintDistances.forEach { dist ->
-                    val selected = currentDistance == dist
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelectStandardDistance(dist) }
-                            .testTag("picker_option_${dist.code.lowercase()}"),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected) colors.accent else colors.background,
-                        border = BorderStroke(1.5.dp, if (selected) colors.accent else colors.divider)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = dist.code,
-                                style = TextStyle(
-                                    fontFamily = BebasNeueFontFamily,
-                                    fontSize = 24.sp,
-                                    letterSpacing = 1.sp,
-                                    color = if (selected) {
-                                        if (colors.isDark) colors.background else Color.White
-                                    } else {
-                                        colors.primaryText
-                                    }
-                                )
-                            )
-                            Text(
-                                text = dist.description,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (selected) {
-                                        (if (colors.isDark) colors.background else Color.White).copy(alpha = 0.85f)
-                                    } else {
-                                        colors.secondaryText
-                                    },
-                                    fontSize = 10.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Long Run 1cm GPS + IMU
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { onSelectStandardDistance(SprintDistance.LONG_RUN) }
-                    .testTag("picker_option_long"),
-                shape = RoundedCornerShape(16.dp),
-                color = if (currentDistance == SprintDistance.LONG_RUN) {
-                    colors.accent.copy(alpha = 0.14f)
-                } else {
-                    colors.background
-                },
-                border = BorderStroke(
-                    1.5.dp,
-                    if (currentDistance == SprintDistance.LONG_RUN) colors.accent else colors.divider
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.DirectionsRun,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "LONG RUN · 1CM ACCURACY",
-                                style = TextStyle(
-                                    fontFamily = BebasNeueFontFamily,
-                                    fontSize = 21.sp,
-                                    letterSpacing = 1.sp,
-                                    color = colors.primaryText
-                                )
-                            )
-                            Text(
-                                text = "GPS + IMU 1-cm fusion, cadence, route & splits",
-                                style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
-                            )
-                        }
-                    }
-                    if (currentDistance == SprintDistance.LONG_RUN) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider(color = colors.divider)
-
-            // Custom Target Distance Builder
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = colors.background,
-                border = BorderStroke(1.dp, colors.divider)
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "CUSTOM TARGET DISTANCE",
-                            style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
-                                fontSize = 21.sp,
-                                letterSpacing = 1.sp,
-                                color = colors.primaryText
-                            )
-                        )
-                    }
-
-                    // Quick custom distance presets
-                    val presets = listOf(50, 60, 300, 800, 1500, 5000)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        presets.forEach { preset ->
-                            val isPresetSelected = parsedMeters == preset
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { customInputText = preset.toString() },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isPresetSelected) colors.accent else colors.cardBackground,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isPresetSelected) colors.accent else colors.divider
-                                )
-                            ) {
-                                Text(
-                                    text = "${preset}m",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        color = if (isPresetSelected) {
-                                            if (colors.isDark) colors.background else Color.White
-                                        } else {
-                                            colors.primaryText
-                                        },
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = customInputText,
-                        onValueChange = { text ->
-                            val digits = text.filter { it.isDigit() }.take(6)
-                            customInputText = digits
-                        },
-                        label = { Text(stringResource(R.string.custom_meters_label)) },
-                        placeholder = { Text(stringResource(R.string.custom_meters_placeholder)) },
-                        suffix = { Text("metres") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.accent,
-                            unfocusedBorderColor = colors.divider,
-                            focusedLabelColor = colors.accent,
-                            unfocusedLabelColor = colors.secondaryText,
-                            focusedTextColor = colors.primaryText,
-                            unfocusedTextColor = colors.primaryText
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("custom_meters_input")
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { customUseGps = !customUseGps }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(
-                                text = stringResource(R.string.custom_gps_fusion_toggle),
-                                style = MaterialTheme.typography.labelLarge.copy(color = colors.primaryText)
-                            )
-                            Text(
-                                text = stringResource(R.string.custom_gps_fusion_desc),
-                                style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
-                            )
-                        }
-                        Switch(
-                            checked = customUseGps,
-                            onCheckedChange = { customUseGps = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = if (colors.isDark) colors.background else Color.White,
-                                checkedTrackColor = colors.accent,
-                                uncheckedThumbColor = colors.secondaryText,
-                                uncheckedTrackColor = colors.cardBackground,
-                                uncheckedBorderColor = colors.divider
-                            )
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            val meters = (parsedMeters ?: initialCustomMeters).coerceIn(1, 100_000)
-                            onSelectCustomRun(meters, customUseGps)
-                        },
-                        enabled = parsedMeters != null && parsedMeters >= 1,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = if (colors.isDark) colors.background else Color.White
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("confirm_custom_run_button")
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.action_set_custom_run,
-                                parsedMeters ?: initialCustomMeters
-                            ),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 

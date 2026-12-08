@@ -41,7 +41,10 @@ class GpsRunTracker {
 
     private var isTrackingActive = false
     private var lastAcceptedSample: GpsSample? = null
+    private var smoothedLat: Double? = null
+    private var smoothedLon: Double? = null
     private var lastAnchorAltitude: Double? = null
+    private val altitudeWindow = ArrayDeque<Double>()
     private var lastRecordedRoutePoint: RoutePoint? = null
 
     private var rawDistanceMeters = 0.0
@@ -54,9 +57,11 @@ class GpsRunTracker {
     private var nextSplitTargetMeters = SPLIT_STEP_METERS
     private var lastSplitElapsedMs = 0L
 
-    // IMU ZUPT + footstrike cadence state
+    // IMU ZUPT + footstrike cadence + dynamic stride calibration state
     private var sensorFusionActive = false
     private var imuVelocityMps = 0f
+    private var calibratedStrideMeters = DEFAULT_STRIDE_LENGTH_METERS
+    private var stepsAtLastGpsAnchor = 0
     private var stationaryStreakMs = 0L
     private var stationaryDurationMs = 0L
     private var inStridePeak = false
@@ -70,6 +75,9 @@ class GpsRunTracker {
 
     private val routePoints = mutableListOf<RoutePoint>()
     private val splits = mutableListOf<RunSplit>()
+    private var currentLat: Double? = null
+    private var currentLon: Double? = null
+    private var currentBearingDeg: Float = 0f
 
     fun setPermissionState(granted: Boolean) {
         synchronized(lock) {
@@ -88,7 +96,10 @@ class GpsRunTracker {
         synchronized(lock) {
             isTrackingActive = true
             lastAcceptedSample = null
+            smoothedLat = null
+            smoothedLon = null
             lastAnchorAltitude = null
+            altitudeWindow.clear()
             lastRecordedRoutePoint = null
             rawDistanceMeters = 0.0
             microImuOffsetMeters = 0.0
@@ -100,6 +111,8 @@ class GpsRunTracker {
             lastSplitElapsedMs = 0L
 
             imuVelocityMps = 0f
+            calibratedStrideMeters = DEFAULT_STRIDE_LENGTH_METERS
+            stepsAtLastGpsAnchor = 0
             stationaryStreakMs = 0L
             stationaryDurationMs = 0L
             inStridePeak = false
@@ -117,7 +130,10 @@ class GpsRunTracker {
             val currentPerm = _telemetry.value.hasPermission
             _telemetry.value = GpsRunTelemetry(
                 hasPermission = currentPerm,
-                sensorFusionActive = sensorFusionActive
+                sensorFusionActive = sensorFusionActive,
+                currentLatitude = currentLat,
+                currentLongitude = currentLon,
+                currentBearingDeg = currentBearingDeg
             )
         }
     }
@@ -127,8 +143,12 @@ class GpsRunTracker {
             isTrackingActive = false
             // Clear GPS anchor & zero IMU velocity so resuming later won't integrate gaps
             lastAcceptedSample = null
+            smoothedLat = null
+            smoothedLon = null
+            altitudeWindow.clear()
             smoothedSpeedMps = 0f
             imuVelocityMps = 0f
+            stepsAtLastGpsAnchor = stepsCount
             stationaryStreakMs = 0L
             stationaryDurationMs = 0L
             inStridePeak = false
@@ -149,7 +169,11 @@ class GpsRunTracker {
         synchronized(lock) {
             isTrackingActive = true
             lastAcceptedSample = null
+            smoothedLat = null
+            smoothedLon = null
+            altitudeWindow.clear()
             imuVelocityMps = 0f
+            stepsAtLastGpsAnchor = stepsCount
             stationaryStreakMs = 0L
             stationaryDurationMs = 0L
             inStridePeak = false
@@ -160,7 +184,10 @@ class GpsRunTracker {
         synchronized(lock) {
             isTrackingActive = false
             lastAcceptedSample = null
+            smoothedLat = null
+            smoothedLon = null
             lastAnchorAltitude = null
+            altitudeWindow.clear()
             lastRecordedRoutePoint = null
             rawDistanceMeters = 0.0
             microImuOffsetMeters = 0.0
@@ -172,6 +199,8 @@ class GpsRunTracker {
             lastSplitElapsedMs = 0L
 
             imuVelocityMps = 0f
+            calibratedStrideMeters = DEFAULT_STRIDE_LENGTH_METERS
+            stepsAtLastGpsAnchor = 0
             stationaryStreakMs = 0L
             stationaryDurationMs = 0L
             inStridePeak = false
@@ -188,7 +217,10 @@ class GpsRunTracker {
             val currentPerm = _telemetry.value.hasPermission
             _telemetry.value = GpsRunTelemetry(
                 hasPermission = currentPerm,
-                sensorFusionActive = sensorFusionActive
+                sensorFusionActive = sensorFusionActive,
+                currentLatitude = currentLat,
+                currentLongitude = currentLon,
+                currentBearingDeg = currentBearingDeg
             )
         }
     }
@@ -196,17 +228,69 @@ class GpsRunTracker {
     fun snapshot(): GpsRunTelemetry = synchronized(lock) { _telemetry.value }
 
     /**
+     * Seeds initial map camera coordinate without affecting GPS lock, accuracy, or distance.
+     */
+    fun onMapSeedCoordinate(latitude: Double, longitude: Double) {
+        synchronized(lock) {
+            if (currentLat != null && currentLon != null) return
+            currentLat = latitude
+            currentLon = longitude
+            _telemetry.value = _telemetry.value.copy(
+                currentLatitude = latitude,
+                currentLongitude = longitude
+            )
+        }
+    }
+
+    /**
      * Updates passive GPS readiness before Start is pressed so the runner can see satellite lock.
      */
     fun onPassiveSignalSample(sample: GpsSample) {
         synchronized(lock) {
             if (isTrackingActive) return
+            currentLat = sample.latitude
+            currentLon = sample.longitude
             val current = _telemetry.value
             _telemetry.value = current.copy(
                 hasFix = sample.accuracyMeters <= 50f,
                 accuracyMeters = sample.accuracyMeters,
-                lastFixTimestampMs = sample.timestampMs
+                lastFixTimestampMs = sample.timestampMs,
+                currentLatitude = sample.latitude,
+                currentLongitude = sample.longitude
             )
+        }
+    }
+
+    /**
+     * Supplements IMU peak detection with Android hardware TYPE_STEP_DETECTOR events
+     * when ACTIVITY_RECOGNITION permission is granted.
+     */
+    fun onHardwareStepSample(timestampMs: Long) {
+        synchronized(lock) {
+            if (!isTrackingActive) return
+            if (lastStepTimestampMs == 0L || (timestampMs - lastStepTimestampMs) >= STEP_REFRACTORY_MS) {
+                lastStepTimestampMs = timestampMs
+                stepsCount += 1
+                stationaryDurationMs = 0L
+                stationaryStreakMs = 0L
+                recentStepTimestamps.addLast(timestampMs)
+                while (recentStepTimestamps.isNotEmpty() &&
+                    (timestampMs - recentStepTimestamps.first()) > CADENCE_WINDOW_MS
+                ) {
+                    recentStepTimestamps.removeFirst()
+                }
+                if (recentStepTimestamps.size >= 2) {
+                    val spanMs = (recentStepTimestamps.last() - recentStepTimestamps.first()).coerceAtLeast(300L)
+                    cadenceSpm = (((recentStepTimestamps.size - 1) * 60_000.0) / spanMs)
+                        .roundToInt()
+                        .coerceIn(30, 240)
+                }
+                _telemetry.value = _telemetry.value.copy(
+                    stepsCount = stepsCount,
+                    cadenceSpm = cadenceSpm,
+                    stationaryDurationMs = stationaryDurationMs
+                )
+            }
         }
     }
 
@@ -283,7 +367,7 @@ class GpsRunTracker {
             if (stationaryStreakMs < ZUPT_HOLD_MS && (hasRecentStep || hasActiveGpsMotion)) {
                 val targetSpeed = when {
                     smoothedSpeedMps >= MIN_RUNNING_SPEED_MPS -> smoothedSpeedMps
-                    cadenceSpm > 0 -> ((cadenceSpm / 60f) * DEFAULT_STRIDE_LENGTH_METERS)
+                    cadenceSpm > 0 -> ((cadenceSpm / 60f) * calibratedStrideMeters)
                         .coerceIn(0.65f, 4.5f)
                     else -> (((mag - ZUPT_ACCEL_THRESHOLD_MPS2) * 0.65f) + 0.70f)
                         .coerceIn(0.65f, 3.2f)
@@ -291,8 +375,13 @@ class GpsRunTracker {
                 imuVelocityMps = imuVelocityMps * 0.72f + targetSpeed * 0.28f
                 val deltaMeters = imuVelocityMps * safeDtSec
                 if (deltaMeters > 0.0) {
+                    val leadCap = if (lastAcceptedSample == null) {
+                        MAX_PRE_GPS_IMU_LEAD_METERS
+                    } else {
+                        MAX_MICRO_IMU_LEAD_METERS
+                    }
                     microImuOffsetMeters = (microImuOffsetMeters + deltaMeters)
-                        .coerceAtMost(MAX_MICRO_IMU_LEAD_METERS)
+                        .coerceAtMost(leadCap)
                 }
             } else if (stationaryStreakMs >= ZUPT_HOLD_MS) {
                 imuVelocityMps = 0f
@@ -351,8 +440,16 @@ class GpsRunTracker {
             val previous = lastAcceptedSample
             if (previous == null) {
                 lastAcceptedSample = sample
-                if (sample.altitudeMeters != 0.0 && lastAnchorAltitude == null) {
-                    lastAnchorAltitude = sample.altitudeMeters
+                smoothedLat = sample.latitude
+                smoothedLon = sample.longitude
+                currentLat = sample.latitude
+                currentLon = sample.longitude
+                stepsAtLastGpsAnchor = stepsCount
+                if (sample.altitudeMeters != 0.0) {
+                    altitudeWindow.addLast(sample.altitudeMeters)
+                    if (lastAnchorAltitude == null) {
+                        lastAnchorAltitude = sample.altitudeMeters
+                    }
                 }
                 val startPoint = RoutePoint(
                     latitude = sample.latitude,
@@ -381,48 +478,79 @@ class GpsRunTracker {
             val deltaTimeSec = ((sample.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1_000_000_000.0)
                 .coerceAtLeast(0.05)
 
+            // Mild accuracy-weighted coordinate EMA suppresses multipath scatter while tracking true corners
+            val prevLat = smoothedLat ?: previous.latitude
+            val prevLon = smoothedLon ?: previous.longitude
+            val coordAlpha = (1.0 - ((sample.accuracyMeters - 4f).coerceIn(0f, 20f) / 45.0))
+                .coerceIn(0.55, 0.92)
+            val filteredLat = prevLat + coordAlpha * (sample.latitude - prevLat)
+            val filteredLon = prevLon + coordAlpha * (sample.longitude - prevLon)
+
             val stepMeters = haversineMeters(
-                previous.latitude,
-                previous.longitude,
-                sample.latitude,
-                sample.longitude
+                prevLat,
+                prevLon,
+                filteredLat,
+                filteredLon
             )
 
             val impliedSpeedMps = (stepMeters / deltaTimeSec).toFloat()
 
             // Reject impossible GPS teleport spikes
-            if (impliedSpeedMps > MAX_HUMAN_SPEED_MPS && stepMeters > 12.0) {
+            if (impliedSpeedMps > MAX_HUMAN_SPEED_MPS && stepMeters > 10.0) {
                 return current
             }
 
             val reportedSpeed = sample.speedMps?.takeIf { it >= 0f }
             val minMovementThreshold = computeMovementDeadband(
-                accuracyMeters = sample.accuracyMeters,
+                prevAccuracyMeters = previous.accuracyMeters,
+                currAccuracyMeters = sample.accuracyMeters,
                 reportedSpeedMps = reportedSpeed
             )
 
             if (stepMeters >= minMovementThreshold) {
                 rawDistanceMeters += stepMeters
-                // Re-anchor IMU micro-offset against authoritative GPS step to avoid double counting
-                microImuOffsetMeters = (microImuOffsetMeters - stepMeters).coerceAtLeast(0.0)
+                // Calibrate dynamic stride length from real GPS progress vs detected footstrikes
+                val deltaSteps = stepsCount - stepsAtLastGpsAnchor
+                if (stepMeters >= 8.0 && deltaSteps >= 3) {
+                    val observedStride = (stepMeters / deltaSteps).toFloat().coerceIn(0.55f, 1.40f)
+                    calibratedStrideMeters = (calibratedStrideMeters * 0.70f + observedStride * 0.30f)
+                        .coerceIn(0.55f, 1.40f)
+                }
+                stepsAtLastGpsAnchor = stepsCount
+
+                // Re-anchor IMU micro-offset strictly against authoritative GPS step
+                microImuOffsetMeters = (microImuOffsetMeters - stepMeters)
+                    .coerceIn(0.0, MAX_MICRO_IMU_LEAD_METERS)
                 fusedHighWaterMeters = maxOf(fusedHighWaterMeters, rawDistanceMeters + microImuOffsetMeters)
 
                 lastAcceptedSample = sample
+                smoothedLat = filteredLat
+                smoothedLon = filteredLon
+                currentLat = filteredLat
+                currentLon = filteredLon
+                if (stepMeters >= 1.5) {
+                    currentBearingDeg = computeBearingDegrees(prevLat, prevLon, filteredLat, filteredLon)
+                }
                 lastActiveGpsTimestampMs = sample.timestampMs
                 stationaryDurationMs = 0L
 
-                // Elevation gain with anti-noise hysteresis
+                // Elevation gain with 3-sample smoothing & anti-noise hysteresis
                 if (sample.altitudeMeters != 0.0) {
+                    altitudeWindow.addLast(sample.altitudeMeters)
+                    if (altitudeWindow.size > 3) {
+                        altitudeWindow.removeFirst()
+                    }
+                    val smoothedAlt = altitudeWindow.average()
                     val anchorAlt = lastAnchorAltitude
                     if (anchorAlt == null) {
-                        lastAnchorAltitude = sample.altitudeMeters
+                        lastAnchorAltitude = smoothedAlt
                     } else {
-                        val altDiff = sample.altitudeMeters - anchorAlt
+                        val altDiff = smoothedAlt - anchorAlt
                         if (altDiff >= ELEVATION_GAIN_HYSTERESIS_METERS) {
                             elevationGainMeters += altDiff
-                            lastAnchorAltitude = sample.altitudeMeters
+                            lastAnchorAltitude = smoothedAlt
                         } else if (altDiff <= -ELEVATION_GAIN_HYSTERESIS_METERS) {
-                            lastAnchorAltitude = sample.altitudeMeters
+                            lastAnchorAltitude = smoothedAlt
                         }
                     }
                 }
@@ -435,14 +563,14 @@ class GpsRunTracker {
                     haversineMeters(
                         lastPoint.latitude,
                         lastPoint.longitude,
-                        sample.latitude,
-                        sample.longitude
+                        filteredLat,
+                        filteredLon
                     )
                 }
                 if (distFromLastPoint >= ROUTE_POINT_MIN_SPACING_METERS) {
                     val newPoint = RoutePoint(
-                        latitude = sample.latitude,
-                        longitude = sample.longitude,
+                        latitude = filteredLat,
+                        longitude = filteredLon,
                         altitudeMeters = sample.altitudeMeters,
                         cumulativeMeters = fusedHighWaterMeters
                     )
@@ -543,18 +671,26 @@ class GpsRunTracker {
             stationaryDurationMs = stationaryDurationMs,
             routePoints = routePoints.toList(),
             splits = splits.toList(),
-            lastFixTimestampMs = timestampMs
+            lastFixTimestampMs = timestampMs,
+            currentLatitude = currentLat,
+            currentLongitude = currentLon,
+            currentBearingDeg = currentBearingDeg
         )
         _telemetry.value = updated
         return updated
     }
 
-    private fun computeMovementDeadband(accuracyMeters: Float, reportedSpeedMps: Float?): Double {
-        // If GPS Doppler confirms active running speed, trust smaller steps down to 1.0m
-        if (reportedSpeedMps != null && reportedSpeedMps >= 1.1f && accuracyMeters <= 20f) {
+    private fun computeMovementDeadband(
+        prevAccuracyMeters: Float,
+        currAccuracyMeters: Float,
+        reportedSpeedMps: Float?
+    ): Double {
+        val pairedAcc = (prevAccuracyMeters + currAccuracyMeters) * 0.5f
+        // If GPS Doppler confirms active running speed with good lock, trust steps down to 1.0m
+        if (reportedSpeedMps != null && reportedSpeedMps >= 1.1f && pairedAcc <= 16f) {
             return 1.0
         }
-        return (accuracyMeters * 0.25).coerceIn(1.2, 4.5)
+        return (pairedAcc * 0.30).coerceIn(1.2, 4.5)
     }
 
     private fun downsampleRoutePointsLocked() {
@@ -571,9 +707,9 @@ class GpsRunTracker {
 
     companion object {
         private const val EARTH_RADIUS_METERS = 6_371_000.0
-        private const val MAX_ACCEPTABLE_ACCURACY_METERS = 40f
+        private const val MAX_ACCEPTABLE_ACCURACY_METERS = 25f
         private const val MAX_HUMAN_SPEED_MPS = 13.5f // ~48.6 km/h ceiling rejects vehicle/GPS jumps
-        private const val MIN_RUNNING_SPEED_MPS = 0.45f
+        private const val MIN_RUNNING_SPEED_MPS = 0.60f
         private const val ELEVATION_GAIN_HYSTERESIS_METERS = 2.5
         private const val ROUTE_POINT_MIN_SPACING_METERS = 3.0
         private const val MAX_ROUTE_POINTS = 600
@@ -590,8 +726,8 @@ class GpsRunTracker {
         private const val GPS_COAST_WINDOW_MS = 2400L
         private const val CADENCE_WINDOW_MS = 8000L
         private const val DEFAULT_STRIDE_LENGTH_METERS = 0.72f
-        private const val MAX_MICRO_IMU_LEAD_METERS = 12.0
-        private const val MAX_PRE_GPS_IMU_LEAD_METERS = 4.0
+        private const val MAX_MICRO_IMU_LEAD_METERS = 1.5
+        private const val MAX_PRE_GPS_IMU_LEAD_METERS = 2.2
         private const val MOTION_PUBLISH_INTERVAL_MS = 45L
 
         fun haversineMeters(
@@ -608,6 +744,21 @@ class GpsRunTracker {
                 cos(rLat1) * cos(rLat2) * sin(dLon / 2.0) * sin(dLon / 2.0)
             val c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
             return EARTH_RADIUS_METERS * c
+        }
+
+        fun computeBearingDegrees(
+            lat1: Double,
+            lon1: Double,
+            lat2: Double,
+            lon2: Double
+        ): Float {
+            val rLat1 = Math.toRadians(lat1)
+            val rLat2 = Math.toRadians(lat2)
+            val dLon = Math.toRadians(lon2 - lon1)
+            val y = sin(dLon) * cos(rLat2)
+            val x = cos(rLat1) * sin(rLat2) - sin(rLat1) * cos(rLat2) * cos(dLon)
+            val deg = (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
+            return deg.toFloat()
         }
 
         fun encodeRoutePoints(points: List<RoutePoint>): String? {

@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widget_telemetry_description"
     android:initialLayout="@layout/widget_long_run_telemetry"
     android:minWidth="250dp"
     android:minHeight="140dp"
+    android:previewImage="@drawable/widget_preview_long_run"
+    android:previewLayout="@layout/widget_preview_long_run_telemetry"
+    android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    tools:targetApi="s" />

@@ -11,14 +11,14 @@ enum class SprintDistance(
     D400M(code = "400M", title = "400M SPRINT", description = "Long Sprint"),
     CUSTOM(
         code = "CUSTOM",
-        title = "CUSTOM RUN",
-        description = "Custom Target Distance",
+        title = "TARGET RUN",
+        description = "Distance & Time Goal",
         isGpsTracked = true
     ),
     LONG_RUN(
         code = "LONG",
-        title = "LONG RUN GPS",
-        description = "1cm GPS + IMU & route",
+        title = "LONG RUN",
+        description = "GPS Route & Pace",
         isGpsTracked = true
     );
 

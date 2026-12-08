@@ -168,4 +168,73 @@ class GpsRunTrackerTest {
         assertEquals("1,428.47 m", TimeFormatter.formatCentimeterDistance(142847L))
         assertEquals(".47 m · 47 cm", TimeFormatter.formatRemainderCm(142847L))
     }
+
+    @Test
+    fun `rejects poor accuracy gps samples over 25m and caps pre-gps imu lead`() {
+        val tracker = GpsRunTracker()
+        tracker.setPermissionState(true)
+        tracker.startNewSession()
+
+        // Poor accuracy fix (32m > 25m threshold) should be rejected
+        val poorFix = tracker.onActiveSample(
+            GpsSample(28.6139, 77.2090, 210.0, 32f, 3.0f, 1_000_000_000L, 1_000L),
+            elapsedRunMs = 1_000L
+        )
+        assertEquals(0, poorFix.routePoints.size)
+
+        // Simulate prolonged motion without GPS anchor -> capped below 2.2m (220cm)
+        var ts = 1_000L
+        var elapsed = 0L
+        for (tick in 0 until 600) {
+            ts += 20L
+            elapsed += 20L
+            val inStepPeak = (tick % 18) in 0..2
+            val accelMag = if (inStepPeak) 3.6f else 0.7f
+            tracker.onMotionSample(
+                linearAccelMagnitudeMps2 = accelMag,
+                dtSec = 0.02,
+                timestampMs = ts,
+                elapsedRunMs = elapsed
+            )
+        }
+        val cappedState = tracker.snapshot()
+        assertTrue(
+            "Expected pre-GPS IMU lead <= 220cm, got ${cappedState.exactDistanceCm}",
+            cappedState.exactDistanceCm <= 220L
+        )
+    }
+
+    @Test
+    fun `onMapSeedCoordinate sets coordinates without incrementing exact distance`() {
+        val tracker = GpsRunTracker()
+        tracker.setPermissionState(true)
+        tracker.startNewSession()
+
+        tracker.onMapSeedCoordinate(
+            latitude = 28.6139,
+            longitude = 77.2090
+        )
+
+        val state = tracker.snapshot()
+        assertEquals(0L, state.exactDistanceCm)
+        assertEquals(28.6139, state.currentLatitude ?: 0.0, 0.0001)
+        assertEquals(77.2090, state.currentLongitude ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun `hardware step detector increments steps and enforces refractory window`() {
+        val tracker = GpsRunTracker()
+        tracker.startNewSession()
+
+        tracker.onHardwareStepSample(1_000L)
+        // Within 220ms refractory window -> ignored
+        tracker.onHardwareStepSample(1_100L)
+        tracker.onHardwareStepSample(1_200L)
+        // Beyond refractory window -> counted
+        tracker.onHardwareStepSample(1_300L)
+        tracker.onHardwareStepSample(1_650L)
+
+        val state = tracker.snapshot()
+        assertEquals(3, state.stepsCount)
+    }
 }
