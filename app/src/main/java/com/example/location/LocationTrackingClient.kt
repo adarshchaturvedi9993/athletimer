@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
@@ -100,10 +101,10 @@ class LocationTrackingClient(
 
     @SuppressLint("MissingPermission")
     private fun startFusedUpdates() {
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 500L)
             .setGranularity(Granularity.GRANULARITY_FINE)
-            .setMinUpdateIntervalMillis(500L)
-            .setMaxUpdateDelayMillis(1500L)
+            .setMinUpdateIntervalMillis(250L)
+            .setMaxUpdateDelayMillis(800L)
             .setMinUpdateDistanceMeters(0.0f)
             .setWaitForAccurateLocation(false)
             .build()
@@ -159,7 +160,7 @@ class LocationTrackingClient(
                         }
                     manager.requestLocationUpdates(
                         provider,
-                        1000L,
+                        500L,
                         0.0f,
                         listener,
                         Looper.getMainLooper()
@@ -178,12 +179,22 @@ class LocationTrackingClient(
     }
 
     private fun dispatchLocation(location: Location) {
+        val validBearing = if (location.hasBearing()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasBearingAccuracy()) {
+                if (location.bearingAccuracyDegrees <= 45f) location.bearing else null
+            } else {
+                location.bearing
+            }
+        } else {
+            null
+        }
         val sample = GpsSample(
             latitude = location.latitude,
             longitude = location.longitude,
             altitudeMeters = if (location.hasAltitude()) location.altitude else 0.0,
             accuracyMeters = if (location.hasAccuracy()) location.accuracy else 25f,
             speedMps = if (location.hasSpeed()) location.speed else null,
+            bearingDeg = validBearing,
             elapsedRealtimeNanos = if (location.elapsedRealtimeNanos > 0L) {
                 location.elapsedRealtimeNanos
             } else {

@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,11 +46,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,15 +83,32 @@ import com.example.map.TileLookupResult
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.ceil
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private const val DEFAULT_DRONE_ZOOM = 20.5f
+private const val MIN_MAP_ZOOM = 12.0f
+private const val MAX_MAP_ZOOM = 22.8f
+private const val DEFAULT_DRONE_PITCH = 38f
+
+private fun shortestAngleDeltaDeg(fromDeg: Float, toDeg: Float): Float {
+    var diff = ((toDeg - fromDeg) % 360f + 540f) % 360f - 180f
+    if (diff < -180f) diff += 360f
+    return diff
+}
 
 /**
- * Monochrome Black & White 3D Terrain Map with smooth 3D camera pitch, route trace,
- * live runner heading beacon, and minimalist pro controls (zero noisy download banners).
+ * Overhead Drone-View B&W 3D Terrain Map:
+ * - Follows closely right above the runner's head with forward look-ahead pivot
+ * - Splits static terrain/route Canvas from live drone reticle overlay so tiles never flicker
+ * - Smooth Double-precision GPS + shortest-angle chase bearing damping
  */
 @Composable
 fun Satellite3DMapView(
@@ -104,28 +125,29 @@ fun Satellite3DMapView(
     interactiveGestures: Boolean = true,
     onExpandClick: (() -> Unit)? = null,
     compactHud: Boolean = false,
-    initialPitchDeg: Float = 48f,
+    initialPitchDeg: Float = DEFAULT_DRONE_PITCH,
     pitchOverrideDeg: Float? = null,
     modifier: Modifier = Modifier
 ) {
     var is3DMode by remember { mutableStateOf(true) }
     var followRunner by remember { mutableStateOf(true) }
-    var manualZoom by remember { mutableFloatStateOf(15.6f) }
+    var manualZoom by remember { mutableFloatStateOf(DEFAULT_DRONE_ZOOM) }
     var manualPanLat by remember { mutableStateOf<Double?>(null) }
     var manualPanLon by remember { mutableStateOf<Double?>(null) }
     var manualBearingDeg by remember { mutableFloatStateOf(0f) }
 
+    // Lock directly onto live head coordinate first, then latest route point
     val targetCenterLat = when {
         !followRunner && manualPanLat != null -> manualPanLat!!
-        points.isNotEmpty() -> points.last().latitude
         currentLat != null -> currentLat
+        points.isNotEmpty() -> points.last().latitude
         mapState.centerLatitude != null -> mapState.centerLatitude
         else -> 28.6139
     }
     val targetCenterLon = when {
         !followRunner && manualPanLon != null -> manualPanLon!!
-        points.isNotEmpty() -> points.last().longitude
         currentLon != null -> currentLon
+        points.isNotEmpty() -> points.last().longitude
         mapState.centerLongitude != null -> mapState.centerLongitude
         else -> 77.2090
     }
@@ -133,39 +155,80 @@ fun Satellite3DMapView(
         (currentLat != null && currentLon != null) ||
         (mapState.centerLatitude != null && mapState.centerLongitude != null)
 
-    val effectivePitchTarget = when {
-        !is3DMode -> 0f
-        pitchOverrideDeg != null -> pitchOverrideDeg.coerceIn(0f, 65f)
-        else -> initialPitchDeg.coerceIn(0f, 65f)
-    }
-    val animatedPitch by animateFloatAsState(
-        targetValue = effectivePitchTarget,
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
-        label = "map_pitch_3d"
-    )
-
-    val effectiveBearing = if (followRunner && isActive && currentBearingDeg != 0f) {
+    val targetBearingDeg = if (followRunner) {
         currentBearingDeg
     } else {
         manualBearingDeg
     }
 
-    val pulseTransition = rememberInfiniteTransition(label = "runner_3d_pulse")
-    val pulse by pulseTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1050, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_value"
+    // Double-precision damped camera state so GPS ticks glide smoothly without Float quantization jitter
+    var cameraLat by remember { mutableDoubleStateOf(targetCenterLat) }
+    var cameraLon by remember { mutableDoubleStateOf(targetCenterLon) }
+    var cameraBearingDeg by remember { mutableFloatStateOf(targetBearingDeg) }
+
+    LaunchedEffect(targetCenterLat, targetCenterLon, targetBearingDeg, followRunner) {
+        if (!followRunner) {
+            cameraLat = targetCenterLat
+            cameraLon = targetCenterLon
+            cameraBearingDeg = targetBearingDeg
+            return@LaunchedEffect
+        }
+
+        val largeJump = abs(targetCenterLat - cameraLat) > 0.004 || abs(targetCenterLon - cameraLon) > 0.004
+        if (largeJump || !animationsEnabled) {
+            cameraLat = targetCenterLat
+            cameraLon = targetCenterLon
+            cameraBearingDeg = targetBearingDeg
+            return@LaunchedEffect
+        }
+
+        var lastNanos = 0L
+        while (true) {
+            val done = withFrameNanos { frameNanos ->
+                val dtSec = if (lastNanos == 0L) 0.016f else ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
+                lastNanos = frameNanos
+                val alphaPos = (1f - kotlin.math.exp((-8.5f * dtSec).toDouble()).toFloat()).coerceIn(0.08f, 0.45f)
+                val alphaRot = (1f - kotlin.math.exp((-7.0f * dtSec).toDouble()).toFloat()).coerceIn(0.06f, 0.38f)
+
+                val dLat = targetCenterLat - cameraLat
+                val dLon = targetCenterLon - cameraLon
+                val dBear = shortestAngleDeltaDeg(cameraBearingDeg, targetBearingDeg)
+
+                val posSettled = abs(dLat) < 1.2e-7 && abs(dLon) < 1.2e-7
+                val rotSettled = abs(dBear) < 0.08f
+
+                if (posSettled && rotSettled) {
+                    cameraLat = targetCenterLat
+                    cameraLon = targetCenterLon
+                    cameraBearingDeg = targetBearingDeg
+                    true
+                } else {
+                    cameraLat = if (posSettled) targetCenterLat else cameraLat + dLat * alphaPos
+                    cameraLon = if (posSettled) targetCenterLon else cameraLon + dLon * alphaPos
+                    cameraBearingDeg = if (rotSettled) targetBearingDeg else (cameraBearingDeg + dBear * alphaRot + 360f) % 360f
+                    false
+                }
+            }
+            if (done) break
+        }
+    }
+
+    val effectivePitchTarget = when {
+        !is3DMode -> 0f
+        pitchOverrideDeg != null -> pitchOverrideDeg.coerceIn(0f, 62f)
+        else -> initialPitchDeg.coerceIn(0f, 62f)
+    }
+    val animatedPitch by animateFloatAsState(
+        targetValue = effectivePitchTarget,
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        label = "map_pitch_3d"
     )
 
-    // Pure Black & White crisp terrain contrast filter
+    // Pre-allocated paints & geometry objects — zero per-frame allocations inside Canvas
     val bitmapPaint = remember {
         val desat = ColorMatrix().apply { setSaturation(0f) }
-        val contrast = 1.26f
-        val brightnessOffset = -18f
+        val contrast = 1.28f
+        val brightnessOffset = 8f
         val contrastMatrix = ColorMatrix(
             floatArrayOf(
                 contrast, 0f, 0f, 0f, brightnessOffset,
@@ -175,12 +238,65 @@ fun Satellite3DMapView(
             )
         )
         desat.postConcat(contrastMatrix)
-        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
             colorFilter = ColorMatrixColorFilter(desat)
         }
     }
+    val terrainBasePaint = remember {
+        Paint().apply {
+            color = android.graphics.Color.rgb(20, 20, 22)
+            style = Paint.Style.FILL
+        }
+    }
+    val contourPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color(0xFF343438).toArgb()
+            strokeWidth = 1.25f
+            style = Paint.Style.STROKE
+        }
+    }
+    val majorGridPaint = remember {
+        Paint().apply {
+            color = Color(0xFF27272B).toArgb()
+            strokeWidth = 1.0f
+            style = Paint.Style.STROKE
+        }
+    }
+    val fineMeterGridPaint = remember {
+        Paint().apply {
+            color = Color(0x18FFFFFF).toArgb()
+            strokeWidth = 1.0f
+            style = Paint.Style.STROKE
+        }
+    }
+    val majorMeterGridPaint = remember {
+        Paint().apply {
+            color = Color(0x30FFFFFF).toArgb()
+            strokeWidth = 1.4f
+            style = Paint.Style.STROKE
+        }
+    }
+    val scaleTextPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color(0xE6FFFFFF).toArgb()
+            textSize = 26f
+            isFakeBoldText = true
+        }
+    }
+    val tileSrcRect = remember { android.graphics.Rect() }
+    val tileDstRect = remember { RectF() }
     val camera3D = remember { Camera() }
     val matrix3D = remember { Matrix() }
+    val ptArray = remember { FloatArray(2) }
+    val routePath = remember { Path() }
+    val shadowPath = remember { Path() }
+
+    // Overlay-only Camera/Matrix so the pulse layer never forces tile redraw
+    val overlayCamera3D = remember { Camera() }
+    val overlayMatrix3D = remember { Matrix() }
+    val overlayPtArray = remember { FloatArray(2) }
+    val conePath = remember { Path() }
+    val chevronPath = remember { Path() }
 
     val tileRevision = mapState.tileRevision
 
@@ -189,27 +305,28 @@ fun Satellite3DMapView(
             .background(Color(0xFF0E0E10))
             .then(
                 if (interactiveGestures) {
-                    Modifier.pointerInput(targetCenterLat, targetCenterLon, manualZoom) {
+                    Modifier.pointerInput(cameraLat, cameraLon, manualZoom, manualBearingDeg) {
                         detectTransformGestures { _, pan, zoomChange, rotationChange ->
                             if (zoomChange != 1f) {
-                                manualZoom = (manualZoom + kotlin.math.ln(zoomChange.toDouble()).toFloat() * 1.45f)
-                                    .coerceIn(11.2f, 17.6f)
+                                manualZoom = (manualZoom + ln(zoomChange.toDouble()).toFloat() * 1.45f)
+                                    .coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM)
                             }
-                            if (kotlin.math.abs(rotationChange) > 0.2f) {
-                                manualBearingDeg = (manualBearingDeg + rotationChange) % 360f
+                            if (abs(rotationChange) > 0.35f) {
+                                followRunner = false
+                                manualBearingDeg = ((manualBearingDeg + rotationChange) % 360f + 360f) % 360f
                             }
                             if (pan.x != 0f || pan.y != 0f) {
                                 followRunner = false
-                                val curLat = manualPanLat ?: targetCenterLat
-                                val curLon = manualPanLon ?: targetCenterLon
+                                val curLat = manualPanLat ?: cameraLat
+                                val curLon = manualPanLon ?: cameraLon
                                 val (px, py) = SatelliteTileMath.latLonToWorldPixel(
                                     curLat,
                                     curLon,
                                     manualZoom.toDouble()
                                 )
                                 val rad = Math.toRadians(manualBearingDeg.toDouble())
-                                val dx = pan.x * cos(rad) + pan.y * kotlin.math.sin(rad)
-                                val dy = -pan.x * kotlin.math.sin(rad) + pan.y * cos(rad)
+                                val dx = pan.x * cos(rad) + pan.y * sin(rad)
+                                val dy = -pan.x * sin(rad) + pan.y * cos(rad)
                                 val pitchGain = if (is3DMode) 1.35 else 1.0
                                 val (nextLat, nextLon) = SatelliteTileMath.worldPixelToLatLon(
                                     px - dx,
@@ -227,6 +344,7 @@ fun Satellite3DMapView(
             )
             .testTag("satellite_3d_map_view")
     ) {
+        // Layer 1: Static / Event-Driven B&W 3D Drone Terrain + Route Canvas (ZERO continuous 60fps pulse invalidation!)
         Canvas(modifier = Modifier.fillMaxSize()) {
             @Suppress("UNUSED_EXPRESSION")
             tileRevision
@@ -235,36 +353,42 @@ fun Satellite3DMapView(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val zoomInt = manualZoom.roundToInt().coerceIn(11, 17)
-            val zoomScale = 2.0.pow(manualZoom.toDouble() - zoomInt).toFloat()
+            val virtualZoomInt = manualZoom.roundToInt().coerceIn(11, 22)
+            val fetchZoom = virtualZoomInt.coerceAtMost(18)
+            val zoomDelta = virtualZoomInt - fetchZoom
+            val subFactor = 1 shl zoomDelta
+            val zoomScale = 2.0.pow(manualZoom.toDouble() - virtualZoomInt).toFloat()
             val pivotX = w * 0.5f
-            val pivotY = if (animatedPitch > 4f) h * 0.62f else h * 0.5f
+            val pivotY = if (animatedPitch > 4f) h * 0.64f else h * 0.5f
+            val camZUnits = -(h.coerceAtLeast(450f) * 2.10f) / 72f
 
             val (centerWorldPx, centerWorldPy) = SatelliteTileMath.latLonToWorldPixel(
-                targetCenterLat,
-                targetCenterLon,
-                zoomInt.toDouble()
+                cameraLat,
+                cameraLon,
+                virtualZoomInt.toDouble()
             )
 
             matrix3D.reset()
             camera3D.save()
-            camera3D.setLocation(0f, 0f, -18f)
+            camera3D.setLocation(0f, 0f, camZUnits)
             camera3D.rotateX(animatedPitch)
-            camera3D.rotateZ(-effectiveBearing)
+            camera3D.rotateZ(-cameraBearingDeg)
             camera3D.getMatrix(matrix3D)
             camera3D.restore()
             matrix3D.preTranslate(-pivotX, -pivotY)
             matrix3D.postTranslate(pivotX, pivotY)
 
-            // Draw tilted monochrome B&W terrain tiles & topographic contour fallback
+            val cosLat = cos(Math.toRadians(cameraLat)).coerceAtLeast(0.2)
+            val metersPerPx = (40_075_016.686 * cosLat) / (SatelliteTileMath.TILE_SIZE * 2.0.pow(manualZoom.toDouble()))
+
             drawIntoCanvas { canvas ->
                 val nativeCanvas = canvas.nativeCanvas
                 nativeCanvas.save()
                 nativeCanvas.concat(matrix3D)
 
                 val tilePxSize = SatelliteTileMath.TILE_SIZE * zoomScale
-                val coverHalfW = w * 1.45f
-                val coverHalfH = h * 1.85f
+                val coverHalfW = w * 1.35f
+                val coverHalfH = h * 1.25f
 
                 val minWorldPx = centerWorldPx - coverHalfW / zoomScale
                 val maxWorldPx = centerWorldPx + coverHalfW / zoomScale
@@ -273,169 +397,348 @@ fun Satellite3DMapView(
 
                 val minTileX = floor(minWorldPx / SatelliteTileMath.TILE_SIZE).toInt()
                 val maxTileX = ceil(maxWorldPx / SatelliteTileMath.TILE_SIZE).toInt()
-                val nTiles = 1 shl zoomInt
-                val minTileY = floor(minWorldPy / SatelliteTileMath.TILE_SIZE).toInt().coerceIn(0, nTiles - 1)
-                val maxTileY = ceil(maxWorldPy / SatelliteTileMath.TILE_SIZE).toInt().coerceIn(0, nTiles - 1)
-
-                val terrainBasePaint = Paint().apply {
-                    color = android.graphics.Color.rgb(20, 20, 22)
-                    style = Paint.Style.FILL
-                }
-                val contourPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color(0xFF343438).toArgb()
-                    strokeWidth = 1.25f
-                    style = Paint.Style.STROKE
-                }
-                val majorGridPaint = Paint().apply {
-                    color = Color(0xFF27272B).toArgb()
-                    strokeWidth = 1.0f
-                    style = Paint.Style.STROKE
-                }
+                val nVirtualTiles = 1 shl virtualZoomInt
+                val nFetchTiles = 1 shl fetchZoom
+                val minTileY = floor(minWorldPy / SatelliteTileMath.TILE_SIZE).toInt().coerceIn(0, nVirtualTiles - 1)
+                val maxTileY = ceil(maxWorldPy / SatelliteTileMath.TILE_SIZE).toInt().coerceIn(0, nVirtualTiles - 1)
 
                 for (tx in minTileX..maxTileX) {
-                    val wrappedX = SatelliteTileMath.wrapX(tx, zoomInt)
+                    val wrappedVirtX = SatelliteTileMath.wrapX(tx, virtualZoomInt)
+                    val fetchX = SatelliteTileMath.wrapX(wrappedVirtX shr zoomDelta, fetchZoom)
+                    val subX = wrappedVirtX and (subFactor - 1)
                     for (ty in minTileY..maxTileY) {
                         val left = pivotX + ((tx * SatelliteTileMath.TILE_SIZE - centerWorldPx) * zoomScale).toFloat()
                         val top = pivotY + ((ty * SatelliteTileMath.TILE_SIZE - centerWorldPy) * zoomScale).toFloat()
-                        val dst = RectF(left - 0.5f, top - 0.5f, left + tilePxSize + 0.5f, top + tilePxSize + 0.5f)
+                        tileDstRect.set(left - 1.25f, top - 1.25f, left + tilePxSize + 1.25f, top + tilePxSize + 1.25f)
 
-                        val tileResult = if (hasRealGeoFix) tileLookup(zoomInt, wrappedX, ty) else null
+                        val fetchY = (ty shr zoomDelta).coerceIn(0, nFetchTiles - 1)
+                        val tileResult = if (hasRealGeoFix) tileLookup(fetchZoom, fetchX, fetchY) else null
                         if (tileResult != null) {
-                            nativeCanvas.drawBitmap(tileResult.bitmap, tileResult.srcRect, dst, bitmapPaint)
+                            if (zoomDelta == 0) {
+                                nativeCanvas.drawBitmap(tileResult.bitmap, tileResult.srcRect, tileDstRect, bitmapPaint)
+                            } else {
+                                val subY = ty and (subFactor - 1)
+                                val srcW = tileResult.srcRect.width().toFloat()
+                                val srcH = tileResult.srcRect.height().toFloat()
+                                val cLeft = tileResult.srcRect.left + floor((subX * srcW / subFactor).toDouble()).toInt()
+                                val cTop = tileResult.srcRect.top + floor((subY * srcH / subFactor).toDouble()).toInt()
+                                val cRight = (tileResult.srcRect.left + ceil(((subX + 1) * srcW / subFactor).toDouble()).toInt())
+                                    .coerceAtLeast(cLeft + 1)
+                                val cBottom = (tileResult.srcRect.top + ceil(((subY + 1) * srcH / subFactor).toDouble()).toInt())
+                                    .coerceAtLeast(cTop + 1)
+                                tileSrcRect.set(
+                                    cLeft.coerceIn(0, tileResult.bitmap.width - 1),
+                                    cTop.coerceIn(0, tileResult.bitmap.height - 1),
+                                    cRight.coerceIn(1, tileResult.bitmap.width),
+                                    cBottom.coerceIn(1, tileResult.bitmap.height)
+                                )
+                                nativeCanvas.drawBitmap(tileResult.bitmap, tileSrcRect, tileDstRect, bitmapPaint)
+                            }
                         } else {
-                            // Monochrome B&W topographic contour vector pattern
-                            nativeCanvas.drawRect(dst, terrainBasePaint)
-                            nativeCanvas.drawRect(dst, majorGridPaint)
-                            val cx = (dst.left + dst.right) * 0.5f
-                            val cy = (dst.top + dst.bottom) * 0.5f
+                            nativeCanvas.drawRect(tileDstRect, terrainBasePaint)
+                            nativeCanvas.drawRect(tileDstRect, majorGridPaint)
+                            val cx = (tileDstRect.left + tileDstRect.right) * 0.5f
+                            val cy = (tileDstRect.top + tileDstRect.bottom) * 0.5f
                             val rBase = tilePxSize * 0.17f
-                            val shiftX = ((wrappedX and 3) - 1.5f) * tilePxSize * 0.08f
+                            val shiftX = ((wrappedVirtX and 3) - 1.5f) * tilePxSize * 0.08f
                             val shiftY = ((ty and 3) - 1.5f) * tilePxSize * 0.08f
                             nativeCanvas.drawCircle(cx + shiftX, cy + shiftY, rBase, contourPaint)
                             nativeCanvas.drawCircle(cx + shiftX, cy + shiftY, rBase * 1.75f, contourPaint)
-                            nativeCanvas.drawCircle(cx + shiftX, cy + shiftY, rBase * 2.55f, majorGridPaint)
+                        }
+                    }
+                }
+
+                // World-anchored 2.5m / 10m ground grid when drone is hovering low so footsteps glide smoothly across ground
+                if (manualZoom >= 19.2f) {
+                    val gridStepMeters = if (manualZoom >= 20.5f) 2.5 else 10.0
+                    val stepWorldPx = (gridStepMeters / metersPerPx) / zoomScale
+                    if (stepWorldPx in 18.0..320.0) {
+                        val startGx = floor(minWorldPx / stepWorldPx).toLong()
+                        val endGx = ceil(maxWorldPx / stepWorldPx).toLong()
+                        val startGy = floor(minWorldPy / stepWorldPx).toLong()
+                        val endGy = ceil(maxWorldPy / stepWorldPx).toLong()
+                        val drawMinY = pivotY - coverHalfH
+                        val drawMaxY = pivotY + coverHalfH
+                        val drawMinX = pivotX - coverHalfW
+                        val drawMaxX = pivotX + coverHalfW
+
+                        if (endGx - startGx <= 120) {
+                            for (gx in startGx..endGx) {
+                                val sx = pivotX + ((gx * stepWorldPx - centerWorldPx) * zoomScale).toFloat()
+                                val paint = if (gx % 4L == 0L) majorMeterGridPaint else fineMeterGridPaint
+                                nativeCanvas.drawLine(sx, drawMinY, sx, drawMaxY, paint)
+                            }
+                        }
+                        if (endGy - startGy <= 120) {
+                            for (gy in startGy..endGy) {
+                                val sy = pivotY + ((gy * stepWorldPx - centerWorldPy) * zoomScale).toFloat()
+                                val paint = if (gy % 4L == 0L) majorMeterGridPaint else fineMeterGridPaint
+                                nativeCanvas.drawLine(drawMinX, sy, drawMaxX, sy, paint)
+                            }
                         }
                     }
                 }
                 nativeCanvas.restore()
             }
 
-            // Atmospheric charcoal horizon gradient for 3D perspective depth
+            // Atmospheric charcoal horizon gradient for 3D drone perspective depth
             if (animatedPitch > 8f) {
-                val horizonFraction = (animatedPitch / 65f) * 0.30f
+                val horizonFraction = (animatedPitch / 62f) * 0.25f
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xD909090B),
-                            Color(0x55121214),
+                            Color(0xCC09090B),
+                            Color(0x45121214),
                             Color.Transparent
                         ),
                         startY = 0f,
-                        endY = h * horizonFraction.coerceAtLeast(0.10f)
+                        endY = h * horizonFraction.coerceAtLeast(0.09f)
                     )
                 )
             }
 
-            val ptArray = FloatArray(2)
             fun projectLatLon(lat: Double, lon: Double): Offset {
-                val (wx, wy) = SatelliteTileMath.latLonToWorldPixel(lat, lon, zoomInt.toDouble())
+                val (wx, wy) = SatelliteTileMath.latLonToWorldPixel(lat, lon, virtualZoomInt.toDouble())
                 ptArray[0] = pivotX + ((wx - centerWorldPx) * zoomScale).toFloat()
                 ptArray[1] = pivotY + ((wy - centerWorldPy) * zoomScale).toFloat()
                 matrix3D.mapPoints(ptArray)
                 return Offset(ptArray[0], ptArray[1])
             }
 
-            // Crisp Monochrome White/Silver High-Contrast Route Ribbon
-            if (points.size >= 2) {
-                val screenPoints = points.map { pt -> projectLatLon(pt.latitude, pt.longitude) }
-                val routePath = Path()
-                val shadowPath = Path()
-                screenPoints.forEachIndexed { index, pt ->
-                    val shPt = Offset(pt.x, pt.y + 3.dp.toPx())
+            // Crisp Silver-White High-Contrast Route Ribbon (glued seamlessly to live head tip)
+            val lastRoutePt = points.lastOrNull()
+            val appendLiveTip = lastRoutePt != null && currentLat != null && currentLon != null && run {
+                val dLatM = (currentLat - lastRoutePt.latitude) * 111_320.0
+                val dLonM = (currentLon - lastRoutePt.longitude) * 111_320.0 * cosLat
+                val distSq = dLatM * dLatM + dLonM * dLonM
+                distSq in 0.09..22_500.0
+            }
+            if (points.size >= 2 || (points.size == 1 && appendLiveTip)) {
+                routePath.reset()
+                shadowPath.reset()
+                var startPt = Offset.Zero
+                val shadowDrop = 3.5.dp.toPx()
+                points.forEachIndexed { index, pt ->
+                    val proj = projectLatLon(pt.latitude, pt.longitude)
                     if (index == 0) {
-                        routePath.moveTo(pt.x, pt.y)
-                        shadowPath.moveTo(shPt.x, shPt.y)
+                        startPt = proj
+                        routePath.moveTo(proj.x, proj.y)
+                        shadowPath.moveTo(proj.x, proj.y + shadowDrop)
                     } else {
-                        routePath.lineTo(pt.x, pt.y)
-                        shadowPath.lineTo(shPt.x, shPt.y)
+                        routePath.lineTo(proj.x, proj.y)
+                        shadowPath.lineTo(proj.x, proj.y + shadowDrop)
                     }
+                }
+                if (appendLiveTip && currentLat != null && currentLon != null) {
+                    val liveProj = projectLatLon(currentLat, currentLon)
+                    routePath.lineTo(liveProj.x, liveProj.y)
+                    shadowPath.lineTo(liveProj.x, liveProj.y + shadowDrop)
                 }
 
                 drawPath(
                     path = shadowPath,
                     color = Color.Black.copy(alpha = 0.72f),
-                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
                 drawPath(
                     path = routePath,
-                    color = Color.White.copy(alpha = 0.35f),
-                    style = Stroke(width = 7.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    color = Color.White.copy(alpha = 0.36f),
+                    style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
                 drawPath(
                     path = routePath,
                     brush = Brush.linearGradient(
                         colors = listOf(Color(0xFFD4D4D8), Color.White, Color(0xFFF4F4F5))
                     ),
-                    style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
 
-                val startPt = screenPoints.first()
                 drawCircle(color = Color.Black, radius = 6.dp.toPx(), center = startPt)
                 drawCircle(color = Color.White, radius = 3.5.dp.toPx(), center = startPt)
             }
 
-            // High-Contrast Runner Beacon on Monochrome Terrain
-            val runnerLat = points.lastOrNull()?.latitude ?: currentLat
-            val runnerLon = points.lastOrNull()?.longitude ?: currentLon
-            if (runnerLat != null && runnerLon != null) {
-                val runnerScreen = projectLatLon(runnerLat, runnerLon)
-                val pulseRadius = (if (isActive && animationsEnabled) 14.dp + (pulse * 12f).dp else 13.dp).toPx()
-
-                val relBearingRad = Math.toRadians((currentBearingDeg - effectiveBearing).toDouble() - 90.0)
-                val coneLen = 24.dp.toPx()
-                val leftAngle = relBearingRad - 0.42
-                val rightAngle = relBearingRad + 0.42
-                val conePath = Path().apply {
-                    moveTo(runnerScreen.x, runnerScreen.y)
-                    lineTo(
-                        runnerScreen.x + (coneLen * cos(leftAngle)).toFloat(),
-                        runnerScreen.y + (coneLen * kotlin.math.sin(leftAngle)).toFloat()
-                    )
-                    lineTo(
-                        runnerScreen.x + (coneLen * cos(rightAngle)).toFloat(),
-                        runnerScreen.y + (coneLen * kotlin.math.sin(rightAngle)).toFloat()
-                    )
-                    close()
-                }
-                drawPath(
-                    path = conePath,
-                    color = Color.White.copy(alpha = 0.28f)
-                )
-
-                drawCircle(
-                    color = Color.White.copy(alpha = if (isActive && animationsEnabled) 0.36f * (1.2f - pulse) else 0.22f),
-                    radius = pulseRadius,
-                    center = runnerScreen
-                )
-                drawCircle(color = Color(0xFF09090B), radius = 7.5.dp.toPx(), center = runnerScreen)
-                drawCircle(color = Color.White, radius = 4.8.dp.toPx(), center = runnerScreen)
-            }
-
-            // Minimal Scale Bar Bottom-Left
-            val cosLat = cos(Math.toRadians(targetCenterLat)).coerceAtLeast(0.2)
-            val metersPerPx = (40_075_016.686 * cosLat) / (SatelliteTileMath.TILE_SIZE * 2.0.pow(manualZoom.toDouble()))
-            val scaleTargetMeters = when {
-                metersPerPx * 80 > 800 -> 1000
-                metersPerPx * 80 > 350 -> 500
-                metersPerPx * 80 > 150 -> 200
-                else -> 100
+            // Precision Ground Scale Bar Bottom-Left (supports 2m..1000m at 3m drone altitude)
+            val (scaleTargetMeters, scaleLabel) = when {
+                metersPerPx * 80 > 700 -> 1000 to "1km"
+                metersPerPx * 80 > 320 -> 500 to "500m"
+                metersPerPx * 80 > 140 -> 200 to "200m"
+                metersPerPx * 80 > 65 -> 100 to "100m"
+                metersPerPx * 80 > 30 -> 50 to "50m"
+                metersPerPx * 80 > 14 -> 20 to "20m"
+                metersPerPx * 80 > 7 -> 10 to "10m"
+                metersPerPx * 80 > 3.5 -> 5 to "5m"
+                else -> 2 to "2m"
             }
             val barWidthPx = (scaleTargetMeters / metersPerPx).toFloat().coerceIn(28f, w * 0.3f)
             val barX = 12.dp.toPx()
-            val barY = h - 12.dp.toPx()
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(barX, barY), Offset(barX + barWidthPx, barY), 2.dp.toPx())
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(barX, barY - 4.dp.toPx()), Offset(barX, barY), 2.dp.toPx())
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(barX + barWidthPx, barY - 4.dp.toPx()), Offset(barX + barWidthPx, barY), 2.dp.toPx())
+            val barY = h - 10.dp.toPx()
+            drawLine(Color.White.copy(alpha = 0.88f), Offset(barX, barY), Offset(barX + barWidthPx, barY), 2.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.88f), Offset(barX, barY - 4.dp.toPx()), Offset(barX, barY), 2.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.88f), Offset(barX + barWidthPx, barY - 4.dp.toPx()), Offset(barX + barWidthPx, barY), 2.dp.toPx())
+            drawIntoCanvas { c ->
+                scaleTextPaint.textSize = 10.sp.toPx()
+                c.nativeCanvas.drawText(scaleLabel, barX, barY - 6.dp.toPx(), scaleTextPaint)
+            }
+        }
+
+        // Layer 2: Slightly tilted overhead Drone Reticle + Animated Runner Figure
+        val runnerLat = currentLat ?: points.lastOrNull()?.latitude
+        val runnerLon = currentLon ?: points.lastOrNull()?.longitude
+        if (runnerLat != null && runnerLon != null) {
+            val (pulse, strideOsc) = if (isActive && animationsEnabled) {
+                val pulseTransition = rememberInfiniteTransition(label = "drone_beacon_pulse")
+                val anim by pulseTransition.animateFloat(
+                    initialValue = 0.2f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1050, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "drone_pulse_val"
+                )
+                val strideCycle by pulseTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(640, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "runner_stride_cycle"
+                )
+                anim to sin(strideCycle * 2.0 * PI).toFloat()
+            } else {
+                0.45f to 0f
+            }
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@Canvas
+
+                val virtualZoomInt = manualZoom.roundToInt().coerceIn(11, 22)
+                val zoomScale = 2.0.pow(manualZoom.toDouble() - virtualZoomInt).toFloat()
+                val pivotX = w * 0.5f
+                val pivotY = if (animatedPitch > 4f) h * 0.64f else h * 0.5f
+                val camZUnits = -(h.coerceAtLeast(450f) * 2.10f) / 72f
+
+                val (centerWorldPx, centerWorldPy) = SatelliteTileMath.latLonToWorldPixel(
+                    cameraLat,
+                    cameraLon,
+                    virtualZoomInt.toDouble()
+                )
+                overlayMatrix3D.reset()
+                overlayCamera3D.save()
+                overlayCamera3D.setLocation(0f, 0f, camZUnits)
+                overlayCamera3D.rotateX(animatedPitch)
+                overlayCamera3D.rotateZ(-cameraBearingDeg)
+                overlayCamera3D.getMatrix(overlayMatrix3D)
+                overlayCamera3D.restore()
+                overlayMatrix3D.preTranslate(-pivotX, -pivotY)
+                overlayMatrix3D.postTranslate(pivotX, pivotY)
+
+                val (wx, wy) = SatelliteTileMath.latLonToWorldPixel(runnerLat, runnerLon, virtualZoomInt.toDouble())
+                overlayPtArray[0] = pivotX + ((wx - centerWorldPx) * zoomScale).toFloat()
+                overlayPtArray[1] = pivotY + ((wy - centerWorldPy) * zoomScale).toFloat()
+                overlayMatrix3D.mapPoints(overlayPtArray)
+                val runnerScreen = Offset(overlayPtArray[0], overlayPtArray[1])
+
+                val relBearingRad = Math.toRadians((currentBearingDeg - cameraBearingDeg).toDouble() - 90.0)
+                val fwdX = cos(relBearingRad).toFloat()
+                val fwdY = sin(relBearingRad).toFloat()
+                val rightX = -fwdY
+                val rightY = fwdX
+
+                fun bodyPt(forwardDp: Float, rightDp: Float): Offset {
+                    val fPx = forwardDp.dp.toPx()
+                    val rPx = rightDp.dp.toPx()
+                    return Offset(
+                        runnerScreen.x + fwdX * fPx + rightX * rPx,
+                        runnerScreen.y + fwdY * fPx + rightY * rPx
+                    )
+                }
+
+                // Forward drone spotlight beam
+                val coneLen = 48.dp.toPx()
+                val leftAngle = relBearingRad - 0.38
+                val rightAngle = relBearingRad + 0.38
+                conePath.reset()
+                conePath.moveTo(runnerScreen.x, runnerScreen.y)
+                conePath.lineTo(
+                    runnerScreen.x + (coneLen * cos(leftAngle)).toFloat(),
+                    runnerScreen.y + (coneLen * sin(leftAngle)).toFloat()
+                )
+                conePath.lineTo(
+                    runnerScreen.x + (coneLen * cos(rightAngle)).toFloat(),
+                    runnerScreen.y + (coneLen * sin(rightAngle)).toFloat()
+                )
+                conePath.close()
+                drawPath(path = conePath, color = Color.White.copy(alpha = 0.18f))
+
+                // Soft tilted ground shadow below the runner
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.48f),
+                    radius = 11.dp.toPx(),
+                    center = Offset(runnerScreen.x + 2.5.dp.toPx(), runnerScreen.y + 6.dp.toPx())
+                )
+
+                // Pulsing drone tracking lock halo
+                val pulseRadius = (if (isActive && animationsEnabled) 17.dp + (pulse * 12f).dp else 16.dp).toPx()
+                drawCircle(
+                    color = Color.White.copy(alpha = if (isActive && animationsEnabled) 0.28f * (1.22f - pulse) else 0.16f),
+                    radius = pulseRadius,
+                    center = runnerScreen
+                )
+
+                // Overhead drone gimbal lock brackets
+                val bracketR = 17.5.dp.toPx()
+                val arm = 5.dp.toPx()
+                val bracketColor = Color.White.copy(alpha = 0.72f)
+                val bracketStroke = 1.5.dp.toPx()
+                listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f).forEach { (sx, sy) ->
+                    val bx = runnerScreen.x + sx * bracketR
+                    val by = runnerScreen.y + sy * bracketR
+                    drawLine(bracketColor, Offset(bx, by), Offset(bx - sx * arm, by), bracketStroke)
+                    drawLine(bracketColor, Offset(bx, by), Offset(bx, by - sy * arm), bracketStroke)
+                }
+
+                // Stride legs & shoes
+                val leftFoot = bodyPt(forwardDp = strideOsc * 6.5f, rightDp = -2.8f)
+                val rightFoot = bodyPt(forwardDp = -strideOsc * 6.5f, rightDp = 2.8f)
+                val leftHip = bodyPt(forwardDp = 0f, rightDp = -2.4f)
+                val rightHip = bodyPt(forwardDp = 0f, rightDp = 2.4f)
+                drawLine(Color(0xFF09090B), leftHip, leftFoot, strokeWidth = 4.6.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFFE4E4E7), leftHip, leftFoot, strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFF09090B), rightHip, rightFoot, strokeWidth = 4.6.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFFE4E4E7), rightHip, rightFoot, strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+
+                // Athletic shoulders + pumping opposite-phase arms
+                val leftShoulder = bodyPt(forwardDp = 1.0f, rightDp = -6.2f)
+                val rightShoulder = bodyPt(forwardDp = 1.0f, rightDp = 6.2f)
+                val leftHand = bodyPt(forwardDp = 1.5f - strideOsc * 4.8f, rightDp = -7.0f)
+                val rightHand = bodyPt(forwardDp = 1.5f + strideOsc * 4.8f, rightDp = 7.0f)
+                drawLine(Color(0xFF09090B), leftShoulder, leftHand, strokeWidth = 4.2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color.White, leftShoulder, leftHand, strokeWidth = 2.3.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFF09090B), rightShoulder, rightHand, strokeWidth = 4.2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color.White, rightShoulder, rightHand, strokeWidth = 2.3.dp.toPx(), cap = StrokeCap.Round)
+
+                drawLine(Color(0xFF09090B), leftShoulder, rightShoulder, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color.White, leftShoulder, rightShoulder, strokeWidth = 4.5.dp.toPx(), cap = StrokeCap.Round)
+
+                // Head + crisp forward directional chevron
+                val headCenter = bodyPt(forwardDp = 2.6f, rightDp = 0f)
+                drawCircle(color = Color(0xFF09090B), radius = 4.8.dp.toPx(), center = headCenter)
+                drawCircle(color = Color.White, radius = 3.4.dp.toPx(), center = headCenter)
+
+                val tipPt = bodyPt(forwardDp = 13.5f, rightDp = 0f)
+                val leftArrowPt = bodyPt(forwardDp = 8.5f, rightDp = -3.4f)
+                val rightArrowPt = bodyPt(forwardDp = 8.5f, rightDp = 3.4f)
+                chevronPath.reset()
+                chevronPath.moveTo(tipPt.x, tipPt.y)
+                chevronPath.lineTo(leftArrowPt.x, leftArrowPt.y)
+                chevronPath.lineTo(rightArrowPt.x, rightArrowPt.y)
+                chevronPath.close()
+                drawPath(path = chevronPath, color = Color.White)
+            }
         }
 
         // Top-Right Minimal Pro Controls Only: 3D/2D + Recenter + Expand
@@ -463,13 +766,14 @@ fun Satellite3DMapView(
                             followRunner = true
                             manualPanLat = null
                             manualPanLon = null
-                            manualBearingDeg = 0f
+                            manualZoom = DEFAULT_DRONE_ZOOM
+                            is3DMode = true
                         }
                         .testTag("map_recenter_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.MyLocation,
-                        contentDescription = "Recenter map",
+                        contentDescription = "Recenter drone view",
                         tint = Color.White,
                         modifier = Modifier
                             .padding(horizontal = 7.dp, vertical = 5.dp)
@@ -499,7 +803,7 @@ fun Satellite3DMapView(
             }
         }
 
-        // Subtle Bottom-Right Terrain Mode Badge
+        // Subtle Bottom-Right 3m Drone Mode Badge
         Surface(
             color = Color(0xB809090B),
             shape = RoundedCornerShape(8.dp),
@@ -508,7 +812,7 @@ fun Satellite3DMapView(
                 .padding(8.dp)
         ) {
             Text(
-                text = if (is3DMode) "TERRAIN 3D" else "TERRAIN 2D",
+                text = if (is3DMode) "DRONE FOLLOW · ${animatedPitch.roundToInt()}°" else "DRONE · 2D",
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = Color(0xFFE4E4E7),
                     fontSize = 9.sp,
@@ -566,7 +870,7 @@ fun FullScreenSatelliteMapDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
-    var pitchSlider by remember { mutableFloatStateOf(48f) }
+    var pitchSlider by remember { mutableFloatStateOf(DEFAULT_DRONE_PITCH) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -600,7 +904,7 @@ fun FullScreenSatelliteMapDialog(
                         )
                         Column {
                             Text(
-                                text = "TERRAIN ROUTE MAP",
+                                text = "TERRAIN DRONE MAP",
                                 style = TextStyle(
                                     fontFamily = BebasNeueFontFamily,
                                     fontSize = 22.sp,
@@ -681,7 +985,7 @@ fun FullScreenSatelliteMapDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Terrain Tilt ${pitchSlider.roundToInt()}°",
+                            text = "Drone Tilt ${pitchSlider.roundToInt()}°",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 color = colors.primaryText,
                                 fontWeight = FontWeight.Bold
@@ -690,7 +994,7 @@ fun FullScreenSatelliteMapDialog(
                         Slider(
                             value = pitchSlider,
                             onValueChange = { pitchSlider = it },
-                            valueRange = 0f..65f,
+                            valueRange = 0f..62f,
                             colors = SliderDefaults.colors(
                                 thumbColor = colors.accent,
                                 activeTrackColor = colors.accent

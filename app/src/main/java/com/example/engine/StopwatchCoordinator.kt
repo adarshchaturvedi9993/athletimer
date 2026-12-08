@@ -97,7 +97,8 @@ class StopwatchCoordinator(
     private val motionSensorClient = MotionSensorClient(
         context = appContext,
         onMotionSample = { mag, dtSec, ts -> handleMotionSample(mag, dtSec, ts) },
-        onHardwareStep = { gpsRunTracker.onHardwareStepSample(System.currentTimeMillis()) }
+        onHardwareStep = { gpsRunTracker.onHardwareStepSample(System.currentTimeMillis()) },
+        onCompassHeading = { azimuthDeg -> gpsRunTracker.onCompassHeading(azimuthDeg) }
     )
 
     private var timerLoopJob: Job? = null
@@ -215,6 +216,7 @@ class StopwatchCoordinator(
     fun ensureGpsUpdatesStarted() {
         val granted = locationClient.hasLocationPermission()
         gpsRunTracker.setPermissionState(granted)
+        motionSensorClient.startCompass()
         if (granted) {
             locationClient.startUpdates()
         }
@@ -252,6 +254,7 @@ class StopwatchCoordinator(
                 ensureGpsUpdatesStarted()
             } else {
                 locationClient.stopUpdates()
+                motionSensorClient.stopCompass()
                 gpsRunTracker.reset()
             }
             WidgetUpdater.updateAll(appContext)
@@ -303,6 +306,7 @@ class StopwatchCoordinator(
                 ensureGpsUpdatesStarted()
             } else {
                 locationClient.stopUpdates()
+                motionSensorClient.stopCompass()
                 gpsRunTracker.reset()
             }
             WidgetUpdater.updateAll(appContext)
@@ -452,6 +456,7 @@ class StopwatchCoordinator(
                 ensureGpsUpdatesStarted()
             } else {
                 locationClient.stopUpdates()
+                motionSensorClient.stopCompass()
                 gpsRunTracker.reset()
             }
             WidgetUpdater.updateAll(appContext)
@@ -658,6 +663,7 @@ class StopwatchCoordinator(
             }
         } else {
             motionSensorClient.stop()
+            motionSensorClient.stopCompass()
         }
 
         _state.update {
@@ -867,6 +873,7 @@ class StopwatchCoordinator(
             ensureGpsUpdatesStarted()
         } else {
             locationClient.stopUpdates()
+            motionSensorClient.stopCompass()
         }
         emitHaptic(strong = false)
         playUiClickSound()

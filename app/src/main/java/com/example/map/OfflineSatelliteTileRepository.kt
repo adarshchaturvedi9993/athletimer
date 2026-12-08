@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -196,10 +197,12 @@ class OfflineSatelliteTileRepository(context: Context) {
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
-    // ~14 MB in-memory tile cache for smooth 60fps 3D camera rendering
-    private val memoryCache = object : LruCache<String, Bitmap>(160) {}
+    // In-memory ARGB_8888 tile cache (256 crisp tiles) for flicker-free high-clarity 3D drone rendering
+    private val memoryCache = object : LruCache<String, Bitmap>(256) {}
     private val inFlightFetches = ConcurrentHashMap<String, Boolean>()
     private val liveTileSemaphore = Semaphore(6)
+    private val revisionDirty = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var revisionFlushJob: Job? = null
 
     private val _uiState = MutableStateFlow(loadInitialUiState())
     val uiState: StateFlow<OfflineMapUiState> = _uiState.asStateFlow()
@@ -207,6 +210,8 @@ class OfflineSatelliteTileRepository(context: Context) {
     private var activeDownloadJob: Job? = null
     private var lastKnownLat: Double? = null
     private var lastKnownLon: Double? = null
+    private var lastPrewarmLat: Double? = null
+    private var lastPrewarmLon: Double? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     init {
@@ -214,6 +219,11 @@ class OfflineSatelliteTileRepository(context: Context) {
         registerNetworkObserver()
         scope.launch {
             recomputeDiskStats()
+            val savedLat = _uiState.value.centerLatitude
+            val savedLon = _uiState.value.centerLongitude
+            if (savedLat != null && savedLon != null) {
+                prewarmViewportTiles(savedLat, savedLon)
+            }
         }
     }
 
@@ -228,8 +238,17 @@ class OfflineSatelliteTileRepository(context: Context) {
         if (lat == null || lon == null) return
         val changedSignificantly = lastKnownLat == null || lastKnownLon == null ||
             GpsRunTracker.haversineMeters(lastKnownLat!!, lastKnownLon!!, lat, lon) > 15.0
+        val movedForPrewarm = lastPrewarmLat == null || lastPrewarmLon == null ||
+            GpsRunTracker.haversineMeters(lastPrewarmLat!!, lastPrewarmLon!!, lat, lon) > 250.0
         lastKnownLat = lat
         lastKnownLon = lon
+        if (movedForPrewarm) {
+            lastPrewarmLat = lat
+            lastPrewarmLon = lon
+            scope.launch {
+                prewarmViewportTiles(lat, lon)
+            }
+        }
         if (changedSignificantly) {
             maybeAutoDownloadForCurrentLocation()
         }
@@ -318,26 +337,22 @@ class OfflineSatelliteTileRepository(context: Context) {
                         async {
                             semaphore.withPermit {
                                 val file = tileFile(tile.z, tile.x, tile.y)
-                                val ok = if (!forceRefresh && file.exists() && file.length() > 128L) {
+                                if (!forceRefresh && file.exists() && file.length() > 128L) {
                                     bytesCounter.addAndGet(file.length())
-                                    true
                                 } else {
                                     val bytes = fetchAndSaveTile(tile.z, tile.x, tile.y, file)
                                     if (bytes > 0L) {
                                         bytesCounter.addAndGet(bytes)
-                                        true
                                     } else {
                                         failedCounter.incrementAndGet()
-                                        false
                                     }
                                 }
                                 val done = completedCounter.incrementAndGet()
-                                if (done % 10 == 0 || done == total) {
+                                if (done % 15 == 0 || done == total) {
                                     _uiState.update { state ->
                                         state.copy(
                                             downloadedTiles = done,
-                                            totalTiles = total,
-                                            tileRevision = if (ok && done % 25 == 0) state.tileRevision + 1L else state.tileRevision
+                                            totalTiles = total
                                         )
                                     }
                                 }
@@ -438,8 +453,8 @@ class OfflineSatelliteTileRepository(context: Context) {
     }
 
     /**
-     * Synchronous fast lookup for 60fps Canvas drawing.
-     * Falls back seamlessly to cropped parent tiles (up to 4 zoom levels up) when exact zoom is still loading.
+     * Synchronous fast lookup for smooth Canvas drawing.
+     * Falls back seamlessly to cropped parent tiles (up to 5 zoom levels up) when exact zoom is still loading.
      */
     fun lookupCachedTileOrParent(z: Int, x: Int, y: Int): TileLookupResult? {
         val key = cacheKey(z, x, y)
@@ -451,7 +466,7 @@ class OfflineSatelliteTileRepository(context: Context) {
         requestTileLoadAsync(z, x, y)
 
         // Check cached parent tiles in memory for immediate gap-free rendering
-        for (dz in 1..4) {
+        for (dz in 1..5) {
             val pz = z - dz
             if (pz < 1) break
             val px = x shr dz
@@ -478,6 +493,7 @@ class OfflineSatelliteTileRepository(context: Context) {
 
     fun release() {
         activeDownloadJob?.cancel()
+        revisionFlushJob?.cancel()
         networkCallback?.let { cb ->
             try {
                 connectivityManager?.unregisterNetworkCallback(cb)
@@ -485,6 +501,44 @@ class OfflineSatelliteTileRepository(context: Context) {
             }
         }
         networkCallback = null
+    }
+
+    private fun scheduleTileRevisionBump() {
+        revisionDirty.set(true)
+        if (revisionFlushJob?.isActive == true) return
+        revisionFlushJob = scope.launch {
+            delay(140L)
+            if (revisionDirty.getAndSet(false)) {
+                _uiState.update { it.copy(tileRevision = it.tileRevision + 1L) }
+            }
+        }
+    }
+
+    private fun prewarmViewportTiles(lat: Double, lon: Double) {
+        var loadedAny = false
+        for (z in 14..18) {
+            val radius = if (z <= 16) 1 else 2
+            val (cx, cy) = SatelliteTileMath.latLonToTile(lat, lon, z)
+            val n = 1 shl z
+            for (dx in -radius..radius) {
+                for (dy in -radius..radius) {
+                    val wx = SatelliteTileMath.wrapX(cx + dx, z)
+                    val wy = (cy + dy).coerceIn(0, n - 1)
+                    val key = cacheKey(z, wx, wy)
+                    if (memoryCache.get(key) != null) continue
+                    val file = tileFile(z, wx, wy)
+                    if (file.exists() && file.length() > 128L) {
+                        decodeBitmapSafe(file)?.let { bmp ->
+                            memoryCache.put(key, bmp)
+                            loadedAny = true
+                        }
+                    }
+                }
+            }
+        }
+        if (loadedAny) {
+            scheduleTileRevisionBump()
+        }
     }
 
     private fun requestTileLoadAsync(z: Int, x: Int, y: Int) {
@@ -498,7 +552,7 @@ class OfflineSatelliteTileRepository(context: Context) {
                     val bmp = decodeBitmapSafe(file)
                     if (bmp != null) {
                         memoryCache.put(key, bmp)
-                        _uiState.update { it.copy(tileRevision = it.tileRevision + 1L) }
+                        scheduleTileRevisionBump()
                         return@launch
                     }
                 }
@@ -508,7 +562,7 @@ class OfflineSatelliteTileRepository(context: Context) {
                         if (bytes > 0L) {
                             decodeBitmapSafe(file)?.let { bmp ->
                                 memoryCache.put(key, bmp)
-                                _uiState.update { it.copy(tileRevision = it.tileRevision + 1L) }
+                                scheduleTileRevisionBump()
                             }
                         }
                     }
@@ -554,7 +608,16 @@ class OfflineSatelliteTileRepository(context: Context) {
 
     private fun decodeBitmapSafe(file: File): Bitmap? {
         return try {
-            BitmapFactory.decodeFile(file.absolutePath)
+            val opts = BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inScaled = false
+                inDither = false
+                @Suppress("DEPRECATION")
+                inPreferQualityOverSpeed = true
+            }
+            BitmapFactory.decodeFile(file.absolutePath, opts)?.takeIf {
+                it.width >= 64 && it.height >= 64
+            }
         } catch (_: Throwable) {
             null
         }

@@ -10,16 +10,18 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * Hardware IMU accelerometer + optional Android 10+ ACTIVITY_RECOGNITION step detector
- * for 1-cm micro-displacement fusion and ultra-reliable pocket stride cadence tracking.
+ * Hardware IMU accelerometer, Android 10+ ACTIVITY_RECOGNITION step detector,
+ * and tilt-compensated rotation-vector compass for smooth synced movement & heading.
  */
 class MotionSensorClient(
     context: Context,
     private val onMotionSample: (linearMagnitudeMps2: Float, dtSec: Double, timestampMs: Long) -> Unit,
-    private val onHardwareStep: (() -> Unit)? = null
+    private val onHardwareStep: (() -> Unit)? = null,
+    private val onCompassHeading: ((azimuthDeg: Float) -> Unit)? = null
 ) {
     private val appContext = context.applicationContext
     private val sensorManager: SensorManager? =
@@ -34,10 +36,22 @@ class MotionSensorClient(
     private val stepDetectorSensor: Sensor? =
         sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
 
+    private val rotationVectorSensor: Sensor? =
+        sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+
     private var isStarted = false
+    private var isCompassStarted = false
     private var lastEventNanos: Long = 0L
     private val gravity = FloatArray(3)
     private var hasGravityEstimate = false
+
+    private val rotMatrix = FloatArray(9)
+    private val remappedRotMatrix = FloatArray(9)
+    private val orientationAngles = FloatArray(3)
+    private var useUprightCompassRemap = false
+    private var lastCompassEmitMs = 0L
+    private var lastEmittedCompassDeg = Float.NaN
 
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -88,6 +102,57 @@ class MotionSensorClient(
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
+    private val compassListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val type = event.sensor.type
+            if (type != Sensor.TYPE_ROTATION_VECTOR && type != Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR) {
+                return
+            }
+            if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) return
+
+            SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+            // Hysteresis switch between flat-in-palm and upright runner viewing angle without 180-deg flip
+            val absZWorld = abs(rotMatrix[8])
+            if (!useUprightCompassRemap && absZWorld < 0.45f) {
+                useUprightCompassRemap = true
+            } else if (useUprightCompassRemap && absZWorld > 0.60f) {
+                useUprightCompassRemap = false
+            }
+
+            val matrixForOrientation = if (useUprightCompassRemap) {
+                SensorManager.remapCoordinateSystem(
+                    rotMatrix,
+                    SensorManager.AXIS_X,
+                    SensorManager.AXIS_MINUS_Z,
+                    remappedRotMatrix
+                )
+                remappedRotMatrix
+            } else {
+                rotMatrix
+            }
+
+            SensorManager.getOrientation(matrixForOrientation, orientationAngles)
+            val rawDeg = ((Math.toDegrees(orientationAngles[0].toDouble()) % 360.0) + 360.0) % 360.0
+            val azimuthDeg = rawDeg.toFloat()
+
+            val nowMs = SystemClock.elapsedRealtime()
+            val angleDelta = if (lastEmittedCompassDeg.isNaN()) {
+                360f
+            } else {
+                var diff = ((azimuthDeg - lastEmittedCompassDeg) % 360f + 540f) % 360f - 180f
+                if (diff < -180f) diff += 360f
+                abs(diff)
+            }
+            if ((nowMs - lastCompassEmitMs) >= 35L && angleDelta >= 0.6f) {
+                lastCompassEmitMs = nowMs
+                lastEmittedCompassDeg = azimuthDeg
+                onCompassHeading?.invoke(azimuthDeg)
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
     fun isAvailable(): Boolean = linearSensor != null || accelSensor != null
 
     fun hasActivityRecognitionPermission(): Boolean {
@@ -98,6 +163,36 @@ class MotionSensorClient(
             ) == PackageManager.PERMISSION_GRANTED
         } else {
             true
+        }
+    }
+
+    fun startCompass(): Boolean {
+        if (isCompassStarted) return true
+        val callback = onCompassHeading ?: return false
+        val manager = sensorManager ?: return false
+        val compassSensor = rotationVectorSensor ?: return false
+        @Suppress("UNUSED_VARIABLE")
+        val unused = callback
+        lastCompassEmitMs = 0L
+        lastEmittedCompassDeg = Float.NaN
+        useUprightCompassRemap = false
+        val registered = try {
+            manager.registerListener(compassListener, compassSensor, SensorManager.SENSOR_DELAY_UI)
+        } catch (_: Throwable) {
+            false
+        }
+        isCompassStarted = registered
+        return registered
+    }
+
+    fun stopCompass() {
+        if (!isCompassStarted) return
+        isCompassStarted = false
+        lastCompassEmitMs = 0L
+        lastEmittedCompassDeg = Float.NaN
+        try {
+            sensorManager?.unregisterListener(compassListener)
+        } catch (_: Throwable) {
         }
     }
 
@@ -133,3 +228,4 @@ class MotionSensorClient(
         }
     }
 }
+

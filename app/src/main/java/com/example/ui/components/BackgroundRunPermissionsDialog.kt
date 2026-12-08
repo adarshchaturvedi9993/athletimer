@@ -4,14 +4,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
@@ -21,16 +21,13 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +37,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.health.HealthConnectAvailability
 import com.example.health.HealthConnectUiState
@@ -64,137 +64,375 @@ fun BackgroundRunPermissionsDialog(
 ) {
     val colors = LocalAthletimerColors.current
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
+    val hcSupported = healthConnectState.availability != HealthConnectAvailability.NOT_SUPPORTED
+    val hcSatisfied = !hcSupported || healthConnectState.hasAllPermissions
+    val allMandatoryGranted = readiness.hasFineLocation &&
+        readiness.hasBackgroundLocation &&
+        readiness.hasActivityRecognition &&
+        hcSatisfied &&
+        readiness.hasNotifications &&
+        readiness.isIgnoringBatteryOptimizations
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.cardBackground,
-        titleContentColor = colors.primaryText,
-        textContentColor = colors.secondaryText,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Shield,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(24.dp)
-                )
-                Column {
-                    Text(
-                        text = stringResource(R.string.bg_guard_title),
-                        style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
-                            fontSize = 22.sp,
-                            letterSpacing = 1.2.sp,
-                            color = colors.primaryText
-                        )
-                    )
-                    BackgroundStatusPill(status = readiness.status)
-                }
+    val totalMandatory = if (hcSupported) 6 else 5
+    val grantedCount = listOfNotNull(
+        readiness.hasFineLocation,
+        readiness.hasBackgroundLocation,
+        readiness.hasActivityRecognition,
+        if (hcSupported) healthConnectState.hasAllPermissions else null,
+        readiness.hasNotifications,
+        readiness.isIgnoringBatteryOptimizations
+    ).count { it }
+
+    val nextAction: (() -> Unit)? = when {
+        !readiness.hasFineLocation -> onGrantFineLocation
+        !readiness.hasBackgroundLocation -> onGrantBackgroundLocation
+        !readiness.hasActivityRecognition -> onGrantActivityRecognition
+        hcSupported && !healthConnectState.hasAllPermissions -> onRequestHealthConnectPermissions
+        !readiness.hasNotifications -> onGrantNotifications
+        !readiness.isIgnoringBatteryOptimizations -> onRequestUnrestrictedBattery
+        else -> null
+    }
+
+    val hcActionLabel = when (healthConnectState.availability) {
+        HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED ->
+            stringResource(R.string.bg_perm_hc_install)
+        HealthConnectAvailability.NOT_SUPPORTED ->
+            stringResource(R.string.bg_perm_hc_unsupported)
+        HealthConnectAvailability.AVAILABLE ->
+            stringResource(R.string.bg_perm_grant)
+    }
+
+    Dialog(
+        onDismissRequest = {
+            if (allMandatoryGranted) {
+                onDismiss()
             }
         },
-        text = {
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = allMandatoryGranted,
+            dismissOnClickOutside = allMandatoryGranted
+        )
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .widthIn(max = 520.dp)
+                .testTag("bg_permissions_dialog"),
+            shape = RoundedCornerShape(24.dp),
+            color = colors.cardBackground,
+            border = BorderStroke(1.dp, colors.divider),
+            tonalElevation = 6.dp
+        ) {
             Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Header row: Shield + Title + Status + Counter
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.bg_guard_title),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    fontFamily = BebasNeueFontFamily,
+                                    fontSize = 20.sp,
+                                    letterSpacing = 1.1.sp,
+                                    color = colors.primaryText
+                                )
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                BackgroundStatusPill(status = readiness.status)
+                                Text(
+                                    text = stringResource(R.string.bg_perm_counter, grantedCount, totalMandatory),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = colors.secondaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Text(
                     text = stringResource(R.string.bg_guard_subtitle),
-                    style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp
+                    )
                 )
 
-                PermissionActionRow(
-                    icon = Icons.Filled.MyLocation,
-                    title = stringResource(R.string.bg_perm_fine_title),
-                    subtitle = stringResource(R.string.bg_perm_fine_desc),
-                    granted = readiness.hasFineLocation,
-                    onGrantClick = onGrantFineLocation,
-                    testTag = "bg_dialog_grant_fine"
-                )
-                HorizontalDivider(color = colors.divider)
-                PermissionActionRow(
-                    icon = Icons.Filled.LocationOn,
-                    title = stringResource(R.string.bg_perm_background_title),
-                    subtitle = stringResource(R.string.bg_perm_background_desc),
-                    granted = readiness.hasBackgroundLocation,
-                    enabled = readiness.hasFineLocation,
-                    onGrantClick = onGrantBackgroundLocation,
-                    testTag = "bg_dialog_grant_background"
-                )
-                HorizontalDivider(color = colors.divider)
-                PermissionActionRow(
-                    icon = Icons.Filled.DirectionsRun,
-                    title = stringResource(R.string.bg_perm_activity_title),
-                    subtitle = stringResource(R.string.bg_perm_activity_desc),
-                    granted = readiness.hasActivityRecognition,
-                    onGrantClick = onGrantActivityRecognition,
-                    testTag = "bg_dialog_grant_activity"
-                )
-                HorizontalDivider(color = colors.divider)
-                PermissionActionRow(
-                    icon = Icons.Filled.Favorite,
-                    title = stringResource(R.string.bg_perm_hc_title),
-                    subtitle = stringResource(R.string.bg_perm_hc_desc),
-                    granted = healthConnectState.hasAllPermissions,
-                    enabled = healthConnectState.availability != HealthConnectAvailability.NOT_SUPPORTED,
-                    actionLabel = when (healthConnectState.availability) {
-                        HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED ->
-                            stringResource(R.string.bg_perm_hc_install)
-                        HealthConnectAvailability.NOT_SUPPORTED ->
-                            stringResource(R.string.bg_perm_hc_unsupported)
-                        HealthConnectAvailability.AVAILABLE ->
-                            stringResource(R.string.bg_perm_grant)
-                    },
-                    onGrantClick = onRequestHealthConnectPermissions,
-                    testTag = "bg_dialog_grant_health_connect"
-                )
-                HorizontalDivider(color = colors.divider)
-                PermissionActionRow(
-                    icon = Icons.Filled.NotificationsActive,
-                    title = stringResource(R.string.bg_perm_notif_title),
-                    subtitle = stringResource(R.string.bg_perm_notif_desc),
-                    granted = readiness.hasNotifications,
-                    onGrantClick = onGrantNotifications,
-                    testTag = "bg_dialog_grant_notifications"
-                )
-                HorizontalDivider(color = colors.divider)
-                PermissionActionRow(
-                    icon = Icons.Filled.BatteryChargingFull,
-                    title = stringResource(R.string.bg_perm_battery_title),
-                    subtitle = stringResource(R.string.bg_perm_battery_desc),
-                    granted = readiness.isIgnoringBatteryOptimizations,
-                    onGrantClick = onRequestUnrestrictedBattery,
-                    testTag = "bg_dialog_grant_battery"
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = primaryContentColor
-                ),
-                modifier = Modifier.testTag("bg_dialog_done_button")
-            ) {
-                Text(
-                    text = stringResource(R.string.bg_perm_done),
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        dismissButton = {
-            if (!readiness.isFullyUnrestricted || !healthConnectState.hasAllPermissions) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                // All 6 required permissions in a 2x3 visible grid (zero scrolling needed)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PermissionCompactTile(
+                            icon = Icons.Filled.MyLocation,
+                            title = stringResource(R.string.bg_tile_fine_title),
+                            subtitle = stringResource(R.string.bg_tile_fine_desc),
+                            granted = readiness.hasFineLocation,
+                            enabled = true,
+                            actionLabel = stringResource(R.string.bg_perm_grant),
+                            onGrantClick = onGrantFineLocation,
+                            testTag = "bg_dialog_grant_fine",
+                            modifier = Modifier.weight(1f)
+                        )
+                        PermissionCompactTile(
+                            icon = Icons.Filled.LocationOn,
+                            title = stringResource(R.string.bg_tile_background_title),
+                            subtitle = stringResource(R.string.bg_tile_background_desc),
+                            granted = readiness.hasBackgroundLocation,
+                            enabled = readiness.hasFineLocation,
+                            actionLabel = stringResource(R.string.bg_perm_grant),
+                            onGrantClick = onGrantBackgroundLocation,
+                            testTag = "bg_dialog_grant_background",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PermissionCompactTile(
+                            icon = Icons.Filled.DirectionsRun,
+                            title = stringResource(R.string.bg_tile_activity_title),
+                            subtitle = stringResource(R.string.bg_tile_activity_desc),
+                            granted = readiness.hasActivityRecognition,
+                            enabled = true,
+                            actionLabel = stringResource(R.string.bg_perm_grant),
+                            onGrantClick = onGrantActivityRecognition,
+                            testTag = "bg_dialog_grant_activity",
+                            modifier = Modifier.weight(1f)
+                        )
+                        PermissionCompactTile(
+                            icon = Icons.Filled.Favorite,
+                            title = stringResource(R.string.bg_tile_hc_title),
+                            subtitle = stringResource(R.string.bg_tile_hc_desc),
+                            granted = healthConnectState.hasAllPermissions,
+                            enabled = hcSupported,
+                            actionLabel = hcActionLabel,
+                            onGrantClick = onRequestHealthConnectPermissions,
+                            testTag = "bg_dialog_grant_health_connect",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PermissionCompactTile(
+                            icon = Icons.Filled.NotificationsActive,
+                            title = stringResource(R.string.bg_tile_notif_title),
+                            subtitle = stringResource(R.string.bg_tile_notif_desc),
+                            granted = readiness.hasNotifications,
+                            enabled = true,
+                            actionLabel = stringResource(R.string.bg_perm_grant),
+                            onGrantClick = onGrantNotifications,
+                            testTag = "bg_dialog_grant_notifications",
+                            modifier = Modifier.weight(1f)
+                        )
+                        PermissionCompactTile(
+                            icon = Icons.Filled.BatteryChargingFull,
+                            title = stringResource(R.string.bg_tile_battery_title),
+                            subtitle = stringResource(R.string.bg_tile_battery_desc),
+                            granted = readiness.isIgnoringBatteryOptimizations,
+                            enabled = true,
+                            actionLabel = stringResource(R.string.bg_perm_grant),
+                            onGrantClick = onRequestUnrestrictedBattery,
+                            testTag = "bg_dialog_grant_battery",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Bottom action bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (nextAction != null) {
+                        Button(
+                            onClick = nextAction,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = primaryContentColor
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("bg_dialog_allow_next_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.bg_perm_allow_next),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = onDismiss,
+                        enabled = allMandatoryGranted,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = primaryContentColor,
+                            disabledContainerColor = colors.divider.copy(alpha = 0.55f),
+                            disabledContentColor = colors.secondaryText
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("bg_dialog_done_button")
+                    ) {
+                        Text(
+                            text = if (allMandatoryGranted) {
+                                stringResource(R.string.bg_perm_done)
+                            } else {
+                                stringResource(R.string.bg_perm_locked_cta, grantedCount, totalMandatory)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun PermissionCompactTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    enabled: Boolean,
+    actionLabel: String,
+    onGrantClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    val readyGreen = Color(0xFF22C55E)
+    val borderColor = when {
+        granted -> readyGreen.copy(alpha = 0.55f)
+        enabled -> colors.accent.copy(alpha = 0.5f)
+        else -> colors.divider
+    }
+    val containerColor = when {
+        granted -> readyGreen.copy(alpha = 0.08f)
+        else -> colors.secondaryBackground
+    }
+
+    Surface(
+        onClick = { if (!granted && enabled) onGrantClick() },
+        enabled = !granted && enabled,
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .heightIn(min = 82.dp)
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Icon(
+                    imageVector = if (granted) Icons.Filled.CheckCircle else icon,
+                    contentDescription = title,
+                    tint = if (granted) readyGreen else if (enabled) colors.accent else colors.secondaryText,
+                    modifier = Modifier.size(18.dp)
+                )
+                Surface(
+                    color = when {
+                        granted -> readyGreen.copy(alpha = 0.16f)
+                        enabled -> colors.accent.copy(alpha = 0.16f)
+                        else -> colors.divider.copy(alpha = 0.35f)
+                    },
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = if (granted) stringResource(R.string.bg_perm_granted) else actionLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = when {
+                                granted -> readyGreen
+                                enabled -> colors.accent
+                                else -> colors.secondaryText
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.5.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                )
+                Text(
+                    text = subtitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = 10.sp
+                    )
+                )
+            }
+        }
+    }
 }
 
 @Composable

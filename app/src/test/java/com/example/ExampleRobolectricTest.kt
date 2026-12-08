@@ -326,16 +326,19 @@ class ExampleRobolectricTest {
         val availableUi = com.example.health.HealthConnectUiState(
             availability = com.example.health.HealthConnectAvailability.AVAILABLE,
             grantedPermissionsCount = 11,
-            hasAllPermissions = true
+            hasAllPermissions = true,
+            hasCheckedPermissions = true
         )
         assertEquals(true, availableUi.canLaunchPermissionFlow)
         assertEquals(false, availableUi.needsInstallOrUpdate)
+        assertEquals(true, availableUi.hasCheckedPermissions)
 
         val updateUi = com.example.health.HealthConnectUiState(
             availability = com.example.health.HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED
         )
         assertEquals(false, updateUi.canLaunchPermissionFlow)
         assertEquals(true, updateUi.needsInstallOrUpdate)
+        assertEquals(false, updateUi.hasCheckedPermissions)
     }
 
     @Test
@@ -449,4 +452,81 @@ class ExampleRobolectricTest {
             }
         }
     }
+
+    @Test
+    fun `gps run tracker syncs compass heading smooths visual steps and hands off to gps bearing`() {
+        val tracker = com.example.location.GpsRunTracker()
+
+        // 1. Stationary compass heading syncs right away, including rotating across North (0 deg)
+        tracker.onCompassHeading(90f, timestampMs = 1_000L)
+        assertEquals(90f, tracker.snapshot().currentBearingDeg, 0.1f)
+        tracker.onCompassHeading(358f, timestampMs = 1_100L)
+        // Blended shortest-angle rotation from 90 -> 358 should move toward 0/360 (smaller than 90, > 350 or < 75)
+        val turned = tracker.snapshot().currentBearingDeg
+        org.junit.Assert.assertTrue("Expected turn toward North from 90->358, got $turned", turned < 70f || turned > 350f)
+
+        // 2. Active run with GPS anchor at East (90 deg) + stride IMU steps moves visual position smoothly <= 3.5m
+        tracker.startNewSession()
+        tracker.onCompassHeading(90f, timestampMs = 2_000L)
+        tracker.onCompassHeading(90f, timestampMs = 2_100L)
+        val anchorLat = 28.6139
+        val anchorLon = 77.2090
+        tracker.onActiveSample(
+            com.example.location.GpsSample(
+                latitude = anchorLat,
+                longitude = anchorLon,
+                altitudeMeters = 200.0,
+                accuracyMeters = 5f,
+                speedMps = 0f,
+                elapsedRealtimeNanos = 1_000_000_000L,
+                timestampMs = 2_200L
+            ),
+            elapsedRunMs = 1_000L
+        )
+        // Simulate footstrike + motion impulses along East (90 deg)
+        tracker.onHardwareStepSample(2_300L)
+        repeat(10) { idx ->
+            tracker.onMotionSample(
+                linearAccelMagnitudeMps2 = 3.0f,
+                dtSec = 0.05,
+                timestampMs = 2_320L + idx * 50L,
+                elapsedRunMs = 1_120L + idx * 50L
+            )
+        }
+        val afterMotion = tracker.snapshot()
+        org.junit.Assert.assertNotNull(afterMotion.currentLongitude)
+        org.junit.Assert.assertTrue(
+            "Expected runner marker to glide East smoothly during step, was ${afterMotion.currentLongitude} vs $anchorLon",
+            afterMotion.currentLongitude!! > anchorLon
+        )
+        val visualOffsetM = com.example.location.GpsRunTracker.haversineMeters(
+            anchorLat,
+            anchorLon,
+            afterMotion.currentLatitude!!,
+            afterMotion.currentLongitude
+        )
+        org.junit.Assert.assertTrue("Visual dead-reckoning must remain bounded <= 3.5m, got $visualOffsetM", visualOffsetM <= 3.55)
+
+        // 3. Fast GPS running sample with South (180 deg) Doppler bearing overrides idle compass (90 deg)
+        tracker.onActiveSample(
+            com.example.location.GpsSample(
+                latitude = anchorLat - 0.00004,
+                longitude = anchorLon,
+                altitudeMeters = 200.0,
+                accuracyMeters = 5f,
+                speedMps = 3.5f,
+                elapsedRealtimeNanos = 2_000_000_000L,
+                timestampMs = 3_000L,
+                bearingDeg = 180f
+            ),
+            elapsedRunMs = 2_000L
+        )
+        val afterFastGps = tracker.snapshot().currentBearingDeg
+        org.junit.Assert.assertTrue("Expected fast GPS bearing to pull toward 180 deg, got $afterFastGps", afterFastGps > 110f)
+
+        // Idle compass while still fast-running is ignored
+        tracker.onCompassHeading(20f, timestampMs = 3_100L)
+        assertEquals(afterFastGps, tracker.snapshot().currentBearingDeg, 0.01f)
+    }
 }
+

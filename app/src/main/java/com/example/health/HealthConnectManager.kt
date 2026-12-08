@@ -54,7 +54,8 @@ data class HealthConnectUiState(
     val syncedSessionsCount: Int = 0,
     val isSyncing: Boolean = false,
     val lastSyncMessage: String? = null,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val hasCheckedPermissions: Boolean = false
 ) {
     val canLaunchPermissionFlow: Boolean
         get() = availability == HealthConnectAvailability.AVAILABLE
@@ -72,6 +73,10 @@ class HealthConnectManager(context: Context) {
         HealthConnectUiState(availability = readAvailability())
     )
     val uiState: StateFlow<HealthConnectUiState> = _uiState.asStateFlow()
+
+    init {
+        refreshStatus()
+    }
 
     private fun readAvailability(): HealthConnectAvailability {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
@@ -107,7 +112,8 @@ class HealthConnectManager(context: Context) {
             _uiState.update {
                 it.copy(
                     grantedPermissionsCount = 0,
-                    hasAllPermissions = false
+                    hasAllPermissions = false,
+                    hasCheckedPermissions = true
                 )
             }
             return
@@ -146,13 +152,17 @@ class HealthConnectManager(context: Context) {
                     todaySteps = stepsToday,
                     todayDistanceMeters = distanceToday,
                     todayCaloriesKcal = caloriesToday,
-                    lastError = null
+                    lastError = null,
+                    hasCheckedPermissions = true
                 )
             }
             allGranted
         } catch (t: Throwable) {
             _uiState.update {
-                it.copy(lastError = t.localizedMessage)
+                it.copy(
+                    lastError = t.localizedMessage,
+                    hasCheckedPermissions = true
+                )
             }
             false
         }

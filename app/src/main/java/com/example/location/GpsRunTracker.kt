@@ -22,7 +22,8 @@ data class GpsSample(
     val accuracyMeters: Float,
     val speedMps: Float?,
     val elapsedRealtimeNanos: Long,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val bearingDeg: Float? = null
 )
 
 /**
@@ -78,6 +79,9 @@ class GpsRunTracker {
     private var currentLat: Double? = null
     private var currentLon: Double? = null
     private var currentBearingDeg: Float = 0f
+    private var smoothedCompassDeg: Float? = null
+    private var lastCompassPublishAtMs: Long = 0L
+    private var lastPublishedCompassBearingDeg: Float = Float.NaN
 
     fun setPermissionState(granted: Boolean) {
         synchronized(lock) {
@@ -243,21 +247,71 @@ class GpsRunTracker {
     }
 
     /**
-     * Updates passive GPS readiness before Start is pressed so the runner can see satellite lock.
+     * Updates passive GPS readiness before Start is pressed so the runner can see satellite lock
+     * without idle multipath scatter shaking the 3m drone camera.
      */
     fun onPassiveSignalSample(sample: GpsSample) {
         synchronized(lock) {
             if (isTrackingActive) return
-            currentLat = sample.latitude
-            currentLon = sample.longitude
+            val prevLat = currentLat
+            val prevLon = currentLon
+            if (prevLat != null && prevLon != null) {
+                val dist = haversineMeters(prevLat, prevLon, sample.latitude, sample.longitude)
+                if (dist >= 25.0) {
+                    currentLat = sample.latitude
+                    currentLon = sample.longitude
+                } else if (dist >= 0.4) {
+                    currentLat = prevLat + 0.45 * (sample.latitude - prevLat)
+                    currentLon = prevLon + 0.45 * (sample.longitude - prevLon)
+                }
+            } else {
+                currentLat = sample.latitude
+                currentLon = sample.longitude
+            }
+            if (sample.bearingDeg != null && (sample.speedMps ?: 0f) >= COMPASS_HANDOFF_SPEED_MPS) {
+                currentBearingDeg = blendBearingDeg(currentBearingDeg, sample.bearingDeg, 0.45f)
+            }
             val current = _telemetry.value
             _telemetry.value = current.copy(
                 hasFix = sample.accuracyMeters <= 50f,
                 accuracyMeters = sample.accuracyMeters,
                 lastFixTimestampMs = sample.timestampMs,
-                currentLatitude = sample.latitude,
-                currentLongitude = sample.longitude
+                currentLatitude = currentLat,
+                currentLongitude = currentLon,
+                currentBearingDeg = currentBearingDeg
             )
+        }
+    }
+
+    /**
+     * Feeds real-time tilt-compensated device compass heading.
+     * Controls drone & runner facing direction when standing, turning, or moving slowly (< 1.35 m/s),
+     * and smoothly yields to authoritative GPS/path course at running speed.
+     */
+    fun onCompassHeading(azimuthDeg: Float, timestampMs: Long = System.currentTimeMillis()) {
+        synchronized(lock) {
+            val normalized = ((azimuthDeg % 360f) + 360f) % 360f
+            val filtered = smoothedCompassDeg?.let { blendBearingDeg(it, normalized, 0.30f) } ?: normalized
+            smoothedCompassDeg = filtered
+
+            val isFastRunning = isTrackingActive &&
+                maxOf(smoothedSpeedMps, imuVelocityMps) >= COMPASS_HANDOFF_SPEED_MPS &&
+                lastActiveGpsTimestampMs > 0L &&
+                (timestampMs - lastActiveGpsTimestampMs) <= GPS_COAST_WINDOW_MS
+
+            if (isFastRunning) return
+
+            currentBearingDeg = filtered
+            val deltaFromPublished = if (lastPublishedCompassBearingDeg.isNaN()) {
+                360f
+            } else {
+                absAngleDiffDeg(lastPublishedCompassBearingDeg, filtered)
+            }
+            if (deltaFromPublished >= 0.8f && (timestampMs - lastCompassPublishAtMs) >= MOTION_PUBLISH_INTERVAL_MS) {
+                lastCompassPublishAtMs = timestampMs
+                lastPublishedCompassBearingDeg = filtered
+                _telemetry.value = _telemetry.value.copy(currentBearingDeg = filtered)
+            }
         }
     }
 
@@ -382,6 +436,27 @@ class GpsRunTracker {
                     }
                     microImuOffsetMeters = (microImuOffsetMeters + deltaMeters)
                         .coerceAtMost(leadCap)
+
+                    // Advance visual head coordinate along active heading (bounded within 3.5m of GPS anchor)
+                    val anchorLat = smoothedLat
+                    val anchorLon = smoothedLon
+                    if (anchorLat != null && anchorLon != null) {
+                        val baseLat = currentLat ?: anchorLat
+                        val baseLon = currentLon ?: anchorLon
+                        val rad = Math.toRadians(currentBearingDeg.toDouble())
+                        val cosAnchorLat = cos(Math.toRadians(anchorLat)).coerceAtLeast(0.2)
+                        val candidateLat = baseLat + (deltaMeters * cos(rad)) / METERS_PER_DEGREE_LAT
+                        val candidateLon = baseLon + (deltaMeters * sin(rad)) / (METERS_PER_DEGREE_LAT * cosAnchorLat)
+                        val offsetFromAnchor = haversineMeters(anchorLat, anchorLon, candidateLat, candidateLon)
+                        if (offsetFromAnchor <= MAX_VISUAL_DEAD_RECKONING_RADIUS_METERS) {
+                            currentLat = candidateLat
+                            currentLon = candidateLon
+                        } else if (offsetFromAnchor > 0.001) {
+                            val scale = MAX_VISUAL_DEAD_RECKONING_RADIUS_METERS / offsetFromAnchor
+                            currentLat = anchorLat + (candidateLat - anchorLat) * scale
+                            currentLon = anchorLon + (candidateLon - anchorLon) * scale
+                        }
+                    }
                 }
             } else if (stationaryStreakMs >= ZUPT_HOLD_MS) {
                 imuVelocityMps = 0f
@@ -462,6 +537,9 @@ class GpsRunTracker {
                     lastRecordedRoutePoint = startPoint
                 }
                 val speedMps = (sample.speedMps ?: 0f).coerceIn(0f, MAX_HUMAN_SPEED_MPS)
+                if (sample.bearingDeg != null && speedMps >= COMPASS_HANDOFF_SPEED_MPS) {
+                    currentBearingDeg = blendBearingDeg(currentBearingDeg, sample.bearingDeg, 0.50f)
+                }
                 if (speedMps >= MIN_RUNNING_SPEED_MPS) {
                     lastActiveGpsTimestampMs = sample.timestampMs
                     stationaryDurationMs = 0L
@@ -526,10 +604,25 @@ class GpsRunTracker {
                 lastAcceptedSample = sample
                 smoothedLat = filteredLat
                 smoothedLon = filteredLon
-                currentLat = filteredLat
-                currentLon = filteredLon
-                if (stepMeters >= 1.5) {
-                    currentBearingDeg = computeBearingDegrees(prevLat, prevLon, filteredLat, filteredLon)
+                val prevVisLat = currentLat
+                val prevVisLon = currentLon
+                if (prevVisLat != null && prevVisLon != null) {
+                    val visGap = haversineMeters(prevVisLat, prevVisLon, filteredLat, filteredLon)
+                    val pullAlpha = if (visGap > 4.0) 1.0 else 0.65
+                    currentLat = prevVisLat + pullAlpha * (filteredLat - prevVisLat)
+                    currentLon = prevVisLon + pullAlpha * (filteredLon - prevVisLon)
+                } else {
+                    currentLat = filteredLat
+                    currentLon = filteredLon
+                }
+                val measuredSpeed = (reportedSpeed ?: impliedSpeedMps).coerceIn(0f, MAX_HUMAN_SPEED_MPS)
+                val gpsCourseDeg = when {
+                    sample.bearingDeg != null && measuredSpeed >= COMPASS_HANDOFF_SPEED_MPS -> sample.bearingDeg
+                    stepMeters >= 1.5 -> computeBearingDegrees(prevLat, prevLon, filteredLat, filteredLon)
+                    else -> null
+                }
+                if (gpsCourseDeg != null) {
+                    currentBearingDeg = blendBearingDeg(currentBearingDeg, gpsCourseDeg, 0.45f)
                 }
                 lastActiveGpsTimestampMs = sample.timestampMs
                 stationaryDurationMs = 0L
@@ -583,14 +676,24 @@ class GpsRunTracker {
 
                 captureSplitsLocked(elapsedRunMs)
 
-                val measuredSpeed = (reportedSpeed ?: impliedSpeedMps).coerceIn(0f, MAX_HUMAN_SPEED_MPS)
                 smoothedSpeedMps = if (smoothedSpeedMps <= 0.1f) {
                     measuredSpeed
                 } else {
                     smoothedSpeedMps * 0.55f + measuredSpeed * 0.45f
                 }
             } else {
-                // Runner is stationary or moving inside GPS noise floor; decay current speed gently
+                // Runner is inside GPS distance deadband: keep distance invariant while gently gliding visual reticle when moving
+                val prevVisLat = currentLat
+                val prevVisLon = currentLon
+                if (prevVisLat != null && prevVisLon != null &&
+                    ((reportedSpeed != null && reportedSpeed >= 0.8f) || imuVelocityMps >= 0.8f)
+                ) {
+                    currentLat = prevVisLat + 0.28 * (filteredLat - prevVisLat)
+                    currentLon = prevVisLon + 0.28 * (filteredLon - prevVisLon)
+                }
+                if (sample.bearingDeg != null && (reportedSpeed ?: 0f) >= COMPASS_HANDOFF_SPEED_MPS) {
+                    currentBearingDeg = blendBearingDeg(currentBearingDeg, sample.bearingDeg, 0.35f)
+                }
                 smoothedSpeedMps = (smoothedSpeedMps * 0.6f).let { if (it < 0.25f) 0f else it }
             }
 
@@ -705,11 +808,25 @@ class GpsRunTracker {
         routePoints.addAll(compacted)
     }
 
+    private fun blendBearingDeg(fromDeg: Float, toDeg: Float, alpha: Float): Float {
+        var diff = ((toDeg - fromDeg) % 360f + 540f) % 360f - 180f
+        if (diff < -180f) diff += 360f
+        return ((fromDeg + diff * alpha) % 360f + 360f) % 360f
+    }
+
+    private fun absAngleDiffDeg(a: Float, b: Float): Float {
+        var diff = ((b - a) % 360f + 540f) % 360f - 180f
+        if (diff < -180f) diff += 360f
+        return kotlin.math.abs(diff)
+    }
+
     companion object {
         private const val EARTH_RADIUS_METERS = 6_371_000.0
+        private const val METERS_PER_DEGREE_LAT = 111_320.0
         private const val MAX_ACCEPTABLE_ACCURACY_METERS = 25f
         private const val MAX_HUMAN_SPEED_MPS = 13.5f // ~48.6 km/h ceiling rejects vehicle/GPS jumps
         private const val MIN_RUNNING_SPEED_MPS = 0.60f
+        private const val COMPASS_HANDOFF_SPEED_MPS = 1.35f
         private const val ELEVATION_GAIN_HYSTERESIS_METERS = 2.5
         private const val ROUTE_POINT_MIN_SPACING_METERS = 3.0
         private const val MAX_ROUTE_POINTS = 600
@@ -728,6 +845,7 @@ class GpsRunTracker {
         private const val DEFAULT_STRIDE_LENGTH_METERS = 0.72f
         private const val MAX_MICRO_IMU_LEAD_METERS = 1.5
         private const val MAX_PRE_GPS_IMU_LEAD_METERS = 2.2
+        private const val MAX_VISUAL_DEAD_RECKONING_RADIUS_METERS = 3.5
         private const val MOTION_PUBLISH_INTERVAL_MS = 45L
 
         fun haversineMeters(

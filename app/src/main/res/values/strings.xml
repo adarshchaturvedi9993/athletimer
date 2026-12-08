@@ -267,11 +267,11 @@
     <string name="camera_drag_hint">Drag 360°</string>
 
     <!-- Background Run & Battery Guard -->
-    <string name="bg_guard_title">UNLIMITED BACKGROUND RUN</string>
-    <string name="bg_guard_subtitle">Grant always-on GPS and unrestricted battery so runs never pause or throttle in your pocket</string>
-    <string name="bg_guard_ready_badge">UNLIMITED READY</string>
-    <string name="bg_guard_limited_badge">LIMITED</string>
-    <string name="bg_guard_blocked_badge">GPS OFF</string>
+    <string name="bg_guard_title">REQUIRED PERMISSIONS</string>
+    <string name="bg_guard_subtitle">All permissions below are mandatory for GPS tracking, step sync, and alerts. Grant all to continue.</string>
+    <string name="bg_guard_ready_badge">ALL READY</string>
+    <string name="bg_guard_limited_badge">REQUIRED</string>
+    <string name="bg_guard_blocked_badge">BLOCKED</string>
     <string name="bg_perm_fine_title">Precise GPS Location</string>
     <string name="bg_perm_fine_desc">Tracks real 1cm outdoor distance, splits, and live pace</string>
     <string name="bg_perm_background_title">Location Access All The Time</string>
@@ -283,6 +283,21 @@
     <string name="bg_perm_grant">Allow</string>
     <string name="bg_perm_granted">Granted</string>
     <string name="bg_perm_done">Continue</string>
+    <string name="bg_perm_locked_cta">Grant All (%1$d/%2$d)</string>
+    <string name="bg_perm_allow_next">Allow Next</string>
+    <string name="bg_perm_counter">%1$d/%2$d Ready</string>
+    <string name="bg_tile_fine_title">Precise GPS</string>
+    <string name="bg_tile_fine_desc">Live 1cm track &amp; pace</string>
+    <string name="bg_tile_background_title">Location Always</string>
+    <string name="bg_tile_background_desc">Pocket &amp; screen-off GPS</string>
+    <string name="bg_tile_activity_title">Physical Activity</string>
+    <string name="bg_tile_activity_desc">Step cadence &amp; auto-pause</string>
+    <string name="bg_tile_hc_title">Health Connect</string>
+    <string name="bg_tile_hc_desc">Sync workouts &amp; steps</string>
+    <string name="bg_tile_notif_title">Run Notification</string>
+    <string name="bg_tile_notif_desc">High-priority run service</string>
+    <string name="bg_tile_battery_title">Unrestricted Battery</string>
+    <string name="bg_tile_battery_desc">Zero Doze GPS limits</string>
 
     <!-- B&W Terrain Map & 10 km Offline Area -->
     <string name="map_section_title">B&amp;W TERRAIN &amp; 10KM AREA</string>

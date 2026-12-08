@@ -219,11 +219,12 @@ class MainActivity : ComponentActivity() {
                 if (dist != SprintDistance.LONG_RUN && dist != SprintDistance.CUSTOM) {
                     lastNonLongDistance = dist
                 }
-                if (dist != SprintDistance.LONG_RUN) {
+                if (dist != SprintDistance.LONG_RUN && dist != SprintDistance.CUSTOM) {
                     warmUpCompletedForSelection = false
                     showWarmUpGuide = false
                     showCoolDownGuide = false
                 } else if (!showSplash &&
+                    dist == SprintDistance.LONG_RUN &&
                     previousSelectedDistance != SprintDistance.LONG_RUN &&
                     settings.warmUpGuideEnabled &&
                     !warmUpCompletedForSelection &&
@@ -233,6 +234,12 @@ class MainActivity : ComponentActivity() {
                 }
                 previousSelectedDistance = dist
             }
+
+            val hcSupported = healthConnectState.availability != HealthConnectAvailability.NOT_SUPPORTED
+            val hcSatisfied = !hcSupported || healthConnectState.hasAllPermissions
+            val allMandatoryPermissionsGranted = backgroundReadiness.isFullyUnrestricted && hcSatisfied
+            val permissionsReadyToEvaluate = !showSplash && isAppReady && (!hcSupported || healthConnectState.hasCheckedPermissions)
+            val mustShowMandatoryPermissionsDialog = permissionsReadyToEvaluate && !allMandatoryPermissionsGranted
 
             val requiredRuntimePermissions = remember {
                 buildList {
@@ -251,12 +258,9 @@ class MainActivity : ComponentActivity() {
             ) {
                 viewModel.onLocationPermissionResult()
                 viewModel.refreshBackgroundReadiness()
-                val fineGranted = ContextCompat.checkSelfPermission(
-                    this@MainActivity,
-                    Manifest.permission.ACCESS_FINE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
+                viewModel.refreshHealthConnectStatus()
                 val currentReadiness = BackgroundPowerHelper.readState(this@MainActivity)
-                if (fineGranted && (!currentReadiness.isFullyUnrestricted || !healthConnectState.hasAllPermissions)) {
+                if (!currentReadiness.isFullyUnrestricted || (hcSupported && !healthConnectState.hasAllPermissions)) {
                     showBackgroundPermissionsDialog = true
                 }
             }
@@ -265,21 +269,25 @@ class MainActivity : ComponentActivity() {
             ) {
                 viewModel.onLocationPermissionResult()
                 viewModel.refreshBackgroundReadiness()
+                viewModel.refreshHealthConnectStatus()
             }
             val activityRecognitionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) {
                 viewModel.refreshBackgroundReadiness()
+                viewModel.refreshHealthConnectStatus()
             }
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) {
                 viewModel.refreshBackgroundReadiness()
+                viewModel.refreshHealthConnectStatus()
             }
             val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
                 contract = PermissionController.createRequestPermissionResultContract()
             ) {
                 viewModel.refreshHealthConnectStatus()
+                viewModel.refreshBackgroundReadiness()
             }
 
             val onGrantFineLocation: () -> Unit = {
@@ -329,8 +337,8 @@ class MainActivity : ComponentActivity() {
                 BackgroundPowerHelper.requestBatteryOptimizationExemption(this@MainActivity)
             }
 
-            LaunchedEffect(showSplash, hasPromptedInitialPermissions, hasPromptedHealthActivity) {
-                if (!showSplash && (hasPromptedInitialPermissions == false || hasPromptedHealthActivity == false)) {
+            LaunchedEffect(permissionsReadyToEvaluate, hasPromptedInitialPermissions, hasPromptedHealthActivity) {
+                if (permissionsReadyToEvaluate && (hasPromptedInitialPermissions == false || hasPromptedHealthActivity == false)) {
                     viewModel.markInitialPermissionsPrompted()
                     viewModel.markHealthActivityPrompted()
                     val missingPermissions = requiredRuntimePermissions.filter { perm ->
@@ -339,11 +347,8 @@ class MainActivity : ComponentActivity() {
                     }
                     if (missingPermissions.isNotEmpty()) {
                         initialPermissionLauncher.launch(missingPermissions.toTypedArray())
-                    } else {
-                        val currentReadiness = BackgroundPowerHelper.readState(this@MainActivity)
-                        if (!currentReadiness.isFullyUnrestricted || !healthConnectState.hasAllPermissions) {
-                            showBackgroundPermissionsDialog = true
-                        }
+                    } else if (!allMandatoryPermissionsGranted) {
+                        showBackgroundPermissionsDialog = true
                     }
                 }
             }
@@ -378,7 +383,8 @@ class MainActivity : ComponentActivity() {
             val hasActiveModal = stopwatchState.pendingStopConfirmation ||
                 stopwatchState.pendingDiscardConfirmation ||
                 stopwatchState.interruptedSession != null ||
-                showBackgroundPermissionsDialog
+                showBackgroundPermissionsDialog ||
+                mustShowMandatoryPermissionsDialog
 
             LaunchedEffect(showSplash, showWarmUpGuide, showCoolDownGuide, hasActiveModal) {
                 adManager.setUiSurfaceBlocked(
@@ -472,7 +478,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
-                    } else if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN && showWarmUpGuide) {
+                    } else if ((stopwatchState.selectedDistance == SprintDistance.LONG_RUN || stopwatchState.selectedDistance == SprintDistance.CUSTOM) && showWarmUpGuide) {
                         currentRoute = ROUTE_HOME
                         WarmUpStretchScreen(
                             animationsEnabled = settings.animationsEnabled,
@@ -493,7 +499,7 @@ class MainActivity : ComponentActivity() {
                                 showWarmUpGuide = false
                             }
                         )
-                    } else if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN && showCoolDownGuide) {
+                    } else if ((stopwatchState.selectedDistance == SprintDistance.LONG_RUN || stopwatchState.selectedDistance == SprintDistance.CUSTOM) && showCoolDownGuide) {
                         currentRoute = ROUTE_HOME
                         CoolDownStretchScreen(
                             animationsEnabled = settings.animationsEnabled,
@@ -535,7 +541,13 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onLocationPermissionResult = viewModel::onLocationPermissionResult,
-                            onStartOrResume = viewModel::onStartOrResumeClicked,
+                            onStartOrResume = {
+                                if (!allMandatoryPermissionsGranted) {
+                                    showBackgroundPermissionsDialog = true
+                                } else {
+                                    viewModel.onStartOrResumeClicked()
+                                }
+                            },
                             onPause = viewModel::onPauseClicked,
                             onStop = viewModel::onStopClicked,
                             onNewRun = viewModel::onNewRunClicked,
@@ -557,14 +569,31 @@ class MainActivity : ComponentActivity() {
                             onDownload10KmMap = { viewModel.download10KmOfflineMap() },
                             onCancelMapDownload = viewModel::cancelOfflineMapDownload,
                             onClearMapCache = viewModel::clearOfflineMapCache,
+                            onOpenBackgroundPermissions = { showBackgroundPermissionsDialog = true },
                             onUpdateCustomRun = { meters, useGps, targetTimeSec, lockedMsg ->
                                 viewModel.selectCustomRun(meters, useGps, lockedMsg, targetTimeSec)
                             },
                             onExitCustomRun = { lockedMsg ->
                                 viewModel.selectDistance(lastNonLongDistance, lockedMsg)
                             },
+                            onOpenWarmUp = { showWarmUpGuide = true },
+                            onOpenCoolDown = { showCoolDownGuide = true },
+                            onOpenHistory = {
+                                if (stopwatchState.status == StopwatchStatus.COMPLETED ||
+                                    stopwatchState.status == StopwatchStatus.READY
+                                ) {
+                                    openHistoryOnMain = true
+                                    viewModel.selectDistance(lastNonLongDistance, "")
+                                }
+                            },
                             onLocationPermissionResult = viewModel::onLocationPermissionResult,
-                            onStartOrResume = viewModel::onStartOrResumeClicked,
+                            onStartOrResume = {
+                                if (!allMandatoryPermissionsGranted) {
+                                    showBackgroundPermissionsDialog = true
+                                } else {
+                                    viewModel.onStartOrResumeClicked()
+                                }
+                            },
                             onPause = viewModel::onPauseClicked,
                             onStop = viewModel::onStopClicked,
                             onNewRun = viewModel::onNewRunClicked,
@@ -581,6 +610,12 @@ class MainActivity : ComponentActivity() {
                         val navBackStackEntry by navController.currentBackStackEntryAsState()
                         val activeRoute = navBackStackEntry?.destination?.route ?: ROUTE_HOME
                         currentRoute = activeRoute
+
+                        LaunchedEffect(activeRoute) {
+                            if (activeRoute == ROUTE_HISTORY || activeRoute == ROUTE_SETTINGS) {
+                                adManager.preloadAll()
+                            }
+                        }
 
                         LaunchedEffect(openHistoryOnMain) {
                             if (openHistoryOnMain) {
@@ -773,7 +808,13 @@ class MainActivity : ComponentActivity() {
                                             viewModel.selectCustomRun(meters, useGps, msg, targetTimeSeconds)
                                         },
                                         onLocationPermissionResult = viewModel::onLocationPermissionResult,
-                                        onStartOrResume = viewModel::onStartOrResumeClicked,
+                                        onStartOrResume = {
+                                            if (!allMandatoryPermissionsGranted) {
+                                                showBackgroundPermissionsDialog = true
+                                            } else {
+                                                viewModel.onStartOrResumeClicked()
+                                            }
+                                        },
                                         onPause = viewModel::onPauseClicked,
                                         onStop = viewModel::onStopClicked,
                                         onNewRun = viewModel::onNewRunClicked,
@@ -819,7 +860,7 @@ class MainActivity : ComponentActivity() {
                                         offlineMapState = offlineMapState,
                                         tileLookup = viewModel::lookupSatelliteTile,
                                         onDownload10KmMap = { viewModel.download10KmOfflineMap() },
-                                        onRequestNativeLoad = { adManager.loadNativeAd() },
+                                        onRequestNativeLoad = { adManager.loadNativeAd(forceRetry = true) },
                                         onUnlockProInsights = {
                                             adManager.showRewardedAd(
                                                 activity = this@MainActivity,
@@ -960,7 +1001,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (showBackgroundPermissionsDialog) {
+                if (mustShowMandatoryPermissionsDialog || showBackgroundPermissionsDialog) {
                     BackgroundRunPermissionsDialog(
                         readiness = backgroundReadiness,
                         healthConnectState = healthConnectState,
@@ -970,7 +1011,11 @@ class MainActivity : ComponentActivity() {
                         onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
                         onGrantNotifications = onGrantNotifications,
                         onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
-                        onDismiss = { showBackgroundPermissionsDialog = false }
+                        onDismiss = {
+                            if (allMandatoryPermissionsGranted) {
+                                showBackgroundPermissionsDialog = false
+                            }
+                        }
                     )
                 }
             }
@@ -981,6 +1026,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.onLocationPermissionResult()
         viewModel.refreshBackgroundReadiness()
+        viewModel.refreshHealthConnectStatus()
     }
 
     override fun onNewIntent(intent: Intent) {
