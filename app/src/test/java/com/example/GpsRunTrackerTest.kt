@@ -237,4 +237,145 @@ class GpsRunTrackerTest {
         val state = tracker.snapshot()
         assertEquals(3, state.stepsCount)
     }
+
+    @Test
+    fun `single brief bump does not reset stationary clock while real running resets it`() {
+        val tracker = GpsRunTracker()
+        tracker.startNewSession()
+
+        var ts = 1_000L
+        repeat(150) { idx ->
+            ts += 20L
+            tracker.onMotionSample(0.15f, 0.02, ts, (idx + 1) * 20L)
+        }
+        val beforeBump = tracker.snapshot().stationaryDurationMs
+        assertTrue("Expected >= 2500ms stationary before bump, got $beforeBump", beforeBump >= 2500L)
+
+        // Single brief phone bump (1.0 m/s^2 for 40ms) should NOT reset stationary clock
+        ts += 20L
+        tracker.onMotionSample(1.0f, 0.02, ts, 3_020L)
+        ts += 20L
+        tracker.onMotionSample(0.95f, 0.02, ts, 3_040L)
+        val afterBump = tracker.snapshot().stationaryDurationMs
+        assertTrue("Single brief bump must not reset stationary clock ($afterBump vs $beforeBump)", afterBump >= beforeBump)
+
+        // Real footstrike stride peak (>= 2.20f) immediately resets stationary clock
+        ts += 20L
+        tracker.onMotionSample(2.8f, 0.02, ts, 3_060L)
+        assertEquals(0L, tracker.snapshot().stationaryDurationMs)
+    }
+
+    @Test
+    fun `gps-only stationary fallback and idle clock accumulate auto-pause duration`() {
+        val tracker = GpsRunTracker()
+        tracker.setPermissionState(true)
+        tracker.startNewSession()
+
+        // First GPS fix anchors runner without IMU motion events
+        tracker.onActiveSample(
+            GpsSample(28.6139, 77.2090, 200.0, 4f, 0.1f, 1_000_000_000L, 1_000L),
+            elapsedRunMs = 1_000L
+        )
+        // Two stationary GPS fixes 5 seconds later (< 0.45 m/s, ~0.2m drift)
+        tracker.onActiveSample(
+            GpsSample(28.613901, 77.2090, 200.0, 5f, 0.12f, 3_500_000_000L, 3_500L),
+            elapsedRunMs = 3_500L
+        )
+        tracker.onActiveSample(
+            GpsSample(28.613901, 77.209001, 200.0, 5f, 0.08f, 6_000_000_000L, 6_000L),
+            elapsedRunMs = 6_000L
+        )
+        assertTrue(
+            "Expected GPS stationary clock >= 4500ms, got ${tracker.snapshot().stationaryDurationMs}",
+            tracker.snapshot().stationaryDurationMs >= 4500L
+        )
+
+        // Verify advanceStationaryClockIfIdle also works when no callbacks arrive for 5s
+        val idleTracker = GpsRunTracker()
+        idleTracker.startNewSession()
+        idleTracker.onMotionSample(0.10f, 0.02, 1_000L, 100L)
+        idleTracker.advanceStationaryClockIfIdle(6_000L)
+        assertTrue(
+            "Expected idle clock >= 4500ms, got ${idleTracker.snapshot().stationaryDurationMs}",
+            idleTracker.snapshot().stationaryDurationMs >= 4500L
+        )
+    }
+
+    @Test
+    fun `auto-resume triggers on 2 real steps or sustained motion but ignores resting noise and manual pause`() {
+        val tracker = GpsRunTracker()
+        tracker.startNewSession()
+        tracker.onHardwareStepSample(1_000L)
+        assertEquals(1, tracker.snapshot().stepsCount)
+
+        // Auto-paused by inactivity
+        tracker.pauseSession(monitorForAutoResume = true)
+        org.junit.Assert.assertFalse(tracker.snapshot().shouldAutoResume)
+
+        // Resting IMU noise while auto-paused stays paused
+        var ts = 2_000L
+        repeat(40) {
+            ts += 20L
+            tracker.onMotionSample(0.18f, 0.02, ts, 1_000L)
+        }
+        org.junit.Assert.assertFalse(tracker.snapshot().shouldAutoResume)
+
+        // 1 stray step is insufficient to auto-resume
+        tracker.onHardwareStepSample(3_000L)
+        org.junit.Assert.assertFalse(tracker.snapshot().shouldAutoResume)
+        assertEquals(1, tracker.snapshot().stepsCount)
+
+        // 2nd real step within window triggers auto-resume without inflating paused stepsCount
+        tracker.onHardwareStepSample(3_420L)
+        assertTrue(tracker.snapshot().shouldAutoResume)
+        assertEquals(1, tracker.snapshot().stepsCount)
+
+        // Resuming clears shouldAutoResume and allows counting active steps again
+        tracker.resumeSession()
+        org.junit.Assert.assertFalse(tracker.snapshot().shouldAutoResume)
+        tracker.onHardwareStepSample(4_000L)
+        assertEquals(2, tracker.snapshot().stepsCount)
+
+        // Manual pause (monitorForAutoResume = false) must never auto-resume on steps or motion
+        tracker.pauseSession(monitorForAutoResume = false)
+        tracker.onHardwareStepSample(5_000L)
+        tracker.onHardwareStepSample(5_400L)
+        tracker.onMotionSample(3.2f, 0.05, 5_500L, 2_000L)
+        org.junit.Assert.assertFalse(tracker.snapshot().shouldAutoResume)
+    }
+
+    @Test
+    fun `auto-resume via paused gps ignores jitter and triggers on real movement`() {
+        val tracker = GpsRunTracker()
+        tracker.setPermissionState(true)
+        tracker.startNewSession()
+
+        // Seed anchor during active run
+        tracker.onActiveSample(
+            GpsSample(28.6139, 77.2090, 200.0, 4f, 3.2f, 1_000_000_000L, 1_000L),
+            elapsedRunMs = 1_000L
+        )
+        tracker.pauseSession(monitorForAutoResume = true)
+
+        // Poor accuracy fix or tiny jitter while paused does NOT trigger auto-resume
+        tracker.onPausedGpsSample(
+            GpsSample(28.613905, 77.2090, 200.0, 28f, 2.5f, 2_000_000_000L, 2_000L)
+        )
+        tracker.onPausedGpsSample(
+            GpsSample(28.613903, 77.2090, 200.0, 5f, 0.2f, 3_000_000_000L, 3_000L)
+        )
+        org.junit.Assert.assertFalse(tracker.snapshot().shouldAutoResume)
+        assertEquals(0, tracker.snapshot().exactMeters)
+
+        // Sustained running GPS speed/displacement triggers auto-resume without adding paused meters
+        tracker.onPausedGpsSample(
+            GpsSample(28.61395, 77.2090, 200.0, 4f, 2.8f, 5_000_000_000L, 5_000L)
+        )
+        val afterMove = tracker.onPausedGpsSample(
+            GpsSample(28.61401, 77.2090, 200.0, 4f, 3.1f, 7_000_000_000L, 7_000L)
+        )
+        assertTrue(afterMove.shouldAutoResume)
+        assertEquals(0, afterMove.exactMeters)
+    }
 }
+

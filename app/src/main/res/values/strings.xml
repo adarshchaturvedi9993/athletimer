@@ -24,6 +24,7 @@
     <string name="status_ready">READY</string>
     <string name="status_running">RUNNING</string>
     <string name="status_paused">PAUSED</string>
+    <string name="status_auto_paused">AUTO-PAUSED</string>
     <string name="status_completed">COMPLETED</string>
 
     <!-- Stopwatch Controls -->
@@ -170,6 +171,7 @@
     <string name="notification_channel_tracking">Active Run GPS Tracking</string>
     <string name="notification_tracking_title">Athletimer Live Run</string>
     <string name="notification_tracking_paused">Athletimer Run Paused</string>
+    <string name="notification_tracking_auto_paused">Auto-Paused · Move to resume</string>
 
     <!-- Target Run (Distance & Time) -->
     <string name="action_choose_run_mode">Choose Run Mode</string>
@@ -184,10 +186,11 @@
     <string name="action_set_custom_run">START TARGET %1$dM</string>
     <string name="sensor_fusion_badge">LIVE</string>
     <string name="target_reached_badge">TARGET REACHED!</string>
-    <string name="auto_paused_notice">AUTO-PAUSED</string>
+    <string name="auto_paused_notice">AUTO-PAUSED · MOVE TO RESUME</string>
+    <string name="auto_resumed_notice">AUTO-RESUMED · RUNNING</string>
     <string name="target_reached_notice">TARGET REACHED!</string>
-    <string name="settings_auto_pause">Auto-Pause When Still</string>
-    <string name="settings_auto_pause_desc">Automatically pause Long or Target runs after 4.5s stationary</string>
+    <string name="settings_auto_pause">Auto-Pause &amp; Auto-Resume</string>
+    <string name="settings_auto_pause_desc">Pause Long or Target runs after 4.5s still and resume when you run again</string>
 
     <!-- AdMob Rewards & Native Ad Labels -->
     <string name="ad_badge_label">AD</string>
@@ -299,10 +302,10 @@
     <string name="bg_tile_battery_title">Unrestricted Battery</string>
     <string name="bg_tile_battery_desc">Zero Doze GPS limits</string>
 
-    <!-- B&W Terrain Map & 10 km Offline Area -->
-    <string name="map_section_title">B&amp;W TERRAIN &amp; 10KM AREA</string>
-    <string name="map_auto_download_title">Auto-Cache 10 km Terrain Area</string>
-    <string name="map_auto_download_desc">Silently cache B&amp;W terrain tiles across 10 km radius while online</string>
+    <!-- Data-Friendly Drone Terrain Map & 10 km Offline Area -->
+    <string name="map_section_title">DRONE TERRAIN &amp; DATA SAVER</string>
+    <string name="map_auto_download_title">Wi-Fi Only Auto-Cache (10 km)</string>
+    <string name="map_auto_download_desc">Never downloads bulk tiles on cellular data; optional Wi-Fi cache only</string>
     <string name="map_download_10km_cta">Cache 10 km</string>
     <string name="map_redownload_10km_cta">Refresh 10 km</string>
     <string name="map_cancel_cta">Cancel</string>
@@ -357,4 +360,33 @@
     <string name="custom_run_manual_mode_label">TARGET CHRONOGRAPH</string>
     <string name="custom_run_pace_waiting">Run 10m+ for pace</string>
     <string name="custom_run_target_pace_short">TARGET %1$s/km</string>
+
+    <!-- Maps Highlight Pro Sharing Studio -->
+    <string name="share_highlight_cta">Share Map</string>
+    <string name="share_sprint_highlight_cta">Share Highlight Card</string>
+    <string name="share_studio_title">MAPS HIGHLIGHT STUDIO</string>
+    <string name="share_studio_subtitle">Create a pro route poster or transparent Story sticker</string>
+    <string name="share_theme_satellite">Satellite</string>
+    <string name="share_theme_drone">Drone B&amp;W</string>
+    <string name="share_theme_editorial">Editorial</string>
+    <string name="share_theme_sticker">Sticker</string>
+    <string name="share_ratio_story">9:16 Story</string>
+    <string name="share_ratio_feed">4:5 Post</string>
+    <string name="share_ratio_square">1:1 Square</string>
+    <string name="share_headline_label">Highlight Title</string>
+    <string name="share_headline_placeholder">e.g. MORNING TEMPO PUSH</string>
+    <string name="share_toggle_elevation">Route &amp; Profile</string>
+    <string name="share_toggle_metrics">Full Telemetry</string>
+    <string name="share_toggle_brand">Athletimer Badge</string>
+    <string name="share_btn_ig_story">IG Story</string>
+    <string name="share_btn_whatsapp">WhatsApp</string>
+    <string name="share_btn_more">More Apps</string>
+    <string name="share_btn_save">Save PNG</string>
+    <string name="share_btn_copy_caption">Copy Caption</string>
+    <string name="share_saved_gallery_msg">Saved highlight card to Pictures/Athletimer!</string>
+    <string name="share_caption_copied_msg">Run caption &amp; #Athletimer hashtags copied!</string>
+    <string name="share_ig_fallback_msg">Instagram not found — opened system share sheet.</string>
+    <string name="share_whatsapp_fallback_msg">WhatsApp not found — opened system share sheet.</string>
+    <string name="share_chooser_title">Share Athletimer Highlight</string>
+    <string name="share_promo_footer">RECORDED WITH ATHLETIMER · FREE PRO GPS TRACKER</string>
 </resources>

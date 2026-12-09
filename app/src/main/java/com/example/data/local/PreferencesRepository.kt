@@ -72,11 +72,11 @@ class PreferencesRepository(private val context: Context) {
             customTargetMeters = (prefs[Keys.CUSTOM_TARGET_METERS] ?: 800).coerceIn(1, 100_000),
             customTargetTimeSeconds = (prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] ?: 0).coerceIn(0, 86_400),
             customGpsEnabled = prefs[Keys.CUSTOM_GPS_ENABLED] ?: true,
-            autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: false,
+            autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: true,
             warmUpGuideEnabled = prefs[Keys.WARM_UP_GUIDE_ENABLED] ?: true,
             coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
             voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true,
-            autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: true
+            autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: false
         )
     }
 

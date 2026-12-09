@@ -46,6 +46,7 @@ enum class VolumeBannerType {
     RESUMED,
     STOPPED,
     AUTO_PAUSED,
+    AUTO_RESUMED,
     TARGET_REACHED
 }
 

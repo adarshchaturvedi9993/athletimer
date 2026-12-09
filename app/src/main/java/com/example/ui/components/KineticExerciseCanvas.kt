@@ -284,7 +284,10 @@ fun KineticExerciseCanvas(
                     limbDepth = pose.leftLegDepth,
                     isHighlighted = pose.highlightLeftLeg,
                     highlightColor = activeGlow,
-                    shoeAccent = accentColor
+                    shoeAccent = accentColor,
+                    facingSign = pose.facingSign,
+                    profileTurn = pose.profileTurn,
+                    isLeftLeg = true
                 )
                 AvatarLayer.RIGHT_LEG -> drawPhotorealLeg(
                     path = scratchPath,
@@ -297,7 +300,10 @@ fun KineticExerciseCanvas(
                     limbDepth = pose.rightLegDepth,
                     isHighlighted = pose.highlightRightLeg,
                     highlightColor = activeGlow,
-                    shoeAccent = accentColor
+                    shoeAccent = accentColor,
+                    facingSign = pose.facingSign,
+                    profileTurn = pose.profileTurn,
+                    isLeftLeg = false
                 )
                 AvatarLayer.TORSO -> drawPhotorealTorso(
                     path = scratchPath,
@@ -321,7 +327,10 @@ fun KineticExerciseCanvas(
                     limbScale = pose.leftArmScale,
                     limbDepth = pose.leftArmDepth,
                     isHighlighted = pose.highlightLeftArm,
-                    highlightColor = partnerGlow
+                    highlightColor = partnerGlow,
+                    facingSign = pose.facingSign,
+                    profileTurn = pose.profileTurn,
+                    isLeftArm = true
                 )
                 AvatarLayer.RIGHT_ARM -> drawPhotorealArm(
                     path = scratchPath,
@@ -332,7 +341,10 @@ fun KineticExerciseCanvas(
                     limbScale = pose.rightArmScale,
                     limbDepth = pose.rightArmDepth,
                     isHighlighted = pose.highlightRightArm,
-                    highlightColor = partnerGlow
+                    highlightColor = partnerGlow,
+                    facingSign = pose.facingSign,
+                    profileTurn = pose.profileTurn,
+                    isLeftArm = false
                 )
             }
         }

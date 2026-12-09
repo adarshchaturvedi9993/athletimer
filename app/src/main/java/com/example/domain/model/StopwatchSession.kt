@@ -31,6 +31,7 @@ data class GpsRunTelemetry(
     val stepsCount: Int = 0,
     val sensorFusionActive: Boolean = false,
     val stationaryDurationMs: Long = 0L,
+    val shouldAutoResume: Boolean = false,
     val routePoints: List<RoutePoint> = emptyList(),
     val splits: List<RunSplit> = emptyList(),
     val lastFixTimestampMs: Long = 0L,

@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
@@ -97,11 +98,14 @@ import com.example.domain.model.GpsRunTelemetry
 import com.example.domain.model.StopwatchStatus
 import com.example.map.OfflineMapUiState
 import com.example.map.TileLookupResult
+import com.example.share.HighlightShareData
 import com.example.ui.StopwatchUiState
 import com.example.ui.TargetPaceStatus
 import com.example.ui.VolumeBannerType
 import com.example.ui.components.FullScreenSatelliteMapDialog
+import com.example.ui.components.RealisticRunnerCanvas
 import com.example.ui.components.Satellite3DMapView
+import com.example.ui.components.ShareHighlightStudioDialog
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
@@ -157,6 +161,7 @@ fun UnifiedGpsRunScreen(
     val isLocked = isRunning || uiState.status == StopwatchStatus.PAUSED
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
     var showFullScreenMap by remember { mutableStateOf(false) }
+    var showShareHighlightDialog by remember { mutableStateOf(false) }
 
     val targetMeters = targetMetersGoal?.coerceAtLeast(1)
     val targetCm = targetMeters?.let { it.toLong() * 100L } ?: 0L
@@ -438,6 +443,36 @@ fun UnifiedGpsRunScreen(
                             }
                         }
 
+                        // Live Biomechanical Human Runner UI synced to speed, cadence & auto-pause
+                        Surface(
+                            color = colors.secondaryBackground.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isRunning) colors.accent.copy(alpha = 0.4f) else colors.divider
+                            ),
+                            modifier = Modifier
+                                .size(
+                                    width = if (isCompactScreen) 48.dp else 58.dp,
+                                    height = if (isCompactScreen) 60.dp else 72.dp
+                                )
+                                .testTag("${tagPrefix}_live_runner_avatar")
+                        ) {
+                            RealisticRunnerCanvas(
+                                isRunning = isRunning,
+                                isAutoPaused = uiState.status == StopwatchStatus.PAUSED && uiState.autoPausedByInactivity,
+                                speedMps = gpsTelemetry.currentSpeedMps,
+                                cadenceSpm = gpsTelemetry.cadenceSpm,
+                                animationsEnabled = settings.animationsEnabled,
+                                accentColor = colors.accent,
+                                secondaryColor = colors.secondaryAccent,
+                                guideColor = colors.divider,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(2.dp)
+                            )
+                        }
+
                         Column(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -460,16 +495,21 @@ fun UnifiedGpsRunScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                val statusLabel = when (uiState.status) {
-                                    StopwatchStatus.READY -> stringResource(R.string.status_ready)
-                                    StopwatchStatus.RUNNING -> stringResource(R.string.status_running)
-                                    StopwatchStatus.PAUSED -> stringResource(R.string.status_paused)
-                                    StopwatchStatus.COMPLETED -> stringResource(R.string.status_completed)
+                                val isAutoPaused = uiState.status == StopwatchStatus.PAUSED && uiState.autoPausedByInactivity
+                                val statusLabel = when {
+                                    isAutoPaused -> stringResource(R.string.status_auto_paused)
+                                    uiState.status == StopwatchStatus.READY -> stringResource(R.string.status_ready)
+                                    uiState.status == StopwatchStatus.RUNNING -> stringResource(R.string.status_running)
+                                    uiState.status == StopwatchStatus.PAUSED -> stringResource(R.string.status_paused)
+                                    else -> stringResource(R.string.status_completed)
                                 }
                                 Surface(
-                                    color = colors.accent.copy(alpha = 0.16f),
+                                    color = if (isAutoPaused) colors.secondaryAccent.copy(alpha = 0.22f) else colors.accent.copy(alpha = 0.16f),
                                     shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f))
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isAutoPaused) colors.secondaryAccent.copy(alpha = 0.70f) else colors.accent.copy(alpha = 0.45f)
+                                    )
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -585,16 +625,22 @@ fun UnifiedGpsRunScreen(
                 )
             }
 
-            // Optional Hydration / Volume / Target Reached Banner
-            AnimatedVisibility(visible = uiState.volumeBanner != null || showHydrationCue) {
+            // Optional Hydration / Volume / Auto-Pause / Target Reached Banner
+            val showAutoPausedBanner = uiState.status == StopwatchStatus.PAUSED && uiState.autoPausedByInactivity
+            AnimatedVisibility(visible = uiState.volumeBanner != null || showAutoPausedBanner || showHydrationCue) {
                 val msg = when (uiState.volumeBanner?.type) {
                     VolumeBannerType.STARTED -> stringResource(R.string.volume_started_notice)
                     VolumeBannerType.PAUSED -> stringResource(R.string.volume_paused_notice)
                     VolumeBannerType.RESUMED -> stringResource(R.string.volume_resumed_notice)
                     VolumeBannerType.STOPPED -> stringResource(R.string.volume_stopped_notice)
                     VolumeBannerType.AUTO_PAUSED -> stringResource(R.string.auto_paused_notice)
+                    VolumeBannerType.AUTO_RESUMED -> stringResource(R.string.auto_resumed_notice)
                     VolumeBannerType.TARGET_REACHED -> stringResource(R.string.target_reached_notice)
-                    null -> stringResource(R.string.long_run_hydration_cue)
+                    null -> if (showAutoPausedBanner) {
+                        stringResource(R.string.auto_paused_notice)
+                    } else {
+                        stringResource(R.string.long_run_hydration_cue)
+                    }
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -967,83 +1013,120 @@ fun UnifiedGpsRunScreen(
                 }
 
                 StopwatchStatus.COMPLETED -> {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Button(
-                            onClick = onNewRun,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = primaryContentColor
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                            modifier = Modifier
-                                .weight(1.05f)
-                                .height(btnHeight)
-                                .testTag("${tagPrefix}_new_run_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.action_new_run),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = if (isCompactScreen) 11.5.sp else 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Button(
+                                onClick = { showShareHighlightDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.accent,
+                                    contentColor = primaryContentColor
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier
+                                    .weight(1.15f)
+                                    .height(btnHeight)
+                                    .testTag("${tagPrefix}_share_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.share_highlight_cta),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isCompactScreen) 12.sp else 13.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onNewRun,
+                                border = BorderStroke(1.2.dp, colors.accent.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(btnHeight)
+                                    .testTag("${tagPrefix}_new_run_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = stringResource(R.string.action_new_run),
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isCompactScreen) 12.sp else 13.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
-                        OutlinedButton(
-                            onClick = onOpenCoolDown,
-                            border = BorderStroke(1.2.dp, colors.secondaryAccent.copy(alpha = 0.75f)),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                            modifier = Modifier
-                                .weight(1.18f)
-                                .height(btnHeight)
-                                .testTag("${tagPrefix}_cooldown_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Spa,
-                                contentDescription = null,
-                                tint = colors.secondaryAccent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.long_run_cooldown_pill),
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = if (isCompactScreen) 11.5.sp else 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                            OutlinedButton(
+                                onClick = onOpenCoolDown,
+                                border = BorderStroke(1.dp, colors.secondaryAccent.copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .height(48.dp)
+                                    .testTag("${tagPrefix}_cooldown_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Spa,
+                                    contentDescription = null,
+                                    tint = colors.secondaryAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = stringResource(R.string.long_run_cooldown_pill),
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isCompactScreen) 11.5.sp else 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
 
-                        OutlinedButton(
-                            onClick = onOpenHistory,
-                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                            modifier = Modifier
-                                .weight(0.82f)
-                                .height(btnHeight)
-                                .testTag("${tagPrefix}_history_button")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.long_run_view_history),
-                                color = colors.accent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = if (isCompactScreen) 11.5.sp else 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            OutlinedButton(
+                                onClick = onOpenHistory,
+                                border = BorderStroke(1.dp, colors.divider),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                modifier = Modifier
+                                    .weight(0.9f)
+                                    .height(48.dp)
+                                    .testTag("${tagPrefix}_history_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.long_run_view_history),
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isCompactScreen) 11.5.sp else 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -1066,7 +1149,17 @@ fun UnifiedGpsRunScreen(
             onDownload10Km = onDownload10KmMap,
             onCancelDownload = onCancelMapDownload,
             onClearCache = onClearMapCache,
+            onShareClick = { showShareHighlightDialog = true },
             onDismiss = { showFullScreenMap = false }
+        )
+    }
+
+    if (showShareHighlightDialog) {
+        ShareHighlightStudioDialog(
+            data = HighlightShareData.fromLiveRun(uiState, gpsTelemetry),
+            showCentiseconds = settings.showCentiseconds,
+            tileLookup = tileLookup,
+            onDismiss = { showShareHighlightDialog = false }
         )
     }
 

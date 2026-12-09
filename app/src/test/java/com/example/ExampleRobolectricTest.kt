@@ -528,5 +528,140 @@ class ExampleRobolectricTest {
         tracker.onCompassHeading(20f, timestampMs = 3_100L)
         assertEquals(afterFastGps, tracker.snapshot().currentBearingDeg, 0.01f)
     }
+
+    @Test
+    fun `maps highlight bitmap renderer generates all aspect ratios and transparent stickers cleanly`() {
+        val route = listOf(
+            com.example.domain.model.RoutePoint(28.6139, 77.2090, 210.0, 0.0),
+            com.example.domain.model.RoutePoint(28.6152, 77.2106, 214.0, 210.0),
+            com.example.domain.model.RoutePoint(28.6170, 77.2118, 218.0, 440.0),
+            com.example.domain.model.RoutePoint(28.6185, 77.2134, 215.0, 680.0)
+        )
+        val gpsData = com.example.share.HighlightShareData(
+            sessionId = 99L,
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_512_340L,
+            timestampMs = 1_733_600_000_000L,
+            distanceMeters = 5020,
+            distanceCm = 502_045L,
+            avgPaceSecPerKm = 301,
+            topSpeedKmh = 16.4f,
+            elevationGainMeters = 42,
+            caloriesKcal = 335,
+            cadenceSpm = 176,
+            stepsCount = 4200,
+            isPersonalBest = true,
+            routePoints = route
+        )
+
+        // All 3 aspect ratios render exact scaled dimensions
+        com.example.share.HighlightAspectRatio.entries.forEach { ratio ->
+            val bmp = com.example.share.RunHighlightBitmapRenderer.render(
+                context = context,
+                data = gpsData,
+                config = com.example.share.HighlightShareConfig(
+                    theme = com.example.share.HighlightCardTheme.SATELLITE_CRIMSON,
+                    aspectRatio = ratio
+                ),
+                scaleFactor = 0.5f
+            )
+            assertEquals((ratio.widthPx * 0.5f).toInt().coerceAtLeast(360), bmp.width)
+            assertEquals((ratio.heightPx * 0.5f).toInt().coerceAtLeast(360), bmp.height)
+            bmp.recycle()
+        }
+
+        // Transparent sticker preserves true alpha = 0 background pixels
+        val stickerBmp = com.example.share.RunHighlightBitmapRenderer.render(
+            context = context,
+            data = gpsData,
+            config = com.example.share.HighlightShareConfig(
+                theme = com.example.share.HighlightCardTheme.TRANSPARENT_STICKER,
+                aspectRatio = com.example.share.HighlightAspectRatio.STORY_9_16
+            ),
+            scaleFactor = 0.5f
+        )
+        assertEquals(0, android.graphics.Color.alpha(stickerBmp.getPixel(4, 4)))
+        stickerBmp.recycle()
+
+        // Non-GPS sprint track card renders cleanly across editorial & drone themes
+        val sprintData = com.example.share.HighlightShareData(
+            sessionId = 100L,
+            distance = SprintDistance.D100M,
+            elapsedTimeMs = 11_180L,
+            timestampMs = 1_733_600_000_000L,
+            distanceMeters = 100,
+            distanceCm = 10_000L,
+            isPersonalBest = true
+        )
+        val droneSprint = com.example.share.RunHighlightBitmapRenderer.render(
+            context = context,
+            data = sprintData,
+            config = com.example.share.HighlightShareConfig(
+                theme = com.example.share.HighlightCardTheme.DRONE_MONO,
+                aspectRatio = com.example.share.HighlightAspectRatio.SQUARE_1_1
+            ),
+            scaleFactor = 0.5f
+        )
+        assertEquals(540, droneSprint.width)
+        assertEquals(540, droneSprint.height)
+        droneSprint.recycle()
+
+        // Caption builder includes promo branding & hashtags
+        val caption = com.example.share.buildPromoShareCaption(gpsData, headline = "MORNING 5K")
+        org.junit.Assert.assertTrue(caption.contains("MORNING 5K"))
+        org.junit.Assert.assertTrue(caption.contains("[PERSONAL BEST]"))
+        org.junit.Assert.assertTrue(caption.contains("#Athletimer"))
+    }
+
+    @Test
+    fun `data saver defaults disable background bulk cellular download and track session bytes`() {
+        val defaultSettings = com.example.domain.model.AppSettings()
+        assertEquals(false, defaultSettings.autoDownloadOfflineMap)
+
+        val cellularState = com.example.map.OfflineMapUiState(
+            networkState = com.example.map.MapNetworkState.ONLINE_CELLULAR,
+            sessionBytesFetched = 480 * 1024L,
+            sessionTilesFetched = 14
+        )
+        assertEquals(true, cellularState.isDataSaverActive)
+        assertEquals("480 KB", cellularState.sessionDataText)
+
+        val wifiState = cellularState.copy(
+            networkState = com.example.map.MapNetworkState.ONLINE_WIFI,
+            sessionBytesFetched = 2L * 1024L * 1024L
+        )
+        assertEquals(false, wifiState.isDataSaverActive)
+        assertEquals("2.0 MB", wifiState.sessionDataText)
+    }
+
+    @Test
+    fun `realistic running human pose solver differentiates running stride vs idle rest`() {
+        val runningPose = com.example.ui.components.computeRunningHumanPose(
+            stridePhase = 1.1f,
+            speedMps = 4.2f,
+            cadenceSpm = 180,
+            isRunning = true,
+            cx = 200f,
+            groundY = 340f,
+            unit = 90f
+        )
+        val idlePose = com.example.ui.components.computeRunningHumanPose(
+            stridePhase = 0f,
+            speedMps = 0f,
+            cadenceSpm = 0,
+            isRunning = false,
+            cx = 200f,
+            groundY = 340f,
+            unit = 90f
+        )
+        // Running splits knees/ankles noticeably while idle keeps feet planted near symmetric rest
+        val runningFootSpread = kotlin.math.abs(runningPose.leftAnkle.x - runningPose.rightAnkle.x)
+        val idleFootSpread = kotlin.math.abs(idlePose.leftAnkle.x - idlePose.rightAnkle.x)
+        org.junit.Assert.assertTrue(
+            "Expected wide running foot stride ($runningFootSpread) vs idle ($idleFootSpread)",
+            runningFootSpread > idleFootSpread + 10f
+        )
+    }
 }
+
 

@@ -674,16 +674,40 @@ fun SettingsScreen(
                             )
                         )
                     }
-                    if (offlineMapState.centerLatitude != null && offlineMapState.centerLongitude != null) {
-                        Text(
-                            text = String.format(
-                                java.util.Locale.US,
-                                "%.3f, %.3f",
-                                offlineMapState.centerLatitude,
-                                offlineMapState.centerLongitude
-                            ),
-                            style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            color = colors.accent.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f))
+                        ) {
+                            Text(
+                                text = if (offlineMapState.isDataSaverActive) {
+                                    "SAVER · ${offlineMapState.sessionDataText}"
+                                } else {
+                                    "SESSION ${offlineMapState.sessionDataText}"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                ),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (offlineMapState.centerLatitude != null && offlineMapState.centerLongitude != null) {
+                            Text(
+                                text = String.format(
+                                    java.util.Locale.US,
+                                    "%.3f, %.3f",
+                                    offlineMapState.centerLatitude,
+                                    offlineMapState.centerLongitude
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
+                            )
+                        }
                     }
                 }
 

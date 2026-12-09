@@ -58,13 +58,16 @@ class GpsRunTracker {
     private var nextSplitTargetMeters = SPLIT_STEP_METERS
     private var lastSplitElapsedMs = 0L
 
-    // IMU ZUPT + footstrike cadence + dynamic stride calibration state
+    // IMU ZUPT + footstrike cadence + dynamic stride calibration + auto-pause/resume state
     private var sensorFusionActive = false
     private var imuVelocityMps = 0f
     private var calibratedStrideMeters = DEFAULT_STRIDE_LENGTH_METERS
     private var stepsAtLastGpsAnchor = 0
     private var stationaryStreakMs = 0L
+    private var activeMotionStreakMs = 0L
     private var stationaryDurationMs = 0L
+    private var lastMotionSampleAtMs = 0L
+    private var lastStationaryCheckTsMs = 0L
     private var inStridePeak = false
     private var lastStepTimestampMs = 0L
     private var lastActiveGpsTimestampMs = 0L
@@ -73,6 +76,18 @@ class GpsRunTracker {
     private var lastUiMotionPublishAtMs = 0L
     private var lastUiPublishedCm = -1L
     private val recentStepTimestamps = ArrayDeque<Long>()
+
+    // Auto-resume monitoring state (active only when auto-paused)
+    private var isResumeMonitoring = false
+    private var shouldAutoResume = false
+    private var resumeAnchorLat: Double? = null
+    private var resumeAnchorLon: Double? = null
+    private var resumeLastGpsSample: GpsSample? = null
+    private var resumeGpsMovingStreakCount = 0
+    private var resumeActiveMotionStreakMs = 0L
+    private var resumeInStridePeak = false
+    private var resumeLastStepTsMs = 0L
+    private val resumeStepTimestamps = ArrayDeque<Long>()
 
     private val routePoints = mutableListOf<RoutePoint>()
     private val splits = mutableListOf<RunSplit>()
@@ -118,7 +133,10 @@ class GpsRunTracker {
             calibratedStrideMeters = DEFAULT_STRIDE_LENGTH_METERS
             stepsAtLastGpsAnchor = 0
             stationaryStreakMs = 0L
+            activeMotionStreakMs = 0L
             stationaryDurationMs = 0L
+            lastMotionSampleAtMs = 0L
+            lastStationaryCheckTsMs = 0L
             inStridePeak = false
             lastStepTimestampMs = 0L
             lastActiveGpsTimestampMs = 0L
@@ -127,6 +145,8 @@ class GpsRunTracker {
             lastUiMotionPublishAtMs = 0L
             lastUiPublishedCm = -1L
             recentStepTimestamps.clear()
+
+            clearResumeMonitorLocked()
 
             routePoints.clear()
             splits.clear()
@@ -142,7 +162,7 @@ class GpsRunTracker {
         }
     }
 
-    fun pauseSession() {
+    fun pauseSession(monitorForAutoResume: Boolean = false) {
         synchronized(lock) {
             isTrackingActive = false
             // Clear GPS anchor & zero IMU velocity so resuming later won't integrate gaps
@@ -154,17 +174,28 @@ class GpsRunTracker {
             imuVelocityMps = 0f
             stepsAtLastGpsAnchor = stepsCount
             stationaryStreakMs = 0L
+            activeMotionStreakMs = 0L
             stationaryDurationMs = 0L
+            lastMotionSampleAtMs = 0L
+            lastStationaryCheckTsMs = 0L
             inStridePeak = false
             cadenceSpm = 0
             recentStepTimestamps.clear()
+
+            clearResumeMonitorLocked()
+            if (monitorForAutoResume) {
+                isResumeMonitoring = true
+                resumeAnchorLat = currentLat
+                resumeAnchorLon = currentLon
+            }
 
             val current = _telemetry.value
             _telemetry.value = current.copy(
                 currentSpeedMps = 0f,
                 currentPaceSecPerKm = 0,
                 cadenceSpm = 0,
-                stationaryDurationMs = 0L
+                stationaryDurationMs = 0L,
+                shouldAutoResume = false
             )
         }
     }
@@ -179,8 +210,16 @@ class GpsRunTracker {
             imuVelocityMps = 0f
             stepsAtLastGpsAnchor = stepsCount
             stationaryStreakMs = 0L
+            activeMotionStreakMs = 0L
             stationaryDurationMs = 0L
+            lastMotionSampleAtMs = 0L
+            lastStationaryCheckTsMs = 0L
             inStridePeak = false
+            clearResumeMonitorLocked()
+            _telemetry.value = _telemetry.value.copy(
+                stationaryDurationMs = 0L,
+                shouldAutoResume = false
+            )
         }
     }
 
@@ -206,7 +245,10 @@ class GpsRunTracker {
             calibratedStrideMeters = DEFAULT_STRIDE_LENGTH_METERS
             stepsAtLastGpsAnchor = 0
             stationaryStreakMs = 0L
+            activeMotionStreakMs = 0L
             stationaryDurationMs = 0L
+            lastMotionSampleAtMs = 0L
+            lastStationaryCheckTsMs = 0L
             inStridePeak = false
             lastStepTimestampMs = 0L
             lastActiveGpsTimestampMs = 0L
@@ -215,6 +257,7 @@ class GpsRunTracker {
             lastUiMotionPublishAtMs = 0L
             lastUiPublishedCm = -1L
             recentStepTimestamps.clear()
+            clearResumeMonitorLocked()
 
             routePoints.clear()
             splits.clear()
@@ -227,6 +270,19 @@ class GpsRunTracker {
                 currentBearingDeg = currentBearingDeg
             )
         }
+    }
+
+    private fun clearResumeMonitorLocked() {
+        isResumeMonitoring = false
+        shouldAutoResume = false
+        resumeAnchorLat = null
+        resumeAnchorLon = null
+        resumeLastGpsSample = null
+        resumeGpsMovingStreakCount = 0
+        resumeActiveMotionStreakMs = 0L
+        resumeInStridePeak = false
+        resumeLastStepTsMs = 0L
+        resumeStepTimestamps.clear()
     }
 
     fun snapshot(): GpsRunTelemetry = synchronized(lock) { _telemetry.value }
@@ -321,36 +377,61 @@ class GpsRunTracker {
      */
     fun onHardwareStepSample(timestampMs: Long) {
         synchronized(lock) {
-            if (!isTrackingActive) return
-            if (lastStepTimestampMs == 0L || (timestampMs - lastStepTimestampMs) >= STEP_REFRACTORY_MS) {
-                lastStepTimestampMs = timestampMs
-                stepsCount += 1
-                stationaryDurationMs = 0L
-                stationaryStreakMs = 0L
-                recentStepTimestamps.addLast(timestampMs)
-                while (recentStepTimestamps.isNotEmpty() &&
-                    (timestampMs - recentStepTimestamps.first()) > CADENCE_WINDOW_MS
-                ) {
-                    recentStepTimestamps.removeFirst()
+            if (isTrackingActive) {
+                if (lastStepTimestampMs == 0L || (timestampMs - lastStepTimestampMs) >= STEP_REFRACTORY_MS) {
+                    lastStepTimestampMs = timestampMs
+                    stepsCount += 1
+                    stationaryDurationMs = 0L
+                    stationaryStreakMs = 0L
+                    activeMotionStreakMs = SUSTAINED_MOTION_RESET_MS
+                    recentStepTimestamps.addLast(timestampMs)
+                    while (recentStepTimestamps.isNotEmpty() &&
+                        (timestampMs - recentStepTimestamps.first()) > CADENCE_WINDOW_MS
+                    ) {
+                        recentStepTimestamps.removeFirst()
+                    }
+                    if (recentStepTimestamps.size >= 2) {
+                        val spanMs = (recentStepTimestamps.last() - recentStepTimestamps.first()).coerceAtLeast(300L)
+                        cadenceSpm = (((recentStepTimestamps.size - 1) * 60_000.0) / spanMs)
+                            .roundToInt()
+                            .coerceIn(30, 240)
+                    }
+                    _telemetry.value = _telemetry.value.copy(
+                        stepsCount = stepsCount,
+                        cadenceSpm = cadenceSpm,
+                        stationaryDurationMs = stationaryDurationMs
+                    )
                 }
-                if (recentStepTimestamps.size >= 2) {
-                    val spanMs = (recentStepTimestamps.last() - recentStepTimestamps.first()).coerceAtLeast(300L)
-                    cadenceSpm = (((recentStepTimestamps.size - 1) * 60_000.0) / spanMs)
-                        .roundToInt()
-                        .coerceIn(30, 240)
+            } else if (isResumeMonitoring) {
+                if (recordResumeStepLocked(timestampMs)) {
+                    _telemetry.value = _telemetry.value.copy(shouldAutoResume = true)
                 }
-                _telemetry.value = _telemetry.value.copy(
-                    stepsCount = stepsCount,
-                    cadenceSpm = cadenceSpm,
-                    stationaryDurationMs = stationaryDurationMs
-                )
             }
         }
+    }
+
+    private fun recordResumeStepLocked(timestampMs: Long): Boolean {
+        if (resumeLastStepTsMs != 0L && (timestampMs - resumeLastStepTsMs) < STEP_REFRACTORY_MS) {
+            return false
+        }
+        resumeLastStepTsMs = timestampMs
+        resumeStepTimestamps.addLast(timestampMs)
+        while (resumeStepTimestamps.isNotEmpty() &&
+            (timestampMs - resumeStepTimestamps.first()) > RESUME_STEP_WINDOW_MS
+        ) {
+            resumeStepTimestamps.removeFirst()
+        }
+        if (resumeStepTimestamps.size >= RESUME_MIN_STEPS) {
+            shouldAutoResume = true
+            return true
+        }
+        return false
     }
 
     /**
      * Processes a 20-50 Hz linear acceleration magnitude sample during an active run for
      * 1-cm (0.01 m) micro-displacement interpolation, ZUPT zero-drift locking, and cadence.
+     * When auto-paused, monitors for renewed running steps or sustained motion to auto-resume.
      */
     fun onMotionSample(
         linearAccelMagnitudeMps2: Float,
@@ -359,16 +440,46 @@ class GpsRunTracker {
         elapsedRunMs: Long
     ): GpsRunTelemetry {
         synchronized(lock) {
-            if (!isTrackingActive) return _telemetry.value
-
-            sensorFusionActive = true
             val mag = kotlin.math.abs(linearAccelMagnitudeMps2)
             val safeDtSec = dtSec.coerceIn(0.005, 0.25)
             val dtMs = (safeDtSec * 1000.0).roundToLong().coerceAtLeast(1L)
 
-            // 1. ZUPT stationary lock + inactivity tracker
+            if (!isTrackingActive) {
+                if (!isResumeMonitoring) return _telemetry.value
+                sensorFusionActive = true
+
+                // Detect footstrike peaks while auto-paused without counting paused steps
+                if (!resumeInStridePeak && mag >= STRIDE_PEAK_THRESHOLD_MPS2) {
+                    resumeInStridePeak = true
+                    recordResumeStepLocked(timestampMs)
+                } else if (resumeInStridePeak && mag < STRIDE_VALLEY_THRESHOLD_MPS2) {
+                    resumeInStridePeak = false
+                }
+
+                // Detect sustained running acceleration even if peaks are damped (e.g. chest/armband)
+                if (mag >= RESUME_ACTIVE_ACCEL_MPS2) {
+                    resumeActiveMotionStreakMs += dtMs
+                    if (resumeActiveMotionStreakMs >= RESUME_ACTIVE_MOTION_STREAK_MS) {
+                        shouldAutoResume = true
+                    }
+                } else if (mag < ZUPT_ACCEL_THRESHOLD_MPS2) {
+                    resumeActiveMotionStreakMs = (resumeActiveMotionStreakMs - dtMs * 2L).coerceAtLeast(0L)
+                }
+
+                if (shouldAutoResume && !_telemetry.value.shouldAutoResume) {
+                    _telemetry.value = _telemetry.value.copy(shouldAutoResume = true)
+                }
+                return _telemetry.value
+            }
+
+            sensorFusionActive = true
+            lastMotionSampleAtMs = timestampMs
+            lastStationaryCheckTsMs = timestampMs
+
+            // 1. ZUPT stationary lock + hysteresis inactivity tracker
             if (mag < ZUPT_ACCEL_THRESHOLD_MPS2) {
                 stationaryStreakMs += dtMs
+                activeMotionStreakMs = 0L
                 stationaryDurationMs += dtMs
                 if (stationaryStreakMs >= ZUPT_HOLD_MS) {
                     imuVelocityMps = 0f
@@ -376,8 +487,14 @@ class GpsRunTracker {
             } else {
                 stationaryStreakMs = 0L
                 if (mag >= ACTIVE_MOTION_THRESHOLD_MPS2) {
-                    stationaryDurationMs = 0L
+                    activeMotionStreakMs += dtMs
+                    if (activeMotionStreakMs >= SUSTAINED_MOTION_RESET_MS || mag >= STRIDE_PEAK_THRESHOLD_MPS2) {
+                        stationaryDurationMs = 0L
+                    } else {
+                        stationaryDurationMs += dtMs
+                    }
                 } else {
+                    activeMotionStreakMs = 0L
                     stationaryDurationMs += dtMs
                 }
             }
@@ -389,6 +506,7 @@ class GpsRunTracker {
                     lastStepTimestampMs = timestampMs
                     stepsCount += 1
                     stationaryDurationMs = 0L
+                    activeMotionStreakMs = SUSTAINED_MOTION_RESET_MS
                     recentStepTimestamps.addLast(timestampMs)
                 }
             } else if (inStridePeak && mag < STRIDE_VALLEY_THRESHOLD_MPS2) {
@@ -520,6 +638,7 @@ class GpsRunTracker {
                 currentLat = sample.latitude
                 currentLon = sample.longitude
                 stepsAtLastGpsAnchor = stepsCount
+                lastStationaryCheckTsMs = sample.timestampMs
                 if (sample.altitudeMeters != 0.0) {
                     altitudeWindow.addLast(sample.altitudeMeters)
                     if (lastAnchorAltitude == null) {
@@ -585,6 +704,13 @@ class GpsRunTracker {
                 reportedSpeedMps = reportedSpeed
             )
 
+            val gpsDtMs = if (lastStationaryCheckTsMs > 0L && sample.timestampMs > lastStationaryCheckTsMs) {
+                (sample.timestampMs - lastStationaryCheckTsMs).coerceIn(0L, 5_000L)
+            } else {
+                0L
+            }
+            lastStationaryCheckTsMs = sample.timestampMs
+
             if (stepMeters >= minMovementThreshold) {
                 rawDistanceMeters += stepMeters
                 // Calibrate dynamic stride length from real GPS progress vs detected footstrikes
@@ -625,7 +751,10 @@ class GpsRunTracker {
                     currentBearingDeg = blendBearingDeg(currentBearingDeg, gpsCourseDeg, 0.45f)
                 }
                 lastActiveGpsTimestampMs = sample.timestampMs
-                stationaryDurationMs = 0L
+                val hasRecentStep = lastStepTimestampMs > 0L && (sample.timestampMs - lastStepTimestampMs) <= 2500L
+                if (measuredSpeed >= MIN_RUNNING_SPEED_MPS || !sensorFusionActive || hasRecentStep) {
+                    stationaryDurationMs = 0L
+                }
 
                 // Elevation gain with 3-sample smoothing & anti-noise hysteresis
                 if (sample.altitudeMeters != 0.0) {
@@ -695,6 +824,15 @@ class GpsRunTracker {
                     currentBearingDeg = blendBearingDeg(currentBearingDeg, sample.bearingDeg, 0.35f)
                 }
                 smoothedSpeedMps = (smoothedSpeedMps * 0.6f).let { if (it < 0.25f) 0f else it }
+
+                // GPS-assisted stationary clock when IMU isn't emitting or runner is still
+                val imuSilent = !sensorFusionActive ||
+                    lastMotionSampleAtMs == 0L ||
+                    (sample.timestampMs - lastMotionSampleAtMs) > 1200L
+                val isGpsStill = (reportedSpeed ?: 0f) < MIN_RUNNING_SPEED_MPS && imuVelocityMps < MIN_RUNNING_SPEED_MPS
+                if (imuSilent && isGpsStill && gpsDtMs > 0L) {
+                    stationaryDurationMs += gpsDtMs
+                }
             }
 
             return publishTelemetryLocked(
@@ -704,6 +842,110 @@ class GpsRunTracker {
                 elapsedRunMs = elapsedRunMs,
                 timestampMs = sample.timestampMs
             )
+        }
+    }
+
+    /**
+     * Monitors GPS movement while auto-paused without mutating run distance, splits, or route.
+     */
+    fun onPausedGpsSample(sample: GpsSample): GpsRunTelemetry {
+        synchronized(lock) {
+            // Keep map marker fresh without adding distance
+            val prevLat = currentLat
+            val prevLon = currentLon
+            if (prevLat != null && prevLon != null) {
+                val dist = haversineMeters(prevLat, prevLon, sample.latitude, sample.longitude)
+                if (dist >= 25.0) {
+                    currentLat = sample.latitude
+                    currentLon = sample.longitude
+                } else if (dist >= 0.4) {
+                    currentLat = prevLat + 0.45 * (sample.latitude - prevLat)
+                    currentLon = prevLon + 0.45 * (sample.longitude - prevLon)
+                }
+            } else {
+                currentLat = sample.latitude
+                currentLon = sample.longitude
+            }
+            if (sample.bearingDeg != null && (sample.speedMps ?: 0f) >= COMPASS_HANDOFF_SPEED_MPS) {
+                currentBearingDeg = blendBearingDeg(currentBearingDeg, sample.bearingDeg, 0.45f)
+            }
+
+            if (isResumeMonitoring && sample.accuracyMeters <= MAX_ACCEPTABLE_ACCURACY_METERS) {
+                val anchorLat = resumeAnchorLat ?: sample.latitude.also { resumeAnchorLat = it }
+                val anchorLon = resumeAnchorLon ?: sample.longitude.also { resumeAnchorLon = it }
+                val reportedSpeed = sample.speedMps?.takeIf { it >= 0f }
+                val distFromAnchor = haversineMeters(anchorLat, anchorLon, sample.latitude, sample.longitude)
+
+                val prevPaused = resumeLastGpsSample
+                val impliedSpeed = if (prevPaused != null) {
+                    val dtSec = ((sample.elapsedRealtimeNanos - prevPaused.elapsedRealtimeNanos) / 1_000_000_000.0)
+                        .coerceAtLeast(0.05)
+                    val step = haversineMeters(prevPaused.latitude, prevPaused.longitude, sample.latitude, sample.longitude)
+                    (step / dtSec).toFloat()
+                } else {
+                    0f
+                }
+
+                // Ignore impossible teleport spikes
+                if (impliedSpeed <= MAX_HUMAN_SPEED_MPS || prevPaused == null) {
+                    val dopplerMoving = reportedSpeed != null && reportedSpeed >= RESUME_GPS_SPEED_MPS
+                    val displacementMoving = distFromAnchor >= maxOf(6.0, sample.accuracyMeters * 0.75) &&
+                        impliedSpeed in MIN_RESUME_IMPLIED_SPEED_MPS..MAX_HUMAN_SPEED_MPS
+
+                    if (dopplerMoving || displacementMoving) {
+                        resumeGpsMovingStreakCount += 1
+                        if (resumeGpsMovingStreakCount >= 2 ||
+                            (dopplerMoving && distFromAnchor >= 4.0) ||
+                            (distFromAnchor >= 10.0 && sample.accuracyMeters <= 15f && impliedSpeed >= RESUME_GPS_SPEED_MPS)
+                        ) {
+                            shouldAutoResume = true
+                        }
+                    } else {
+                        resumeGpsMovingStreakCount = 0
+                    }
+                    resumeLastGpsSample = sample
+                }
+            }
+
+            val updated = _telemetry.value.copy(
+                hasFix = sample.accuracyMeters <= 50f,
+                accuracyMeters = sample.accuracyMeters,
+                lastFixTimestampMs = sample.timestampMs,
+                currentLatitude = currentLat,
+                currentLongitude = currentLon,
+                currentBearingDeg = currentBearingDeg,
+                shouldAutoResume = shouldAutoResume
+            )
+            _telemetry.value = updated
+            return updated
+        }
+    }
+
+    /**
+     * Advances stationary duration if neither motion sensors nor GPS have delivered fresh updates
+     * recently while running (e.g., phone placed motionless on a bench or GPS paused indoors).
+     */
+    fun advanceStationaryClockIfIdle(nowTimestampMs: Long): GpsRunTelemetry {
+        synchronized(lock) {
+            if (!isTrackingActive) return _telemetry.value
+            val current = _telemetry.value
+            if (!current.hasFix && !sensorFusionActive) return current
+
+            val latestSignal = maxOf(lastMotionSampleAtMs, lastStationaryCheckTsMs)
+            if (latestSignal == 0L) {
+                lastStationaryCheckTsMs = nowTimestampMs
+                return current
+            }
+            val gapMs = nowTimestampMs - latestSignal
+            if (gapMs >= 900L && imuVelocityMps < MIN_RUNNING_SPEED_MPS && smoothedSpeedMps < MIN_RUNNING_SPEED_MPS) {
+                val delta = gapMs.coerceAtMost(6_000L)
+                stationaryDurationMs += delta
+                lastStationaryCheckTsMs = nowTimestampMs
+                val updated = current.copy(stationaryDurationMs = stationaryDurationMs)
+                _telemetry.value = updated
+                return updated
+            }
+            return current
         }
     }
 
@@ -772,6 +1014,7 @@ class GpsRunTracker {
             stepsCount = stepsCount,
             sensorFusionActive = sensorFusionActive,
             stationaryDurationMs = stationaryDurationMs,
+            shouldAutoResume = shouldAutoResume,
             routePoints = routePoints.toList(),
             splits = splits.toList(),
             lastFixTimestampMs = timestampMs,
@@ -832,9 +1075,10 @@ class GpsRunTracker {
         private const val MAX_ROUTE_POINTS = 600
         private const val SPLIT_STEP_METERS = 500
 
-        // 1cm ZUPT & stride cadence constants
+        // 1cm ZUPT & stride cadence + auto-pause/resume constants
         private const val ZUPT_ACCEL_THRESHOLD_MPS2 = 0.42f
         private const val ACTIVE_MOTION_THRESHOLD_MPS2 = 0.75f
+        private const val SUSTAINED_MOTION_RESET_MS = 350L
         private const val ZUPT_HOLD_MS = 220L
         private const val STRIDE_PEAK_THRESHOLD_MPS2 = 2.20f
         private const val STRIDE_VALLEY_THRESHOLD_MPS2 = 1.30f
@@ -842,6 +1086,12 @@ class GpsRunTracker {
         private const val STEP_MOTION_WINDOW_MS = 1050L
         private const val GPS_COAST_WINDOW_MS = 2400L
         private const val CADENCE_WINDOW_MS = 8000L
+        private const val RESUME_STEP_WINDOW_MS = 2600L
+        private const val RESUME_MIN_STEPS = 2
+        private const val RESUME_ACTIVE_ACCEL_MPS2 = 1.30f
+        private const val RESUME_ACTIVE_MOTION_STREAK_MS = 1100L
+        private const val RESUME_GPS_SPEED_MPS = 1.35f
+        private const val MIN_RESUME_IMPLIED_SPEED_MPS = 1.10f
         private const val DEFAULT_STRIDE_LENGTH_METERS = 0.72f
         private const val MAX_MICRO_IMU_LEAD_METERS = 1.5
         private const val MAX_PRE_GPS_IMU_LEAD_METERS = 2.2

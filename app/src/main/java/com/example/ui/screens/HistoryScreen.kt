@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +41,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -76,12 +78,14 @@ import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
 import com.example.map.OfflineMapUiState
 import com.example.map.TileLookupResult
+import com.example.share.HighlightShareData
 import com.example.ui.HistoryFilter
 import com.example.ui.HistoryUiState
 import com.example.ui.components.AthletimerMark
 import com.example.ui.components.ProAnalyticsCard
 import com.example.ui.components.RouteTraceCanvas
 import com.example.ui.components.Satellite3DMapView
+import com.example.ui.components.ShareHighlightStudioDialog
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
@@ -127,6 +131,7 @@ fun HistoryScreen(
     val colors = LocalAthletimerColors.current
     var selectedSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var pendingDeleteSession by remember { mutableStateOf<StopwatchSession?>(null) }
+    var shareTargetData by remember { mutableStateOf<HighlightShareData?>(null) }
 
     val bestIds = remember(best100m, best200m, best400m, longestRunSession) {
         setOfNotNull(best100m?.id, best200m?.id, best400m?.id, longestRunSession?.id)
@@ -372,6 +377,12 @@ fun HistoryScreen(
                                 isPersonalBest = isPb,
                                 showCentiseconds = settings.showCentiseconds,
                                 onClick = { selectedSession = session },
+                                onShareClick = {
+                                    shareTargetData = HighlightShareData.fromSession(
+                                        session = session,
+                                        isPersonalBest = isPb
+                                    )
+                                },
                                 modifier = Modifier
                                     .animateItem()
                                     .testTag("history_record_${session.id}")
@@ -592,6 +603,35 @@ fun HistoryScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Button(
+                    onClick = {
+                        shareTargetData = HighlightShareData.fromSession(
+                            session = session,
+                            isPersonalBest = isPb
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = if (colors.isDark) colors.background else Color.White
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("detail_share_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.share_highlight_cta),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -621,15 +661,12 @@ fun HistoryScreen(
                         )
                     }
 
-                    Button(
+                    OutlinedButton(
                         onClick = {
                             onUpdateNotes(session.id, noteText)
                             selectedSession = null
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = if (colors.isDark) colors.background else Color.White
-                        ),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.65f)),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -637,12 +674,22 @@ fun HistoryScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.save_notes),
+                            color = colors.accent,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
         }
+    }
+
+    shareTargetData?.let { target ->
+        ShareHighlightStudioDialog(
+            data = target,
+            showCentiseconds = settings.showCentiseconds,
+            tileLookup = tileLookup,
+            onDismiss = { shareTargetData = null }
+        )
     }
 
     // E. Delete Confirmation Dialog
@@ -775,6 +822,7 @@ private fun HistoryRecordCard(
     isPersonalBest: Boolean,
     showCentiseconds: Boolean,
     onClick: () -> Unit,
+    onShareClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
@@ -832,27 +880,46 @@ private fun HistoryRecordCard(
                     )
                 }
 
-                AnimatedVisibility(visible = isPersonalBest, enter = fadeIn()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    AnimatedVisibility(visible = isPersonalBest, enter = fadeIn()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.accent.copy(alpha = 0.16f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = stringResource(R.string.personal_best_badge),
+                                tint = if (colors.isDark) colors.accent else colors.primaryText,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.personal_best_badge),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = if (colors.isDark) colors.accent else colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onShareClick,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(colors.accent.copy(alpha = 0.16f))
-                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                            .minimumInteractiveComponentSize()
+                            .testTag("history_share_${session.id}")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
-                            contentDescription = stringResource(R.string.personal_best_badge),
-                            tint = if (colors.isDark) colors.accent else colors.primaryText,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.personal_best_badge),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (colors.isDark) colors.accent else colors.primaryText,
-                                fontWeight = FontWeight.Bold
-                            )
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = stringResource(R.string.share_highlight_cta),
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

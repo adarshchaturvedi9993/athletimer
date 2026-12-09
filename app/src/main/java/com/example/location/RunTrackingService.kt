@@ -95,7 +95,10 @@ class RunTrackingService : Service() {
             return START_NOT_STICKY
         }
 
-        if (app.stopwatchEngine.snapshot().status == StopwatchStatus.RUNNING) {
+        val snapStatus = app.stopwatchEngine.snapshot().status
+        val isAutoPaused = snapStatus == StopwatchStatus.PAUSED &&
+            app.stopwatchCoordinator.state.value.autoPausedByInactivity
+        if (snapStatus == StopwatchStatus.RUNNING || isAutoPaused) {
             acquireWakeLock()
         } else {
             releaseWakeLock()
@@ -190,8 +193,13 @@ class RunTrackingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val isAutoPaused = isPaused && app.stopwatchCoordinator.state.value.autoPausedByInactivity
         val title = getString(
-            if (isPaused) R.string.notification_tracking_paused else R.string.notification_tracking_title
+            when {
+                isAutoPaused -> R.string.notification_tracking_auto_paused
+                isPaused -> R.string.notification_tracking_paused
+                else -> R.string.notification_tracking_title
+            }
         )
         val duration = TimeFormatter.formatDurationCompact(snap.elapsedMs)
         val distance = TimeFormatter.formatCentimeterDistance(telemetry.exactDistanceCm)

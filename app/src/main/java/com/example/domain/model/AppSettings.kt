@@ -36,9 +36,9 @@ data class AppSettings(
     val customTargetMeters: Int = 800,
     val customTargetTimeSeconds: Int = 0,
     val customGpsEnabled: Boolean = true,
-    val autoPauseEnabled: Boolean = false,
+    val autoPauseEnabled: Boolean = true,
     val warmUpGuideEnabled: Boolean = true,
     val coolDownGuideEnabled: Boolean = true,
     val voiceCoachEnabled: Boolean = true,
-    val autoDownloadOfflineMap: Boolean = true
+    val autoDownloadOfflineMap: Boolean = false
 )

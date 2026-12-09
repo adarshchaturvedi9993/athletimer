@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
@@ -108,13 +109,16 @@ import com.example.domain.model.StopwatchStatus
 import com.example.location.BackgroundReadinessState
 import com.example.map.OfflineMapUiState
 import com.example.map.TileLookupResult
+import com.example.share.HighlightShareData
 import com.example.ui.StopwatchUiState
 import com.example.ui.TargetPaceStatus
 import com.example.ui.VolumeBannerType
 import com.example.ui.components.AthletimerMark
 import com.example.ui.components.CustomTargetConfigModalSheet
 import com.example.ui.components.FullScreenSatelliteMapDialog
+import com.example.ui.components.RealisticRunnerCanvas
 import com.example.ui.components.Satellite3DMapView
+import com.example.ui.components.ShareHighlightStudioDialog
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
@@ -157,6 +161,7 @@ fun HomeScreen(
     val isLocked = uiState.status == StopwatchStatus.RUNNING || uiState.status == StopwatchStatus.PAUSED
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
     var showTargetConfigSheet by remember { mutableStateOf(false) }
+    var showShareHighlightDialog by remember { mutableStateOf(false) }
 
     val permissionsToRequest = remember {
         buildList {
@@ -376,6 +381,7 @@ fun HomeScreen(
                         VolumeBannerType.RESUMED -> stringResource(R.string.volume_resumed_notice)
                         VolumeBannerType.STOPPED -> stringResource(R.string.volume_stopped_notice)
                         VolumeBannerType.AUTO_PAUSED -> stringResource(R.string.auto_paused_notice)
+                        VolumeBannerType.AUTO_RESUMED -> stringResource(R.string.auto_resumed_notice)
                         VolumeBannerType.TARGET_REACHED -> stringResource(R.string.target_reached_notice)
                         null -> ""
                     }
@@ -411,7 +417,8 @@ fun HomeScreen(
                 },
                 onPause = onPause,
                 onStop = onStop,
-                onNewRun = onNewRun
+                onNewRun = onNewRun,
+                onShareHighlight = { showShareHighlightDialog = true }
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -431,6 +438,15 @@ fun HomeScreen(
                 onSelectCustomRun(meters, useGps, targetTimeSec, distanceLockedMsg)
             },
             onDismiss = { showTargetConfigSheet = false }
+        )
+    }
+
+    if (showShareHighlightDialog) {
+        ShareHighlightStudioDialog(
+            data = HighlightShareData.fromLiveRun(uiState, gpsTelemetry),
+            showCentiseconds = settings.showCentiseconds,
+            tileLookup = tileLookup,
+            onDismiss = { showShareHighlightDialog = false }
         )
     }
 
@@ -1034,7 +1050,8 @@ private fun StopwatchControls(
     onStartOrResume: () -> Unit,
     onPause: () -> Unit,
     onStop: () -> Unit,
-    onNewRun: () -> Unit
+    onNewRun: () -> Unit,
+    onShareHighlight: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
@@ -1246,6 +1263,32 @@ private fun StopwatchControls(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.4.sp
+                        )
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onShareHighlight,
+                    border = BorderStroke(1.2.dp, colors.accent.copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("share_highlight_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.share_sprint_highlight_cta),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            color = colors.primaryText,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
                         )
                     )
                 }
@@ -1616,6 +1659,31 @@ private fun LongRunTelemetryDeck(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        color = colors.secondaryBackground.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isRunning) colors.accent.copy(alpha = 0.45f) else colors.divider
+                        ),
+                        modifier = Modifier.size(width = 56.dp, height = 68.dp)
+                    ) {
+                        RealisticRunnerCanvas(
+                            isRunning = isRunning,
+                            isAutoPaused = uiState.status == StopwatchStatus.PAUSED && uiState.autoPausedByInactivity,
+                            speedMps = gpsTelemetry.currentSpeedMps,
+                            cadenceSpm = gpsTelemetry.cadenceSpm,
+                            animationsEnabled = animationsEnabled,
+                            accentColor = colors.accent,
+                            secondaryColor = colors.secondaryAccent,
+                            guideColor = colors.divider,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(3.dp)
+                        )
                     }
                 }
 

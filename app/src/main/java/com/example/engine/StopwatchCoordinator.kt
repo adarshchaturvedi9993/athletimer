@@ -97,7 +97,7 @@ class StopwatchCoordinator(
     private val motionSensorClient = MotionSensorClient(
         context = appContext,
         onMotionSample = { mag, dtSec, ts -> handleMotionSample(mag, dtSec, ts) },
-        onHardwareStep = { gpsRunTracker.onHardwareStepSample(System.currentTimeMillis()) },
+        onHardwareStep = { handleHardwareStep(System.currentTimeMillis()) },
         onCompassHeading = { azimuthDeg -> gpsRunTracker.onCompassHeading(azimuthDeg) }
     )
 
@@ -136,6 +136,17 @@ class StopwatchCoordinator(
         scope.launch {
             settings.collect { cfg ->
                 offlineMapRepository.setAutoDownloadEnabled(cfg.autoDownloadOfflineMap)
+                if (!cfg.autoPauseEnabled &&
+                    engine.snapshot().status == StopwatchStatus.PAUSED &&
+                    _state.value.autoPausedByInactivity
+                ) {
+                    motionSensorClient.stop()
+                    gpsRunTracker.pauseSession(monitorForAutoResume = false)
+                    _state.update { it.copy(autoPausedByInactivity = false) }
+                    if (isCurrentSessionGpsTracked() && locationClient.hasLocationPermission()) {
+                        RunTrackingService.startOrUpdate(appContext)
+                    }
+                }
             }
         }
         scope.launch {
@@ -523,26 +534,62 @@ class StopwatchCoordinator(
         }
     }
 
+    private fun handleHardwareStep(timestampMs: Long) {
+        val snap = engine.snapshot()
+        if (!isGpsEnabledFor(snap.distance)) return
+        gpsRunTracker.onHardwareStepSample(timestampMs)
+        if (snap.status == StopwatchStatus.PAUSED && shouldTriggerAutoResume()) {
+            val updated = gpsRunTracker.snapshot()
+            if (updated.shouldAutoResume) {
+                resumeSession(fromVolume = false, autoResumed = true)
+            }
+        }
+    }
+
     private fun handleLocationSample(sample: GpsSample) {
         val snap = engine.snapshot()
         if (!isGpsEnabledFor(snap.distance)) return
 
-        if (snap.status == StopwatchStatus.RUNNING) {
-            val elapsedRunMs = engine.currentElapsedMs()
-            val updated = gpsRunTracker.onActiveSample(sample, elapsedRunMs)
-            checkTelemetryMilestonesAndAutoPause(updated, snap.distance, elapsedRunMs)
-        } else {
-            gpsRunTracker.onPassiveSignalSample(sample)
+        when {
+            snap.status == StopwatchStatus.RUNNING -> {
+                val elapsedRunMs = engine.currentElapsedMs()
+                val updated = gpsRunTracker.onActiveSample(sample, elapsedRunMs)
+                checkTelemetryMilestonesAndAutoPause(updated, snap.distance, elapsedRunMs)
+            }
+            snap.status == StopwatchStatus.PAUSED && shouldTriggerAutoResume() -> {
+                val updated = gpsRunTracker.onPausedGpsSample(sample)
+                if (updated.shouldAutoResume) {
+                    resumeSession(fromVolume = false, autoResumed = true)
+                }
+            }
+            else -> {
+                gpsRunTracker.onPassiveSignalSample(sample)
+            }
         }
     }
 
     private fun handleMotionSample(linearMagMps2: Float, dtSec: Double, timestampMs: Long) {
         val snap = engine.snapshot()
-        if (snap.status != StopwatchStatus.RUNNING || !isGpsEnabledFor(snap.distance)) return
+        if (!isGpsEnabledFor(snap.distance)) return
 
-        val elapsedRunMs = engine.currentElapsedMs()
-        val updated = gpsRunTracker.onMotionSample(linearMagMps2, dtSec, timestampMs, elapsedRunMs)
-        checkTelemetryMilestonesAndAutoPause(updated, snap.distance, elapsedRunMs)
+        if (snap.status == StopwatchStatus.RUNNING) {
+            val elapsedRunMs = engine.currentElapsedMs()
+            val updated = gpsRunTracker.onMotionSample(linearMagMps2, dtSec, timestampMs, elapsedRunMs)
+            checkTelemetryMilestonesAndAutoPause(updated, snap.distance, elapsedRunMs)
+        } else if (snap.status == StopwatchStatus.PAUSED && shouldTriggerAutoResume()) {
+            val updated = gpsRunTracker.onMotionSample(linearMagMps2, dtSec, timestampMs, snap.elapsedMs)
+            if (updated.shouldAutoResume) {
+                resumeSession(fromVolume = false, autoResumed = true)
+            }
+        }
+    }
+
+    private fun shouldTriggerAutoResume(): Boolean {
+        val ui = _state.value
+        return ui.autoPausedByInactivity &&
+            settings.value.autoPauseEnabled &&
+            !ui.pendingStopConfirmation &&
+            !ui.pendingDiscardConfirmation
     }
 
     private fun checkTelemetryMilestonesAndAutoPause(
@@ -636,9 +683,11 @@ class StopwatchCoordinator(
         }
 
         if (settings.value.autoPauseEnabled &&
+            !currentUi.pendingStopConfirmation &&
+            !currentUi.pendingDiscardConfirmation &&
             elapsedRunMs >= AUTO_PAUSE_THRESHOLD_MS &&
             telemetry.stationaryDurationMs >= AUTO_PAUSE_THRESHOLD_MS &&
-            motionSensorClient.isAvailable()
+            (telemetry.hasFix || telemetry.sensorFusionActive || motionSensorClient.isAvailable())
         ) {
             pauseSession(fromVolume = false, autoPaused = true)
         }
@@ -701,10 +750,17 @@ class StopwatchCoordinator(
         if (settings.value.voiceCoachEnabled && isCurrentSessionGpsTracked()) {
             voiceCoach.speakCue(if (autoPaused) "Auto paused" else "Run paused", flush = true)
         }
-        motionSensorClient.stop()
         val snap = engine.snapshot()
-        if (isGpsEnabledFor(snap.distance)) {
-            gpsRunTracker.pauseSession()
+        val gpsTracked = isGpsEnabledFor(snap.distance)
+        val monitorForAutoResume = autoPaused && gpsTracked && settings.value.autoPauseEnabled
+        if (monitorForAutoResume) {
+            motionSensorClient.start()
+        } else {
+            motionSensorClient.stop()
+        }
+        if (gpsTracked) {
+            gpsRunTracker.pauseSession(monitorForAutoResume = monitorForAutoResume)
+            ensureGpsUpdatesStarted()
             if (locationClient.hasLocationPermission()) {
                 RunTrackingService.startOrUpdate(appContext)
             }
@@ -724,7 +780,7 @@ class StopwatchCoordinator(
         WidgetUpdater.updateAll(appContext)
     }
 
-    private fun resumeSession(fromVolume: Boolean) {
+    private fun resumeSession(fromVolume: Boolean, autoResumed: Boolean = false) {
         if (!engine.resume()) return
         emitHaptic(HapticPattern.START_DOUBLE)
         val snap = engine.snapshot()
@@ -744,12 +800,15 @@ class StopwatchCoordinator(
                 autoPausedByInactivity = false
             )
         }
-        if (fromVolume) showVolumeBanner(VolumeBannerType.RESUMED)
+        when {
+            autoResumed -> showVolumeBanner(VolumeBannerType.AUTO_RESUMED)
+            fromVolume -> showVolumeBanner(VolumeBannerType.RESUMED)
+        }
         if (settings.value.tickSoundEnabled) {
             tickSoundPlayer.playStartWhistle(settings.value.tickVolume.gain)
         }
         if (settings.value.voiceCoachEnabled && isGpsEnabledFor(snap.distance)) {
-            voiceCoach.speakCue("Resumed", flush = true)
+            voiceCoach.speakCue(if (autoResumed) "Auto resumed" else "Resumed", flush = true)
         }
         startLoops(playImmediateTick = false)
         persistCheckpoint(accumulatedMs = snap.elapsedMs, isRunning = true)
@@ -906,6 +965,7 @@ class StopwatchCoordinator(
         tickLoopJob = null
 
         timerLoopJob = scope.launch {
+            var lastIdleCheckAtMs = SystemClock.elapsedRealtime()
             while (isActive) {
                 val currentMs = engine.currentElapsedMs()
                 _state.update { current ->
@@ -913,6 +973,18 @@ class StopwatchCoordinator(
                         current.copy(elapsedMs = currentMs)
                     } else {
                         current
+                    }
+                }
+                val nowRealtime = SystemClock.elapsedRealtime()
+                if (nowRealtime - lastIdleCheckAtMs >= 500L) {
+                    lastIdleCheckAtMs = nowRealtime
+                    val snap = engine.snapshot()
+                    if (snap.status == StopwatchStatus.RUNNING &&
+                        isGpsEnabledFor(snap.distance) &&
+                        settings.value.autoPauseEnabled
+                    ) {
+                        val idleTelemetry = gpsRunTracker.advanceStationaryClockIfIdle(System.currentTimeMillis())
+                        checkTelemetryMilestonesAndAutoPause(idleTelemetry, snap.distance, currentMs)
                     }
                 }
                 delay(16L)

@@ -80,12 +80,17 @@ data class OfflineMapUiState(
     val cachedTileCount: Int = 0,
     val cachedBytes: Long = 0L,
     val lastSyncedTimestampMs: Long = 0L,
-    val autoDownloadEnabled: Boolean = true,
+    val autoDownloadEnabled: Boolean = false,
     val errorMessage: String? = null,
-    val tileRevision: Long = 0L
+    val tileRevision: Long = 0L,
+    val sessionBytesFetched: Long = 0L,
+    val sessionTilesFetched: Int = 0
 ) {
     val isOnline: Boolean
         get() = networkState != MapNetworkState.OFFLINE
+
+    val isDataSaverActive: Boolean
+        get() = networkState == MapNetworkState.ONLINE_CELLULAR
 
     val progressFraction: Float
         get() = if (totalTiles > 0) (downloadedTiles.toFloat() / totalTiles.toFloat()).coerceIn(0f, 1f) else 0f
@@ -94,6 +99,13 @@ data class OfflineMapUiState(
         get() {
             val mb = cachedBytes / (1024.0 * 1024.0)
             return String.format(Locale.US, "%.1f MB", mb)
+        }
+
+    val sessionDataText: String
+        get() = when {
+            sessionBytesFetched <= 0L -> "0 KB"
+            sessionBytesFetched < 1024L * 1024L -> "${(sessionBytesFetched / 1024L).coerceAtLeast(1L)} KB"
+            else -> String.format(Locale.US, "%.1f MB", sessionBytesFetched / (1024.0 * 1024.0))
         }
 }
 
@@ -197,12 +209,14 @@ class OfflineSatelliteTileRepository(context: Context) {
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
-    // In-memory ARGB_8888 tile cache (256 crisp tiles) for flicker-free high-clarity 3D drone rendering
-    private val memoryCache = object : LruCache<String, Bitmap>(256) {}
+    // Lightweight RGB_565 LRU cache (160 tiles ~20MB max) for crisp, low-RAM 3D drone rendering
+    private val memoryCache = object : LruCache<String, Bitmap>(160) {}
     private val inFlightFetches = ConcurrentHashMap<String, Boolean>()
-    private val liveTileSemaphore = Semaphore(6)
+    private val liveTileSemaphore = Semaphore(3)
     private val revisionDirty = java.util.concurrent.atomic.AtomicBoolean(false)
     private var revisionFlushJob: Job? = null
+    private val sessionBytesAtomic = AtomicLong(0L)
+    private val sessionTilesAtomic = AtomicInteger(0)
 
     private val _uiState = MutableStateFlow(loadInitialUiState())
     val uiState: StateFlow<OfflineMapUiState> = _uiState.asStateFlow()
@@ -237,9 +251,9 @@ class OfflineSatelliteTileRepository(context: Context) {
     fun updateCurrentCoordinate(lat: Double?, lon: Double?) {
         if (lat == null || lon == null) return
         val changedSignificantly = lastKnownLat == null || lastKnownLon == null ||
-            GpsRunTracker.haversineMeters(lastKnownLat!!, lastKnownLon!!, lat, lon) > 15.0
+            GpsRunTracker.haversineMeters(lastKnownLat!!, lastKnownLon!!, lat, lon) > 25.0
         val movedForPrewarm = lastPrewarmLat == null || lastPrewarmLon == null ||
-            GpsRunTracker.haversineMeters(lastPrewarmLat!!, lastPrewarmLon!!, lat, lon) > 250.0
+            GpsRunTracker.haversineMeters(lastPrewarmLat!!, lastPrewarmLon!!, lat, lon) > 350.0
         lastKnownLat = lat
         lastKnownLon = lon
         if (movedForPrewarm) {
@@ -556,14 +570,43 @@ class OfflineSatelliteTileRepository(context: Context) {
                         return@launch
                     }
                 }
-                if (readNetworkState() != MapNetworkState.OFFLINE) {
-                    liveTileSemaphore.withPermit {
-                        val bytes = fetchAndSaveTile(z, x, y, file)
-                        if (bytes > 0L) {
-                            decodeBitmapSafe(file)?.let { bmp ->
-                                memoryCache.put(key, bmp)
-                                scheduleTileRevisionBump()
-                            }
+                val netState = readNetworkState()
+                if (netState == MapNetworkState.OFFLINE) return@launch
+
+                // Strict data-friendly zoom budget:
+                // - On cellular data: only fetch lightweight z <= 15 regional tiles (crop/upscale locally above z15)
+                // - On Wi-Fi: cap live fetches at z <= 17 (skip massive z=18 tiles)
+                val maxLiveZoom = if (netState == MapNetworkState.ONLINE_CELLULAR) 15 else 17
+                val fetchZ = z.coerceAtMost(maxLiveZoom)
+                val shift = z - fetchZ
+                val fetchX = SatelliteTileMath.wrapX(x shr shift, fetchZ)
+                val fetchY = (y shr shift).coerceIn(0, (1 shl fetchZ) - 1)
+                val fetchKey = cacheKey(fetchZ, fetchX, fetchY)
+                if (memoryCache.get(fetchKey) != null) return@launch
+
+                val fetchFile = tileFile(fetchZ, fetchX, fetchY)
+                if (fetchFile.exists() && fetchFile.length() > 128L) {
+                    decodeBitmapSafe(fetchFile)?.let { bmp ->
+                        memoryCache.put(fetchKey, bmp)
+                        scheduleTileRevisionBump()
+                    }
+                    return@launch
+                }
+
+                liveTileSemaphore.withPermit {
+                    val bytes = fetchAndSaveTile(fetchZ, fetchX, fetchY, fetchFile)
+                    if (bytes > 0L) {
+                        val totalBytes = sessionBytesAtomic.addAndGet(bytes)
+                        val totalTiles = sessionTilesAtomic.incrementAndGet()
+                        _uiState.update {
+                            it.copy(
+                                sessionBytesFetched = totalBytes,
+                                sessionTilesFetched = totalTiles
+                            )
+                        }
+                        decodeBitmapSafe(fetchFile)?.let { bmp ->
+                            memoryCache.put(fetchKey, bmp)
+                            scheduleTileRevisionBump()
                         }
                     }
                 }
@@ -579,8 +622,8 @@ class OfflineSatelliteTileRepository(context: Context) {
             targetFile.parentFile?.mkdirs()
             val url = URL(String.format(Locale.US, ESRI_SATELLITE_URL_FORMAT, z, y, x))
             connection = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8_000
-                readTimeout = 10_000
+                connectTimeout = 7_000
+                readTimeout = 8_000
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "Athletimer/2.0 (Android Runner Map)")
             }
@@ -609,11 +652,10 @@ class OfflineSatelliteTileRepository(context: Context) {
     private fun decodeBitmapSafe(file: File): Bitmap? {
         return try {
             val opts = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.ARGB_8888
+                // RGB_565 halves bitmap RAM footprint while preserving crisp opaque satellite terrain
+                inPreferredConfig = Bitmap.Config.RGB_565
                 inScaled = false
-                inDither = false
-                @Suppress("DEPRECATION")
-                inPreferQualityOverSpeed = true
+                inDither = true
             }
             BitmapFactory.decodeFile(file.absolutePath, opts)?.takeIf {
                 it.width >= 64 && it.height >= 64
@@ -625,7 +667,8 @@ class OfflineSatelliteTileRepository(context: Context) {
 
     private fun maybeAutoDownloadForCurrentLocation() {
         val state = _uiState.value
-        if (!state.autoDownloadEnabled || !state.isOnline) return
+        // Strict Data-Friendly Guard: never bulk-download 10km pyramids unless explicitly enabled AND on Wi-Fi
+        if (!state.autoDownloadEnabled || state.networkState != MapNetworkState.ONLINE_WIFI) return
         val lat = lastKnownLat ?: return
         val lon = lastKnownLon ?: return
         if (activeDownloadJob?.isActive == true) return

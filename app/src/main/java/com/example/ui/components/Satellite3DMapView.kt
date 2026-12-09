@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -93,10 +94,10 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private const val DEFAULT_DRONE_ZOOM = 20.5f
+private const val DEFAULT_DRONE_ZOOM = 20.2f
 private const val MIN_MAP_ZOOM = 12.0f
 private const val MAX_MAP_ZOOM = 22.8f
-private const val DEFAULT_DRONE_PITCH = 38f
+private const val DEFAULT_DRONE_PITCH = 42f
 
 private fun shortestAngleDeltaDeg(fromDeg: Float, toDeg: Float): Float {
     var diff = ((toDeg - fromDeg) % 360f + 540f) % 360f - 180f
@@ -354,13 +355,15 @@ fun Satellite3DMapView(
             if (w <= 0f || h <= 0f) return@Canvas
 
             val virtualZoomInt = manualZoom.roundToInt().coerceIn(11, 22)
-            val fetchZoom = virtualZoomInt.coerceAtMost(18)
+            // Data-friendly cap: cellular <= z15 (~90% data savings), Wi-Fi <= z17
+            val maxZoomForNet = if (mapState.isDataSaverActive) 15 else 17
+            val fetchZoom = virtualZoomInt.coerceAtMost(maxZoomForNet)
             val zoomDelta = virtualZoomInt - fetchZoom
             val subFactor = 1 shl zoomDelta
             val zoomScale = 2.0.pow(manualZoom.toDouble() - virtualZoomInt).toFloat()
             val pivotX = w * 0.5f
-            val pivotY = if (animatedPitch > 4f) h * 0.64f else h * 0.5f
-            val camZUnits = -(h.coerceAtLeast(450f) * 2.10f) / 72f
+            val pivotY = if (animatedPitch > 4f) h * 0.67f else h * 0.5f
+            val camZUnits = -(h.coerceAtLeast(450f) * 2.25f) / 72f
 
             val (centerWorldPx, centerWorldPy) = SatelliteTileMath.latLonToWorldPixel(
                 cameraLat,
@@ -387,8 +390,8 @@ fun Satellite3DMapView(
                 nativeCanvas.concat(matrix3D)
 
                 val tilePxSize = SatelliteTileMath.TILE_SIZE * zoomScale
-                val coverHalfW = w * 1.35f
-                val coverHalfH = h * 1.25f
+                val coverHalfW = w * 1.40f
+                val coverHalfH = h * 1.32f
 
                 val minWorldPx = centerWorldPx - coverHalfW / zoomScale
                 val maxWorldPx = centerWorldPx + coverHalfW / zoomScale
@@ -435,22 +438,24 @@ fun Satellite3DMapView(
                                 nativeCanvas.drawBitmap(tileResult.bitmap, tileSrcRect, tileDstRect, bitmapPaint)
                             }
                         } else {
+                            // Zero-Data Tactical Vector Topographic Cartography
                             nativeCanvas.drawRect(tileDstRect, terrainBasePaint)
                             nativeCanvas.drawRect(tileDstRect, majorGridPaint)
                             val cx = (tileDstRect.left + tileDstRect.right) * 0.5f
                             val cy = (tileDstRect.top + tileDstRect.bottom) * 0.5f
-                            val rBase = tilePxSize * 0.17f
+                            val rBase = tilePxSize * 0.16f
                             val shiftX = ((wrappedVirtX and 3) - 1.5f) * tilePxSize * 0.08f
                             val shiftY = ((ty and 3) - 1.5f) * tilePxSize * 0.08f
                             nativeCanvas.drawCircle(cx + shiftX, cy + shiftY, rBase, contourPaint)
-                            nativeCanvas.drawCircle(cx + shiftX, cy + shiftY, rBase * 1.75f, contourPaint)
+                            nativeCanvas.drawCircle(cx + shiftX, cy + shiftY, rBase * 1.72f, contourPaint)
+                            nativeCanvas.drawCircle(cx + shiftX, cy + shiftY, rBase * 2.45f, contourPaint)
                         }
                     }
                 }
 
                 // World-anchored 2.5m / 10m ground grid when drone is hovering low so footsteps glide smoothly across ground
-                if (manualZoom >= 19.2f) {
-                    val gridStepMeters = if (manualZoom >= 20.5f) 2.5 else 10.0
+                if (manualZoom >= 19.0f) {
+                    val gridStepMeters = if (manualZoom >= 20.2f) 2.5 else 10.0
                     val stepWorldPx = (gridStepMeters / metersPerPx) / zoomScale
                     if (stepWorldPx in 18.0..320.0) {
                         val startGx = floor(minWorldPx / stepWorldPx).toLong()
@@ -481,19 +486,35 @@ fun Satellite3DMapView(
                 nativeCanvas.restore()
             }
 
-            // Atmospheric charcoal horizon gradient for 3D drone perspective depth
-            if (animatedPitch > 8f) {
-                val horizonFraction = (animatedPitch / 62f) * 0.25f
+            // Atmospheric Drone Horizon Sky & Depth Mist for true 3D aerial drone feel
+            if (animatedPitch > 6f) {
+                val horizonFraction = ((animatedPitch / 62f) * 0.27f).coerceAtLeast(0.10f)
+                val horizonBottomY = h * horizonFraction
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xCC09090B),
-                            Color(0x45121214),
+                            Color(0xEB07080C),
+                            Color(0x8A14151C),
+                            Color(0x2820222B),
                             Color.Transparent
                         ),
                         startY = 0f,
-                        endY = h * horizonFraction.coerceAtLeast(0.09f)
+                        endY = horizonBottomY
                     )
+                )
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0x38FB7185),
+                            Color(0x45FFFFFF),
+                            Color(0x38FB7185),
+                            Color.Transparent
+                        )
+                    ),
+                    start = Offset(0f, horizonBottomY * 0.34f),
+                    end = Offset(w, horizonBottomY * 0.34f),
+                    strokeWidth = 1.dp.toPx()
                 )
             }
 
@@ -618,8 +639,8 @@ fun Satellite3DMapView(
                 val virtualZoomInt = manualZoom.roundToInt().coerceIn(11, 22)
                 val zoomScale = 2.0.pow(manualZoom.toDouble() - virtualZoomInt).toFloat()
                 val pivotX = w * 0.5f
-                val pivotY = if (animatedPitch > 4f) h * 0.64f else h * 0.5f
-                val camZUnits = -(h.coerceAtLeast(450f) * 2.10f) / 72f
+                val pivotY = if (animatedPitch > 4f) h * 0.67f else h * 0.5f
+                val camZUnits = -(h.coerceAtLeast(450f) * 2.25f) / 72f
 
                 val (centerWorldPx, centerWorldPy) = SatelliteTileMath.latLonToWorldPixel(
                     cameraLat,
@@ -657,10 +678,10 @@ fun Satellite3DMapView(
                     )
                 }
 
-                // Forward drone spotlight beam
-                val coneLen = 48.dp.toPx()
-                val leftAngle = relBearingRad - 0.38
-                val rightAngle = relBearingRad + 0.38
+                // Forward Drone Camera FOV Spotlight Cone
+                val coneLen = 56.dp.toPx()
+                val leftAngle = relBearingRad - 0.36
+                val rightAngle = relBearingRad + 0.36
                 conePath.reset()
                 conePath.moveTo(runnerScreen.x, runnerScreen.y)
                 conePath.lineTo(
@@ -672,28 +693,35 @@ fun Satellite3DMapView(
                     runnerScreen.y + (coneLen * sin(rightAngle)).toFloat()
                 )
                 conePath.close()
-                drawPath(path = conePath, color = Color.White.copy(alpha = 0.18f))
+                drawPath(
+                    path = conePath,
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x38FB7185), Color.Transparent),
+                        center = runnerScreen,
+                        radius = coneLen
+                    )
+                )
 
-                // Soft tilted ground shadow below the runner
+                // Soft angled directional sunlight shadow below the runner
                 drawCircle(
-                    color = Color.Black.copy(alpha = 0.48f),
-                    radius = 11.dp.toPx(),
-                    center = Offset(runnerScreen.x + 2.5.dp.toPx(), runnerScreen.y + 6.dp.toPx())
+                    color = Color.Black.copy(alpha = 0.56f),
+                    radius = 12.5.dp.toPx(),
+                    center = Offset(runnerScreen.x + 3.5.dp.toPx(), runnerScreen.y + 7.dp.toPx())
                 )
 
                 // Pulsing drone tracking lock halo
-                val pulseRadius = (if (isActive && animationsEnabled) 17.dp + (pulse * 12f).dp else 16.dp).toPx()
+                val pulseRadius = (if (isActive && animationsEnabled) 18.dp + (pulse * 12f).dp else 16.dp).toPx()
                 drawCircle(
-                    color = Color.White.copy(alpha = if (isActive && animationsEnabled) 0.28f * (1.22f - pulse) else 0.16f),
+                    color = Color(0xFFFB7185).copy(alpha = if (isActive && animationsEnabled) 0.28f * (1.22f - pulse) else 0.14f),
                     radius = pulseRadius,
                     center = runnerScreen
                 )
 
-                // Overhead drone gimbal lock brackets
-                val bracketR = 17.5.dp.toPx()
-                val arm = 5.dp.toPx()
-                val bracketColor = Color.White.copy(alpha = 0.72f)
-                val bracketStroke = 1.5.dp.toPx()
+                // Minimal overhead drone gimbal corner ticks
+                val bracketR = 18.dp.toPx()
+                val arm = 4.5.dp.toPx()
+                val bracketColor = Color.White.copy(alpha = 0.65f)
+                val bracketStroke = 1.4.dp.toPx()
                 listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f).forEach { (sx, sy) ->
                     val bx = runnerScreen.x + sx * bracketR
                     val by = runnerScreen.y + sy * bracketR
@@ -701,44 +729,70 @@ fun Satellite3DMapView(
                     drawLine(bracketColor, Offset(bx, by), Offset(bx, by - sy * arm), bracketStroke)
                 }
 
-                // Stride legs & shoes
-                val leftFoot = bodyPt(forwardDp = strideOsc * 6.5f, rightDp = -2.8f)
-                val rightFoot = bodyPt(forwardDp = -strideOsc * 6.5f, rightDp = 2.8f)
+                // Realistic Overhead Anatomical Runner: Shorts, Sculpted Singlet, Skin-toned Arms & Sneakers
+                val legSwing = if (isActive) strideOsc * 7.2f else 0f
+                val leftFoot = bodyPt(forwardDp = legSwing, rightDp = -2.8f)
+                val rightFoot = bodyPt(forwardDp = -legSwing, rightDp = 2.8f)
                 val leftHip = bodyPt(forwardDp = 0f, rightDp = -2.4f)
                 val rightHip = bodyPt(forwardDp = 0f, rightDp = 2.4f)
-                drawLine(Color(0xFF09090B), leftHip, leftFoot, strokeWidth = 4.6.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color(0xFFE4E4E7), leftHip, leftFoot, strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color(0xFF09090B), rightHip, rightFoot, strokeWidth = 4.6.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color(0xFFE4E4E7), rightHip, rightFoot, strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                // Warm skin thighs & crisp running sneakers
+                drawLine(Color(0xFF1A1417), leftHip, leftFoot, strokeWidth = 5.2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFFD69570), leftHip, leftFoot, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(color = Color(0xFFFCF8F2), radius = 2.2.dp.toPx(), center = leftFoot)
+                drawLine(Color(0xFF1A1417), rightHip, rightFoot, strokeWidth = 5.2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFFD69570), rightHip, rightFoot, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(color = Color(0xFFFCF8F2), radius = 2.2.dp.toPx(), center = rightFoot)
 
-                // Athletic shoulders + pumping opposite-phase arms
-                val leftShoulder = bodyPt(forwardDp = 1.0f, rightDp = -6.2f)
-                val rightShoulder = bodyPt(forwardDp = 1.0f, rightDp = 6.2f)
-                val leftHand = bodyPt(forwardDp = 1.5f - strideOsc * 4.8f, rightDp = -7.0f)
-                val rightHand = bodyPt(forwardDp = 1.5f + strideOsc * 4.8f, rightDp = 7.0f)
-                drawLine(Color(0xFF09090B), leftShoulder, leftHand, strokeWidth = 4.2.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color.White, leftShoulder, leftHand, strokeWidth = 2.3.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color(0xFF09090B), rightShoulder, rightHand, strokeWidth = 4.2.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color.White, rightShoulder, rightHand, strokeWidth = 2.3.dp.toPx(), cap = StrokeCap.Round)
+                // Sculpted athletic crimson/burgundy singlet & arms swinging opposite to legs
+                val leftShoulder = bodyPt(forwardDp = 1.2f, rightDp = -6.4f)
+                val rightShoulder = bodyPt(forwardDp = 1.2f, rightDp = 6.4f)
+                val leftHand = bodyPt(forwardDp = 1.8f - legSwing * 0.72f, rightDp = -7.4f)
+                val rightHand = bodyPt(forwardDp = 1.8f + legSwing * 0.72f, rightDp = 7.4f)
+                drawLine(Color(0xFF1A1417), leftShoulder, leftHand, strokeWidth = 4.6.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFFF0C1A0), leftShoulder, leftHand, strokeWidth = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFF1A1417), rightShoulder, rightHand, strokeWidth = 4.6.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFFF0C1A0), rightShoulder, rightHand, strokeWidth = 2.8.dp.toPx(), cap = StrokeCap.Round)
 
-                drawLine(Color(0xFF09090B), leftShoulder, rightShoulder, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color.White, leftShoulder, rightShoulder, strokeWidth = 4.5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFF410712), leftShoulder, rightShoulder, strokeWidth = 8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(0xFFAF253E), leftShoulder, rightShoulder, strokeWidth = 5.5.dp.toPx(), cap = StrokeCap.Round)
 
-                // Head + crisp forward directional chevron
+                // Realistic head crown (dark athletic hair + sunlit skin rim + crisp directional nose chevron)
                 val headCenter = bodyPt(forwardDp = 2.6f, rightDp = 0f)
-                drawCircle(color = Color(0xFF09090B), radius = 4.8.dp.toPx(), center = headCenter)
-                drawCircle(color = Color.White, radius = 3.4.dp.toPx(), center = headCenter)
+                drawCircle(color = Color(0xFFF0C1A0), radius = 4.6.dp.toPx(), center = headCenter)
+                drawCircle(color = Color(0xFF1E1515), radius = 3.6.dp.toPx(), center = headCenter)
+                drawCircle(color = Color(0xFF4A3936), radius = 1.5.dp.toPx(), center = Offset(headCenter.x - 1.dp.toPx(), headCenter.y - 1.dp.toPx()))
 
-                val tipPt = bodyPt(forwardDp = 13.5f, rightDp = 0f)
-                val leftArrowPt = bodyPt(forwardDp = 8.5f, rightDp = -3.4f)
-                val rightArrowPt = bodyPt(forwardDp = 8.5f, rightDp = 3.4f)
+                val tipPt = bodyPt(forwardDp = 14.5f, rightDp = 0f)
+                val leftArrowPt = bodyPt(forwardDp = 9.0f, rightDp = -3.4f)
+                val rightArrowPt = bodyPt(forwardDp = 9.0f, rightDp = 3.4f)
                 chevronPath.reset()
                 chevronPath.moveTo(tipPt.x, tipPt.y)
                 chevronPath.lineTo(leftArrowPt.x, leftArrowPt.y)
                 chevronPath.lineTo(rightArrowPt.x, rightArrowPt.y)
                 chevronPath.close()
-                drawPath(path = chevronPath, color = Color.White)
+                drawPath(path = chevronPath, color = Color(0xFFFB7185))
             }
+        }
+
+        // Top-Left Minimal Drone Altitude + Data-Friendly Telemetry Pill
+        val droneAltitudeM = (24.0 * 2.0.pow((20.5 - manualZoom).coerceIn(-1.5, 6.0))).roundToInt().coerceIn(8, 2500)
+        Surface(
+            color = Color(0xB809090B),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+        ) {
+            Text(
+                text = "ALT ${droneAltitudeM}m · ${if (mapState.isDataSaverActive) "SAVER" else "LITE"} ${mapState.sessionDataText}",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = Color(0xFFE4E4E7),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+            )
         }
 
         // Top-Right Minimal Pro Controls Only: 3D/2D + Recenter + Expand
@@ -867,6 +921,7 @@ fun FullScreenSatelliteMapDialog(
     @Suppress("UNUSED_PARAMETER") onDownload10Km: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onCancelDownload: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onClearCache: () -> Unit = {},
+    onShareClick: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
@@ -894,7 +949,8 @@ fun FullScreenSatelliteMapDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Terrain,
@@ -904,7 +960,7 @@ fun FullScreenSatelliteMapDialog(
                         )
                         Column {
                             Text(
-                                text = "TERRAIN DRONE MAP",
+                                text = "DRONE CAM MAP",
                                 style = TextStyle(
                                     fontFamily = BebasNeueFontFamily,
                                     fontSize = 22.sp,
@@ -923,22 +979,46 @@ fun FullScreenSatelliteMapDialog(
                         }
                     }
 
-                    Surface(
-                        color = colors.cardBackground,
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, colors.divider),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(CircleShape)
-                            .clickable(onClick = onDismiss)
-                            .testTag("close_fullscreen_map_button")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Close map",
-                            tint = colors.primaryText,
-                            modifier = Modifier.padding(10.dp)
-                        )
+                        if (onShareClick != null) {
+                            Surface(
+                                color = colors.accent,
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onShareClick)
+                                    .testTag("fullscreen_map_share_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = "Share map highlight",
+                                    tint = if (colors.isDark) colors.background else Color.White,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            color = colors.cardBackground,
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, colors.divider),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable(onClick = onDismiss)
+                                .testTag("close_fullscreen_map_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close map",
+                                tint = colors.primaryText,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
                     }
                 }
 
