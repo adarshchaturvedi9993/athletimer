@@ -16,6 +16,7 @@ import com.example.domain.model.ThemeMode
 import com.example.domain.model.TickVolume
 import com.example.engine.StopwatchCoordinator
 import com.example.health.HealthConnectUiState
+import com.example.health.StatsTimeframe
 import com.example.location.BackgroundReadinessState
 import com.example.map.OfflineMapUiState
 import com.example.map.TileLookupResult
@@ -140,6 +141,9 @@ class AthletimerViewModel(
     private val _historyFilter = MutableStateFlow(HistoryFilter.ALL)
     val historyFilter: StateFlow<HistoryFilter> = _historyFilter.asStateFlow()
 
+    private val _statsTimeframe = MutableStateFlow(StatsTimeframe.WEEK_7D)
+    val statsTimeframe: StateFlow<StatsTimeframe> = _statsTimeframe.asStateFlow()
+
     private val _localFeedbackEvents = MutableSharedFlow<UiFeedbackEvent>(extraBufferCapacity = 8)
     val feedbackEvents = merge(coordinator.feedbackEvents, _localFeedbackEvents)
 
@@ -225,6 +229,40 @@ class AthletimerViewModel(
 
     fun syncAllHistoryToHealthConnect() {
         coordinator.syncAllHistoryToHealthConnect(allSessions.value)
+    }
+
+    fun setStatsTimeframe(timeframe: StatsTimeframe) {
+        emitHaptic(strong = false)
+        _statsTimeframe.value = timeframe
+    }
+
+    fun logHydrationMl(amountMl: Int) {
+        emitHaptic(strong = false)
+        coordinator.logHydrationMl(amountMl)
+    }
+
+    fun logWeightKg(weightKg: Double) {
+        emitHaptic(strong = false)
+        coordinator.logWeightKg(weightKg)
+    }
+
+    fun setDailyFitnessGoals(
+        stepsGoal: Int,
+        distanceGoalMeters: Int,
+        caloriesGoalKcal: Int,
+        activeMinutesGoal: Int,
+        hydrationGoalMl: Int
+    ) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            preferencesRepository.setDailyFitnessGoals(
+                stepsGoal = stepsGoal,
+                distanceGoalMeters = distanceGoalMeters,
+                caloriesGoalKcal = caloriesGoalKcal,
+                activeMinutesGoal = activeMinutesGoal,
+                hydrationGoalMl = hydrationGoalMl
+            )
+        }
     }
 
     fun openHealthConnectSettings(context: android.content.Context) {

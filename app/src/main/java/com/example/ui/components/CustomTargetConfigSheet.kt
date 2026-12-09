@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +25,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -32,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -50,7 +55,7 @@ import com.example.util.TimeFormatter
 fun CustomTargetConfigModalSheet(
     initialCustomMeters: Int,
     initialCustomTargetTimeSeconds: Int,
-    @Suppress("UNUSED_PARAMETER") initialCustomGpsEnabled: Boolean = true,
+    initialCustomGpsEnabled: Boolean = true,
     onConfirmCustomRun: (targetMeters: Int, useGps: Boolean, targetTimeSeconds: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -73,7 +78,7 @@ fun CustomTargetConfigModalSheet(
             CustomTargetBuilderCard(
                 initialCustomMeters = initialCustomMeters,
                 initialCustomTargetTimeSeconds = initialCustomTargetTimeSeconds,
-                initialCustomGpsEnabled = true,
+                initialCustomGpsEnabled = initialCustomGpsEnabled,
                 onConfirmCustomRun = onConfirmCustomRun
             )
         }
@@ -81,19 +86,22 @@ fun CustomTargetConfigModalSheet(
 }
 
 /**
- * Clean Target Run setup asking ONLY for Distance and Target Time.
+ * Target Run setup with preset distance chips, custom distance, target time, and GPS toggle.
  */
 @Composable
 fun CustomTargetBuilderCard(
     initialCustomMeters: Int,
     initialCustomTargetTimeSeconds: Int,
-    @Suppress("UNUSED_PARAMETER") initialCustomGpsEnabled: Boolean = true,
+    initialCustomGpsEnabled: Boolean = true,
     onConfirmCustomRun: (targetMeters: Int, useGps: Boolean, targetTimeSeconds: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
     var customInputText by remember(initialCustomMeters) {
         mutableStateOf(initialCustomMeters.toString())
+    }
+    var useGps by remember(initialCustomGpsEnabled) {
+        mutableStateOf(initialCustomGpsEnabled)
     }
     var targetMinText by remember(initialCustomTargetTimeSeconds) {
         mutableStateOf(
@@ -154,6 +162,49 @@ fun CustomTargetBuilderCard(
                         color = colors.primaryText
                     )
                 )
+            }
+
+            // 1-Tap Distance Presets
+            val presets = remember {
+                listOf(
+                    400 to "400m",
+                    800 to "800m",
+                    1000 to "1K",
+                    5000 to "5K",
+                    10_000 to "10K"
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presets.forEach { (meters, label) ->
+                    val isSelected = parsedMeters == meters
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) colors.accent else colors.cardBackground,
+                        border = BorderStroke(1.dp, if (isSelected) colors.accent else colors.divider),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { customInputText = meters.toString() }
+                            .testTag("custom_preset_${meters}")
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = if (isSelected) {
+                                    if (colors.isDark) colors.background else Color.White
+                                } else {
+                                    colors.primaryText
+                                },
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        )
+                    }
+                }
             }
 
             OutlinedTextField(
@@ -259,10 +310,62 @@ fun CustomTargetBuilderCard(
                 }
             }
 
+            // GPS Tracking Mode Switch (Outdoor GPS vs Indoor Track/Treadmill)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = colors.cardBackground,
+                border = BorderStroke(1.dp, colors.divider),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { useGps = !useGps }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.custom_gps_toggle_title),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = stringResource(R.string.custom_gps_toggle_desc),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryText
+                            )
+                        )
+                    }
+                    Switch(
+                        checked = useGps,
+                        onCheckedChange = { useGps = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = if (colors.isDark) colors.background else Color.White,
+                            checkedTrackColor = colors.accent,
+                            uncheckedThumbColor = colors.secondaryText,
+                            uncheckedTrackColor = colors.background,
+                            uncheckedBorderColor = colors.divider
+                        ),
+                        modifier = Modifier.testTag("custom_gps_switch")
+                    )
+                }
+            }
+
             Button(
                 onClick = {
                     val meters = (parsedMeters ?: initialCustomMeters).coerceIn(1, 100_000)
-                    onConfirmCustomRun(meters, true, parsedTargetSeconds)
+                    onConfirmCustomRun(meters, useGps, parsedTargetSeconds)
                 },
                 enabled = parsedMeters != null && parsedMeters >= 1,
                 colors = ButtonDefaults.buttonColors(

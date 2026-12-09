@@ -636,8 +636,12 @@ class OfflineSatelliteTileRepository(context: Context) {
             }
             if (writtenBytes > 128L) {
                 if (targetFile.exists()) targetFile.delete()
-                tmpFile.renameTo(targetFile)
-                writtenBytes
+                if (tmpFile.renameTo(targetFile)) {
+                    writtenBytes
+                } else {
+                    tmpFile.delete()
+                    0L
+                }
             } else {
                 tmpFile.delete()
                 0L

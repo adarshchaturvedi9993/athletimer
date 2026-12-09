@@ -24,7 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Route
@@ -124,7 +124,7 @@ private fun HealthConnectRationaleScreen(
             )
 
             RationaleCard(
-                icon = Icons.Filled.DirectionsRun,
+                icon = Icons.AutoMirrored.Filled.DirectionsRun,
                 title = stringResource(R.string.hc_rationale_workout_title),
                 body = stringResource(R.string.hc_rationale_workout_desc)
             )
@@ -137,6 +137,11 @@ private fun HealthConnectRationaleScreen(
                 icon = Icons.Filled.Speed,
                 title = stringResource(R.string.hc_rationale_metrics_title),
                 body = stringResource(R.string.hc_rationale_metrics_desc)
+            )
+            RationaleCard(
+                icon = Icons.Filled.Favorite,
+                title = stringResource(R.string.hc_rationale_wellness_title),
+                body = stringResource(R.string.hc_rationale_wellness_desc)
             )
             RationaleCard(
                 icon = Icons.Filled.Lock,

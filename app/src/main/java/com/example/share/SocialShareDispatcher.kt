@@ -13,6 +13,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import com.example.domain.model.StopwatchSession
+import com.example.util.TimeFormatter
 import java.io.File
 import java.io.FileOutputStream
 
@@ -26,6 +28,7 @@ enum class ShareDispatchResult {
 object SocialShareDispatcher {
 
     private const val CACHE_DIR_NAME = "shared_highlights"
+    private const val EXPORTS_DIR_NAME = "shared_exports"
     private const val INSTAGRAM_PACKAGE = "com.instagram.android"
     private const val WHATSAPP_PACKAGE = "com.whatsapp"
     private const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
@@ -53,6 +56,80 @@ object SocialShareDispatcher {
         )
     }
 
+    fun buildTrainingCsv(
+        sessions: List<StopwatchSession>,
+        showCentiseconds: Boolean
+    ): String = buildString {
+        appendLine("id,date,time,distance,target_meters,elapsed_ms,formatted_time,distance_meters,avg_pace_sec_per_km,top_speed_kmh,elevation_gain_m,calories_kcal,cadence_spm,steps_count,notes")
+        sessions.forEach { s ->
+            val date = TimeFormatter.formatDateUpper(s.sessionTimestamp)
+            val time = TimeFormatter.formatTimeOfDay(s.sessionTimestamp)
+            val formatted = TimeFormatter.formatStopwatch(s.elapsedTimeMs, showCentiseconds)
+            val cleanNotes = (s.notes ?: "").replace("\"", "\"\"").replace("\n", " ")
+            appendLine("${s.id},\"$date\",\"$time\",${s.distance.code},${s.targetMeters},${s.elapsedTimeMs},\"$formatted\",${s.distanceMeters},${s.avgPaceSecPerKm},${s.topSpeedKmh},${s.elevationGainMeters},${s.caloriesKcal},${s.cadenceSpm},${s.stepsCount},\"$cleanNotes\"")
+        }
+    }
+
+    fun writeCsvToShareUri(
+        context: Context,
+        csvContent: String,
+        fileStem: String = "athletimer_training_log"
+    ): Uri {
+        val dir = File(context.cacheDir, EXPORTS_DIR_NAME).apply {
+            if (!exists()) mkdirs()
+        }
+        pruneOldShareFiles(dir)
+        val safeStem = fileStem.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(36)
+        val outFile = File(dir, "${safeStem}_${System.currentTimeMillis()}.csv")
+        outFile.writeText(csvContent, Charsets.UTF_8)
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            outFile
+        )
+    }
+
+    fun shareCsvFile(
+        context: Context,
+        sessions: List<StopwatchSession>,
+        showCentiseconds: Boolean,
+        chooserTitle: String
+    ): ShareDispatchResult {
+        val csvContent = buildTrainingCsv(sessions, showCentiseconds)
+        val csvUri = writeCsvToShareUri(context, csvContent)
+        val summaryText = "Athletimer Training Log (${sessions.size} sessions exported)"
+
+        val csvIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, csvUri)
+            putExtra(Intent.EXTRA_SUBJECT, "Athletimer Training Log (CSV)")
+            putExtra(Intent.EXTRA_TEXT, summaryText)
+            clipData = ClipData.newRawUri("Athletimer Training Log CSV", csvUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            val chooser = Intent.createChooser(csvIntent, chooserTitle).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
+            return ShareDispatchResult.OPENED_DIRECT
+        } catch (_: Throwable) {
+            // Fallback to plain-text share sheet if no CSV receiver handles the stream
+        }
+
+        val fallbackTextIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Athletimer Training Log (CSV)")
+            putExtra(Intent.EXTRA_TEXT, csvContent)
+        }
+        return try {
+            context.startActivity(Intent.createChooser(fallbackTextIntent, chooserTitle))
+            ShareDispatchResult.OPENED_SYSTEM_CHOOSER_FALLBACK
+        } catch (_: ActivityNotFoundException) {
+            ShareDispatchResult.NO_TARGET_APP
+        }
+    }
+
     fun shareToInstagramStory(
         context: Context,
         imageUri: Uri,
@@ -68,6 +145,7 @@ object SocialShareDispatcher {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
                 val storyIntent = Intent(IG_STORY_ACTION).apply {
+                    `package` = INSTAGRAM_PACKAGE
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     if (isTransparentSticker) {
                         type = "image/png"
@@ -140,14 +218,15 @@ object SocialShareDispatcher {
         context: Context,
         imageUri: Uri,
         caption: String,
-        chooserTitle: String
+        chooserTitle: String,
+        subject: String = "Athletimer Highlight"
     ): Boolean {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, imageUri)
             putExtra(Intent.EXTRA_TEXT, caption)
-            putExtra(Intent.EXTRA_SUBJECT, "Athletimer Run Highlight")
-            clipData = ClipData.newRawUri("Athletimer Highlight", imageUri)
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            clipData = ClipData.newRawUri(subject, imageUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return try {
@@ -206,7 +285,7 @@ object SocialShareDispatcher {
 
     fun copyCaption(context: Context, caption: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Athletimer Run Caption", caption))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Athletimer Highlight Caption", caption))
     }
 
     private fun isPackageInstalled(context: Context, packageName: String): Boolean {

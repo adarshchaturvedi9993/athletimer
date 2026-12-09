@@ -199,6 +199,14 @@ class StopwatchCoordinator(
         healthConnectManager.syncAllHistoryAsync(sessions)
     }
 
+    fun logHydrationMl(amountMl: Int) {
+        healthConnectManager.logHydrationMlAsync(amountMl)
+    }
+
+    fun logWeightKg(weightKg: Double) {
+        healthConnectManager.logWeightKgAsync(weightKg)
+    }
+
     fun openHealthConnectSettings(context: Context) {
         healthConnectManager.openHealthConnectSettingsOrInstall(context)
     }

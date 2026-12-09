@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.R
+import com.example.ads.AdLoadStatus
 import com.example.domain.model.AppSettings
 import com.example.domain.model.GpsRunTelemetry
 import com.example.domain.model.StopwatchSession
@@ -43,6 +44,10 @@ fun LongRunFullScreen(
     onSaveInterrupted: () -> Unit,
     onResumeInterrupted: () -> Unit,
     onDiscardInterrupted: () -> Unit,
+    isShareUnlocked: Boolean = true,
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
+    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
     modifier: Modifier = Modifier
 ) {
     val isRunning = uiState.status == StopwatchStatus.RUNNING
@@ -85,6 +90,10 @@ fun LongRunFullScreen(
         targetMetersGoal = null,
         bestRouteRightText = bestRouteRightText,
         showHydrationCue = showHydrationCue,
+        isShareUnlocked = isShareUnlocked,
+        rewardedAdStatus = rewardedAdStatus,
+        isNetworkConnected = isNetworkConnected,
+        onWatchRewardedAd = onWatchRewardedAd,
         onEditTargetClick = null
     )
 }

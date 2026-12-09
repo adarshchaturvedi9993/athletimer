@@ -288,7 +288,9 @@ class ExampleRobolectricTest {
     @Test
     fun `health connect permissions and availability states configure cleanly`() {
         val perms = com.example.health.HealthConnectManager.REQUIRED_PERMISSIONS
-        assertEquals(11, perms.size)
+        val allPerms = com.example.health.HealthConnectManager.ALL_PERMISSIONS
+        assertEquals(15, perms.size)
+        assertEquals(22, allPerms.size)
         org.junit.Assert.assertTrue(
             androidx.health.connect.client.permission.HealthPermission.getReadPermission(
                 androidx.health.connect.client.records.ExerciseSessionRecord::class
@@ -322,11 +324,42 @@ class ExampleRobolectricTest {
                 androidx.health.connect.client.records.TotalCaloriesBurnedRecord::class
             ) in perms
         )
+        org.junit.Assert.assertTrue(
+            androidx.health.connect.client.permission.HealthPermission.getReadPermission(
+                androidx.health.connect.client.records.ActiveCaloriesBurnedRecord::class
+            ) in perms
+        )
+        org.junit.Assert.assertTrue(
+            androidx.health.connect.client.permission.HealthPermission.getWritePermission(
+                androidx.health.connect.client.records.ElevationGainedRecord::class
+            ) in perms
+        )
+        org.junit.Assert.assertTrue(
+            androidx.health.connect.client.permission.HealthPermission.getReadPermission(
+                androidx.health.connect.client.records.HeartRateRecord::class
+            ) in allPerms
+        )
+        org.junit.Assert.assertTrue(
+            androidx.health.connect.client.permission.HealthPermission.getReadPermission(
+                androidx.health.connect.client.records.SleepSessionRecord::class
+            ) in allPerms
+        )
+        org.junit.Assert.assertTrue(
+            androidx.health.connect.client.permission.HealthPermission.getWritePermission(
+                androidx.health.connect.client.records.HydrationRecord::class
+            ) in allPerms
+        )
+        org.junit.Assert.assertTrue(
+            androidx.health.connect.client.permission.HealthPermission.getWritePermission(
+                androidx.health.connect.client.records.WeightRecord::class
+            ) in allPerms
+        )
 
         val availableUi = com.example.health.HealthConnectUiState(
             availability = com.example.health.HealthConnectAvailability.AVAILABLE,
-            grantedPermissionsCount = 11,
+            grantedPermissionsCount = 22,
             hasAllPermissions = true,
+            hasCorePermissions = true,
             hasCheckedPermissions = true
         )
         assertEquals(true, availableUi.canLaunchPermissionFlow)
@@ -662,6 +695,108 @@ class ExampleRobolectricTest {
             runningFootSpread > idleFootSpread + 10f
         )
     }
+
+    @Test
+    fun `ads ui state defaults share gate locked and csv export writes full fileprovider uri`() {
+        val adsState = com.example.ads.AdsUiState()
+        assertEquals(false, adsState.shareAndExportUnlocked)
+        assertEquals(false, adsState.proInsightsUnlocked)
+
+        val session = com.example.domain.model.StopwatchSession(
+            id = 42L,
+            distance = SprintDistance.CUSTOM,
+            elapsedTimeMs = 195_420L,
+            sessionDate = "2026-12-08",
+            sessionTimestamp = 1_733_600_000_000L,
+            createdAt = 1_733_600_000_000L,
+            distanceMeters = 800,
+            targetMeters = 800,
+            avgPaceSecPerKm = 244,
+            topSpeedKmh = 17.2f,
+            elevationGainMeters = 14,
+            caloriesKcal = 68,
+            cadenceSpm = 182,
+            stepsCount = 620,
+            notes = "Felt strong, \"fast\" finish\non final straight"
+        )
+        val csv = com.example.share.SocialShareDispatcher.buildTrainingCsv(
+            sessions = listOf(session),
+            showCentiseconds = true
+        )
+        val lines = csv.trim().lines()
+        assertEquals(2, lines.size)
+        org.junit.Assert.assertTrue(lines[0].contains("target_meters"))
+        org.junit.Assert.assertTrue(lines[0].contains("steps_count"))
+        org.junit.Assert.assertTrue(lines[1].contains(",800,"))
+        org.junit.Assert.assertTrue(lines[1].contains(",620,"))
+        org.junit.Assert.assertTrue(lines[1].contains("\"\"fast\"\""))
+
+        val uri = com.example.share.SocialShareDispatcher.writeCsvToShareUri(context, csv)
+        assertEquals("com.luckydev.stopwatch.fileprovider", uri.authority)
+        org.junit.Assert.assertTrue(uri.toString().endsWith(".csv"))
+    }
+
+    @Test
+    fun `fitness stats highlight renderer generates all themes ratios and transparent stickers cleanly`() {
+        val now = 1_733_600_000_000L
+        val session = com.example.domain.model.StopwatchSession(
+            id = 7L,
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_500_000L,
+            sessionDate = "2026-12-08",
+            sessionTimestamp = now,
+            createdAt = now,
+            distanceMeters = 5000,
+            distanceCm = 500_000L,
+            avgPaceSecPerKm = 300,
+            topSpeedKmh = 15.8f,
+            elevationGainMeters = 36,
+            caloriesKcal = 320,
+            cadenceSpm = 174,
+            stepsCount = 4150
+        )
+        val dashboard = com.example.domain.model.FitnessDashboardCalculator.compute(
+            timeframe = com.example.health.StatsTimeframe.WEEK_7D,
+            healthState = com.example.health.HealthConnectUiState(),
+            sessions = listOf(session),
+            settings = com.example.domain.model.AppSettings(),
+            nowMs = now
+        )
+        val statsShareData = com.example.share.FitnessStatsShareData.fromDashboard(
+            timeframe = com.example.health.StatsTimeframe.WEEK_7D,
+            dashboard = dashboard,
+            nowMs = now
+        )
+        val caption = com.example.share.buildFitnessStatsShareCaption(statsShareData, "WEEKLY GRIND")
+        org.junit.Assert.assertTrue(caption.contains("WEEKLY GRIND"))
+        org.junit.Assert.assertTrue(caption.contains("#FitnessStats"))
+
+        com.example.share.HighlightAspectRatio.entries.forEach { ratio ->
+            val bmp = com.example.share.FitnessStatsHighlightRenderer.render(
+                context = context,
+                data = statsShareData,
+                config = com.example.share.HighlightShareConfig(
+                    theme = com.example.share.HighlightCardTheme.SATELLITE_CRIMSON,
+                    aspectRatio = ratio,
+                    headline = "VERY LONG TRAINING HEADLINE THAT MUST SHRINK CLEANLY WITHOUT OVERLAP"
+                ),
+                scaleFactor = 0.5f
+            )
+            assertEquals((ratio.widthPx * 0.5f).toInt().coerceAtLeast(360), bmp.width)
+            assertEquals((ratio.heightPx * 0.5f).toInt().coerceAtLeast(360), bmp.height)
+            bmp.recycle()
+        }
+
+        val stickerBmp = com.example.share.FitnessStatsHighlightRenderer.render(
+            context = context,
+            data = statsShareData,
+            config = com.example.share.HighlightShareConfig(
+                theme = com.example.share.HighlightCardTheme.TRANSPARENT_STICKER,
+                aspectRatio = com.example.share.HighlightAspectRatio.STORY_9_16
+            ),
+            scaleFactor = 0.5f
+        )
+        assertEquals(0, android.graphics.Color.alpha(stickerBmp.getPixel(4, 4)))
+        stickerBmp.recycle()
+    }
 }
-
-

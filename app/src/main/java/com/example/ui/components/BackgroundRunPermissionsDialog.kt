@@ -65,7 +65,7 @@ fun BackgroundRunPermissionsDialog(
     val colors = LocalAthletimerColors.current
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
     val hcSupported = healthConnectState.availability != HealthConnectAvailability.NOT_SUPPORTED
-    val hcSatisfied = !hcSupported || healthConnectState.hasAllPermissions
+    val hcSatisfied = !hcSupported || healthConnectState.hasCorePermissions
     val allMandatoryGranted = readiness.hasFineLocation &&
         readiness.hasBackgroundLocation &&
         readiness.hasActivityRecognition &&
@@ -78,7 +78,7 @@ fun BackgroundRunPermissionsDialog(
         readiness.hasFineLocation,
         readiness.hasBackgroundLocation,
         readiness.hasActivityRecognition,
-        if (hcSupported) healthConnectState.hasAllPermissions else null,
+        if (hcSupported) healthConnectState.hasCorePermissions else null,
         readiness.hasNotifications,
         readiness.isIgnoringBatteryOptimizations
     ).count { it }
@@ -87,7 +87,7 @@ fun BackgroundRunPermissionsDialog(
         !readiness.hasFineLocation -> onGrantFineLocation
         !readiness.hasBackgroundLocation -> onGrantBackgroundLocation
         !readiness.hasActivityRecognition -> onGrantActivityRecognition
-        hcSupported && !healthConnectState.hasAllPermissions -> onRequestHealthConnectPermissions
+        hcSupported && !healthConnectState.hasCorePermissions -> onRequestHealthConnectPermissions
         !readiness.hasNotifications -> onGrantNotifications
         !readiness.isIgnoringBatteryOptimizations -> onRequestUnrestrictedBattery
         else -> null
@@ -103,15 +103,11 @@ fun BackgroundRunPermissionsDialog(
     }
 
     Dialog(
-        onDismissRequest = {
-            if (allMandatoryGranted) {
-                onDismiss()
-            }
-        },
+        onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            dismissOnBackPress = allMandatoryGranted,
-            dismissOnClickOutside = allMandatoryGranted
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
         )
     ) {
         Surface(
@@ -235,7 +231,7 @@ fun BackgroundRunPermissionsDialog(
                             icon = Icons.Filled.Favorite,
                             title = stringResource(R.string.bg_tile_hc_title),
                             subtitle = stringResource(R.string.bg_tile_hc_desc),
-                            granted = healthConnectState.hasAllPermissions,
+                            granted = healthConnectState.hasCorePermissions,
                             enabled = hcSupported,
                             actionLabel = hcActionLabel,
                             onGrantClick = onRequestHealthConnectPermissions,
@@ -301,31 +297,44 @@ fun BackgroundRunPermissionsDialog(
                         }
                     }
 
-                    Button(
-                        onClick = onDismiss,
-                        enabled = allMandatoryGranted,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = primaryContentColor,
-                            disabledContainerColor = colors.divider.copy(alpha = 0.55f),
-                            disabledContentColor = colors.secondaryText
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("bg_dialog_done_button")
-                    ) {
-                        Text(
-                            text = if (allMandatoryGranted) {
-                                stringResource(R.string.bg_perm_done)
-                            } else {
-                                stringResource(R.string.bg_perm_locked_cta, grantedCount, totalMandatory)
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Bold
-                        )
+                    if (allMandatoryGranted) {
+                        Button(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = primaryContentColor
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("bg_dialog_done_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.bg_perm_done),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, colors.divider),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("bg_dialog_done_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.bg_perm_done),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.R
+import com.example.ads.AdLoadStatus
 import com.example.domain.model.AppSettings
 import com.example.domain.model.GpsRunTelemetry
 import com.example.map.OfflineMapUiState
@@ -48,6 +49,10 @@ fun CustomRunFullScreen(
     onSaveInterrupted: () -> Unit,
     onResumeInterrupted: () -> Unit,
     onDiscardInterrupted: () -> Unit,
+    isShareUnlocked: Boolean = true,
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
+    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
     modifier: Modifier = Modifier
 ) {
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
@@ -119,6 +124,10 @@ fun CustomRunFullScreen(
         targetMetersGoal = targetMeters,
         bestRouteRightText = bestGoalRightText,
         showHydrationCue = false,
+        isShareUnlocked = isShareUnlocked,
+        rewardedAdStatus = rewardedAdStatus,
+        isNetworkConnected = isNetworkConnected,
+        onWatchRewardedAd = onWatchRewardedAd,
         onEditTargetClick = { showEditTargetSheet = true }
     )
 
@@ -126,7 +135,7 @@ fun CustomRunFullScreen(
         CustomTargetConfigModalSheet(
             initialCustomMeters = uiState.customTargetMeters,
             initialCustomTargetTimeSeconds = uiState.customTargetTimeSeconds,
-            initialCustomGpsEnabled = true,
+            initialCustomGpsEnabled = uiState.customGpsEnabled,
             onConfirmCustomRun = { meters, useGps, targetTimeSec ->
                 showEditTargetSheet = false
                 if (useGps && !gpsTelemetry.hasPermission) {

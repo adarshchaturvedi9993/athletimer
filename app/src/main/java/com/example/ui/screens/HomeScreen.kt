@@ -102,6 +102,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ads.AdLoadStatus
 import com.example.domain.model.AppSettings
 import com.example.domain.model.GpsRunTelemetry
 import com.example.domain.model.SprintDistance
@@ -155,6 +156,10 @@ fun HomeScreen(
     onResumeInterrupted: () -> Unit,
     onDiscardInterrupted: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    isShareUnlocked: Boolean = true,
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
+    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
@@ -309,9 +314,6 @@ fun HomeScreen(
                         isCompact = isCompactPill,
                         animationsEnabled = settings.animationsEnabled,
                         onClick = {
-                            if (!isLocked && !gpsTelemetry.hasPermission) {
-                                permissionLauncher.launch(permissionsToRequest)
-                            }
                             onSelectDistance(SprintDistance.LONG_RUN, distanceLockedMsg)
                         },
                         modifier = Modifier
@@ -409,12 +411,7 @@ fun HomeScreen(
             StopwatchControls(
                 status = uiState.status,
                 animationsEnabled = settings.animationsEnabled,
-                onStartOrResume = {
-                    if (uiState.isGpsActiveForCurrentRun && !gpsTelemetry.hasPermission) {
-                        permissionLauncher.launch(permissionsToRequest)
-                    }
-                    onStartOrResume()
-                },
+                onStartOrResume = onStartOrResume,
                 onPause = onPause,
                 onStop = onStop,
                 onNewRun = onNewRun,
@@ -429,12 +426,9 @@ fun HomeScreen(
         CustomTargetConfigModalSheet(
             initialCustomMeters = uiState.customTargetMeters,
             initialCustomTargetTimeSeconds = uiState.customTargetTimeSeconds,
-            initialCustomGpsEnabled = true,
+            initialCustomGpsEnabled = uiState.customGpsEnabled,
             onConfirmCustomRun = { meters, useGps, targetTimeSec ->
                 showTargetConfigSheet = false
-                if (useGps && !gpsTelemetry.hasPermission) {
-                    permissionLauncher.launch(permissionsToRequest)
-                }
                 onSelectCustomRun(meters, useGps, targetTimeSec, distanceLockedMsg)
             },
             onDismiss = { showTargetConfigSheet = false }
@@ -446,6 +440,10 @@ fun HomeScreen(
             data = HighlightShareData.fromLiveRun(uiState, gpsTelemetry),
             showCentiseconds = settings.showCentiseconds,
             tileLookup = tileLookup,
+            isShareUnlocked = isShareUnlocked,
+            rewardedAdStatus = rewardedAdStatus,
+            isNetworkConnected = isNetworkConnected,
+            onWatchRewardedAd = onWatchRewardedAd,
             onDismiss = { showShareHighlightDialog = false }
         )
     }
@@ -539,21 +537,36 @@ fun HomeScreen(
                 )
             },
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onDiscardInterrupted) {
-                        Text(stringResource(R.string.action_discard), color = colors.danger)
-                    }
-                    OutlinedButton(onClick = onResumeInterrupted) {
-                        Text(stringResource(R.string.action_resume), color = colors.primaryText)
-                    }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(
                         onClick = onSaveInterrupted,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
                             contentColor = if (colors.isDark) colors.background else Color.White
-                        )
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.action_save_record), fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(
+                            onClick = onDiscardInterrupted,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.action_discard), color = colors.danger)
+                        }
+                        OutlinedButton(
+                            onClick = onResumeInterrupted,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.action_resume), color = colors.primaryText)
+                        }
                     }
                 }
             }

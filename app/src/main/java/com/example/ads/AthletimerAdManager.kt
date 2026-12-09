@@ -57,7 +57,8 @@ data class AdsUiState(
     val lastAdError: String? = null,
     val isFocusModeActive: Boolean = false,
     val remainingFocusMinutes: Int = 0,
-    val proInsightsUnlocked: Boolean = false
+    val proInsightsUnlocked: Boolean = false,
+    val shareAndExportUnlocked: Boolean = false
 )
 
 class AthletimerAdManager(
@@ -141,6 +142,9 @@ class AthletimerAdManager(
     private val _proInsightsUnlocked = MutableStateFlow(false)
     val proInsightsUnlocked: StateFlow<Boolean> = _proInsightsUnlocked.asStateFlow()
 
+    private val _shareAndExportUnlocked = MutableStateFlow(false)
+    val shareAndExportUnlocked: StateFlow<Boolean> = _shareAndExportUnlocked.asStateFlow()
+
     private val _focusModeUntilMs = MutableStateFlow(0L)
     val focusModeUntilMs: StateFlow<Long> = _focusModeUntilMs.asStateFlow()
 
@@ -157,28 +161,42 @@ class AthletimerAdManager(
         listOf(appOpen, interstitial, rewarded, rewardedInter, native)
     }
 
-    private val focusAndFlagsFlow = combine(
+    private val flagsAndMetaFlow = combine(
         _isFocusModeActive,
         _focusModeUntilMs,
         _proInsightsUnlocked,
+        _shareAndExportUnlocked,
         _lastAdError
-    ) { focusActive, focusUntil, proUnlocked, lastError ->
+    ) { focusActive, focusUntil, proUnlocked, shareUnlocked, lastError ->
         val remainingMins = if (focusActive) {
             val diff = focusUntil - System.currentTimeMillis()
             if (diff <= 0L) 0 else ((diff + 59_999L) / 60_000L).toInt()
         } else {
             0
         }
-        Triple(Pair(focusActive, remainingMins), proUnlocked, lastError)
+        AdsMetaFlags(
+            isFocusModeActive = focusActive,
+            remainingFocusMinutes = remainingMins,
+            proInsightsUnlocked = proUnlocked,
+            shareAndExportUnlocked = shareUnlocked,
+            lastAdError = lastError
+        )
     }
+
+    private data class AdsMetaFlags(
+        val isFocusModeActive: Boolean,
+        val remainingFocusMinutes: Int,
+        val proInsightsUnlocked: Boolean,
+        val shareAndExportUnlocked: Boolean,
+        val lastAdError: String?
+    )
 
     val adsUiState: StateFlow<AdsUiState> = combine(
         _isSdkInitialized,
         _isNetworkConnected,
         adStatusesFlow,
-        focusAndFlagsFlow
+        flagsAndMetaFlow
     ) { sdkReady, netConnected, statuses, meta ->
-        val (focusPair, proUnlocked, lastError) = meta
         AdsUiState(
             isSdkInitialized = sdkReady,
             isNetworkConnected = netConnected,
@@ -187,10 +205,11 @@ class AthletimerAdManager(
             rewardedStatus = statuses[2],
             rewardedInterstitialStatus = statuses[3],
             nativeStatus = statuses[4],
-            lastAdError = lastError,
-            isFocusModeActive = focusPair.first,
-            remainingFocusMinutes = focusPair.second,
-            proInsightsUnlocked = proUnlocked
+            lastAdError = meta.lastAdError,
+            isFocusModeActive = meta.isFocusModeActive,
+            remainingFocusMinutes = meta.remainingFocusMinutes,
+            proInsightsUnlocked = meta.proInsightsUnlocked,
+            shareAndExportUnlocked = meta.shareAndExportUnlocked
         )
     }.stateIn(scope, SharingStarted.Eagerly, AdsUiState())
 
@@ -569,7 +588,16 @@ class AthletimerAdManager(
                 lastAppOpenShownAtMs = System.currentTimeMillis()
             }
         }
-        ad.show(activity)
+        try {
+            ad.show(activity)
+        } catch (t: Throwable) {
+            appOpenAd = null
+            isShowingFullScreenAd = false
+            _appOpenStatus.value = AdLoadStatus.UNAVAILABLE
+            _lastAdError.value = "AppOpen show error: ${t.message}"
+            loadAppOpenAd()
+            onComplete()
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -660,7 +688,17 @@ class AthletimerAdManager(
                 onComplete()
             }
         }
-        ad.show(activity)
+        try {
+            ad.show(activity)
+        } catch (t: Throwable) {
+            interstitialAd = null
+            _isInterstitialReady.value = false
+            _interstitialStatus.value = AdLoadStatus.UNAVAILABLE
+            isShowingFullScreenAd = false
+            _lastAdError.value = "Interstitial show error: ${t.message}"
+            loadInterstitialAd()
+            onComplete()
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -784,6 +822,7 @@ class AthletimerAdManager(
                 loadRewardedAd()
                 if (rewardEarned) {
                     _proInsightsUnlocked.value = true
+                    _shareAndExportUnlocked.value = true
                     onRewardEarned()
                 }
                 onDismissed()
@@ -798,9 +837,20 @@ class AthletimerAdManager(
                 onUnavailable()
             }
         }
-        ad.show(activity) {
-            rewardEarned = true
-            _proInsightsUnlocked.value = true
+        try {
+            ad.show(activity) {
+                rewardEarned = true
+                _proInsightsUnlocked.value = true
+                _shareAndExportUnlocked.value = true
+            }
+        } catch (t: Throwable) {
+            rewardedAd = null
+            _isRewardedReady.value = false
+            _rewardedStatus.value = AdLoadStatus.UNAVAILABLE
+            isShowingFullScreenAd = false
+            _lastAdError.value = "Rewarded show error: ${t.message}"
+            loadRewardedAd()
+            onUnavailable()
         }
     }
 
@@ -845,8 +895,18 @@ class AthletimerAdManager(
                     onComplete()
                 }
             }
-            rAd.show(activity) {
-                _proInsightsUnlocked.value = true
+            try {
+                rAd.show(activity) {
+                    _proInsightsUnlocked.value = true
+                }
+            } catch (t: Throwable) {
+                rewardedAd = null
+                _isRewardedReady.value = false
+                _rewardedStatus.value = AdLoadStatus.UNAVAILABLE
+                isShowingFullScreenAd = false
+                _lastAdError.value = "Rewarded show error: ${t.message}"
+                loadRewardedAd()
+                onComplete()
             }
             return
         }
@@ -877,8 +937,18 @@ class AthletimerAdManager(
                     onComplete()
                 }
             }
-            riAd.show(activity) {
-                _proInsightsUnlocked.value = true
+            try {
+                riAd.show(activity) {
+                    _proInsightsUnlocked.value = true
+                }
+            } catch (t: Throwable) {
+                rewardedInterstitialAd = null
+                _isRewardedInterstitialReady.value = false
+                _rewardedInterstitialStatus.value = AdLoadStatus.UNAVAILABLE
+                isShowingFullScreenAd = false
+                _lastAdError.value = "RewardedInt show error: ${t.message}"
+                loadRewardedInterstitialAd()
+                onComplete()
             }
             return
         }
@@ -1023,9 +1093,19 @@ class AthletimerAdManager(
                 onUnavailable()
             }
         }
-        ad.show(activity) {
-            rewardEarned = true
-            grantFocusWindow(FOCUS_WINDOW_MINUTES)
+        try {
+            ad.show(activity) {
+                rewardEarned = true
+                grantFocusWindow(FOCUS_WINDOW_MINUTES)
+            }
+        } catch (t: Throwable) {
+            rewardedInterstitialAd = null
+            _isRewardedInterstitialReady.value = false
+            _rewardedInterstitialStatus.value = AdLoadStatus.UNAVAILABLE
+            isShowingFullScreenAd = false
+            _lastAdError.value = "RewardedInt show error: ${t.message}"
+            loadRewardedInterstitialAd()
+            onUnavailable()
         }
     }
 

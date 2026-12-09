@@ -44,13 +44,16 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
                 }
                 if (status == TextToSpeech.SUCCESS) {
                     try {
-                        val engine = tts
-                        val langRes = engine?.setLanguage(Locale.US)
-                        if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
-                            engine?.setLanguage(Locale.getDefault())
+                        val engine = tts ?: run {
+                            isReady = false
+                            return@TextToSpeech
                         }
-                        engine?.setPitch(1.0f)
-                        engine?.setSpeechRate(0.92f)
+                        val langRes = engine.setLanguage(Locale.US)
+                        if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            engine.setLanguage(Locale.getDefault())
+                        }
+                        engine.setPitch(1.0f)
+                        engine.setSpeechRate(0.92f)
                         isReady = true
                         pendingCue?.let { queued ->
                             pendingCue = null

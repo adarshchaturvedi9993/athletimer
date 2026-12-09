@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,9 +78,6 @@ fun AthletimerBannerAd(
     val colors = LocalAthletimerColors.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var adState by remember { mutableStateOf(InlineAdState.IDLE) }
-    var retryAttempts by remember { mutableIntStateOf(0) }
-    var loadTrigger by remember { mutableIntStateOf(0) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -103,18 +101,25 @@ fun AthletimerBannerAd(
             AdView(context).apply {
                 adUnitId = AdUnitIds.BANNER
                 setAdSize(adaptiveSize)
-                adListener = object : AdListener() {
-                    override fun onAdLoaded() {
-                        adState = InlineAdState.LOADED
-                        retryAttempts = 0
-                    }
+            }
+        }
+        var adState by remember(adView) { mutableStateOf(InlineAdState.IDLE) }
+        var retryAttempts by remember(adView) { mutableIntStateOf(0) }
+        var loadTrigger by remember(adView) { mutableIntStateOf(0) }
 
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        adState = InlineAdState.FAILED
-                        loadTrigger += 1
-                    }
+        DisposableEffect(adView) {
+            adView.adListener = object : AdListener() {
+                override fun onAdLoaded() {
+                    adState = InlineAdState.LOADED
+                    retryAttempts = 0
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    adState = InlineAdState.FAILED
+                    loadTrigger += 1
                 }
             }
+            onDispose { }
         }
 
         // Single coordinated loader & exponential backoff retry loop (never self-cancels mid-load)
@@ -197,10 +202,12 @@ fun AthletimerBannerAd(
                     .padding(vertical = if (showBannerContainer) 2.dp else 0.dp),
                 contentAlignment = Alignment.Center
             ) {
-                AndroidView(
-                    factory = { adView },
-                    modifier = Modifier.fillMaxSize()
-                )
+                key(adView) {
+                    AndroidView(
+                        factory = { adView },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

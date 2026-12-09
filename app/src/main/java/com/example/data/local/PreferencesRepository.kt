@@ -48,6 +48,11 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_DOWNLOAD_OFFLINE_MAP = booleanPreferencesKey("auto_download_offline_map")
         val HAS_PROMPTED_INITIAL_PERMISSIONS = booleanPreferencesKey("has_prompted_initial_permissions")
         val HAS_PROMPTED_HEALTH_ACTIVITY = booleanPreferencesKey("has_prompted_health_activity")
+        val DAILY_STEPS_GOAL = intPreferencesKey("daily_steps_goal")
+        val DAILY_DISTANCE_GOAL_METERS = intPreferencesKey("daily_distance_goal_meters")
+        val DAILY_CALORIES_GOAL_KCAL = intPreferencesKey("daily_calories_goal_kcal")
+        val DAILY_ACTIVE_MINUTES_GOAL = intPreferencesKey("daily_active_minutes_goal")
+        val DAILY_HYDRATION_GOAL_ML = intPreferencesKey("daily_hydration_goal_ml")
 
         // Unfinished session interruption recovery
         val ACTIVE_DISTANCE = stringPreferencesKey("active_session_distance")
@@ -76,7 +81,12 @@ class PreferencesRepository(private val context: Context) {
             warmUpGuideEnabled = prefs[Keys.WARM_UP_GUIDE_ENABLED] ?: true,
             coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
             voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true,
-            autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: false
+            autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: false,
+            dailyStepsGoal = (prefs[Keys.DAILY_STEPS_GOAL] ?: 10_000).coerceIn(1_000, 100_000),
+            dailyDistanceGoalMeters = (prefs[Keys.DAILY_DISTANCE_GOAL_METERS] ?: 5_000).coerceIn(500, 100_000),
+            dailyCaloriesGoalKcal = (prefs[Keys.DAILY_CALORIES_GOAL_KCAL] ?: 500).coerceIn(100, 10_000),
+            dailyActiveMinutesGoal = (prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] ?: 45).coerceIn(10, 600),
+            dailyHydrationGoalMl = (prefs[Keys.DAILY_HYDRATION_GOAL_ML] ?: 2_500).coerceIn(500, 10_000)
         )
     }
 
@@ -174,6 +184,22 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = enabled }
     }
 
+    suspend fun setDailyFitnessGoals(
+        stepsGoal: Int,
+        distanceGoalMeters: Int,
+        caloriesGoalKcal: Int,
+        activeMinutesGoal: Int,
+        hydrationGoalMl: Int
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DAILY_STEPS_GOAL] = stepsGoal.coerceIn(1_000, 100_000)
+            prefs[Keys.DAILY_DISTANCE_GOAL_METERS] = distanceGoalMeters.coerceIn(500, 100_000)
+            prefs[Keys.DAILY_CALORIES_GOAL_KCAL] = caloriesGoalKcal.coerceIn(100, 10_000)
+            prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] = activeMinutesGoal.coerceIn(10, 600)
+            prefs[Keys.DAILY_HYDRATION_GOAL_ML] = hydrationGoalMl.coerceIn(500, 10_000)
+        }
+    }
+
     suspend fun resetSettings() {
         context.dataStore.edit { prefs ->
             prefs.remove(Keys.THEME_MODE)
@@ -194,6 +220,11 @@ class PreferencesRepository(private val context: Context) {
             prefs.remove(Keys.COOL_DOWN_GUIDE_ENABLED)
             prefs.remove(Keys.VOICE_COACH_ENABLED)
             prefs.remove(Keys.AUTO_DOWNLOAD_OFFLINE_MAP)
+            prefs.remove(Keys.DAILY_STEPS_GOAL)
+            prefs.remove(Keys.DAILY_DISTANCE_GOAL_METERS)
+            prefs.remove(Keys.DAILY_CALORIES_GOAL_KCAL)
+            prefs.remove(Keys.DAILY_ACTIVE_MINUTES_GOAL)
+            prefs.remove(Keys.DAILY_HYDRATION_GOAL_ML)
         }
     }
 

@@ -958,8 +958,17 @@ object RunHighlightBitmapRenderer {
         }
 
         val innerPad = 32f * s
+        val totalInnerW = (rect.width() - innerPad * 2f).coerceAtLeast(120f * s)
+        val rightColBudget = totalInnerW * 0.36f
+        val leftColBudget = totalInnerW - rightColBudget - 24f * s
+
+        fitTextSizeToWidth(subValuePaint, secondaryRow1Left.second, rightColBudget, 28f * s)
+        fitTextSizeToWidth(subValuePaint, secondaryRow1Right.second, rightColBudget, 28f * s)
+        fitTextSizeToWidth(heroPaint, heroValue, leftColBudget, 42f * s)
+
         val heroCenterY = rect.top + topRowH * 0.5f
-        canvas.drawText(heroLabel, rect.left + innerPad, heroCenterY - 40f * s, labelPaint)
+        val clippedHeroLabel = ellipsizeText(heroLabel, labelPaint, leftColBudget)
+        canvas.drawText(clippedHeroLabel, rect.left + innerPad, heroCenterY - 40f * s, labelPaint)
         canvas.drawText(heroValue, rect.left + innerPad, heroCenterY + 56f * s, heroPaint)
 
         // Right column stacked Time & Pace
@@ -984,14 +993,26 @@ object RunHighlightBitmapRenderer {
                     "TOP SPEED" to TimeFormatter.formatSpeedKmh(data.topSpeedKmh),
                     if (data.cadenceSpm > 0) {
                         "CADENCE" to "${data.cadenceSpm} spm"
-                    } else {
+                    } else if (data.caloriesKcal > 0) {
                         "CALORIES" to "${data.caloriesKcal} kcal"
+                    } else {
+                        "STEPS" to if (data.stepsCount > 0) "${data.stepsCount}" else "—"
                     }
                 )
             } else {
+                val trackPaceSecPerKm = if (data.distanceMeters > 0 && data.elapsedTimeMs > 0L) {
+                    ((data.elapsedTimeMs / 1000.0) * (1000.0 / data.distanceMeters)).toInt().coerceIn(45, 3599)
+                } else {
+                    0
+                }
+                val middleTile = when {
+                    data.caloriesKcal > 0 -> "CALORIES" to "${data.caloriesKcal} kcal"
+                    trackPaceSecPerKm > 0 -> "EST PACE" to "${TimeFormatter.formatPace(trackPaceSecPerKm)} /km"
+                    else -> "MODE" to "TRACK"
+                }
                 listOf(
                     "DISTANCE" to data.distance.code,
-                    "CALORIES" to "${data.caloriesKcal.coerceAtLeast(12)} kcal",
+                    middleTile,
                     "DATE" to TimeFormatter.formatDateUpper(data.timestampMs)
                 )
             }
@@ -1102,6 +1123,15 @@ object RunHighlightBitmapRenderer {
     private fun adjustAlpha(color: Int, factor: Float): Int {
         val alpha = (Color.alpha(color) * factor).toInt().coerceIn(0, 255)
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    private fun fitTextSizeToWidth(paint: Paint, text: String, maxWidth: Float, minSizePx: Float) {
+        if (text.isEmpty() || maxWidth <= 0f) return
+        var currentSize = paint.textSize
+        while (currentSize > minSizePx && paint.measureText(text) > maxWidth) {
+            currentSize -= 2f
+            paint.textSize = currentSize.coerceAtLeast(minSizePx)
+        }
     }
 
     private fun ellipsizeText(text: String, paint: Paint, maxWidth: Float): String {

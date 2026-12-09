@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ads.AdLoadStatus
 import com.example.domain.model.AppSettings
 import com.example.domain.model.GpsRunTelemetry
 import com.example.domain.model.StopwatchStatus
@@ -152,6 +153,10 @@ fun UnifiedGpsRunScreen(
     targetMetersGoal: Int? = null,
     bestRouteRightText: String? = null,
     showHydrationCue: Boolean = false,
+    isShareUnlocked: Boolean = true,
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
+    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
     onEditTargetClick: (() -> Unit)? = null
 ) {
     val colors = LocalAthletimerColors.current
@@ -861,12 +866,7 @@ fun UnifiedGpsRunScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = {
-                                if (!gpsTelemetry.hasPermission) {
-                                    permissionLauncher.launch(permissionsToRequest)
-                                }
-                                onStartOrResume()
-                            },
+                            onClick = onStartOrResume,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accent,
                                 contentColor = primaryContentColor
@@ -1041,7 +1041,11 @@ fun UnifiedGpsRunScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = stringResource(R.string.share_highlight_cta),
+                                    text = if (gpsTelemetry.routePoints.size >= 2) {
+                                        stringResource(R.string.share_highlight_cta)
+                                    } else {
+                                        stringResource(R.string.share_run_highlight_cta)
+                                    },
                                     fontWeight = FontWeight.Bold,
                                     fontSize = if (isCompactScreen) 12.sp else 13.5.sp,
                                     maxLines = 1,
@@ -1149,7 +1153,10 @@ fun UnifiedGpsRunScreen(
             onDownload10Km = onDownload10KmMap,
             onCancelDownload = onCancelMapDownload,
             onClearCache = onClearMapCache,
-            onShareClick = { showShareHighlightDialog = true },
+            onShareClick = {
+                showFullScreenMap = false
+                showShareHighlightDialog = true
+            },
             onDismiss = { showFullScreenMap = false }
         )
     }
@@ -1159,6 +1166,10 @@ fun UnifiedGpsRunScreen(
             data = HighlightShareData.fromLiveRun(uiState, gpsTelemetry),
             showCentiseconds = settings.showCentiseconds,
             tileLookup = tileLookup,
+            isShareUnlocked = isShareUnlocked,
+            rewardedAdStatus = rewardedAdStatus,
+            isNetworkConnected = isNetworkConnected,
+            onWatchRewardedAd = onWatchRewardedAd,
             onDismiss = { showShareHighlightDialog = false }
         )
     }
@@ -1251,21 +1262,45 @@ fun UnifiedGpsRunScreen(
                 )
             },
             confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onDiscardInterrupted) {
-                        Text(stringResource(R.string.action_discard), color = colors.danger)
-                    }
-                    OutlinedButton(onClick = onResumeInterrupted) {
-                        Text(stringResource(R.string.action_resume), color = colors.primaryText)
-                    }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(
                         onClick = onSaveInterrupted,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
                             contentColor = primaryContentColor
-                        )
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
                     ) {
                         Text(stringResource(R.string.action_save_record), fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(
+                            onClick = onDiscardInterrupted,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Text(stringResource(R.string.action_discard), color = colors.danger)
+                        }
+                        OutlinedButton(
+                            onClick = onResumeInterrupted,
+                            border = BorderStroke(1.dp, colors.divider),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Text(stringResource(R.string.action_resume), color = colors.primaryText)
+                        }
                     }
                 }
             }

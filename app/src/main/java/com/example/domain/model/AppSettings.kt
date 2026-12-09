@@ -40,5 +40,10 @@ data class AppSettings(
     val warmUpGuideEnabled: Boolean = true,
     val coolDownGuideEnabled: Boolean = true,
     val voiceCoachEnabled: Boolean = true,
-    val autoDownloadOfflineMap: Boolean = false
+    val autoDownloadOfflineMap: Boolean = false,
+    val dailyStepsGoal: Int = 10_000,
+    val dailyDistanceGoalMeters: Int = 5_000,
+    val dailyCaloriesGoalKcal: Int = 500,
+    val dailyActiveMinutesGoal: Int = 45,
+    val dailyHydrationGoalMl: Int = 2_500
 )

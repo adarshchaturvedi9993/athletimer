@@ -4,6 +4,6 @@
         name="shared_highlights"
         path="shared_highlights/" />
     <cache-path
-        name="shared_cache"
-        path="." />
+        name="shared_exports"
+        path="shared_exports/" />
 </paths>

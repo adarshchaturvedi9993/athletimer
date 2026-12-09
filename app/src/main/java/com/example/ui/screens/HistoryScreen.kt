@@ -62,6 +62,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -118,6 +120,8 @@ fun HistoryScreen(
     cachedNativeAd: NativeAd? = null,
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
     tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
+    isShareUnlocked: Boolean = true,
+    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
     onDownload10KmMap: () -> Unit = {},
     onRequestNativeLoad: (() -> Unit)? = null,
     onUnlockProInsights: () -> Unit,
@@ -129,6 +133,8 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
+    val context = LocalContext.current
+    val notesSavedMsg = stringResource(R.string.notes_saved_msg)
     var selectedSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var pendingDeleteSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var shareTargetData by remember { mutableStateOf<HighlightShareData?>(null) }
@@ -179,6 +185,7 @@ fun HistoryScreen(
                             label = stringResource(R.string.best_100m_label),
                             session = best100m,
                             showCentiseconds = settings.showCentiseconds,
+                            onClick = { best100m?.let { selectedSession = it } },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("history_best_100m")
@@ -187,6 +194,7 @@ fun HistoryScreen(
                             label = stringResource(R.string.best_200m_label),
                             session = best200m,
                             showCentiseconds = settings.showCentiseconds,
+                            onClick = { best200m?.let { selectedSession = it } },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("history_best_200m")
@@ -195,6 +203,7 @@ fun HistoryScreen(
                             label = stringResource(R.string.best_400m_label),
                             session = best400m,
                             showCentiseconds = settings.showCentiseconds,
+                            onClick = { best400m?.let { selectedSession = it } },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("history_best_400m")
@@ -205,6 +214,14 @@ fun HistoryScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .then(
+                                    if (longestRunSession != null) {
+                                        Modifier.clickable { selectedSession = longestRunSession }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .testTag("history_best_long"),
                             shape = RoundedCornerShape(16.dp),
                             color = colors.cardBackground,
@@ -605,8 +622,12 @@ fun HistoryScreen(
 
                 Button(
                     onClick = {
+                        val trimmed = noteText.trim().ifEmpty { null }
+                        if (trimmed != session.notes) {
+                            onUpdateNotes(session.id, noteText)
+                        }
                         shareTargetData = HighlightShareData.fromSession(
-                            session = session,
+                            session = session.copy(notes = trimmed),
                             isPersonalBest = isPb
                         )
                     },
@@ -627,7 +648,11 @@ fun HistoryScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.share_highlight_cta),
+                        text = if (session.routePoints.size >= 2) {
+                            stringResource(R.string.share_highlight_cta)
+                        } else {
+                            stringResource(R.string.share_run_highlight_cta)
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -664,6 +689,7 @@ fun HistoryScreen(
                     OutlinedButton(
                         onClick = {
                             onUpdateNotes(session.id, noteText)
+                            Toast.makeText(context, notesSavedMsg, Toast.LENGTH_SHORT).show()
                             selectedSession = null
                         },
                         border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.65f)),
@@ -688,6 +714,10 @@ fun HistoryScreen(
             data = target,
             showCentiseconds = settings.showCentiseconds,
             tileLookup = tileLookup,
+            isShareUnlocked = isShareUnlocked,
+            rewardedAdStatus = rewardedAdStatus,
+            isNetworkConnected = isNetworkConnected,
+            onWatchRewardedAd = onWatchRewardedAd,
             onDismiss = { shareTargetData = null }
         )
     }
@@ -745,11 +775,14 @@ private fun PersonalBestCard(
     label: String,
     session: StopwatchSession?,
     showCentiseconds: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
     Surface(
-        modifier = modifier,
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = session != null, onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = colors.cardBackground,
         border = BorderStroke(
@@ -917,7 +950,11 @@ private fun HistoryRecordCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Share,
-                            contentDescription = stringResource(R.string.share_highlight_cta),
+                            contentDescription = if (session.routePoints.size >= 2) {
+                                stringResource(R.string.share_highlight_cta)
+                            } else {
+                                stringResource(R.string.share_run_highlight_cta)
+                            },
                             tint = colors.accent,
                             modifier = Modifier.size(18.dp)
                         )

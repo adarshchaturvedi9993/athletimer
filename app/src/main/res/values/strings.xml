@@ -6,6 +6,7 @@
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
+    <string name="nav_stats">Stats</string>
     <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
 
@@ -344,9 +345,60 @@
     <string name="hc_rationale_route_title">Outdoor GPS Routes</string>
     <string name="hc_rationale_route_desc">Attaches your filtered GPS track to outdoor Long Runs so your route renders in Health Connect.</string>
     <string name="hc_rationale_metrics_title">Steps, Distance, Speed &amp; Calories</string>
-    <string name="hc_rationale_metrics_desc">Writes workout telemetry and reads your daily steps, distance, and active burn inside Settings.</string>
+    <string name="hc_rationale_metrics_desc">Writes workout telemetry and reads your daily steps, distance, elevation gain, and active/total burn across your Fitness Dashboard.</string>
+    <string name="hc_rationale_wellness_title">Heart Rate, Sleep, Hydration &amp; Weight</string>
+    <string name="hc_rationale_wellness_desc">Reads heart rate, resting heart rate, and sleep duration from connected wearables, and logs water intake or body weight entries you save.</string>
     <string name="hc_rationale_privacy_title">On-Device Control</string>
     <string name="hc_rationale_privacy_desc">Athletimer never uploads or sells your health records. You can revoke or edit permissions anytime inside Health Connect.</string>
+
+    <!-- Fitness & Statistics Dashboard -->
+    <string name="stats_screen_title">FITNESS &amp; STATS</string>
+    <string name="stats_badge_hc_live">HEALTH CONNECT LIVE</string>
+    <string name="stats_badge_local_tracker">LOCAL TRACKER</string>
+    <string name="stats_refresh_desc">Refresh Health Connect stats</string>
+    <string name="stats_edit_goals_cta">Edit Goals</string>
+    <string name="stats_today_rings_title">TODAY\'S ACTIVITY RINGS</string>
+    <string name="stats_today_rings_subtitle">Daily progress synced with Health Connect &amp; runs</string>
+    <string name="stats_metric_steps">STEPS</string>
+    <string name="stats_metric_distance">DISTANCE</string>
+    <string name="stats_metric_calories">CALORIES</string>
+    <string name="stats_metric_active_min">ACTIVE</string>
+    <string name="stats_trends_title">ACTIVITY TRENDS</string>
+    <string name="stats_tap_bar_hint">Tap bar to inspect</string>
+    <string name="stats_discipline_mix_title">DISCIPLINE MIX</string>
+    <string name="stats_vitals_title">BODY, HEART &amp; RECOVERY</string>
+    <string name="stats_unlock_vitals_cta">Enable All</string>
+    <string name="stats_heart_rate_label">HEART RATE</string>
+    <string name="stats_sleep_label">SLEEP</string>
+    <string name="stats_hydration_label">Daily Hydration</string>
+    <string name="stats_connect_water">Connect Water</string>
+    <string name="stats_sync_hc_short">Connect HC</string>
+    <string name="stats_weight_label">Body Weight</string>
+    <string name="stats_weight_empty">No recent weight logged</string>
+    <string name="stats_log_weight_cta">Log Weight</string>
+    <string name="stats_log_weight_title">Log Body Weight</string>
+    <string name="stats_log_weight_desc">Saves your latest measurement directly to Health Connect.</string>
+    <string name="stats_weight_kg_label">Weight (kg)</string>
+    <string name="stats_readiness_title">READINESS &amp; PERSONAL BESTS</string>
+    <string name="stats_synced_workouts_title">SYNCED WORKOUTS</string>
+    <string name="stats_synced_workouts_subtitle">Athletimer runs &amp; Health Connect sessions</string>
+    <string name="stats_sync_btn">Sync</string>
+    <string name="stats_no_workouts_title">NO WORKOUTS RECORDED IN THIS PERIOD</string>
+    <string name="stats_no_workouts_desc">Complete a sprint or GPS run, or connect Health Connect to import workouts from wearables and fitness apps.</string>
+    <string name="stats_view_full_history_cta">Open Full Run History</string>
+    <string name="stats_hc_banner_unsupported">Health Connect requires Android 8.0+. Local run statistics remain active.</string>
+    <string name="stats_hc_banner_install">Install or update Health Connect to sync steps, calories, heart rate, sleep, and workouts.</string>
+    <string name="stats_hc_banner_partial">Health Connect connected (%1$d/%2$d metrics). Grant remaining permissions for heart rate, sleep &amp; hydration.</string>
+    <string name="stats_hc_banner_connect">Connect Health Connect to sync daily steps, distance, calories, heart rate, sleep &amp; workouts.</string>
+    <string name="stats_connect_cta">Connect</string>
+    <string name="stats_goals_sheet_title">DAILY FITNESS GOALS</string>
+    <string name="stats_goals_sheet_subtitle">Customize your daily targets for activity rings and trend lines</string>
+    <string name="stats_goal_steps_label">Daily Steps Goal</string>
+    <string name="stats_goal_distance_label">Distance (km)</string>
+    <string name="stats_goal_calories_label">Calories (kcal)</string>
+    <string name="stats_goal_active_min_label">Active Min</string>
+    <string name="stats_goal_hydration_label">Water (ml)</string>
+    <string name="stats_goals_save_cta">Save Goals</string>
 
     <!-- Target Run Dedicated Screen & Haptic Pacing -->
     <string name="custom_run_screen_title">TARGET RUN</string>
@@ -361,11 +413,19 @@
     <string name="custom_run_pace_waiting">Run 10m+ for pace</string>
     <string name="custom_run_target_pace_short">TARGET %1$s/km</string>
 
-    <!-- Maps Highlight Pro Sharing Studio -->
+    <!-- Maps & Fitness Highlight Pro Sharing Studio -->
+    <string name="action_close">Close</string>
+    <string name="notes_saved_msg">Session notes saved.</string>
     <string name="share_highlight_cta">Share Map</string>
+    <string name="share_run_highlight_cta">Share Highlight</string>
     <string name="share_sprint_highlight_cta">Share Highlight Card</string>
     <string name="share_studio_title">MAPS HIGHLIGHT STUDIO</string>
+    <string name="share_run_studio_title">RUN HIGHLIGHT STUDIO</string>
     <string name="share_studio_subtitle">Create a pro route poster or transparent Story sticker</string>
+    <string name="share_run_studio_subtitle">Create a track performance card or transparent Story sticker</string>
+    <string name="share_stats_cta">Share Stats Card</string>
+    <string name="share_stats_studio_title">FITNESS STATS STUDIO</string>
+    <string name="share_stats_studio_subtitle">Share your steps, distance, streak &amp; readiness card</string>
     <string name="share_theme_satellite">Satellite</string>
     <string name="share_theme_drone">Drone B&amp;W</string>
     <string name="share_theme_editorial">Editorial</string>
@@ -389,4 +449,15 @@
     <string name="share_whatsapp_fallback_msg">WhatsApp not found — opened system share sheet.</string>
     <string name="share_chooser_title">Share Athletimer Highlight</string>
     <string name="share_promo_footer">RECORDED WITH ATHLETIMER · FREE PRO GPS TRACKER</string>
+    <string name="stats_share_desc">Share fitness summary highlight</string>
+    <string name="csv_export_empty_msg">Complete a workout first to export CSV training logs.</string>
+    <string name="csv_export_chooser_title">Export Athletimer Log (.csv)</string>
+    <string name="share_reward_gate_banner">Watch 1 rewarded ad to unlock Save PNG, IG Story, WhatsApp, Copy Caption &amp; Share</string>
+    <string name="share_reward_unlock_cta">Watch Ad to Unlock Share</string>
+    <string name="share_reward_granted">Share &amp; Export unlocked! Choose any app or save PNG.</string>
+    <string name="stats_return_workspace_cta">Back to Run</string>
+    <string name="action_share_card">Share</string>
+    <string name="share_toggle_rings">Rings &amp; Bars</string>
+    <string name="custom_gps_toggle_title">GPS Route &amp; Elevation</string>
+    <string name="custom_gps_toggle_desc">Track outdoor 1cm GPS route or disable for indoor stopwatch mode</string>
 </resources>

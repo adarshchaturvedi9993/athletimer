@@ -1,10 +1,8 @@
 package com.example
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
@@ -24,7 +22,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
@@ -66,9 +63,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
@@ -128,6 +127,8 @@ import com.example.domain.model.ThemeMode
 import com.example.health.HealthConnectAvailability
 import com.example.health.HealthConnectManager
 import com.example.location.BackgroundPowerHelper
+import com.example.share.ShareDispatchResult
+import com.example.share.SocialShareDispatcher
 import com.example.ui.AthletimerViewModel
 import com.example.ui.HapticPattern
 import com.example.ui.UiFeedbackEvent
@@ -139,6 +140,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LongRunFullScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.StatsScreen
 import com.example.ui.screens.WarmUpStretchScreen
 import com.example.ui.theme.AthletimerTheme
 import com.example.ui.theme.BurgundyBg
@@ -151,6 +153,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 const val ROUTE_HOME = "home"
+const val ROUTE_STATS = "stats"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_SETTINGS = "settings"
 
@@ -195,12 +198,11 @@ class MainActivity : ComponentActivity() {
             val adsUiState by adManager.adsUiState.collectAsStateWithLifecycle()
             val cachedNativeAd by adManager.nativeAd.collectAsStateWithLifecycle()
             val isFocusModeActive = adsUiState.isFocusModeActive
-            val proInsightsUnlocked = adsUiState.proInsightsUnlocked
-            val hasPromptedInitialPermissions by viewModel.hasPromptedInitialPermissions.collectAsStateWithLifecycle()
-            val hasPromptedHealthActivity by viewModel.hasPromptedHealthActivity.collectAsStateWithLifecycle()
+            val shareAndExportUnlocked = adsUiState.shareAndExportUnlocked
             val backgroundReadiness by viewModel.backgroundReadiness.collectAsStateWithLifecycle()
             val offlineMapState by viewModel.offlineMapState.collectAsStateWithLifecycle()
             val healthConnectState by viewModel.healthConnectState.collectAsStateWithLifecycle()
+            val statsTimeframe by viewModel.statsTimeframe.collectAsStateWithLifecycle()
 
             var showSplash by rememberSaveable { mutableStateOf(true) }
             splashVisible = showSplash
@@ -210,6 +212,8 @@ class MainActivity : ComponentActivity() {
             var backgroundLocationAttempted by rememberSaveable { mutableStateOf(false) }
             warmUpVisible = showWarmUpGuide || showCoolDownGuide
             var warmUpCompletedForSelection by rememberSaveable { mutableStateOf(false) }
+            var bypassFullScreenWorkspace by rememberSaveable { mutableStateOf(false) }
+            var pendingStartAfterPermission by remember { mutableStateOf(false) }
             var openHistoryOnMain by rememberSaveable { mutableStateOf(false) }
             var lastNonLongDistance by rememberSaveable { mutableStateOf(SprintDistance.D100M) }
             var previousSelectedDistance by remember { mutableStateOf(stopwatchState.selectedDistance) }
@@ -235,24 +239,6 @@ class MainActivity : ComponentActivity() {
                 previousSelectedDistance = dist
             }
 
-            val hcSupported = healthConnectState.availability != HealthConnectAvailability.NOT_SUPPORTED
-            val hcSatisfied = !hcSupported || healthConnectState.hasAllPermissions
-            val allMandatoryPermissionsGranted = backgroundReadiness.isFullyUnrestricted && hcSatisfied
-            val permissionsReadyToEvaluate = !showSplash && isAppReady && (!hcSupported || healthConnectState.hasCheckedPermissions)
-            val mustShowMandatoryPermissionsDialog = permissionsReadyToEvaluate && !allMandatoryPermissionsGranted
-
-            val requiredRuntimePermissions = remember {
-                buildList {
-                    add(Manifest.permission.ACCESS_FINE_LOCATION)
-                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        add(Manifest.permission.ACTIVITY_RECOGNITION)
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        add(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }
-            }
             val initialPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestMultiplePermissions()
             ) {
@@ -260,8 +246,21 @@ class MainActivity : ComponentActivity() {
                 viewModel.refreshBackgroundReadiness()
                 viewModel.refreshHealthConnectStatus()
                 val currentReadiness = BackgroundPowerHelper.readState(this@MainActivity)
-                if (!currentReadiness.isFullyUnrestricted || (hcSupported && !healthConnectState.hasAllPermissions)) {
-                    showBackgroundPermissionsDialog = true
+                if (pendingStartAfterPermission) {
+                    pendingStartAfterPermission = false
+                    if (currentReadiness.hasFineLocation) {
+                        if (viewModel.stopwatchState.value.status == StopwatchStatus.READY) {
+                            viewModel.onStartOrResumeClicked()
+                        }
+                    } else {
+                        showBackgroundPermissionsDialog = true
+                    }
+                } else {
+                    val currentHc = viewModel.healthConnectState.value
+                    val currentHcSatisfied = currentHc.availability != HealthConnectAvailability.AVAILABLE || currentHc.hasCorePermissions
+                    if (!currentReadiness.isFullyUnrestricted || !currentHcSatisfied) {
+                        showBackgroundPermissionsDialog = true
+                    }
                 }
             }
             val backgroundLocationLauncher = rememberLauncherForActivityResult(
@@ -300,7 +299,9 @@ class MainActivity : ComponentActivity() {
             }
             val onGrantBackgroundLocation: () -> Unit = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    if (!backgroundLocationAttempted) {
+                    if (!backgroundReadiness.hasFineLocation) {
+                        onGrantFineLocation()
+                    } else if (!backgroundLocationAttempted) {
                         backgroundLocationAttempted = true
                         backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                     } else {
@@ -317,7 +318,7 @@ class MainActivity : ComponentActivity() {
                 when (healthConnectState.availability) {
                     HealthConnectAvailability.AVAILABLE -> {
                         try {
-                            healthConnectPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                            healthConnectPermissionLauncher.launch(HealthConnectManager.ALL_PERMISSIONS)
                         } catch (_: Throwable) {
                             viewModel.openHealthConnectSettings(this@MainActivity)
                         }
@@ -335,22 +336,6 @@ class MainActivity : ComponentActivity() {
             }
             val onRequestUnrestrictedBattery: () -> Unit = {
                 BackgroundPowerHelper.requestBatteryOptimizationExemption(this@MainActivity)
-            }
-
-            LaunchedEffect(permissionsReadyToEvaluate, hasPromptedInitialPermissions, hasPromptedHealthActivity) {
-                if (permissionsReadyToEvaluate && (hasPromptedInitialPermissions == false || hasPromptedHealthActivity == false)) {
-                    viewModel.markInitialPermissionsPrompted()
-                    viewModel.markHealthActivityPrompted()
-                    val missingPermissions = requiredRuntimePermissions.filter { perm ->
-                        ContextCompat.checkSelfPermission(this@MainActivity, perm) !=
-                            PackageManager.PERMISSION_GRANTED
-                    }
-                    if (missingPermissions.isNotEmpty()) {
-                        initialPermissionLauncher.launch(missingPermissions.toTypedArray())
-                    } else if (!allMandatoryPermissionsGranted) {
-                        showBackgroundPermissionsDialog = true
-                    }
-                }
             }
 
             val isDark = when (settings.themeMode) {
@@ -383,8 +368,7 @@ class MainActivity : ComponentActivity() {
             val hasActiveModal = stopwatchState.pendingStopConfirmation ||
                 stopwatchState.pendingDiscardConfirmation ||
                 stopwatchState.interruptedSession != null ||
-                showBackgroundPermissionsDialog ||
-                mustShowMandatoryPermissionsDialog
+                showBackgroundPermissionsDialog
 
             LaunchedEffect(showSplash, showWarmUpGuide, showCoolDownGuide, hasActiveModal) {
                 adManager.setUiSurfaceBlocked(
@@ -412,7 +396,39 @@ class MainActivity : ComponentActivity() {
             val adOfflineMsg = stringResource(R.string.ads_offline_notice)
             val focusGrantedMsg = stringResource(R.string.reward_focus_granted)
             val exportGrantedMsg = stringResource(R.string.reward_export_granted)
+            val shareGrantedMsg = stringResource(R.string.share_reward_granted)
             val csvNoAppMsg = stringResource(R.string.csv_export_no_app)
+            val onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit) = { onUnlocked ->
+                adManager.showRewardedAd(
+                    activity = this@MainActivity,
+                    onRewardEarned = {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(shareGrantedMsg)
+                        }
+                        onUnlocked()
+                    },
+                    onUnavailable = {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
+                            )
+                        }
+                    }
+                )
+            }
+            val onGpsStartOrResume: () -> Unit = {
+                if (stopwatchState.isGpsActiveForCurrentRun && !backgroundReadiness.hasFineLocation) {
+                    pendingStartAfterPermission = true
+                    initialPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                } else {
+                    viewModel.onStartOrResumeClicked()
+                }
+            }
 
             var previousStopwatchStatus by remember { mutableStateOf(stopwatchState.status) }
             LaunchedEffect(stopwatchState.status) {
@@ -451,33 +467,30 @@ class MainActivity : ComponentActivity() {
             }
 
             AthletimerTheme(darkTheme = isDark) {
-                AnimatedContent(
-                    targetState = showSplash,
-                    transitionSpec = {
-                        fadeIn(tween(260)) togetherWith fadeOut(tween(260))
-                    },
-                    label = "splash_to_main"
-                ) { isSplash ->
-                    if (isSplash) {
-                        SplashScreen(
-                            isAppReady = isAppReady,
-                            onFinished = {
-                                splashVisible = false
-                                showSplash = false
-                                if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
-                                    settings.warmUpGuideEnabled &&
-                                    !warmUpCompletedForSelection &&
-                                    stopwatchState.status == StopwatchStatus.READY
-                                ) {
-                                    showWarmUpGuide = true
-                                }
-                                if (hasPromptedInitialPermissions == true) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = showSplash,
+                        transitionSpec = {
+                            fadeIn(tween(260)) togetherWith fadeOut(tween(260))
+                        },
+                        label = "splash_to_main"
+                    ) { isSplash ->
+                        if (isSplash) {
+                            SplashScreen(
+                                isAppReady = isAppReady,
+                                onFinished = {
+                                    splashVisible = false
+                                    showSplash = false
+                                    if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
+                                        settings.warmUpGuideEnabled &&
+                                        !warmUpCompletedForSelection &&
+                                        stopwatchState.status == StopwatchStatus.READY
+                                    ) {
+                                        showWarmUpGuide = true
+                                    }
                                     adManager.markColdStartSplashFinished(this@MainActivity)
-                                } else {
-                                    adManager.enableForegroundAppOpenOnly()
                                 }
-                            }
-                        )
+                            )
                     } else if ((stopwatchState.selectedDistance == SprintDistance.LONG_RUN || stopwatchState.selectedDistance == SprintDistance.CUSTOM) && showWarmUpGuide) {
                         currentRoute = ROUTE_HOME
                         WarmUpStretchScreen(
@@ -514,7 +527,10 @@ class MainActivity : ComponentActivity() {
                             onFinishCoolDown = { showCoolDownGuide = false },
                             onSkipCoolDown = { showCoolDownGuide = false }
                         )
-                    } else if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN && currentRoute == ROUTE_HOME) {
+                    } else if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
+                        currentRoute == ROUTE_HOME &&
+                        !bypassFullScreenWorkspace
+                    ) {
                         LongRunFullScreen(
                             uiState = stopwatchState,
                             gpsTelemetry = gpsTelemetry,
@@ -528,6 +544,7 @@ class MainActivity : ComponentActivity() {
                             onClearMapCache = viewModel::clearOfflineMapCache,
                             onOpenBackgroundPermissions = { showBackgroundPermissionsDialog = true },
                             onExitLongRun = { lockedMsg ->
+                                bypassFullScreenWorkspace = false
                                 viewModel.selectDistance(lastNonLongDistance, lockedMsg)
                             },
                             onOpenWarmUp = { showWarmUpGuide = true },
@@ -536,18 +553,12 @@ class MainActivity : ComponentActivity() {
                                 if (stopwatchState.status == StopwatchStatus.COMPLETED ||
                                     stopwatchState.status == StopwatchStatus.READY
                                 ) {
+                                    bypassFullScreenWorkspace = true
                                     openHistoryOnMain = true
-                                    viewModel.selectDistance(lastNonLongDistance, "")
                                 }
                             },
                             onLocationPermissionResult = viewModel::onLocationPermissionResult,
-                            onStartOrResume = {
-                                if (!allMandatoryPermissionsGranted) {
-                                    showBackgroundPermissionsDialog = true
-                                } else {
-                                    viewModel.onStartOrResumeClicked()
-                                }
-                            },
+                            onStartOrResume = onGpsStartOrResume,
                             onPause = viewModel::onPauseClicked,
                             onStop = viewModel::onStopClicked,
                             onNewRun = viewModel::onNewRunClicked,
@@ -557,9 +568,16 @@ class MainActivity : ComponentActivity() {
                             onDismissDiscard = viewModel::dismissDiscardDialog,
                             onSaveInterrupted = viewModel::saveInterruptedSession,
                             onResumeInterrupted = viewModel::resumeInterruptedSession,
-                            onDiscardInterrupted = viewModel::discardInterruptedSession
+                            onDiscardInterrupted = viewModel::discardInterruptedSession,
+                            isShareUnlocked = shareAndExportUnlocked,
+                            rewardedAdStatus = adsUiState.rewardedStatus,
+                            isNetworkConnected = adsUiState.isNetworkConnected,
+                            onWatchRewardedAd = onUnlockShareWithRewardedAd
                         )
-                    } else if (stopwatchState.selectedDistance == SprintDistance.CUSTOM && currentRoute == ROUTE_HOME) {
+                    } else if (stopwatchState.selectedDistance == SprintDistance.CUSTOM &&
+                        currentRoute == ROUTE_HOME &&
+                        !bypassFullScreenWorkspace
+                    ) {
                         CustomRunFullScreen(
                             uiState = stopwatchState,
                             gpsTelemetry = gpsTelemetry,
@@ -574,6 +592,7 @@ class MainActivity : ComponentActivity() {
                                 viewModel.selectCustomRun(meters, useGps, lockedMsg, targetTimeSec)
                             },
                             onExitCustomRun = { lockedMsg ->
+                                bypassFullScreenWorkspace = false
                                 viewModel.selectDistance(lastNonLongDistance, lockedMsg)
                             },
                             onOpenWarmUp = { showWarmUpGuide = true },
@@ -582,18 +601,12 @@ class MainActivity : ComponentActivity() {
                                 if (stopwatchState.status == StopwatchStatus.COMPLETED ||
                                     stopwatchState.status == StopwatchStatus.READY
                                 ) {
+                                    bypassFullScreenWorkspace = true
                                     openHistoryOnMain = true
-                                    viewModel.selectDistance(lastNonLongDistance, "")
                                 }
                             },
                             onLocationPermissionResult = viewModel::onLocationPermissionResult,
-                            onStartOrResume = {
-                                if (!allMandatoryPermissionsGranted) {
-                                    showBackgroundPermissionsDialog = true
-                                } else {
-                                    viewModel.onStartOrResumeClicked()
-                                }
-                            },
+                            onStartOrResume = onGpsStartOrResume,
                             onPause = viewModel::onPauseClicked,
                             onStop = viewModel::onStopClicked,
                             onNewRun = viewModel::onNewRunClicked,
@@ -603,7 +616,11 @@ class MainActivity : ComponentActivity() {
                             onDismissDiscard = viewModel::dismissDiscardDialog,
                             onSaveInterrupted = viewModel::saveInterruptedSession,
                             onResumeInterrupted = viewModel::resumeInterruptedSession,
-                            onDiscardInterrupted = viewModel::discardInterruptedSession
+                            onDiscardInterrupted = viewModel::discardInterruptedSession,
+                            isShareUnlocked = shareAndExportUnlocked,
+                            rewardedAdStatus = adsUiState.rewardedStatus,
+                            isNetworkConnected = adsUiState.isNetworkConnected,
+                            onWatchRewardedAd = onUnlockShareWithRewardedAd
                         )
                     } else {
                         val navController = rememberNavController()
@@ -612,7 +629,7 @@ class MainActivity : ComponentActivity() {
                         currentRoute = activeRoute
 
                         LaunchedEffect(activeRoute) {
-                            if (activeRoute == ROUTE_HISTORY || activeRoute == ROUTE_SETTINGS) {
+                            if (activeRoute == ROUTE_HISTORY || activeRoute == ROUTE_SETTINGS || activeRoute == ROUTE_STATS) {
                                 adManager.preloadAll()
                             }
                         }
@@ -635,7 +652,20 @@ class MainActivity : ComponentActivity() {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val useRailLayout = maxWidth >= 720.dp
                             val navigateToTab: (String) -> Unit = { route ->
-                                if (route != activeRoute) {
+                                if (route == ROUTE_HOME &&
+                                    (stopwatchState.selectedDistance == SprintDistance.LONG_RUN ||
+                                        stopwatchState.selectedDistance == SprintDistance.CUSTOM)
+                                ) {
+                                    viewModel.playUiClick()
+                                    bypassFullScreenWorkspace = false
+                                    navController.navigate(ROUTE_HOME) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                } else if (route != activeRoute) {
                                     viewModel.playUiClick()
                                     navController.navigate(route) {
                                         popUpTo(navController.graph.findStartDestination().id) {
@@ -650,7 +680,6 @@ class MainActivity : ComponentActivity() {
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = colors.background,
-                                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                                 contentWindowInsets = WindowInsets.safeDrawing,
                                 bottomBar = {
                                     Column {
@@ -795,6 +824,9 @@ class MainActivity : ComponentActivity() {
                                         onClearMapCache = viewModel::clearOfflineMapCache,
                                         onOpenBackgroundPermissions = { showBackgroundPermissionsDialog = true },
                                         onSelectDistance = { dist, msg ->
+                                            if (dist == SprintDistance.LONG_RUN || dist == SprintDistance.CUSTOM) {
+                                                bypassFullScreenWorkspace = false
+                                            }
                                             viewModel.selectDistance(dist, msg)
                                             if (dist == SprintDistance.LONG_RUN &&
                                                 settings.warmUpGuideEnabled &&
@@ -805,16 +837,11 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                         onSelectCustomRun = { meters, useGps, targetTimeSeconds, msg ->
+                                            bypassFullScreenWorkspace = false
                                             viewModel.selectCustomRun(meters, useGps, msg, targetTimeSeconds)
                                         },
                                         onLocationPermissionResult = viewModel::onLocationPermissionResult,
-                                        onStartOrResume = {
-                                            if (!allMandatoryPermissionsGranted) {
-                                                showBackgroundPermissionsDialog = true
-                                            } else {
-                                                viewModel.onStartOrResumeClicked()
-                                            }
-                                        },
+                                        onStartOrResume = onGpsStartOrResume,
                                         onPause = viewModel::onPauseClicked,
                                         onStop = viewModel::onStopClicked,
                                         onNewRun = viewModel::onNewRunClicked,
@@ -834,6 +861,45 @@ class MainActivity : ComponentActivity() {
                                                 restoreState = true
                                             }
                                         },
+                                        isShareUnlocked = shareAndExportUnlocked,
+                                        rewardedAdStatus = adsUiState.rewardedStatus,
+                                        isNetworkConnected = adsUiState.isNetworkConnected,
+                                        onWatchRewardedAd = onUnlockShareWithRewardedAd,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
+                                }
+
+                                composable(ROUTE_STATS) {
+                                    StatsScreen(
+                                        timeframe = statsTimeframe,
+                                        healthConnectState = healthConnectState,
+                                        allSessions = allSessions,
+                                        settings = settings,
+                                        best100m = best100m,
+                                        best200m = best200m,
+                                        best400m = best400m,
+                                        onSelectTimeframe = viewModel::setStatsTimeframe,
+                                        onRefreshHealthConnect = viewModel::refreshHealthConnectStatus,
+                                        onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                                        onOpenHealthConnectSettings = { viewModel.openHealthConnectSettings(this@MainActivity) },
+                                        onSyncAllToHealthConnect = viewModel::syncAllHistoryToHealthConnect,
+                                        onLogHydrationMl = viewModel::logHydrationMl,
+                                        onLogWeightKg = viewModel::logWeightKg,
+                                        onSaveDailyGoals = viewModel::setDailyFitnessGoals,
+                                        onOpenHistory = {
+                                            navController.navigate(ROUTE_HISTORY) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                        tileLookup = viewModel::lookupSatelliteTile,
+                                        isShareUnlocked = shareAndExportUnlocked,
+                                        rewardedAdStatus = adsUiState.rewardedStatus,
+                                        isNetworkConnected = adsUiState.isNetworkConnected,
+                                        onWatchRewardedAd = onUnlockShareWithRewardedAd,
                                         modifier = Modifier.padding(top = 8.dp)
                                     )
                                 }
@@ -851,7 +917,7 @@ class MainActivity : ComponentActivity() {
                                         longestRunSession = longestRunSession,
                                         totalLongRunMeters = totalLongRunMeters,
                                         isFocusModeActive = isFocusModeActive,
-                                        proInsightsUnlocked = proInsightsUnlocked,
+                                        proInsightsUnlocked = shareAndExportUnlocked,
                                         historyUiState = historyUiState,
                                         rewardedAdStatus = adsUiState.rewardedStatus,
                                         isNetworkConnected = adsUiState.isNetworkConnected,
@@ -859,37 +925,37 @@ class MainActivity : ComponentActivity() {
                                         cachedNativeAd = cachedNativeAd,
                                         offlineMapState = offlineMapState,
                                         tileLookup = viewModel::lookupSatelliteTile,
+                                        isShareUnlocked = shareAndExportUnlocked,
+                                        onWatchRewardedAd = onUnlockShareWithRewardedAd,
                                         onDownload10KmMap = { viewModel.download10KmOfflineMap() },
                                         onRequestNativeLoad = { adManager.loadNativeAd(forceRetry = true) },
                                         onUnlockProInsights = {
-                                            adManager.showRewardedAd(
-                                                activity = this@MainActivity,
-                                                onRewardEarned = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(exportGrantedMsg)
-                                                    }
-                                                },
-                                                onUnavailable = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
-                                                        )
-                                                    }
-                                                }
-                                            )
+                                            onUnlockShareWithRewardedAd {}
                                         },
                                         onExportCsv = {
-                                            shareTrainingCsv(
-                                                context = this@MainActivity,
-                                                sessions = allSessions,
-                                                showCentiseconds = settings.showCentiseconds,
-                                                noAppMessage = csvNoAppMsg
-                                            )
+                                            if (shareAndExportUnlocked) {
+                                                shareTrainingCsv(
+                                                    context = this@MainActivity,
+                                                    sessions = allSessions,
+                                                    showCentiseconds = settings.showCentiseconds,
+                                                    noAppMessage = csvNoAppMsg
+                                                )
+                                            } else {
+                                                onUnlockShareWithRewardedAd {
+                                                    shareTrainingCsv(
+                                                        context = this@MainActivity,
+                                                        sessions = allSessions,
+                                                        showCentiseconds = settings.showCentiseconds,
+                                                        noAppMessage = csvNoAppMsg
+                                                    )
+                                                }
+                                            }
                                         },
                                         onSelectFilter = viewModel::setHistoryFilter,
                                         onUpdateNotes = viewModel::updateSessionNotes,
                                         onDeleteSession = viewModel::deleteSession,
                                         onStartRunning = {
+                                            bypassFullScreenWorkspace = false
                                             navController.navigate(ROUTE_HOME) {
                                                 popUpTo(navController.graph.findStartDestination().id) {
                                                     saveState = true
@@ -908,7 +974,7 @@ class MainActivity : ComponentActivity() {
                                         totalSessionCount = totalSessionCount,
                                         isFocusModeActive = isFocusModeActive,
                                         remainingFocusMinutes = adsUiState.remainingFocusMinutes,
-                                        proInsightsUnlocked = proInsightsUnlocked,
+                                        proInsightsUnlocked = shareAndExportUnlocked,
                                         adsUiState = adsUiState,
                                         backgroundReadiness = backgroundReadiness,
                                         offlineMapState = offlineMapState,
@@ -943,7 +1009,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                         },
                                         onUnlockOrExportCsv = {
-                                            if (proInsightsUnlocked) {
+                                            if (shareAndExportUnlocked) {
                                                 shareTrainingCsv(
                                                     context = this@MainActivity,
                                                     sessions = allSessions,
@@ -951,29 +1017,16 @@ class MainActivity : ComponentActivity() {
                                                     noAppMessage = csvNoAppMsg
                                                 )
                                             } else {
-                                                adManager.showRewardedAd(
-                                                    activity = this@MainActivity,
-                                                    onRewardEarned = {
-                                                        coroutineScope.launch {
-                                                            snackbarHostState.showSnackbar(exportGrantedMsg)
-                                                        }
-                                                        if (allSessions.isNotEmpty()) {
-                                                            shareTrainingCsv(
-                                                                context = this@MainActivity,
-                                                                sessions = allSessions,
-                                                                showCentiseconds = settings.showCentiseconds,
-                                                                noAppMessage = csvNoAppMsg
-                                                            )
-                                                        }
-                                                    },
-                                                    onUnavailable = {
-                                                        coroutineScope.launch {
-                                                            snackbarHostState.showSnackbar(
-                                                                if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
-                                                            )
-                                                        }
+                                                onUnlockShareWithRewardedAd {
+                                                    if (allSessions.isNotEmpty()) {
+                                                        shareTrainingCsv(
+                                                            context = this@MainActivity,
+                                                            sessions = allSessions,
+                                                            showCentiseconds = settings.showCentiseconds,
+                                                            noAppMessage = csvNoAppMsg
+                                                        )
                                                     }
-                                                )
+                                                }
                                             }
                                         },
                                         onSetThemeMode = viewModel::setThemeMode,
@@ -1000,22 +1053,26 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                }
-                if (mustShowMandatoryPermissionsDialog || showBackgroundPermissionsDialog) {
-                    BackgroundRunPermissionsDialog(
-                        readiness = backgroundReadiness,
-                        healthConnectState = healthConnectState,
-                        onGrantFineLocation = onGrantFineLocation,
-                        onGrantBackgroundLocation = onGrantBackgroundLocation,
-                        onGrantActivityRecognition = onGrantActivityRecognition,
-                        onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
-                        onGrantNotifications = onGrantNotifications,
-                        onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
-                        onDismiss = {
-                            if (allMandatoryPermissionsGranted) {
-                                showBackgroundPermissionsDialog = false
-                            }
-                        }
+                    }
+                    if (showBackgroundPermissionsDialog) {
+                        BackgroundRunPermissionsDialog(
+                            readiness = backgroundReadiness,
+                            healthConnectState = healthConnectState,
+                            onGrantFineLocation = onGrantFineLocation,
+                            onGrantBackgroundLocation = onGrantBackgroundLocation,
+                            onGrantActivityRecognition = onGrantActivityRecognition,
+                            onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                            onGrantNotifications = onGrantNotifications,
+                            onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
+                            onDismiss = { showBackgroundPermissionsDialog = false }
+                        )
+                    }
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(bottom = 84.dp, start = 16.dp, end = 16.dp)
                     )
                 }
             }
@@ -1194,24 +1251,21 @@ class MainActivity : ComponentActivity() {
         showCentiseconds: Boolean,
         noAppMessage: String
     ) {
-        val csv = buildString {
-            appendLine("id,date,time,distance,elapsed_ms,formatted_time,distance_meters,avg_pace_sec_per_km,top_speed_kmh,elevation_gain_m,calories_kcal,cadence_spm,notes")
-            sessions.forEach { s ->
-                val date = TimeFormatter.formatDateUpper(s.sessionTimestamp)
-                val time = TimeFormatter.formatTimeOfDay(s.sessionTimestamp)
-                val formatted = TimeFormatter.formatStopwatch(s.elapsedTimeMs, showCentiseconds)
-                val cleanNotes = (s.notes ?: "").replace("\"", "\"\"").replace("\n", " ")
-                appendLine("${s.id},\"$date\",\"$time\",${s.distance.code},${s.elapsedTimeMs},\"$formatted\",${s.distanceMeters},${s.avgPaceSecPerKm},${s.topSpeedKmh},${s.elevationGainMeters},${s.caloriesKcal},${s.cadenceSpm},\"$cleanNotes\"")
-            }
+        if (sessions.isEmpty()) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.csv_export_empty_msg),
+                Toast.LENGTH_SHORT
+            ).show()
+            return
         }
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Athletimer Training Log (CSV)")
-            putExtra(Intent.EXTRA_TEXT, csv)
-        }
-        try {
-            context.startActivity(Intent.createChooser(shareIntent, "Export Athletimer Log"))
-        } catch (_: ActivityNotFoundException) {
+        val result = SocialShareDispatcher.shareCsvFile(
+            context = context,
+            sessions = sessions,
+            showCentiseconds = showCentiseconds,
+            chooserTitle = context.getString(R.string.csv_export_chooser_title)
+        )
+        if (result == ShareDispatchResult.NO_TARGET_APP) {
             Toast.makeText(context, noAppMessage, Toast.LENGTH_SHORT).show()
         }
     }
@@ -1225,8 +1279,9 @@ private val AthleticNavEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 private fun routeOrder(route: String?): Int = when (route) {
     ROUTE_HOME -> 0
-    ROUTE_HISTORY -> 1
-    ROUTE_SETTINGS -> 2
+    ROUTE_STATS -> 1
+    ROUTE_HISTORY -> 2
+    ROUTE_SETTINGS -> 3
     else -> 0
 }
 
@@ -1257,6 +1312,13 @@ private fun AthletimerBottomBar(
             selectedIcon = Icons.Filled.Timer,
             unselectedIcon = Icons.Outlined.Timer,
             testTag = "nav_home"
+        ),
+        BottomNavTab(
+            route = ROUTE_STATS,
+            label = stringResource(R.string.nav_stats),
+            selectedIcon = Icons.Filled.BarChart,
+            unselectedIcon = Icons.Outlined.BarChart,
+            testTag = "nav_stats"
         ),
         BottomNavTab(
             route = ROUTE_HISTORY,
@@ -1452,6 +1514,13 @@ private fun AthletimerNavigationRail(
             selectedIcon = Icons.Filled.Timer,
             unselectedIcon = Icons.Outlined.Timer,
             testTag = "rail_home"
+        ),
+        BottomNavTab(
+            route = ROUTE_STATS,
+            label = stringResource(R.string.nav_stats),
+            selectedIcon = Icons.Filled.BarChart,
+            unselectedIcon = Icons.Outlined.BarChart,
+            testTag = "rail_stats"
         ),
         BottomNavTab(
             route = ROUTE_HISTORY,

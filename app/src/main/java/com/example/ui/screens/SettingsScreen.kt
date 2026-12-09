@@ -497,6 +497,27 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricPill(
+                            label = "ACTIVE",
+                            value = "${healthConnectState.todayActiveMinutes} min",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricPill(
+                            label = "WATER",
+                            value = "${healthConnectState.todayHydrationMl} ml",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricPill(
+                            label = "AVG HR",
+                            value = if (healthConnectState.todayAvgHeartRateBpm > 0) "${healthConnectState.todayAvgHeartRateBpm} bpm" else "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 healthConnectState.lastSyncMessage?.let { msg ->
