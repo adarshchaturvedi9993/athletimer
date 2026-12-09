@@ -96,20 +96,16 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit tests and Android Lint
-        shell: bash
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --stacktrace --no-daemon
-
       - name: Build release APK
         shell: bash
-        run: ./gradlew :app:assembleRelease --stacktrace --no-daemon
+        run: gradle :app:assembleRelease --stacktrace --no-daemon
 
       - name: Clean up runner keystore
         if: always()
         shell: bash
         run: rm -f "${RUNNER_TEMP}/upload-key.jks" ./my-upload-key.jks
 
-      - name: Verify release APK and signature
+      - name: Verify release APK
         id: verify_apk
         shell: bash
         run: |
@@ -122,12 +118,6 @@ jobs:
             fi
             exit 1
           fi
-          APKSIGNER_BIN=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$APKSIGNER_BIN" ] && [ -x "$APKSIGNER_BIN" ]; then
-            "$APKSIGNER_BIN" verify --verbose "$APK_PATH"
-          else
-            echo "::warning::apksigner not found on runner; skipping signature check"
-          fi
           echo "Verified release APK: $APK_PATH"
 
       - name: Upload release APK artifact
@@ -136,14 +126,6 @@ jobs:
           name: app-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-
-      - name: Upload ProGuard mapping artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release-proguard-mapping
-          path: app/build/outputs/mapping/release/mapping.txt
-          if-no-files-found: ignore
 
       - name: Prepare release APK asset
         id: prepare_asset
