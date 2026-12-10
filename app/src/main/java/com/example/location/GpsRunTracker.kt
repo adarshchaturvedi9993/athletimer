@@ -476,26 +476,43 @@ class GpsRunTracker {
             lastMotionSampleAtMs = timestampMs
             lastStationaryCheckTsMs = timestampMs
 
-            // 1. ZUPT stationary lock + hysteresis inactivity tracker
+            val hasActiveGpsMotion = smoothedSpeedMps >= MIN_RUNNING_SPEED_MPS &&
+                lastActiveGpsTimestampMs > 0L &&
+                (timestampMs - lastActiveGpsTimestampMs) <= GPS_COAST_WINDOW_MS
+
+            // 1. ZUPT stationary lock + hysteresis inactivity tracker (decay instead of instant reset on stride crossings)
             if (mag < ZUPT_ACCEL_THRESHOLD_MPS2) {
                 stationaryStreakMs += dtMs
-                activeMotionStreakMs = 0L
-                stationaryDurationMs += dtMs
                 if (stationaryStreakMs >= ZUPT_HOLD_MS) {
+                    activeMotionStreakMs = 0L
                     imuVelocityMps = 0f
+                } else {
+                    activeMotionStreakMs = (activeMotionStreakMs - dtMs).coerceAtLeast(0L)
+                }
+                if (hasActiveGpsMotion) {
+                    stationaryDurationMs = 0L
+                } else {
+                    stationaryDurationMs += dtMs
                 }
             } else {
                 stationaryStreakMs = 0L
                 if (mag >= ACTIVE_MOTION_THRESHOLD_MPS2) {
                     activeMotionStreakMs += dtMs
-                    if (activeMotionStreakMs >= SUSTAINED_MOTION_RESET_MS || mag >= STRIDE_PEAK_THRESHOLD_MPS2) {
+                    if (activeMotionStreakMs >= SUSTAINED_MOTION_RESET_MS ||
+                        mag >= STRIDE_PEAK_THRESHOLD_MPS2 ||
+                        hasActiveGpsMotion
+                    ) {
                         stationaryDurationMs = 0L
                     } else {
                         stationaryDurationMs += dtMs
                     }
                 } else {
-                    activeMotionStreakMs = 0L
-                    stationaryDurationMs += dtMs
+                    activeMotionStreakMs = (activeMotionStreakMs - dtMs).coerceAtLeast(0L)
+                    if (hasActiveGpsMotion) {
+                        stationaryDurationMs = 0L
+                    } else {
+                        stationaryDurationMs += dtMs
+                    }
                 }
             }
 
@@ -532,9 +549,6 @@ class GpsRunTracker {
 
             // 3. 1-cm micro-displacement integration (strictly gated behind ZUPT + verified stride/GPS motion)
             val hasRecentStep = lastStepTimestampMs > 0L && (timestampMs - lastStepTimestampMs) <= STEP_MOTION_WINDOW_MS
-            val hasActiveGpsMotion = smoothedSpeedMps >= MIN_RUNNING_SPEED_MPS &&
-                lastActiveGpsTimestampMs > 0L &&
-                (timestampMs - lastActiveGpsTimestampMs) <= GPS_COAST_WINDOW_MS
 
             if (stationaryStreakMs < ZUPT_HOLD_MS && (hasRecentStep || hasActiveGpsMotion)) {
                 val targetSpeed = when {
@@ -587,7 +601,9 @@ class GpsRunTracker {
             captureSplitsLocked(elapsedRunMs)
 
             val exactCm = (fusedHighWaterMeters * 100.0).roundToLong().coerceAtLeast(0L)
+            val stationaryJustReset = stationaryDurationMs == 0L && _telemetry.value.stationaryDurationMs > 0L
             val shouldPublish = exactCm != lastUiPublishedCm ||
+                stationaryJustReset ||
                 (timestampMs - lastUiMotionPublishAtMs) >= MOTION_PUBLISH_INTERVAL_MS
 
             if (!shouldPublish) {

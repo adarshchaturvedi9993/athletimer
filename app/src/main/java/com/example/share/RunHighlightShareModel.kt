@@ -8,6 +8,34 @@ import com.example.domain.model.StopwatchSession
 import com.example.ui.StopwatchUiState
 import com.example.util.TimeFormatter
 
+enum class HighlightTemplateStyle(
+    val id: String,
+    val displayName: String,
+    val isTransparent: Boolean,
+    val isFeaturedNew: Boolean = false
+) {
+    LIGHT_MAP_POSTER("light_map_poster", "Map Card", isTransparent = false),
+    DARK_FRAME_INSET_MAP("dark_frame_inset", "Poster Frame", isTransparent = false),
+    STICKER_HUD_3COL("sticker_hud_3col", "3-Stat HUD", isTransparent = true),
+    STICKER_HUD_6COL("sticker_hud_6col", "6-Stat HUD", isTransparent = true),
+    START_TIME_PILL("start_time_pill", "Start Time", isTransparent = true, isFeaturedNew = true),
+    LOCATION_BADGE("location_badge", "Location Tag", isTransparent = true, isFeaturedNew = true),
+    STAMP_TICKET("stamp_ticket", "Run Stamp", isTransparent = true),
+    VERTICAL_ROUTE_EDGE("vertical_route_edge", "Route Edge", isTransparent = true),
+    VERTICAL_EDGE_CLEAN("vertical_edge_clean", "Clean Edge", isTransparent = true),
+    ROUTE_DOTTED_RECEIPT("route_dotted_receipt", "Route Receipt", isTransparent = true),
+    RECEIPT_CLEAN("receipt_clean", "Stat Receipt", isTransparent = true),
+    CENTER_STACK_OVER_ROUTE("center_stack_route", "Overlay Stack", isTransparent = true),
+    VERTICAL_STACK_PURE("vertical_stack_pure", "Vertical Stack", isTransparent = true),
+    CAPSULE_CLUSTER("capsule_cluster", "Pill Collage", isTransparent = true),
+    KM_SPLITS_BARS("km_splits_bars", "KM Splits", isTransparent = true),
+    HERO_TRIO_MINI_ROUTE("hero_trio_mini", "Hero Trio", isTransparent = true),
+    ROUTE_TRIO_SHOE("route_trio_shoe", "Route Trio", isTransparent = true),
+    MINIMAL_ROUTE_MARK("minimal_route_mark", "Pure Route", isTransparent = true),
+    SATELLITE_FLYOVER_POSTER("satellite_flyover", "Satellite 3D", isTransparent = false),
+    LIGHT_MAP_MINIMAL_REPLAY("light_map_replay", "Minimal Map", isTransparent = false)
+}
+
 enum class HighlightCardTheme(val id: String) {
     SATELLITE_CRIMSON("satellite_crimson"),
     DRONE_MONO("drone_mono"),
@@ -31,8 +59,14 @@ data class HighlightShareConfig(
     val headline: String = "",
     val showRouteProfile: Boolean = true,
     val showSecondaryMetrics: Boolean = true,
-    val showPromoFooter: Boolean = true
-)
+    val showPromoFooter: Boolean = true,
+    val templateStyle: HighlightTemplateStyle? = null,
+    val locationTitle: String = "",
+    val locationSubtitle: String = ""
+) {
+    val isEffectivelyTransparent: Boolean
+        get() = templateStyle?.isTransparent ?: (theme == HighlightCardTheme.TRANSPARENT_STICKER)
+}
 
 data class HighlightShareData(
     val sessionId: Long = 0L,

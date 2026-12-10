@@ -15,6 +15,10 @@ import com.example.R
 import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchStatus
 import com.example.util.TimeFormatter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class LongRunTelemetryWidgetProvider : AppWidgetProvider() {
 
@@ -47,8 +51,18 @@ class LongRunTelemetryWidgetProvider : AppWidgetProvider() {
                 WidgetUpdater.updateAll(context)
             }
             ACTION_STOP_LONG_RUN -> {
-                coordinator.requestStop(fromVolume = false, respectConfirmation = false)
+                val saveJob = coordinator.requestStop(fromVolume = false, respectConfirmation = false)
                 WidgetUpdater.updateAll(context)
+                if (saveJob != null) {
+                    val pendingResult = goAsync()
+                    receiverScope.launch {
+                        try {
+                            saveJob.join()
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
             }
         }
     }
@@ -57,6 +71,7 @@ class LongRunTelemetryWidgetProvider : AppWidgetProvider() {
         const val ACTION_START_LONG_RUN = "com.luckydev.stopwatch.widget.ACTION_START_LONG_RUN"
         const val ACTION_PAUSE_LONG_RUN = "com.luckydev.stopwatch.widget.ACTION_PAUSE_LONG_RUN"
         const val ACTION_STOP_LONG_RUN = "com.luckydev.stopwatch.widget.ACTION_STOP_LONG_RUN"
+        private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)

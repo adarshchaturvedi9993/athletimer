@@ -307,25 +307,36 @@ fun GuidedExerciseCoach(
     }
 
     val cycleDurationMs = if (isCoolDown) 3400 else 2100
-    val infiniteTransition = rememberInfiniteTransition(label = "stretch_anim")
-    val animPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "stretch_phase"
-    )
-    val orbitDegAnim by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbit_360"
-    )
+    val animPhase: Float = if (animationsEnabled && isPlaying) {
+        val stretchTransition = rememberInfiniteTransition(label = "stretch_anim")
+        val anim by stretchTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "stretch_phase"
+        )
+        anim
+    } else {
+        0.9f
+    }
+    val orbitDegAnim: Float = if (autoOrbit360 && animationsEnabled) {
+        val orbitTransition = rememberInfiniteTransition(label = "orbit_anim")
+        val anim by orbitTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "orbit_360"
+        )
+        anim
+    } else {
+        manualCameraYawDeg
+    }
     val animatedManualYaw by animateFloatAsState(
         targetValue = manualCameraYawDeg,
         animationSpec = tween(durationMillis = 160),
@@ -337,7 +348,7 @@ fun GuidedExerciseCoach(
         animatedManualYaw
     }
     val displayYawDeg = (((activeCameraYawDeg % 360f) + 360f) % 360f).roundToInt()
-    val effectivePhase = if (animationsEnabled && isPlaying) animPhase else 0.9f
+    val effectivePhase = animPhase
 
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
     val isSwitchHalfway = exercise.switchSidesHalfway && secondsLeft in 1..halfwayPoint
@@ -390,7 +401,7 @@ fun GuidedExerciseCoach(
         val tipFontSp = if (isCompactScreen) 11.sp else 12.sp
         val ringSize = if (isCompactScreen) 54.dp else if (isLargeScreen) 72.dp else 64.dp
         val ringFontSp = if (isCompactScreen) 19.sp else if (isLargeScreen) 25.sp else 22.sp
-        val controlHeight = if (isCompactScreen) 46.dp else 52.dp
+        val controlHeight = if (isCompactScreen) 48.dp else 54.dp
         val outerPadH = if (isCompactScreen) 12.dp else 18.dp
         val outerGap = if (isCompactScreen) 7.dp else 10.dp
 
@@ -501,7 +512,9 @@ fun GuidedExerciseCoach(
                             onSkip()
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.testTag("${tagPrefix}_skip_button")
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("${tagPrefix}_skip_button")
                     ) {
                         Text(
                             text = skipLabel,

@@ -180,6 +180,162 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/pb_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.WeeklyGoalWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_weekly_goal_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_weekly_goal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DailyStepsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_daily_steps_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_daily_steps_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CaloriesBurnWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_calories_burn_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_calories_burn_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RelativeEffortWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_relative_effort_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_relative_effort_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ElevationClimbWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_elevation_climb_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_elevation_climb_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AchievementsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_achievements_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_achievements_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RacePredictorWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_race_predictor_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_race_predictor_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WeeklyStreakWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_weekly_streak_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_weekly_streak_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RoadPrsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_road_prs_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_road_prs_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CadenceSpeedWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_cadence_speed_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cadence_speed_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.HydrationWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_hydration_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hydration_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RecoveryVitalsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_recovery_vitals_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_recovery_vitals_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LastRunWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_last_run_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_last_run_info" />
+        </receiver>
     </application>
 
 </manifest>

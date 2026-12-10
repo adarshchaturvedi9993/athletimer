@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_locked_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_burgundy"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:letterSpacing="0.12"
+            android:maxLines="1"
+            android:text="ATHLETIMER PRO"
+            android:textColor="#E8899B"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_pill_maroon"
+            android:letterSpacing="0.06"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="3dp"
+            android:text="WATCH AD"
+            android:textColor="#FBF7F0"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginVertical="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_cell_burgundy"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginBottom="4dp"
+            android:contentDescription="@string/widget_locked_badge"
+            android:src="@drawable/ic_widget_lock" />
+
+        <TextView
+            android:id="@+id/widget_locked_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="Pro Data Widget"
+            android:textColor="#F8ECD9"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_locked_desc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="Watch 1 short rewarded video to unlock live home telemetry."
+            android:textColor="#C9AAB1"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/widget_locked_unlock_btn"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:background="@drawable/widget_btn_cream"
+        android:letterSpacing="0.07"
+        android:stateListAnimator="@null"
+        android:text="WATCH AD TO UNLOCK"
+        android:textAllCaps="true"
+        android:textColor="#24090E"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

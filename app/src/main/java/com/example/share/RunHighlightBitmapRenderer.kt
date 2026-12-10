@@ -152,6 +152,16 @@ object RunHighlightBitmapRenderer {
         tileLookup: (z: Int, x: Int, y: Int) -> TileLookupResult? = { _, _, _ -> null },
         scaleFactor: Float = 1f
     ): Bitmap {
+        config.templateStyle?.let { templateStyle ->
+            return TemplateGalleryRenderer.renderTemplate(
+                context = context,
+                data = data,
+                config = config,
+                style = templateStyle,
+                tileLookup = tileLookup,
+                scaleFactor = scaleFactor
+            )
+        }
         val ratio = config.aspectRatio
         val width = (ratio.widthPx * scaleFactor).toInt().coerceAtLeast(360)
         val height = (ratio.heightPx * scaleFactor).toInt().coerceAtLeast(360)

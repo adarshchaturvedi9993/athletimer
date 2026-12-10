@@ -57,6 +57,7 @@ import com.example.R
 import com.example.ads.AdLoadStatus
 import com.example.domain.model.AppSettings
 import com.example.domain.model.FitnessDashboardCalculator
+import com.example.domain.model.SprintDistance
 import com.example.domain.model.StopwatchSession
 import com.example.health.HealthConnectAvailability
 import com.example.health.HealthConnectUiState
@@ -64,14 +65,21 @@ import com.example.health.StatsTimeframe
 import com.example.map.TileLookupResult
 import com.example.share.FitnessStatsShareData
 import com.example.share.HighlightShareData
+import androidx.compose.runtime.mutableIntStateOf
+import com.example.ui.components.BestEffortsAndAchievementsCard
 import com.example.ui.components.BodyAndWellnessCard
 import com.example.ui.components.CategoryBreakdownCard
 import com.example.ui.components.DailyActivityRingsHero
 import com.example.ui.components.FitnessGoalModalSheet
 import com.example.ui.components.FitnessTrendChartCard
+import com.example.ui.components.PerformancePredictionsCard
+import com.example.ui.components.RunningProgress12WeekCard
 import com.example.ui.components.ShareHighlightStudioDialog
 import com.example.ui.components.ShareStatsStudioDialog
 import com.example.ui.components.SyncedWorkoutsFeedCard
+import com.example.ui.components.WeeklyGoalsAndEffortRow
+import com.example.ui.components.WeeklyStreakCalendarCard
+import com.example.ui.components.WeeklyTrainingLogCard
 import com.example.ui.components.WeightCheckInDialog
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
@@ -95,8 +103,9 @@ fun StatsScreen(
     onSyncAllToHealthConnect: () -> Unit,
     onLogHydrationMl: (Int) -> Unit,
     onLogWeightKg: (Double) -> Unit,
-    onSaveDailyGoals: (Int, Int, Int, Int, Int) -> Unit,
+    onSaveDailyGoals: (Int, Int, Int, Int, Int, Int, Int) -> Unit,
     onOpenHistory: () -> Unit,
+    todayLocalHydrationMl: Int = 0,
     tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
     isShareUnlocked: Boolean = true,
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
@@ -109,7 +118,7 @@ fun StatsScreen(
     var showGoalsSheet by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
     var showShareStatsDialog by remember { mutableStateOf(false) }
-    var shareWorkoutSession by remember { mutableStateOf<StopwatchSession?>(null) }
+    var shareWorkoutHighlight by remember { mutableStateOf<HighlightShareData?>(null) }
 
     val dashboard = remember(
         timeframe,
@@ -118,7 +127,8 @@ fun StatsScreen(
         settings,
         best100m,
         best200m,
-        best400m
+        best400m,
+        todayLocalHydrationMl
     ) {
         FitnessDashboardCalculator.compute(
             timeframe = timeframe,
@@ -127,9 +137,17 @@ fun StatsScreen(
             settings = settings,
             best100m = best100m,
             best200m = best200m,
-            best400m = best400m
+            best400m = best400m,
+            localTodayHydrationMl = todayLocalHydrationMl
         )
     }
+
+    val weeksCount = dashboard.runningProgress.weeklyPoints12W.size
+    var selectedWeekIdx by remember(weeksCount) {
+        mutableIntStateOf((weeksCount - 1).coerceAtLeast(0))
+    }
+    val selectedWeek = dashboard.runningProgress.weeklyPoints12W.getOrNull(selectedWeekIdx)
+        ?: dashboard.runningProgress.currentWeek
 
     Box(
         modifier = modifier
@@ -186,7 +204,15 @@ fun StatsScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
-                        if (dashboard.activeStreakDays > 0) {
+                        if (dashboard.runningProgress.weeklyStreakCount > 0) {
+                            Text(
+                                text = "${dashboard.runningProgress.weeklyStreakCount}w streak",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Color(0xFFFC4C02),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        } else if (dashboard.activeStreakDays > 0) {
                             Text(
                                 text = "${dashboard.activeStreakDays}d streak",
                                 style = MaterialTheme.typography.labelSmall.copy(
@@ -285,7 +311,44 @@ fun StatsScreen(
                 }
             }
 
-            // 4. Daily Activity Rings Hero
+            // 4. Strava-Style 12-Week Running Progress + Weekly Summary
+            RunningProgress12WeekCard(
+                progress = dashboard.runningProgress,
+                selectedWeekIdx = selectedWeekIdx,
+                onSelectWeekIdx = { selectedWeekIdx = it }
+            )
+
+            // 5. Weekly Streak & Active Month Dot Calendar
+            WeeklyStreakCalendarCard(
+                progress = dashboard.runningProgress
+            )
+
+            // 6. Weekly Goals Ring & Relative Effort Comparison
+            WeeklyGoalsAndEffortRow(
+                progress = dashboard.runningProgress,
+                currentWeekRange = dashboard.runningProgress.currentWeek?.rangeLabel.orEmpty(),
+                previousWeekRange = dashboard.runningProgress.previousWeek?.rangeLabel.orEmpty(),
+                onEditGoals = { showGoalsSheet = true }
+            )
+
+            // 7. Weekly Training Log (Mon-Sun Distance Bubbles)
+            WeeklyTrainingLogCard(
+                week = selectedWeek
+            )
+
+            // 8. Dynamic 5K & 10K Race Performance Predictions
+            PerformancePredictionsCard(
+                predictions = dashboard.runningProgress.racePredictions5k10k
+            )
+
+            // 9. Best Efforts (5K/10K/Sprints PRs) & Achievement Tracking
+            BestEffortsAndAchievementsCard(
+                bestEfforts = dashboard.runningProgress.bestEfforts,
+                achievements = dashboard.runningProgress.achievements,
+                unlockedCount = dashboard.runningProgress.unlockedAchievementsCount
+            )
+
+            // 10. Daily Activity Rings Hero
             DailyActivityRingsHero(
                 dashboard = dashboard,
                 settings = settings,
@@ -293,7 +356,7 @@ fun StatsScreen(
                 onEditGoals = { showGoalsSheet = true }
             )
 
-            // 5. Timeframe Complete Telemetry Grid
+            // 11. Timeframe Complete Telemetry Grid
             PeriodTelemetryGrid(
                 timeframe = timeframe,
                 stepsText = numberFmt.format(dashboard.periodSteps),
@@ -309,13 +372,13 @@ fun StatsScreen(
                 onShareSummary = { showShareStatsDialog = true }
             )
 
-            // 6. Interactive Bar & Goal Line Trend Chart
+            // 12. Interactive Daily Bar & Goal Line Trend Chart
             FitnessTrendChartCard(
                 buckets = dashboard.chartBuckets,
                 settings = settings
             )
 
-            // 7. Body, Heart, Sleep, Hydration & Weight (Synced to Health Connect)
+            // 13. Body, Heart, Sleep, Hydration & Weight (Synced to Health Connect)
             BodyAndWellnessCard(
                 dashboard = dashboard,
                 healthState = healthConnectState,
@@ -325,7 +388,7 @@ fun StatsScreen(
                 onRequestHealthConnect = onRequestHealthConnectPermissions
             )
 
-            // 8. Performance Readiness & Personal Bests
+            // 14. Performance Readiness & Personal Bests
             PerformanceReadinessCard(
                 consistencyScore = dashboard.analyticsSummary.consistencyScore,
                 estimatedVo2Max = dashboard.analyticsSummary.estimatedVo2Max,
@@ -337,7 +400,7 @@ fun StatsScreen(
                 showCentiseconds = settings.showCentiseconds
             )
 
-            // 9. Run Discipline Breakdown
+            // 15. Run Discipline Breakdown
             CategoryBreakdownCard(categories = dashboard.categoryBreakdown)
 
             // 10. Synced Workouts & Health Connect History Feed
@@ -351,8 +414,23 @@ fun StatsScreen(
                     val match = item.sessionId?.let { targetId ->
                         allSessions.firstOrNull { it.id == targetId }
                     }
-                    if (match != null) {
-                        shareWorkoutSession = match
+                    shareWorkoutHighlight = if (match != null) {
+                        val isPb = match.id == best100m?.id ||
+                            match.id == best200m?.id ||
+                            match.id == best400m?.id
+                        HighlightShareData.fromSession(match, isPersonalBest = isPb)
+                    } else {
+                        HighlightShareData(
+                            sessionId = 0L,
+                            distance = SprintDistance.LONG_RUN,
+                            elapsedTimeMs = item.durationMs,
+                            timestampMs = item.timestampMs,
+                            distanceMeters = item.distanceMeters,
+                            distanceCm = item.distanceMeters.toLong() * 100L,
+                            avgPaceSecPerKm = item.avgPaceSecPerKm,
+                            caloriesKcal = item.caloriesKcal,
+                            notes = item.title
+                        )
                     }
                 }
             )
@@ -391,19 +469,16 @@ fun StatsScreen(
         )
     }
 
-    shareWorkoutSession?.let { workout ->
-        val isPb = workout.id == best100m?.id ||
-            workout.id == best200m?.id ||
-            workout.id == best400m?.id
+    shareWorkoutHighlight?.let { highlight ->
         ShareHighlightStudioDialog(
-            data = HighlightShareData.fromSession(workout, isPersonalBest = isPb),
+            data = highlight,
             showCentiseconds = settings.showCentiseconds,
             tileLookup = tileLookup,
             isShareUnlocked = isShareUnlocked,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,
             onWatchRewardedAd = onWatchRewardedAd,
-            onDismiss = { shareWorkoutSession = null }
+            onDismiss = { shareWorkoutHighlight = null }
         )
     }
 }

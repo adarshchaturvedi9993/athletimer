@@ -76,7 +76,8 @@ data class FitnessDashboardUiModel(
     val chartBuckets: List<DailyFitnessBucket>,
     val categoryBreakdown: List<RunCategoryStat>,
     val analyticsSummary: AthleteAnalyticsSummary,
-    val unifiedWorkouts: List<UnifiedWorkoutItem>
+    val unifiedWorkouts: List<UnifiedWorkoutItem>,
+    val runningProgress: RunningProgressSummary = RunningProgressSummary()
 )
 
 object FitnessDashboardCalculator {
@@ -89,6 +90,7 @@ object FitnessDashboardCalculator {
         best100m: StopwatchSession? = null,
         best200m: StopwatchSession? = null,
         best400m: StopwatchSession? = null,
+        localTodayHydrationMl: Int = 0,
         timeZone: TimeZone = TimeZone.getDefault(),
         nowMs: Long = System.currentTimeMillis()
     ): FitnessDashboardUiModel {
@@ -161,10 +163,15 @@ object FitnessDashboardCalculator {
             } else {
                 localElevation
             }
-            val hydrationMl = if (isHcLive && healthState.canReadHydration && hc != null) {
+            val hcHydration = if (isHcLive && healthState.canReadHydration && hc != null) {
                 hc.hydrationMl
             } else {
                 0
+            }
+            val hydrationMl = if (iso == todayIso) {
+                max(hcHydration, localTodayHydrationMl.coerceAtLeast(0))
+            } else {
+                hcHydration
             }
             val workoutsCount = if (isHcLive && healthState.canReadExercise && hc != null) {
                 max(hc.workoutsCount, localWorkouts)
@@ -328,6 +335,13 @@ object FitnessDashboardCalculator {
             best400m = resolvedBest400,
             nowMs = nowMs
         )
+        val runningProgress = RunningProgressCalculator.compute(
+            sessions = sessions,
+            healthState = healthState,
+            settings = settings,
+            timeZone = timeZone,
+            nowMs = nowMs
+        )
 
         return FitnessDashboardUiModel(
             timeframe = timeframe,
@@ -362,7 +376,8 @@ object FitnessDashboardCalculator {
             chartBuckets = if (daysToInclude == 1) merged30Days.takeLast(7) else periodBuckets,
             categoryBreakdown = categoryBreakdown,
             analyticsSummary = analytics,
-            unifiedWorkouts = unifiedWorkouts
+            unifiedWorkouts = unifiedWorkouts,
+            runningProgress = runningProgress
         )
     }
 

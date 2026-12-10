@@ -559,6 +559,7 @@ class OfflineSatelliteTileRepository(context: Context) {
         val key = cacheKey(z, x, y)
         if (inFlightFetches.putIfAbsent(key, true) != null) return
 
+        var acquiredFetchKey: String? = null
         scope.launch {
             try {
                 val file = tileFile(z, x, y)
@@ -583,6 +584,10 @@ class OfflineSatelliteTileRepository(context: Context) {
                 val fetchY = (y shr shift).coerceIn(0, (1 shl fetchZ) - 1)
                 val fetchKey = cacheKey(fetchZ, fetchX, fetchY)
                 if (memoryCache.get(fetchKey) != null) return@launch
+                if (fetchKey != key) {
+                    if (inFlightFetches.putIfAbsent(fetchKey, true) != null) return@launch
+                    acquiredFetchKey = fetchKey
+                }
 
                 val fetchFile = tileFile(fetchZ, fetchX, fetchY)
                 if (fetchFile.exists() && fetchFile.length() > 128L) {
@@ -611,6 +616,7 @@ class OfflineSatelliteTileRepository(context: Context) {
                     }
                 }
             } finally {
+                acquiredFetchKey?.let { inFlightFetches.remove(it) }
                 inFlightFetches.remove(key)
             }
         }
@@ -618,6 +624,7 @@ class OfflineSatelliteTileRepository(context: Context) {
 
     private fun fetchAndSaveTile(z: Int, x: Int, y: Int, targetFile: File): Long {
         var connection: HttpURLConnection? = null
+        var tmpFile: File? = null
         return try {
             targetFile.parentFile?.mkdirs()
             val url = URL(String.format(Locale.US, ESRI_SATELLITE_URL_FORMAT, z, y, x))
@@ -628,27 +635,31 @@ class OfflineSatelliteTileRepository(context: Context) {
                 setRequestProperty("User-Agent", "Athletimer/2.0 (Android Runner Map)")
             }
             if (connection.responseCode !in 200..299) return 0L
-            val tmpFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
+            val attemptTmp = File(targetFile.parentFile, "${targetFile.name}.${System.nanoTime()}.tmp")
+            tmpFile = attemptTmp
             val writtenBytes = connection.inputStream.use { input ->
-                FileOutputStream(tmpFile).use { output ->
+                FileOutputStream(attemptTmp).use { output ->
                     input.copyTo(output)
                 }
             }
             if (writtenBytes > 128L) {
                 if (targetFile.exists()) targetFile.delete()
-                if (tmpFile.renameTo(targetFile)) {
+                if (attemptTmp.renameTo(targetFile)) {
                     writtenBytes
                 } else {
-                    tmpFile.delete()
                     0L
                 }
             } else {
-                tmpFile.delete()
                 0L
             }
         } catch (_: Throwable) {
             0L
         } finally {
+            tmpFile?.let { file ->
+                if (file.exists()) {
+                    file.delete()
+                }
+            }
             connection?.disconnect()
         }
     }

@@ -624,7 +624,7 @@ fun HistoryScreen(
                     onClick = {
                         val trimmed = noteText.trim().ifEmpty { null }
                         if (trimmed != session.notes) {
-                            onUpdateNotes(session.id, noteText)
+                            onUpdateNotes(session.id, trimmed)
                         }
                         shareTargetData = HighlightShareData.fromSession(
                             session = session.copy(notes = trimmed),
@@ -688,7 +688,8 @@ fun HistoryScreen(
 
                     OutlinedButton(
                         onClick = {
-                            onUpdateNotes(session.id, noteText)
+                            val trimmed = noteText.trim().ifEmpty { null }
+                            onUpdateNotes(session.id, trimmed)
                             Toast.makeText(context, notesSavedMsg, Toast.LENGTH_SHORT).show()
                             selectedSession = null
                         },

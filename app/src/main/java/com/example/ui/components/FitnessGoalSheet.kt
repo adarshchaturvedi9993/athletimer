@@ -57,7 +57,9 @@ fun FitnessGoalModalSheet(
         distanceGoalMeters: Int,
         caloriesGoalKcal: Int,
         activeMinutesGoal: Int,
-        hydrationGoalMl: Int
+        hydrationGoalMl: Int,
+        weeklyRunsGoal: Int,
+        weeklyDistanceGoalMeters: Int
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -79,6 +81,12 @@ fun FitnessGoalModalSheet(
     }
     var hydrationMlInput by remember(settings.dailyHydrationGoalMl) {
         mutableStateOf(settings.dailyHydrationGoalMl.toString())
+    }
+    var weeklyRunsInput by remember(settings.weeklyRunsGoal) {
+        mutableStateOf(settings.weeklyRunsGoal.toString())
+    }
+    var weeklyDistanceKmInput by remember(settings.weeklyDistanceGoalMeters) {
+        mutableStateOf(String.format(Locale.US, "%.1f", settings.weeklyDistanceGoalMeters / 1000.0))
     }
 
     ModalBottomSheet(
@@ -121,6 +129,8 @@ fun FitnessGoalModalSheet(
                         caloriesInput = "350"
                         activeMinutesInput = "30"
                         hydrationMlInput = "2000"
+                        weeklyRunsInput = "3"
+                        weeklyDistanceKmInput = "12.0"
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -132,6 +142,8 @@ fun FitnessGoalModalSheet(
                         caloriesInput = "500"
                         activeMinutesInput = "45"
                         hydrationMlInput = "2500"
+                        weeklyRunsInput = "4"
+                        weeklyDistanceKmInput = "25.0"
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -143,6 +155,8 @@ fun FitnessGoalModalSheet(
                         caloriesInput = "850"
                         activeMinutesInput = "75"
                         hydrationMlInput = "3200"
+                        weeklyRunsInput = "6"
+                        weeklyDistanceKmInput = "50.0"
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -195,6 +209,28 @@ fun FitnessGoalModalSheet(
                     testTag = "goal_input_hydration"
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GoalNumericField(
+                    value = weeklyRunsInput,
+                    onValueChange = { weeklyRunsInput = it.filter { ch -> ch.isDigit() }.take(2) },
+                    label = stringResource(R.string.stats_goal_weekly_runs_label),
+                    modifier = Modifier.weight(1f),
+                    testTag = "goal_input_weekly_runs"
+                )
+                GoalNumericField(
+                    value = weeklyDistanceKmInput,
+                    onValueChange = { raw ->
+                        weeklyDistanceKmInput = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(5)
+                    },
+                    label = stringResource(R.string.stats_goal_weekly_km_label),
+                    decimal = true,
+                    modifier = Modifier.weight(1f),
+                    testTag = "goal_input_weekly_km"
+                )
+            }
 
             Row(
                 modifier = Modifier
@@ -223,7 +259,10 @@ fun FitnessGoalModalSheet(
                         val cal = caloriesInput.toIntOrNull()?.coerceIn(100, 10_000) ?: settings.dailyCaloriesGoalKcal
                         val active = activeMinutesInput.toIntOrNull()?.coerceIn(10, 600) ?: settings.dailyActiveMinutesGoal
                         val hydration = hydrationMlInput.toIntOrNull()?.coerceIn(500, 10_000) ?: settings.dailyHydrationGoalMl
-                        onSaveGoals(steps, distMeters, cal, active, hydration)
+                        val weeklyRuns = weeklyRunsInput.toIntOrNull()?.coerceIn(1, 21) ?: settings.weeklyRunsGoal
+                        val weeklyDistMeters = ((weeklyDistanceKmInput.toDoubleOrNull() ?: 20.0) * 1000.0).toInt()
+                            .coerceIn(1_000, 300_000)
+                        onSaveGoals(steps, distMeters, cal, active, hydration, weeklyRuns, weeklyDistMeters)
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(

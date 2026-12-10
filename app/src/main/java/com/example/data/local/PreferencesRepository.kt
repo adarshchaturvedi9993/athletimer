@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AppSettings
 import com.example.domain.model.SprintDistance
@@ -53,6 +54,8 @@ class PreferencesRepository(private val context: Context) {
         val DAILY_CALORIES_GOAL_KCAL = intPreferencesKey("daily_calories_goal_kcal")
         val DAILY_ACTIVE_MINUTES_GOAL = intPreferencesKey("daily_active_minutes_goal")
         val DAILY_HYDRATION_GOAL_ML = intPreferencesKey("daily_hydration_goal_ml")
+        val WEEKLY_RUNS_GOAL = intPreferencesKey("weekly_runs_goal")
+        val WEEKLY_DISTANCE_GOAL_METERS = intPreferencesKey("weekly_distance_goal_meters")
 
         // Unfinished session interruption recovery
         val ACTIVE_DISTANCE = stringPreferencesKey("active_session_distance")
@@ -60,6 +63,13 @@ class PreferencesRepository(private val context: Context) {
         val ACTIVE_STARTED_ELAPSED_REALTIME_MS = longPreferencesKey("active_session_started_realtime_ms")
         val ACTIVE_WAS_RUNNING = booleanPreferencesKey("active_session_was_running")
         val HAS_ACTIVE_SESSION = booleanPreferencesKey("has_active_session")
+
+        // Rewarded-ad unlocked Pro home-screen widgets
+        val UNLOCKED_PRO_WIDGETS = stringSetPreferencesKey("unlocked_pro_widgets")
+
+        // Local daily hydration log (works even without Health Connect permission)
+        val TODAY_HYDRATION_DATE = stringPreferencesKey("today_hydration_date")
+        val TODAY_HYDRATION_ML = intPreferencesKey("today_hydration_ml")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -86,7 +96,9 @@ class PreferencesRepository(private val context: Context) {
             dailyDistanceGoalMeters = (prefs[Keys.DAILY_DISTANCE_GOAL_METERS] ?: 5_000).coerceIn(500, 100_000),
             dailyCaloriesGoalKcal = (prefs[Keys.DAILY_CALORIES_GOAL_KCAL] ?: 500).coerceIn(100, 10_000),
             dailyActiveMinutesGoal = (prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] ?: 45).coerceIn(10, 600),
-            dailyHydrationGoalMl = (prefs[Keys.DAILY_HYDRATION_GOAL_ML] ?: 2_500).coerceIn(500, 10_000)
+            dailyHydrationGoalMl = (prefs[Keys.DAILY_HYDRATION_GOAL_ML] ?: 2_500).coerceIn(500, 10_000),
+            weeklyRunsGoal = (prefs[Keys.WEEKLY_RUNS_GOAL] ?: 4).coerceIn(1, 21),
+            weeklyDistanceGoalMeters = (prefs[Keys.WEEKLY_DISTANCE_GOAL_METERS] ?: 20_000).coerceIn(1_000, 300_000)
         )
     }
 
@@ -98,7 +110,50 @@ class PreferencesRepository(private val context: Context) {
         prefs[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] ?: false
     }
 
+    val unlockedProWidgetsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+    }
+
+    val todayLocalHydrationFlow: Flow<Pair<String, Int>> = context.dataStore.data.map { prefs ->
+        (prefs[Keys.TODAY_HYDRATION_DATE] ?: "") to (prefs[Keys.TODAY_HYDRATION_ML] ?: 0)
+    }
+
     suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
+
+    suspend fun unlockProWidget(widgetId: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+            prefs[Keys.UNLOCKED_PRO_WIDGETS] = current + widgetId
+        }
+    }
+
+    suspend fun getUnlockedProWidgets(): Set<String> {
+        return context.dataStore.data.first()[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+    }
+
+    suspend fun readTodayLocalHydrationMl(todayIso: String): Int {
+        val prefs = context.dataStore.data.first()
+        return if (prefs[Keys.TODAY_HYDRATION_DATE] == todayIso) {
+            (prefs[Keys.TODAY_HYDRATION_ML] ?: 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+    }
+
+    suspend fun addTodayLocalHydrationMl(amountMl: Int, todayIso: String): Int {
+        var updatedTotal = 0
+        context.dataStore.edit { prefs ->
+            val existing = if (prefs[Keys.TODAY_HYDRATION_DATE] == todayIso) {
+                (prefs[Keys.TODAY_HYDRATION_ML] ?: 0).coerceAtLeast(0)
+            } else {
+                0
+            }
+            updatedTotal = (existing + amountMl).coerceIn(0, 20_000)
+            prefs[Keys.TODAY_HYDRATION_DATE] = todayIso
+            prefs[Keys.TODAY_HYDRATION_ML] = updatedTotal
+        }
+        return updatedTotal
+    }
 
     suspend fun markInitialPermissionsPrompted() {
         context.dataStore.edit {
@@ -189,7 +244,9 @@ class PreferencesRepository(private val context: Context) {
         distanceGoalMeters: Int,
         caloriesGoalKcal: Int,
         activeMinutesGoal: Int,
-        hydrationGoalMl: Int
+        hydrationGoalMl: Int,
+        weeklyRunsGoal: Int? = null,
+        weeklyDistanceGoalMeters: Int? = null
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.DAILY_STEPS_GOAL] = stepsGoal.coerceIn(1_000, 100_000)
@@ -197,6 +254,12 @@ class PreferencesRepository(private val context: Context) {
             prefs[Keys.DAILY_CALORIES_GOAL_KCAL] = caloriesGoalKcal.coerceIn(100, 10_000)
             prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] = activeMinutesGoal.coerceIn(10, 600)
             prefs[Keys.DAILY_HYDRATION_GOAL_ML] = hydrationGoalMl.coerceIn(500, 10_000)
+            if (weeklyRunsGoal != null) {
+                prefs[Keys.WEEKLY_RUNS_GOAL] = weeklyRunsGoal.coerceIn(1, 21)
+            }
+            if (weeklyDistanceGoalMeters != null) {
+                prefs[Keys.WEEKLY_DISTANCE_GOAL_METERS] = weeklyDistanceGoalMeters.coerceIn(1_000, 300_000)
+            }
         }
     }
 
@@ -225,6 +288,8 @@ class PreferencesRepository(private val context: Context) {
             prefs.remove(Keys.DAILY_CALORIES_GOAL_KCAL)
             prefs.remove(Keys.DAILY_ACTIVE_MINUTES_GOAL)
             prefs.remove(Keys.DAILY_HYDRATION_GOAL_ML)
+            prefs.remove(Keys.WEEKLY_RUNS_GOAL)
+            prefs.remove(Keys.WEEKLY_DISTANCE_GOAL_METERS)
         }
     }
 

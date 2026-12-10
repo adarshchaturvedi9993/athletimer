@@ -71,6 +71,9 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +85,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -90,6 +94,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -147,7 +152,10 @@ import com.example.ui.theme.BurgundyBg
 import com.example.ui.theme.CreamBg
 import com.example.ui.theme.LocalAthletimerColors
 import com.example.util.TimeFormatter
+import com.example.widget.AthletimerWidgetCatalog
+import com.example.widget.AthletimerWidgetSpec
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -171,6 +179,8 @@ class MainActivity : ComponentActivity() {
     private var currentRoute: String = ROUTE_HOME
     private var splashVisible: Boolean = true
     private var warmUpVisible: Boolean = false
+    private val pendingUnlockWidgetId = MutableStateFlow<String?>(null)
+    private val pendingOpenRoute = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -203,6 +213,10 @@ class MainActivity : ComponentActivity() {
             val offlineMapState by viewModel.offlineMapState.collectAsStateWithLifecycle()
             val healthConnectState by viewModel.healthConnectState.collectAsStateWithLifecycle()
             val statsTimeframe by viewModel.statsTimeframe.collectAsStateWithLifecycle()
+            val unlockedProWidgets by viewModel.unlockedProWidgets.collectAsStateWithLifecycle()
+            val todayLocalHydrationMl by viewModel.todayLocalHydrationMl.collectAsStateWithLifecycle()
+            val unlockWidgetPromptId by pendingUnlockWidgetId.collectAsStateWithLifecycle()
+            val openRouteRequest by pendingOpenRoute.collectAsStateWithLifecycle()
 
             var showSplash by rememberSaveable { mutableStateOf(true) }
             splashVisible = showSplash
@@ -217,6 +231,20 @@ class MainActivity : ComponentActivity() {
             var openHistoryOnMain by rememberSaveable { mutableStateOf(false) }
             var lastNonLongDistance by rememberSaveable { mutableStateOf(SprintDistance.D100M) }
             var previousSelectedDistance by remember { mutableStateOf(stopwatchState.selectedDistance) }
+
+            LaunchedEffect(openRouteRequest) {
+                when (openRouteRequest) {
+                    ROUTE_HOME -> {
+                        bypassFullScreenWorkspace = false
+                        if (stopwatchState.isGpsActiveForCurrentRun) {
+                            pendingOpenRoute.value = null
+                        }
+                    }
+                    ROUTE_STATS, ROUTE_HISTORY, ROUTE_SETTINGS -> {
+                        bypassFullScreenWorkspace = true
+                    }
+                }
+            }
 
             LaunchedEffect(stopwatchState.selectedDistance, settings.warmUpGuideEnabled, showSplash) {
                 val dist = stopwatchState.selectedDistance
@@ -344,31 +372,18 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
             }
 
+            val hostView = LocalView.current
             LaunchedEffect(isDark) {
-                enableEdgeToEdge(
-                    statusBarStyle = if (isDark) {
-                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(
-                            android.graphics.Color.TRANSPARENT,
-                            CreamBg.toArgb()
-                        )
-                    },
-                    navigationBarStyle = if (isDark) {
-                        SystemBarStyle.dark(BurgundyBg.toArgb())
-                    } else {
-                        SystemBarStyle.light(
-                            CreamBg.toArgb(),
-                            CreamBg.toArgb()
-                        )
-                    }
-                )
+                val controller = androidx.core.view.WindowCompat.getInsetsController(window, hostView)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
             }
 
             val hasActiveModal = stopwatchState.pendingStopConfirmation ||
                 stopwatchState.pendingDiscardConfirmation ||
                 stopwatchState.interruptedSession != null ||
-                showBackgroundPermissionsDialog
+                showBackgroundPermissionsDialog ||
+                unlockWidgetPromptId != null
 
             LaunchedEffect(showSplash, showWarmUpGuide, showCoolDownGuide, hasActiveModal) {
                 adManager.setUiSurfaceBlocked(
@@ -416,6 +431,27 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+            val onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit = { spec ->
+                val widgetName = getString(spec.titleRes)
+                adManager.showRewardedAd(
+                    activity = this@MainActivity,
+                    onRewardEarned = {
+                        viewModel.unlockProWidget(spec.id, this@MainActivity)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                getString(R.string.widget_unlocked_toast, widgetName)
+                            )
+                        }
+                    },
+                    onUnavailable = {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
+                            )
+                        }
+                    }
+                )
+            }
             val onGpsStartOrResume: () -> Unit = {
                 if (stopwatchState.isGpsActiveForCurrentRun && !backgroundReadiness.hasFineLocation) {
                     pendingStartAfterPermission = true
@@ -430,6 +466,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val latestStatus by rememberUpdatedState(stopwatchState.status)
+            val latestDistance by rememberUpdatedState(stopwatchState.selectedDistance)
+            val latestCoolDownEnabled by rememberUpdatedState(settings.coolDownGuideEnabled)
             var previousStopwatchStatus by remember { mutableStateOf(stopwatchState.status) }
             LaunchedEffect(stopwatchState.status) {
                 val prev = previousStopwatchStatus
@@ -441,11 +480,16 @@ class MainActivity : ComponentActivity() {
                     val wasLongRun = stopwatchState.selectedDistance == SprintDistance.LONG_RUN
                     val completedElapsedMs = stopwatchState.elapsedMs
                     delay(450L)
+                    if (latestStatus != StopwatchStatus.COMPLETED) return@LaunchedEffect
                     adManager.showRewardedOnRunCompleted(
                         activity = this@MainActivity,
                         runElapsedMs = completedElapsedMs
                     ) {
-                        if (wasLongRun && settings.coolDownGuideEnabled) {
+                        if (wasLongRun &&
+                            latestStatus == StopwatchStatus.COMPLETED &&
+                            latestDistance == SprintDistance.LONG_RUN &&
+                            latestCoolDownEnabled
+                        ) {
                             showCoolDownGuide = true
                         }
                     }
@@ -491,7 +535,7 @@ class MainActivity : ComponentActivity() {
                                     adManager.markColdStartSplashFinished(this@MainActivity)
                                 }
                             )
-                    } else if ((stopwatchState.selectedDistance == SprintDistance.LONG_RUN || stopwatchState.selectedDistance == SprintDistance.CUSTOM) && showWarmUpGuide) {
+                    } else if (stopwatchState.isGpsActiveForCurrentRun && showWarmUpGuide) {
                         currentRoute = ROUTE_HOME
                         WarmUpStretchScreen(
                             animationsEnabled = settings.animationsEnabled,
@@ -512,7 +556,7 @@ class MainActivity : ComponentActivity() {
                                 showWarmUpGuide = false
                             }
                         )
-                    } else if ((stopwatchState.selectedDistance == SprintDistance.LONG_RUN || stopwatchState.selectedDistance == SprintDistance.CUSTOM) && showCoolDownGuide) {
+                    } else if (stopwatchState.isGpsActiveForCurrentRun && showCoolDownGuide) {
                         currentRoute = ROUTE_HOME
                         CoolDownStretchScreen(
                             animationsEnabled = settings.animationsEnabled,
@@ -575,6 +619,7 @@ class MainActivity : ComponentActivity() {
                             onWatchRewardedAd = onUnlockShareWithRewardedAd
                         )
                     } else if (stopwatchState.selectedDistance == SprintDistance.CUSTOM &&
+                        stopwatchState.isGpsActiveForCurrentRun &&
                         currentRoute == ROUTE_HOME &&
                         !bypassFullScreenWorkspace
                     ) {
@@ -647,15 +692,26 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        LaunchedEffect(openRouteRequest) {
+                            val targetRoute = openRouteRequest ?: return@LaunchedEffect
+                            pendingOpenRoute.value = null
+                            if (targetRoute != activeRoute) {
+                                navController.navigate(targetRoute) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        }
+
                         val colors = LocalAthletimerColors.current
 
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val useRailLayout = maxWidth >= 720.dp
                             val navigateToTab: (String) -> Unit = { route ->
-                                if (route == ROUTE_HOME &&
-                                    (stopwatchState.selectedDistance == SprintDistance.LONG_RUN ||
-                                        stopwatchState.selectedDistance == SprintDistance.CUSTOM)
-                                ) {
+                                if (route == ROUTE_HOME && stopwatchState.isGpsActiveForCurrentRun) {
                                     viewModel.playUiClick()
                                     bypassFullScreenWorkspace = false
                                     navController.navigate(ROUTE_HOME) {
@@ -878,6 +934,7 @@ class MainActivity : ComponentActivity() {
                                         best100m = best100m,
                                         best200m = best200m,
                                         best400m = best400m,
+                                        todayLocalHydrationMl = todayLocalHydrationMl,
                                         onSelectTimeframe = viewModel::setStatsTimeframe,
                                         onRefreshHealthConnect = viewModel::refreshHealthConnectStatus,
                                         onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
@@ -1018,14 +1075,12 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             } else {
                                                 onUnlockShareWithRewardedAd {
-                                                    if (allSessions.isNotEmpty()) {
-                                                        shareTrainingCsv(
-                                                            context = this@MainActivity,
-                                                            sessions = allSessions,
-                                                            showCentiseconds = settings.showCentiseconds,
-                                                            noAppMessage = csvNoAppMsg
-                                                        )
-                                                    }
+                                                    shareTrainingCsv(
+                                                        context = this@MainActivity,
+                                                        sessions = allSessions,
+                                                        showCentiseconds = settings.showCentiseconds,
+                                                        noAppMessage = csvNoAppMsg
+                                                    )
                                                 }
                                             }
                                         },
@@ -1045,6 +1100,16 @@ class MainActivity : ComponentActivity() {
                                         onSetHapticFeedbackEnabled = viewModel::setHapticFeedbackEnabled,
                                         onClearAllHistory = viewModel::clearAllHistory,
                                         onResetSettings = viewModel::resetSettings,
+                                        unlockedProWidgetIds = unlockedProWidgets,
+                                        onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
+                                        allSessions = allSessions,
+                                        stopwatchState = stopwatchState,
+                                        gpsTelemetry = gpsTelemetry,
+                                        best100m = best100m,
+                                        best200m = best200m,
+                                        best400m = best400m,
+                                        longestRunSession = longestRunSession,
+                                        todayLocalHydrationMl = todayLocalHydrationMl,
                                         modifier = Modifier.padding(top = 8.dp)
                                     )
                                 }
@@ -1053,6 +1118,65 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    }
+                    val unlockSpec = unlockWidgetPromptId?.let { AthletimerWidgetCatalog.findById(it) }
+                    if (unlockSpec != null) {
+                        val widgetName = stringResource(unlockSpec.titleRes)
+                        val dialogColors = LocalAthletimerColors.current
+                        LaunchedEffect(unlockSpec.id, unlockedProWidgets) {
+                            if (unlockedProWidgets.contains(unlockSpec.id)) {
+                                pendingUnlockWidgetId.value = null
+                            }
+                        }
+                        if (!unlockedProWidgets.contains(unlockSpec.id)) {
+                            AlertDialog(
+                                onDismissRequest = { pendingUnlockWidgetId.value = null },
+                                containerColor = dialogColors.cardBackground,
+                                titleContentColor = dialogColors.primaryText,
+                                textContentColor = dialogColors.secondaryText,
+                                title = {
+                                    Text(
+                                        text = stringResource(R.string.widget_unlock_dialog_title),
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.widget_unlock_dialog_msg, widgetName),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            pendingUnlockWidgetId.value = null
+                                            onWatchAdToUnlockWidget(unlockSpec)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = dialogColors.accent,
+                                            contentColor = if (dialogColors.isDark) dialogColors.background else Color.White
+                                        ),
+                                        modifier = Modifier.testTag("widget_unlock_confirm_btn")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.widget_unlock_dialog_cta),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(
+                                        onClick = { pendingUnlockWidgetId.value = null },
+                                        modifier = Modifier.testTag("widget_unlock_cancel_btn")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.action_cancel),
+                                            color = dialogColors.secondaryText
+                                        )
+                                    }
+                                }
+                            )
+                        }
                     }
                     if (showBackgroundPermissionsDialog) {
                         BackgroundRunPermissionsDialog(
@@ -1093,10 +1217,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleWidgetLaunchIntent(launchIntent: Intent?) {
-        val code = launchIntent?.getStringExtra(EXTRA_SELECT_DISTANCE) ?: return
-        val distance = SprintDistance.fromCode(code)
-        val app = application as? AthletimerApp ?: return
-        app.stopwatchCoordinator.selectDistance(distance)
+        launchIntent?.getStringExtra(EXTRA_SELECT_DISTANCE)?.let { code ->
+            val distance = SprintDistance.fromCode(code)
+            val app = application as? AthletimerApp ?: return@let
+            app.stopwatchCoordinator.selectDistance(distance)
+        }
+        launchIntent?.getStringExtra(EXTRA_UNLOCK_WIDGET_ID)?.let { unlockId ->
+            if (AthletimerWidgetCatalog.findById(unlockId) != null) {
+                pendingUnlockWidgetId.value = unlockId
+            }
+        }
+        launchIntent?.getStringExtra(EXTRA_OPEN_ROUTE)?.let { route ->
+            if (route == ROUTE_HOME || route == ROUTE_STATS || route == ROUTE_HISTORY || route == ROUTE_SETTINGS) {
+                pendingOpenRoute.value = route
+            }
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -1272,6 +1407,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_SELECT_DISTANCE = "extra_select_distance"
+        const val EXTRA_UNLOCK_WIDGET_ID = "extra_unlock_widget_id"
+        const val EXTRA_OPEN_ROUTE = "extra_open_route"
     }
 }
 

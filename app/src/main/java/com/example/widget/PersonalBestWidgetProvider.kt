@@ -3,6 +3,7 @@ package com.example.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.widget.RemoteViews
 import com.example.AthletimerApp
 import com.example.MainActivity
 import com.example.R
+import com.example.ROUTE_HISTORY
 import com.example.domain.model.SprintDistance
 import com.example.util.TimeFormatter
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +27,8 @@ class PersonalBestWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        updateWidgetsAsync(context, appWidgetManager, appWidgetIds)
+        if (appWidgetIds.isEmpty()) return
+        updateWidgetsAsync(context, appWidgetManager, appWidgetIds, pendingResult = goAsync())
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -52,67 +55,77 @@ class PersonalBestWidgetProvider : AppWidgetProvider() {
         private fun updateWidgetsAsync(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetIds: IntArray
+            appWidgetIds: IntArray,
+            pendingResult: BroadcastReceiver.PendingResult? = null
         ) {
-            val app = context.applicationContext as? AthletimerApp ?: return
+            val app = context.applicationContext as? AthletimerApp
+            if (app == null) {
+                pendingResult?.finish()
+                return
+            }
             val repo = app.historyRepository
             scope.launch {
-                val pb100 = repo.getPersonalBest(SprintDistance.D100M).first()
-                val pb200 = repo.getPersonalBest(SprintDistance.D200M).first()
-                val pb400 = repo.getPersonalBest(SprintDistance.D400M).first()
-                val longest = repo.longestRunSession.first()
-                val count = repo.totalSessionCount.first()
+                try {
+                    val pb100 = repo.getPersonalBest(SprintDistance.D100M).first()
+                    val pb200 = repo.getPersonalBest(SprintDistance.D200M).first()
+                    val pb400 = repo.getPersonalBest(SprintDistance.D400M).first()
+                    val longest = repo.longestRunSession.first()
+                    val count = repo.totalSessionCount.first()
 
-                for (id in appWidgetIds) {
-                    val views = RemoteViews(context.packageName, R.layout.widget_personal_best)
-                    views.setTextViewText(
-                        R.id.pb_100m_value,
-                        pb100?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, true) } ?: "--:--"
-                    )
-                    views.setTextViewText(
-                        R.id.pb_200m_value,
-                        pb200?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, true) } ?: "--:--"
-                    )
-                    views.setTextViewText(
-                        R.id.pb_400m_value,
-                        pb400?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, true) } ?: "--:--"
-                    )
-                    views.setTextViewText(
-                        R.id.pb_long_value,
-                        longest?.let {
-                            val meters = it.distanceMeters.coerceAtLeast((it.effectiveDistanceCm / 100L).toInt())
-                            TimeFormatter.formatExactMeters(meters)
-                        } ?: "0 m"
-                    )
-                    views.setTextViewText(
-                        R.id.pb_total_runs_text,
-                        if (count > 0) "$count RECORDED SESSIONS" else "PERSONAL RECORDS"
-                    )
+                    for (id in appWidgetIds) {
+                        val views = RemoteViews(context.packageName, R.layout.widget_personal_best)
+                        views.setTextViewText(
+                            R.id.pb_100m_value,
+                            pb100?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, true) } ?: "--:--"
+                        )
+                        views.setTextViewText(
+                            R.id.pb_200m_value,
+                            pb200?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, true) } ?: "--:--"
+                        )
+                        views.setTextViewText(
+                            R.id.pb_400m_value,
+                            pb400?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, true) } ?: "--:--"
+                        )
+                        views.setTextViewText(
+                            R.id.pb_long_value,
+                            longest?.let {
+                                val meters = it.distanceMeters.coerceAtLeast((it.effectiveDistanceCm / 100L).toInt())
+                                TimeFormatter.formatExactMeters(meters)
+                            } ?: "0 m"
+                        )
+                        views.setTextViewText(
+                            R.id.pb_total_runs_text,
+                            if (count > 0) "$count RECORDED SESSIONS" else "PERSONAL RECORDS"
+                        )
 
-                    val startIntent = Intent(context, PersonalBestWidgetProvider::class.java).apply {
-                        action = ACTION_QUICK_START
+                        val startIntent = Intent(context, PersonalBestWidgetProvider::class.java).apply {
+                            action = ACTION_QUICK_START
+                        }
+                        val startPending = PendingIntent.getBroadcast(
+                            context,
+                            301,
+                            startIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        views.setOnClickPendingIntent(R.id.pb_start_run_btn, startPending)
+
+                        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            putExtra(MainActivity.EXTRA_OPEN_ROUTE, ROUTE_HISTORY)
+                        }
+                        val openPending = PendingIntent.getActivity(
+                            context,
+                            300,
+                            openAppIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        views.setOnClickPendingIntent(R.id.pb_header_area, openPending)
+                        views.setOnClickPendingIntent(R.id.pb_records_area, openPending)
+
+                        appWidgetManager.updateAppWidget(id, views)
                     }
-                    val startPending = PendingIntent.getBroadcast(
-                        context,
-                        301,
-                        startIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    views.setOnClickPendingIntent(R.id.pb_start_run_btn, startPending)
-
-                    val openAppIntent = Intent(context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    }
-                    val openPending = PendingIntent.getActivity(
-                        context,
-                        300,
-                        openAppIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    views.setOnClickPendingIntent(R.id.pb_header_area, openPending)
-                    views.setOnClickPendingIntent(R.id.pb_records_area, openPending)
-
-                    appWidgetManager.updateAppWidget(id, views)
+                } finally {
+                    pendingResult?.finish()
                 }
             }
         }

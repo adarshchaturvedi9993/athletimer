@@ -45,5 +45,7 @@ data class AppSettings(
     val dailyDistanceGoalMeters: Int = 5_000,
     val dailyCaloriesGoalKcal: Int = 500,
     val dailyActiveMinutesGoal: Int = 45,
-    val dailyHydrationGoalMl: Int = 2_500
+    val dailyHydrationGoalMl: Int = 2_500,
+    val weeklyRunsGoal: Int = 4,
+    val weeklyDistanceGoalMeters: Int = 20_000
 )

@@ -25,6 +25,11 @@ import com.example.domain.model.RoutePoint
 import com.example.ui.theme.LocalAthletimerColors
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
+
+private val TraceOrangeCore = Color(0xFFFC4C02)
+private val TraceCoralTip = Color(0xFFFF7A3D)
+private val TraceStartEmerald = Color(0xFF22C55E)
 
 @Composable
 fun RouteTraceCanvas(
@@ -35,49 +40,92 @@ fun RouteTraceCanvas(
     compact: Boolean = false
 ) {
     val colors = LocalAthletimerColors.current
-    val infiniteTransition = rememberInfiniteTransition(label = "route_pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 2.1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_ring"
-    )
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_alpha"
-    )
+    val pulseState: Pair<Float, Float> = if (isActive && animationsEnabled) {
+        val infiniteTransition = rememberInfiniteTransition(label = "route_pulse")
+        val pulseScale by infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 2.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_ring"
+        )
+        val pulseAlpha by infiniteTransition.animateFloat(
+            initialValue = 0.65f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_alpha"
+        )
+        pulseScale to pulseAlpha
+    } else {
+        1f to 0f
+    }
+    val pulseScale = pulseState.first
+    val pulseAlpha = pulseState.second
 
-    Box(
-        modifier = modifier.background(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    colors.secondaryBackground,
-                    colors.maroonSurface.copy(alpha = if (colors.isDark) 0.42f else 0.10f)
-                )
+    val backdropBrush = if (colors.isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF0B121B),
+                Color(0xFF121C29),
+                Color(0xFF0E1621)
             )
         )
-    ) {
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                colors.secondaryBackground,
+                colors.maroonSurface.copy(alpha = 0.08f)
+            )
+        )
+    }
+
+    Box(modifier = modifier.background(brush = backdropBrush)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            // Subtle coordinate grid
-            val gridSteps = if (compact) 3 else 5
-            val gridColor = colors.divider.copy(alpha = 0.45f)
+            // Subtle architectural coordinate grid + crosshairs + smooth contour curve
+            val gridSteps = if (compact) 4 else 6
+            val gridColor = if (colors.isDark) Color(0x1E94A3B8) else colors.divider.copy(alpha = 0.45f)
+            val tickColor = if (colors.isDark) Color(0x3838BDF8) else colors.accent.copy(alpha = 0.25f)
+            val tickArm = if (compact) 2.5.dp.toPx() else 4.dp.toPx()
+
             for (i in 1 until gridSteps) {
                 val x = (w / gridSteps) * i
                 val y = (h / gridSteps) * i
                 drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1.dp.toPx())
                 drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+            }
+            for (ix in 1 until gridSteps) {
+                val x = (w / gridSteps) * ix
+                for (iy in 1 until gridSteps) {
+                    val y = (h / gridSteps) * iy
+                    drawLine(tickColor, Offset(x - tickArm, y), Offset(x + tickArm, y), strokeWidth = 1.2.dp.toPx())
+                    drawLine(tickColor, Offset(x, y - tickArm), Offset(x, y + tickArm), strokeWidth = 1.2.dp.toPx())
+                }
+            }
+
+            if (!compact) {
+                val contourColor = if (colors.isDark) Color(0x1638BDF8) else colors.divider.copy(alpha = 0.35f)
+                for (band in 1..3) {
+                    val baseY = h * (band * 0.26f)
+                    val contour = Path().apply {
+                        moveTo(0f, baseY)
+                        var x = 0f
+                        while (x <= w + 12f) {
+                            val y = baseY + sin((x / w) * 5.2f + band * 1.1f) * 14.dp.toPx()
+                            lineTo(x, y)
+                            x += 12f
+                        }
+                    }
+                    drawPath(contour, color = contourColor, style = Stroke(width = 1.dp.toPx()))
+                }
             }
 
             if (points.isEmpty()) return@Canvas
@@ -118,22 +166,30 @@ fun RouteTraceCanvas(
                         lineTo(mapped[i].x, mapped[i].y)
                     }
                 }
-                // Soft glow under polyline
+                // Warm Strava orange glow + crisp white halo + vibrant orange core
                 drawPath(
                     path = path,
-                    color = colors.secondaryAccent.copy(alpha = 0.34f),
+                    color = TraceOrangeCore.copy(alpha = 0.28f),
                     style = Stroke(
-                        width = if (compact) 5.dp.toPx() else 8.dp.toPx(),
+                        width = if (compact) 6.dp.toPx() else 10.dp.toPx(),
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round
                     )
                 )
-                // Crisp foreground route trace
                 drawPath(
                     path = path,
-                    color = colors.accent,
+                    color = Color.White.copy(alpha = if (colors.isDark) 0.85f else 0.92f),
                     style = Stroke(
-                        width = if (compact) 2.5.dp.toPx() else 3.8.dp.toPx(),
+                        width = if (compact) 3.8.dp.toPx() else 5.6.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+                drawPath(
+                    path = path,
+                    brush = Brush.linearGradient(colors = listOf(TraceOrangeCore, TraceCoralTip)),
+                    style = Stroke(
+                        width = if (compact) 2.4.dp.toPx() else 3.6.dp.toPx(),
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round
                     )
@@ -143,29 +199,34 @@ fun RouteTraceCanvas(
             val start = mapped.first()
             val end = mapped.last()
 
-            // Start anchor dot
+            // Emerald start anchor with white collar
             drawCircle(
-                color = colors.secondaryAccent,
-                radius = if (compact) 3.5.dp.toPx() else 5.dp.toPx(),
+                color = Color.White,
+                radius = if (compact) 4.2.dp.toPx() else 5.8.dp.toPx(),
+                center = start
+            )
+            drawCircle(
+                color = TraceStartEmerald,
+                radius = if (compact) 2.8.dp.toPx() else 3.8.dp.toPx(),
                 center = start
             )
 
             // Current / End dot with live pulse when active
             if (isActive && animationsEnabled) {
                 drawCircle(
-                    color = colors.accent.copy(alpha = pulseAlpha),
+                    color = TraceOrangeCore.copy(alpha = pulseAlpha),
                     radius = (if (compact) 5.dp.toPx() else 7.dp.toPx()) * pulseScale,
                     center = end
                 )
             }
             drawCircle(
                 color = Color.White,
-                radius = if (compact) 4.dp.toPx() else 6.dp.toPx(),
+                radius = if (compact) 4.2.dp.toPx() else 6.dp.toPx(),
                 center = end
             )
             drawCircle(
-                color = if (isActive) colors.danger else colors.accent,
-                radius = if (compact) 2.5.dp.toPx() else 4.dp.toPx(),
+                color = TraceOrangeCore,
+                radius = if (compact) 2.7.dp.toPx() else 4.dp.toPx(),
                 center = end
             )
         }

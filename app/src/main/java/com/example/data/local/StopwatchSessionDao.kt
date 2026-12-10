@@ -24,8 +24,8 @@ interface StopwatchSessionDao {
 
     @Query(
         "SELECT * FROM stopwatch_sessions " +
-            "WHERE distance IN ('LONG', 'CUSTOM') AND distance_meters > 0 " +
-            "ORDER BY distance_meters DESC, elapsed_time_ms ASC LIMIT 1"
+            "WHERE distance IN ('LONG', 'CUSTOM') AND (distance_meters > 0 OR distance_cm > 0) " +
+            "ORDER BY (CASE WHEN distance_cm > distance_meters * 100 THEN distance_cm ELSE distance_meters * 100 END) DESC, elapsed_time_ms ASC LIMIT 1"
     )
     fun getLongestRunSession(): Flow<StopwatchSessionEntity?>
 

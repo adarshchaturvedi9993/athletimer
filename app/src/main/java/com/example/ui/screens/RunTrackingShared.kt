@@ -38,29 +38,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Terrain
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,7 +76,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -177,16 +171,21 @@ fun UnifiedGpsRunScreen(
     }
     val remainingCm = (targetCm - gpsTelemetry.exactDistanceCm).coerceAtLeast(0L)
 
-    val liveTransition = rememberInfiniteTransition(label = "${tagPrefix}_live")
-    val livePulse by liveTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "${tagPrefix}_pulse"
-    )
+    val livePulse: Float = if (isRunning && settings.animationsEnabled) {
+        val liveTransition = rememberInfiniteTransition(label = "${tagPrefix}_live")
+        val animPulse by liveTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "${tagPrefix}_pulse"
+        )
+        animPulse
+    } else {
+        1f
+    }
     val dotScale = if (isRunning && settings.animationsEnabled) 0.9f + livePulse * 0.35f else 1f
 
     BackHandler {
@@ -214,15 +213,7 @@ fun UnifiedGpsRunScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.background,
-                        colors.secondaryBackground.copy(alpha = 0.72f),
-                        colors.background
-                    )
-                )
-            )
+            .background(colors.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("${tagPrefix}_fullscreen"),
         contentAlignment = Alignment.TopCenter
@@ -230,67 +221,70 @@ fun UnifiedGpsRunScreen(
         val isCompactScreen = maxHeight < 680.dp || maxWidth < 360.dp
         val isWideScreen = maxWidth >= 600.dp
         val heroMetersSp = when {
-            isCompactScreen -> 36.sp
-            isWideScreen -> 50.sp
-            else -> 44.sp
+            isCompactScreen -> 40.sp
+            isWideScreen -> 54.sp
+            else -> 48.sp
         }
-        val heroCmSp = if (isCompactScreen) 14.sp else 17.sp
+        val heroCmSp = if (isCompactScreen) 15.sp else 18.sp
         val durationSp = when {
-            isCompactScreen -> 26.sp
-            isWideScreen -> 36.sp
-            else -> 32.sp
+            isCompactScreen -> 30.sp
+            isWideScreen -> 40.sp
+            else -> 36.sp
         }
         val statTileValueSp = when {
-            isCompactScreen -> 15.sp
-            isWideScreen -> 20.sp
-            else -> 18.sp
+            isCompactScreen -> 18.sp
+            isWideScreen -> 23.sp
+            else -> 21.sp
         }
-        val btnHeight = if (isCompactScreen) 48.dp else 54.dp
+        val btnHeight = if (isCompactScreen) 50.dp else 56.dp
 
         Column(
             modifier = Modifier
                 .widthIn(max = 620.dp)
                 .fillMaxSize()
                 .padding(
-                    horizontal = if (isCompactScreen) 11.dp else 14.dp,
-                    vertical = if (isCompactScreen) 6.dp else 8.dp
+                    horizontal = if (isCompactScreen) 14.dp else 16.dp,
+                    vertical = if (isCompactScreen) 8.dp else 10.dp
                 ),
-            verticalArrangement = Arrangement.spacedBy(if (isCompactScreen) 6.dp else 8.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isCompactScreen) 8.dp else 10.dp)
         ) {
-            // 1. Unified Top Bar: Title + WarmUp (+ optional Goal Edit) on Left | GPS + Home on Opposite Right Corner
+            // 1. Clean Minimal Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(
+                        text = screenTitle,
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = if (isCompactScreen) 22.sp else 25.sp,
+                            letterSpacing = 1.4.sp,
+                            color = colors.primaryText
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = screenSubtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colors.secondaryText,
+                            fontSize = if (isCompactScreen) 10.sp else 11.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f, fill = false)) {
-                        Text(
-                            text = screenTitle,
-                            style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
-                                fontSize = if (isCompactScreen) 20.sp else 23.sp,
-                                letterSpacing = 1.2.sp,
-                                color = colors.primaryText
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = screenSubtitle,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.secondaryAccent,
-                                fontSize = if (isCompactScreen) 9.sp else 10.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
                     if (!isLocked) {
                         HeaderActionPill(
                             icon = Icons.Filled.SelfImprovement,
@@ -310,12 +304,7 @@ fun UnifiedGpsRunScreen(
                             testTag = "${tagPrefix}_edit_button"
                         )
                     }
-                }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
                     UnifiedGpsChip(
                         gpsTelemetry = gpsTelemetry,
                         onRequestPermission = { permissionLauncher.launch(permissionsToRequest) }
@@ -323,16 +312,16 @@ fun UnifiedGpsRunScreen(
 
                     Surface(
                         color = colors.cardBackground,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, colors.divider),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.7f)),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(50))
                             .clickable { onExitToHome(distanceLockedMsg) }
                             .testTag("${tagPrefix}_home_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -342,126 +331,204 @@ fun UnifiedGpsRunScreen(
                                 tint = colors.accent,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Text(
-                                text = stringResource(R.string.nav_home),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    color = colors.primaryText,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = if (isCompactScreen) 10.5.sp else 11.5.sp
-                                ),
-                                maxLines = 1
-                            )
+                            if (!isCompactScreen) {
+                                Text(
+                                    text = stringResource(R.string.nav_home),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        color = colors.primaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.5.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // 2. Unified Hero Distance + Live Duration Card (+ optional Target Progress Bar)
+            // 2. Clean Open Hero Readout (Distance + Runner Motion + Duration)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = colors.cardBackground,
                 border = BorderStroke(
-                    width = if (isRunning) 1.6.dp else 1.dp,
+                    width = if (isRunning) 1.25.dp else 1.dp,
                     color = when {
                         targetMeters != null && uiState.targetPaceStatus == TargetPaceStatus.SLOWER && isRunning ->
-                            colors.danger.copy(alpha = 0.85f)
+                            colors.danger.copy(alpha = 0.8f)
                         isRunning ->
-                            colors.accent.copy(alpha = if (settings.animationsEnabled) 0.55f + livePulse * 0.45f else 0.9f)
-                        else -> colors.divider
+                            colors.accent.copy(alpha = if (settings.animationsEnabled) 0.4f + livePulse * 0.35f else 0.7f)
+                        else -> colors.divider.copy(alpha = 0.65f)
                     }
                 )
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    colors.maroonSurface.copy(alpha = if (colors.isDark) 0.46f else 0.10f),
-                                    Color.Transparent,
-                                    colors.accent.copy(alpha = if (isRunning) 0.08f else 0.03f)
-                                )
-                            )
-                        )
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                        .padding(
+                            horizontal = if (isCompactScreen) 14.dp else 18.dp,
+                            vertical = if (isCompactScreen) 12.dp else 14.dp
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Subtle Status + Mode Header Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = distanceHeaderLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.secondaryAccent,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                maxLines = 1
-                            )
+                        Text(
+                            text = distanceHeaderLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryText,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            maxLines = 1
+                        )
 
-                            Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.testTag("${tagPrefix}_distance_readout")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val isAutoPaused = uiState.status == StopwatchStatus.PAUSED && uiState.autoPausedByInactivity
+                            val statusLabel = when {
+                                isAutoPaused -> stringResource(R.string.status_auto_paused)
+                                uiState.status == StopwatchStatus.READY -> stringResource(R.string.status_ready)
+                                uiState.status == StopwatchStatus.RUNNING -> stringResource(R.string.status_running)
+                                uiState.status == StopwatchStatus.PAUSED -> stringResource(R.string.status_paused)
+                                else -> stringResource(R.string.status_completed)
+                            }
+                            Surface(
+                                color = when {
+                                    isAutoPaused -> colors.secondaryAccent.copy(alpha = 0.16f)
+                                    isRunning -> colors.accent.copy(alpha = 0.15f)
+                                    else -> colors.secondaryBackground
+                                },
+                                shape = RoundedCornerShape(50)
                             ) {
-                                Text(
-                                    text = TimeFormatter.formatMetersIntegerPart(gpsTelemetry.exactDistanceCm),
-                                    style = TextStyle(
-                                        fontFamily = BebasNeueFontFamily,
-                                        fontSize = heroMetersSp,
-                                        lineHeight = heroMetersSp,
-                                        letterSpacing = 1.2.sp,
-                                        fontFeatureSettings = "tnum",
-                                        color = colors.primaryText
-                                    ),
-                                    maxLines = 1
-                                )
-                                Column(modifier = Modifier.padding(bottom = 3.dp)) {
-                                    Text(
-                                        text = TimeFormatter.formatRemainderCm(gpsTelemetry.exactDistanceCm),
-                                        style = TextStyle(
-                                            fontFamily = BebasNeueFontFamily,
-                                            fontSize = heroCmSp,
-                                            lineHeight = heroCmSp,
-                                            fontFeatureSettings = "tnum",
-                                            color = colors.accent
-                                        ),
-                                        maxLines = 1
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .scale(dotScale)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when {
+                                                    isRunning -> colors.accent.copy(alpha = if (settings.animationsEnabled) livePulse else 1f)
+                                                    isAutoPaused -> colors.secondaryAccent
+                                                    else -> colors.secondaryText.copy(alpha = 0.7f)
+                                                }
+                                            )
                                     )
                                     Text(
-                                        text = if (targetMeters != null) {
-                                            "/ ${targetMeters}m"
-                                        } else {
-                                            TimeFormatter.formatKilometers(gpsTelemetry.exactMeters)
-                                        },
+                                        text = statusLabel,
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            color = colors.secondaryText,
+                                            color = colors.primaryText,
+                                            fontWeight = FontWeight.Bold,
                                             fontSize = 10.sp
-                                        ),
-                                        maxLines = 1
+                                        )
                                     )
                                 }
                             }
+
+                            if (isCompleted && uiState.lastCompletedIsPersonalBest) {
+                                Surface(
+                                    color = colors.accent,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.EmojiEvents,
+                                            contentDescription = null,
+                                            tint = primaryContentColor,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Text(
+                                            text = "PB",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = primaryContentColor,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.sp
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Main Focal Numbers: Distance (left), Compact Runner Motion (center), Duration (right)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.testTag("${tagPrefix}_distance_readout")
+                        ) {
+                            Text(
+                                text = TimeFormatter.formatMetersIntegerPart(gpsTelemetry.exactDistanceCm),
+                                style = TextStyle(
+                                    fontFamily = BebasNeueFontFamily,
+                                    fontSize = heroMetersSp,
+                                    lineHeight = heroMetersSp,
+                                    letterSpacing = 1.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = colors.primaryText
+                                ),
+                                maxLines = 1
+                            )
+                            Column(modifier = Modifier.padding(bottom = 4.dp)) {
+                                Text(
+                                    text = TimeFormatter.formatRemainderCm(gpsTelemetry.exactDistanceCm),
+                                    style = TextStyle(
+                                        fontFamily = BebasNeueFontFamily,
+                                        fontSize = heroCmSp,
+                                        lineHeight = heroCmSp,
+                                        fontFeatureSettings = "tnum",
+                                        color = colors.accent
+                                    ),
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = if (targetMeters != null) {
+                                        "/ ${targetMeters}m"
+                                    } else {
+                                        TimeFormatter.formatKilometers(gpsTelemetry.exactMeters)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = colors.secondaryText,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
                         }
 
-                        // Live Biomechanical Human Runner UI synced to speed, cadence & auto-pause
-                        Surface(
-                            color = colors.secondaryBackground.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isRunning) colors.accent.copy(alpha = 0.4f) else colors.divider
-                            ),
+                        // Borderless lightweight biomechanical runner motion indicator
+                        Box(
                             modifier = Modifier
                                 .size(
-                                    width = if (isCompactScreen) 48.dp else 58.dp,
-                                    height = if (isCompactScreen) 60.dp else 72.dp
+                                    width = if (isCompactScreen) 44.dp else 52.dp,
+                                    height = if (isCompactScreen) 54.dp else 62.dp
                                 )
-                                .testTag("${tagPrefix}_live_runner_avatar")
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.secondaryBackground.copy(alpha = 0.45f))
+                                .testTag("${tagPrefix}_live_runner_avatar"),
+                            contentAlignment = Alignment.Center
                         ) {
                             RealisticRunnerCanvas(
                                 isRunning = isRunning,
@@ -480,104 +547,43 @@ fun UnifiedGpsRunScreen(
 
                         Column(
                             horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
+                            Text(
+                                text = "TIME",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 0.8.sp
+                                )
+                            )
                             Text(
                                 text = TimeFormatter.formatStopwatch(uiState.elapsedMs, settings.showCentiseconds),
                                 style = TextStyle(
                                     fontFamily = BebasNeueFontFamily,
                                     fontSize = durationSp,
                                     lineHeight = durationSp,
-                                    letterSpacing = 1.sp,
+                                    letterSpacing = 0.8.sp,
                                     fontFeatureSettings = "tnum",
                                     color = if (isRunning && colors.isDark) colors.accent else colors.primaryText
                                 ),
                                 maxLines = 1,
                                 modifier = Modifier.testTag("${tagPrefix}_duration_readout")
                             )
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                val isAutoPaused = uiState.status == StopwatchStatus.PAUSED && uiState.autoPausedByInactivity
-                                val statusLabel = when {
-                                    isAutoPaused -> stringResource(R.string.status_auto_paused)
-                                    uiState.status == StopwatchStatus.READY -> stringResource(R.string.status_ready)
-                                    uiState.status == StopwatchStatus.RUNNING -> stringResource(R.string.status_running)
-                                    uiState.status == StopwatchStatus.PAUSED -> stringResource(R.string.status_paused)
-                                    else -> stringResource(R.string.status_completed)
-                                }
-                                Surface(
-                                    color = if (isAutoPaused) colors.secondaryAccent.copy(alpha = 0.22f) else colors.accent.copy(alpha = 0.16f),
-                                    shape = RoundedCornerShape(50),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isAutoPaused) colors.secondaryAccent.copy(alpha = 0.70f) else colors.accent.copy(alpha = 0.45f)
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .scale(dotScale)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (isRunning) {
-                                                        colors.accent.copy(alpha = if (settings.animationsEnabled) livePulse else 1f)
-                                                    } else {
-                                                        colors.secondaryAccent
-                                                    }
-                                                )
-                                        )
-                                        Text(
-                                            text = statusLabel,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                color = colors.primaryText,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp
-                                            )
-                                        )
-                                    }
-                                }
-
-                                if (isCompleted && uiState.lastCompletedIsPersonalBest) {
-                                    Surface(
-                                        color = colors.accent,
-                                        shape = RoundedCornerShape(50)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.EmojiEvents,
-                                                contentDescription = null,
-                                                tint = primaryContentColor,
-                                                modifier = Modifier.size(10.dp)
-                                            )
-                                            Text(
-                                                text = "PB",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    color = primaryContentColor,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 10.sp
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
 
                     if (targetMeters != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            LinearProgressIndicator(
+                                progress = { progressFraction },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(50)),
+                                color = colors.accent,
+                                trackColor = colors.divider.copy(alpha = 0.55f)
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -591,7 +597,7 @@ fun UnifiedGpsRunScreen(
                                     },
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = if (uiState.targetReached) colors.accent else colors.secondaryText,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Medium
                                     )
                                 )
                                 Text(
@@ -602,21 +608,12 @@ fun UnifiedGpsRunScreen(
                                     )
                                 )
                             }
-                            LinearProgressIndicator(
-                                progress = { progressFraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(7.dp)
-                                    .clip(RoundedCornerShape(50)),
-                                color = colors.accent,
-                                trackColor = colors.divider
-                            )
                         }
                     }
                 }
             }
 
-            // Optional Target Pace Haptic Coach Card (Target Run only)
+            // Optional Target Pace Haptic Coach Row (Target Run only)
             if (targetMeters != null && onEditTargetClick != null) {
                 UnifiedPaceHapticCoachCard(
                     targetTimeSeconds = uiState.customTargetTimeSeconds,
@@ -649,12 +646,11 @@ fun UnifiedGpsRunScreen(
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = colors.accent.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f))
+                    color = colors.accent.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -679,137 +675,128 @@ fun UnifiedGpsRunScreen(
                             text = msg,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = if (colors.isDark) colors.accent else colors.primaryText,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         )
                     }
                 }
             }
 
-            // 3. Unified 3x2 Live Metrics Grid (Identical 6 metrics on both Long Run & Target Run)
-            Row(
+            // 3. Clean Open 2-Row Metrics Strip (Hairline Dividers, Zero Clutter)
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                shape = RoundedCornerShape(18.dp),
+                color = colors.cardBackground,
+                border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.6f))
             ) {
-                UnifiedRunStatTile(
-                    icon = Icons.Filled.Speed,
-                    label = stringResource(R.string.gps_pace_label),
-                    value = "${TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)} /km",
-                    highlight = gpsTelemetry.currentPaceSecPerKm > 0,
-                    valueFontSize = statTileValueSp,
-                    modifier = Modifier.weight(1f)
-                )
-                UnifiedRunStatTile(
-                    icon = Icons.Filled.Timer,
-                    label = stringResource(R.string.gps_avg_pace_label),
-                    value = "${TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)} /km",
-                    highlight = false,
-                    valueFontSize = statTileValueSp,
-                    modifier = Modifier.weight(1f)
-                )
-                UnifiedRunStatTile(
-                    icon = Icons.Filled.Bolt,
-                    label = stringResource(R.string.gps_speed_label),
-                    value = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
-                    highlight = false,
-                    valueFontSize = statTileValueSp,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = if (isCompactScreen) 8.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        UnifiedCleanMetricItem(
+                            label = stringResource(R.string.gps_pace_label),
+                            value = "${TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)} /km",
+                            highlight = gpsTelemetry.currentPaceSecPerKm > 0,
+                            valueFontSize = statTileValueSp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        VerticalDivider(
+                            modifier = Modifier.height(26.dp),
+                            thickness = 1.dp,
+                            color = colors.divider.copy(alpha = 0.5f)
+                        )
+                        UnifiedCleanMetricItem(
+                            label = stringResource(R.string.gps_avg_pace_label),
+                            value = "${TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)} /km",
+                            highlight = false,
+                            valueFontSize = statTileValueSp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        VerticalDivider(
+                            modifier = Modifier.height(26.dp),
+                            thickness = 1.dp,
+                            color = colors.divider.copy(alpha = 0.5f)
+                        )
+                        UnifiedCleanMetricItem(
+                            label = stringResource(R.string.gps_speed_label),
+                            value = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
+                            highlight = false,
+                            valueFontSize = statTileValueSp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = colors.divider.copy(alpha = 0.45f),
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = if (isCompactScreen) 8.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        UnifiedCleanMetricItem(
+                            label = if (gpsTelemetry.stepsCount > 0) "CADENCE · ${gpsTelemetry.stepsCount}" else stringResource(R.string.gps_cadence_label),
+                            value = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm),
+                            highlight = gpsTelemetry.cadenceSpm > 0,
+                            valueFontSize = statTileValueSp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        VerticalDivider(
+                            modifier = Modifier.height(26.dp),
+                            thickness = 1.dp,
+                            color = colors.divider.copy(alpha = 0.5f)
+                        )
+                        UnifiedCleanMetricItem(
+                            label = stringResource(R.string.gps_elevation_label),
+                            value = "+${gpsTelemetry.elevationGainMeters} m",
+                            highlight = false,
+                            valueFontSize = statTileValueSp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        VerticalDivider(
+                            modifier = Modifier.height(26.dp),
+                            thickness = 1.dp,
+                            color = colors.divider.copy(alpha = 0.5f)
+                        )
+                        UnifiedCleanMetricItem(
+                            label = stringResource(R.string.gps_calories_label),
+                            value = "${gpsTelemetry.caloriesKcal} kcal",
+                            highlight = false,
+                            valueFontSize = statTileValueSp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                UnifiedRunStatTile(
-                    icon = Icons.Filled.DirectionsRun,
-                    label = if (gpsTelemetry.stepsCount > 0) "CADENCE · ${gpsTelemetry.stepsCount} ST" else stringResource(R.string.gps_cadence_label),
-                    value = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm),
-                    highlight = gpsTelemetry.cadenceSpm > 0,
-                    valueFontSize = statTileValueSp,
-                    modifier = Modifier.weight(1f)
-                )
-                UnifiedRunStatTile(
-                    icon = Icons.Filled.Terrain,
-                    label = stringResource(R.string.gps_elevation_label),
-                    value = "+${gpsTelemetry.elevationGainMeters} m",
-                    highlight = false,
-                    valueFontSize = statTileValueSp,
-                    modifier = Modifier.weight(1f)
-                )
-                UnifiedRunStatTile(
-                    icon = Icons.Filled.LocalFireDepartment,
-                    label = stringResource(R.string.gps_calories_label),
-                    value = "${gpsTelemetry.caloriesKcal} kcal",
-                    highlight = false,
-                    valueFontSize = statTileValueSp,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // 4. Unified Live 3D Drone Terrain Map Card
+            // 4. Clean Unobstructed Live 3D Drone Terrain Map Frame
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = colors.cardBackground,
-                border = BorderStroke(1.dp, colors.divider)
+                border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.7f))
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Route,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.gps_route_title),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.secondaryAccent,
-                                    letterSpacing = 1.1.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-
-                        val rightText = when {
-                            gpsTelemetry.routePoints.isNotEmpty() ->
-                                "${gpsTelemetry.routePoints.size} pts · Top ${TimeFormatter.formatSpeedKmh(gpsTelemetry.topSpeedKmh)}"
-                            !bestRouteRightText.isNullOrBlank() -> bestRouteRightText
-                            else -> "LIVE TERRAIN"
-                        }
-                        Text(
-                            text = rightText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.secondaryText,
-                                fontSize = 10.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
+                Column(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, colors.divider, RoundedCornerShape(12.dp))
+                            .clip(
+                                if (gpsTelemetry.splits.isNotEmpty()) {
+                                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                                } else {
+                                    RoundedCornerShape(20.dp)
+                                }
+                            )
                     ) {
                         Satellite3DMapView(
                             points = gpsTelemetry.routePoints,
@@ -827,29 +814,58 @@ fun UnifiedGpsRunScreen(
                             compactHud = true,
                             modifier = Modifier.fillMaxSize()
                         )
+
+                        val mapMetaText = when {
+                            gpsTelemetry.routePoints.isNotEmpty() ->
+                                "${gpsTelemetry.routePoints.size} pts · Top ${TimeFormatter.formatSpeedKmh(gpsTelemetry.topSpeedKmh)}"
+                            !bestRouteRightText.isNullOrBlank() -> bestRouteRightText
+                            else -> null
+                        }
+                        if (mapMetaText != null) {
+                            Surface(
+                                color = colors.background.copy(alpha = 0.78f),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    text = mapMetaText,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = colors.primaryText,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
 
                     if (gpsTelemetry.splits.isNotEmpty()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                                .background(colors.cardBackground)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             gpsTelemetry.splits.forEach { split ->
                                 Surface(
                                     color = colors.secondaryBackground,
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, colors.divider)
+                                    shape = RoundedCornerShape(50)
                                 ) {
                                     Text(
                                         text = "${split.distanceMeters}m · ${TimeFormatter.formatPace(split.paceSecPerKm)}/km",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             color = colors.primaryText,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 10.sp
                                         ),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                     )
                                 }
                             }
@@ -858,37 +874,32 @@ fun UnifiedGpsRunScreen(
                 }
             }
 
-            // 5. Unified Bottom Action Buttons (Exact same controls across both screens)
+            // 5. Clean Pill-Shaped Bottom Action Controls
             when (uiState.status) {
                 StopwatchStatus.READY -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Button(
+                        onClick = onStartOrResume,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = primaryContentColor
+                        ),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(btnHeight)
+                            .testTag("${tagPrefix}_start_button")
                     ) {
-                        Button(
-                            onClick = onStartOrResume,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = primaryContentColor
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(btnHeight)
-                                .testTag("${tagPrefix}_start_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.action_start),
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_start),
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
                     }
                 }
 
@@ -899,8 +910,8 @@ fun UnifiedGpsRunScreen(
                     ) {
                         OutlinedButton(
                             onClick = onPause,
-                            border = BorderStroke(1.5.dp, colors.secondaryAccent),
-                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, colors.divider),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(btnHeight)
@@ -925,7 +936,7 @@ fun UnifiedGpsRunScreen(
                                 containerColor = colors.danger,
                                 contentColor = Color.White
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(btnHeight)
@@ -955,7 +966,7 @@ fun UnifiedGpsRunScreen(
                                 containerColor = colors.accent,
                                 contentColor = primaryContentColor
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1.2f)
                                 .height(btnHeight)
@@ -978,7 +989,7 @@ fun UnifiedGpsRunScreen(
                                 containerColor = colors.danger,
                                 contentColor = Color.White
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(btnHeight)
@@ -998,7 +1009,7 @@ fun UnifiedGpsRunScreen(
                         OutlinedButton(
                             onClick = onNewRun,
                             border = BorderStroke(1.dp, colors.divider),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .height(btnHeight)
                                 .testTag("${tagPrefix}_reset_button")
@@ -1015,7 +1026,7 @@ fun UnifiedGpsRunScreen(
                 StopwatchStatus.COMPLETED -> {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1027,8 +1038,8 @@ fun UnifiedGpsRunScreen(
                                     containerColor = colors.accent,
                                     contentColor = primaryContentColor
                                 ),
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
                                 modifier = Modifier
                                     .weight(1.15f)
                                     .height(btnHeight)
@@ -1055,9 +1066,9 @@ fun UnifiedGpsRunScreen(
 
                             OutlinedButton(
                                 onClick = onNewRun,
-                                border = BorderStroke(1.2.dp, colors.accent.copy(alpha = 0.65f)),
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                border = BorderStroke(1.dp, colors.divider),
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(btnHeight)
@@ -1087,11 +1098,11 @@ fun UnifiedGpsRunScreen(
                         ) {
                             OutlinedButton(
                                 onClick = onOpenCoolDown,
-                                border = BorderStroke(1.dp, colors.secondaryAccent.copy(alpha = 0.7f)),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier
-                                    .weight(1.25f)
+                                    .weight(1.2f)
                                     .height(48.dp)
                                     .testTag("${tagPrefix}_cooldown_button")
                             ) {
@@ -1105,7 +1116,7 @@ fun UnifiedGpsRunScreen(
                                 Text(
                                     text = stringResource(R.string.long_run_cooldown_pill),
                                     color = colors.primaryText,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = if (isCompactScreen) 11.5.sp else 12.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1114,18 +1125,18 @@ fun UnifiedGpsRunScreen(
 
                             OutlinedButton(
                                 onClick = onOpenHistory,
-                                border = BorderStroke(1.dp, colors.divider),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier
-                                    .weight(0.9f)
+                                    .weight(0.95f)
                                     .height(48.dp)
                                     .testTag("${tagPrefix}_history_button")
                             ) {
                                 Text(
                                     text = stringResource(R.string.long_run_view_history),
                                     color = colors.accent,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = if (isCompactScreen) 11.5.sp else 12.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1162,8 +1173,11 @@ fun UnifiedGpsRunScreen(
     }
 
     if (showShareHighlightDialog) {
+        val shareData = remember(showShareHighlightDialog) {
+            HighlightShareData.fromLiveRun(uiState, gpsTelemetry)
+        }
         ShareHighlightStudioDialog(
-            data = HighlightShareData.fromLiveRun(uiState, gpsTelemetry),
+            data = shareData,
             showCentiseconds = settings.showCentiseconds,
             tileLookup = tileLookup,
             isShareUnlocked = isShareUnlocked,
@@ -1318,34 +1332,36 @@ private fun HeaderActionPill(
 ) {
     val colors = LocalAthletimerColors.current
     Surface(
-        color = colors.accent.copy(alpha = 0.14f),
+        color = colors.cardBackground,
         shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, colors.divider.copy(alpha = 0.65f)),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = if (isCompact) 7.dp else 9.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = colors.accent,
-                modifier = Modifier.size(12.dp)
+                modifier = Modifier.size(13.dp)
             )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = if (colors.isDark) colors.accent else colors.primaryText,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (isCompact) 9.sp else 9.5.sp
-                ),
-                maxLines = 1
-            )
+            if (!isCompact) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.sp
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -1404,9 +1420,9 @@ private fun UnifiedPaceHapticCoachCard(
         border = BorderStroke(
             width = 1.dp,
             color = when (paceStatus) {
-                TargetPaceStatus.SLOWER -> colors.danger.copy(alpha = 0.65f)
-                TargetPaceStatus.ON_PACE, TargetPaceStatus.AHEAD -> colors.accent.copy(alpha = 0.65f)
-                TargetPaceStatus.NONE -> colors.divider
+                TargetPaceStatus.SLOWER -> colors.danger.copy(alpha = 0.55f)
+                TargetPaceStatus.ON_PACE, TargetPaceStatus.AHEAD -> colors.accent.copy(alpha = 0.5f)
+                TargetPaceStatus.NONE -> colors.divider.copy(alpha = 0.6f)
             }
         )
     ) {
@@ -1417,32 +1433,25 @@ private fun UnifiedPaceHapticCoachCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                color = badgeColor.copy(alpha = 0.16f),
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.55f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = statusIcon,
-                        contentDescription = badgeText,
-                        tint = if (badgeColor == colors.accent && !colors.isDark) colors.primaryText else badgeColor,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = badgeText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (badgeColor == colors.accent && !colors.isDark) colors.primaryText else badgeColor,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (isCompactScreen) 9.5.sp else 10.5.sp
-                        ),
-                        maxLines = 1
-                    )
-                }
+                Icon(
+                    imageVector = statusIcon,
+                    contentDescription = badgeText,
+                    tint = if (badgeColor == colors.accent && !colors.isDark) colors.primaryText else badgeColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (badgeColor == colors.accent && !colors.isDark) colors.primaryText else badgeColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (isCompactScreen) 10.sp else 11.sp
+                    ),
+                    maxLines = 1
+                )
             }
 
             if (hasTimeGoal) {
@@ -1495,15 +1504,18 @@ private fun UnifiedGpsChip(
     }
 
     Surface(
-        color = colors.secondaryBackground,
+        color = colors.cardBackground,
         shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.45f)),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (!gpsTelemetry.hasPermission) colors.danger.copy(alpha = 0.6f) else colors.divider.copy(alpha = 0.6f)
+        ),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable(enabled = !gpsTelemetry.hasPermission, onClick = onRequestPermission)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -1517,7 +1529,7 @@ private fun UnifiedGpsChip(
                 text = text,
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = tint,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 10.sp
                 )
             )
@@ -1526,8 +1538,7 @@ private fun UnifiedGpsChip(
 }
 
 @Composable
-private fun UnifiedRunStatTile(
-    icon: ImageVector,
+private fun UnifiedCleanMetricItem(
     label: String,
     value: String,
     highlight: Boolean,
@@ -1535,62 +1546,33 @@ private fun UnifiedRunStatTile(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(13.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (highlight) colors.accent.copy(alpha = 0.55f) else colors.divider
-        )
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            if (highlight) colors.accent.copy(alpha = 0.08f) else colors.maroonSurface.copy(alpha = if (colors.isDark) 0.16f else 0.03f),
-                            Color.Transparent
-                        )
-                    )
-                )
-                .padding(horizontal = 8.dp, vertical = 7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (highlight) colors.accent else colors.secondaryAccent,
-                    modifier = Modifier.size(11.dp)
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = colors.secondaryText,
-                        fontSize = 8.5.sp,
-                        letterSpacing = 0.45.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                text = value,
-                style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
-                    fontSize = valueFontSize,
-                    letterSpacing = 0.6.sp,
-                    fontFeatureSettings = "tnum",
-                    color = if (highlight && colors.isDark) colors.accent else colors.primaryText
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = colors.secondaryText,
+                fontSize = 9.sp,
+                letterSpacing = 0.55.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = TextStyle(
+                fontFamily = BebasNeueFontFamily,
+                fontSize = valueFontSize,
+                letterSpacing = 0.5.sp,
+                fontFeatureSettings = "tnum",
+                color = if (highlight && colors.isDark) colors.accent else colors.primaryText
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

@@ -213,4 +213,117 @@ class FitnessDashboardCalculatorTest {
         assertEquals(1, todayOnlyModel.unifiedWorkouts.size)
         assertEquals(7, todayOnlyModel.chartBuckets.size)
     }
+
+    @Test
+    fun `computes 12-week progress, weekly streaks, 5K and 10K PRs, predictions, relative effort, and achievements from real sessions`() {
+        // 2026-05-15 is a Friday. Current week Monday is 2026-05-11.
+        val sessions = listOf(
+            // 2 weeks ago (2026-05-01, Friday): slower 5K baseline (30:00)
+            StopwatchSession(
+                id = 101L,
+                distance = SprintDistance.LONG_RUN,
+                elapsedTimeMs = 1_800_000L,
+                sessionDate = "2026-05-01",
+                sessionTimestamp = epochAtDay(today.minusDays(14), 7),
+                createdAt = epochAtDay(today.minusDays(14), 7),
+                distanceMeters = 5_000,
+                distanceCm = 500_000L,
+                elevationGainMeters = 35,
+                caloriesKcal = 310
+            ),
+            // Last week (2026-05-07, Thursday): 10K run (58:00)
+            StopwatchSession(
+                id = 102L,
+                distance = SprintDistance.LONG_RUN,
+                elapsedTimeMs = 3_480_000L,
+                sessionDate = "2026-05-07",
+                sessionTimestamp = epochAtDay(today.minusDays(8), 7),
+                createdAt = epochAtDay(today.minusDays(8), 7),
+                distanceMeters = 10_000,
+                distanceCm = 1_000_000L,
+                elevationGainMeters = 90,
+                caloriesKcal = 640
+            ),
+            // This week (2026-05-13, Wednesday): faster 5.5K run (27:30 => 25:00 normalized 5K PR!)
+            StopwatchSession(
+                id = 103L,
+                distance = SprintDistance.LONG_RUN,
+                elapsedTimeMs = 1_650_000L,
+                sessionDate = "2026-05-13",
+                sessionTimestamp = epochAtDay(today.minusDays(2), 6),
+                createdAt = epochAtDay(today.minusDays(2), 6),
+                distanceMeters = 5_500,
+                distanceCm = 550_000L,
+                elevationGainMeters = 45,
+                caloriesKcal = 360
+            ),
+            // This week (today 2026-05-15, Friday): 3.7K tempo
+            StopwatchSession(
+                id = 104L,
+                distance = SprintDistance.LONG_RUN,
+                elapsedTimeMs = 1_080_000L,
+                sessionDate = "2026-05-15",
+                sessionTimestamp = epochAtDay(today, 6),
+                createdAt = epochAtDay(today, 6),
+                distanceMeters = 3_700,
+                distanceCm = 370_000L,
+                elevationGainMeters = 25,
+                caloriesKcal = 240
+            )
+        )
+
+        val settings = AppSettings(
+            weeklyRunsGoal = 4,
+            weeklyDistanceGoalMeters = 20_000
+        )
+
+        val model = FitnessDashboardCalculator.compute(
+            timeframe = StatsTimeframe.MONTH_30D,
+            healthState = HealthConnectUiState(availability = HealthConnectAvailability.NOT_SUPPORTED),
+            sessions = sessions,
+            settings = settings,
+            timeZone = utcTimeZone,
+            nowMs = epochAtDay(today, 12)
+        )
+
+        val rp = model.runningProgress
+        assertEquals(12, rp.weeklyPoints12W.size)
+        assertEquals(3, rp.weeklyStreakCount)
+        assertEquals(3, rp.longestWeeklyStreak)
+
+        // Current week distance = 5,500 + 3,700 = 9,200m across 2 runs
+        assertEquals(9_200L, rp.weeklyDistanceMeters)
+        assertEquals(2, rp.weeklyRunsCompleted)
+        assertEquals(0.5f, rp.weeklyRunsProgress, 0.01f)
+        assertEquals(0.46f, rp.weeklyDistanceProgress, 0.01f)
+
+        // Relative effort is positive for both current and previous weeks
+        assertTrue(rp.currentWeekEffort > 0)
+        assertTrue(rp.previousWeekEffort > 0)
+
+        // Best Efforts: 5K PR, 2nd-fastest 5K (from 10K & 5K), 10K PR, Longest Run
+        assertTrue(rp.bestEfforts.any { it.title == "5K PR" && it.formattedValue == "25:00" })
+        assertTrue(rp.bestEfforts.any { it.title == "2nd-fastest 5K" })
+        assertTrue(rp.bestEfforts.any { it.title == "10K PR" && it.formattedValue == "58:00" })
+
+        // Dynamic 5K & 10K predictions should show improvement (positive delta) vs older baseline
+        val pred5k = rp.racePredictions5k10k.firstOrNull { it.distanceLabel == "5K" }
+        val pred10k = rp.racePredictions5k10k.firstOrNull { it.distanceLabel == "10K" }
+        assertTrue(pred5k != null && pred5k.predictedMs in 1_300_000L..1_600_000L)
+        val pred5kDelta = pred5k?.deltaFromBaselineMs
+        assertTrue(pred5kDelta != null && pred5kDelta > 0L)
+        assertTrue(pred10k != null && pred10k.predictedMs > pred5k!!.predictedMs)
+
+        // Month calendar active dots match sessions in May (1st, 7th, 13th, 15th)
+        val activeDays = rp.monthDots.filter { it.isActive }.map { it.dayOfMonth }.toSet()
+        assertEquals(setOf(1, 7, 13, 15), activeDays)
+        assertTrue(rp.monthDots.first { it.dayOfMonth == 15 }.isToday)
+
+        // Achievements unlocked dynamically
+        assertTrue(rp.achievements.first { it.id == "first_stride" }.isUnlocked)
+        assertTrue(rp.achievements.first { it.id == "finisher_5k" }.isUnlocked)
+        assertTrue(rp.achievements.first { it.id == "conqueror_10k" }.isUnlocked)
+        assertTrue(rp.achievements.first { it.id == "streak_3w" }.isUnlocked)
+        assertFalse(rp.achievements.first { it.id == "club_50k" }.isUnlocked)
+    }
 }

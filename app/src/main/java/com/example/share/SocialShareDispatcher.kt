@@ -288,6 +288,20 @@ object SocialShareDispatcher {
         clipboard.setPrimaryClip(ClipData.newPlainText("Athletimer Highlight Caption", caption))
     }
 
+    fun copyStickerUriToClipboard(
+        context: Context,
+        imageUri: Uri,
+        label: String = "Athletimer Sticker"
+    ): Boolean {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
+        return try {
+            clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, label, imageUri))
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun isPackageInstalled(context: Context, packageName: String): Boolean {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

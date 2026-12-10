@@ -392,7 +392,7 @@ fun ProAnalyticsCard(
                     LockedTeaserTile(
                         icon = Icons.Filled.Speed,
                         label = "CONSISTENCY",
-                        maskedValue = if (hasSessions) "${summary.consistencyScore}%" else "94%",
+                        maskedValue = if (hasSessions) "${summary.consistencyScore}%" else "--%",
                         modifier = Modifier.weight(1f)
                     )
                     LockedTeaserTile(
@@ -400,7 +400,7 @@ fun ProAnalyticsCard(
                         label = "5K PREDICT",
                         maskedValue = summary.racePredictions.lastOrNull()?.let {
                             TimeFormatter.formatDurationCompact(it.predictedMs)
-                        } ?: "21:40",
+                        } ?: "--:--",
                         modifier = Modifier.weight(1f)
                     )
                     LockedTeaserTile(
@@ -409,7 +409,7 @@ fun ProAnalyticsCard(
                         maskedValue = if (summary.peakSpeedKmh > 0f) {
                             TimeFormatter.formatSpeedKmh(summary.peakSpeedKmh)
                         } else {
-                            "31.4 km/h"
+                            "0.0 km/h"
                         },
                         modifier = Modifier.weight(1f)
                     )

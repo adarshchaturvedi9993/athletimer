@@ -509,9 +509,7 @@ fun SyncedWorkoutsFeedCard(
                 }
             } else {
                 workouts.take(6).forEachIndexed { idx, item ->
-                    val canShareRow = onShareWorkout != null &&
-                        !item.isFromHealthConnectExternal &&
-                        item.sessionId != null
+                    val canShareRow = onShareWorkout != null
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -128,6 +128,19 @@ class AthletimerViewModel(
     val offlineMapState: StateFlow<OfflineMapUiState> = coordinator.offlineMapState
     val healthConnectState: StateFlow<HealthConnectUiState> = coordinator.healthConnectState
 
+    val unlockedProWidgets: StateFlow<Set<String>> =
+        preferencesRepository.unlockedProWidgetsFlow
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val todayLocalHydrationMl: StateFlow<Int> =
+        preferencesRepository.todayLocalHydrationFlow
+            .map { (dateIso, ml) ->
+                val todayIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    .format(java.util.Date())
+                if (dateIso == todayIso) ml.coerceAtLeast(0) else 0
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     val hasPromptedInitialPermissions: StateFlow<Boolean?> =
         preferencesRepository.hasPromptedInitialPermissionsFlow
             .map<Boolean, Boolean?> { it }
@@ -251,7 +264,9 @@ class AthletimerViewModel(
         distanceGoalMeters: Int,
         caloriesGoalKcal: Int,
         activeMinutesGoal: Int,
-        hydrationGoalMl: Int
+        hydrationGoalMl: Int,
+        weeklyRunsGoal: Int? = null,
+        weeklyDistanceGoalMeters: Int? = null
     ) {
         emitHaptic(strong = false)
         viewModelScope.launch {
@@ -260,8 +275,17 @@ class AthletimerViewModel(
                 distanceGoalMeters = distanceGoalMeters,
                 caloriesGoalKcal = caloriesGoalKcal,
                 activeMinutesGoal = activeMinutesGoal,
-                hydrationGoalMl = hydrationGoalMl
+                hydrationGoalMl = hydrationGoalMl,
+                weeklyRunsGoal = weeklyRunsGoal,
+                weeklyDistanceGoalMeters = weeklyDistanceGoalMeters
             )
+        }
+    }
+
+    fun unlockProWidget(widgetId: String, context: android.content.Context) {
+        viewModelScope.launch {
+            preferencesRepository.unlockProWidget(widgetId)
+            com.example.widget.WidgetUpdater.updateAll(context.applicationContext)
         }
     }
 

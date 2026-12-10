@@ -14,6 +14,10 @@ import com.example.MainActivity
 import com.example.R
 import com.example.domain.model.StopwatchStatus
 import com.example.util.TimeFormatter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AthletimerWidgetProvider : AppWidgetProvider() {
 
@@ -42,8 +46,18 @@ class AthletimerWidgetProvider : AppWidgetProvider() {
                 WidgetUpdater.updateAll(context)
             }
             ACTION_STOP -> {
-                coordinator.requestStop(fromVolume = false, respectConfirmation = false)
+                val saveJob = coordinator.requestStop(fromVolume = false, respectConfirmation = false)
                 WidgetUpdater.updateAll(context)
+                if (saveJob != null) {
+                    val pendingResult = goAsync()
+                    receiverScope.launch {
+                        try {
+                            saveJob.join()
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
             }
             ACTION_CYCLE_DISTANCE -> {
                 coordinator.cycleDistanceFromWidget()
@@ -57,6 +71,7 @@ class AthletimerWidgetProvider : AppWidgetProvider() {
         const val ACTION_PAUSE = "com.luckydev.stopwatch.widget.ACTION_PAUSE"
         const val ACTION_STOP = "com.luckydev.stopwatch.widget.ACTION_STOP"
         const val ACTION_CYCLE_DISTANCE = "com.luckydev.stopwatch.widget.ACTION_CYCLE_DISTANCE"
+        private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)

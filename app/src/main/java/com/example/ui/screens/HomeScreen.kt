@@ -62,7 +62,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Settings
@@ -70,6 +69,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -78,6 +78,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -90,7 +91,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -186,15 +186,7 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.background,
-                        colors.secondaryBackground.copy(alpha = 0.62f),
-                        colors.background
-                    )
-                )
-            ),
+            .background(colors.background),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -436,8 +428,11 @@ fun HomeScreen(
     }
 
     if (showShareHighlightDialog) {
+        val shareData = remember(showShareHighlightDialog) {
+            HighlightShareData.fromLiveRun(uiState, gpsTelemetry)
+        }
         ShareHighlightStudioDialog(
-            data = HighlightShareData.fromLiveRun(uiState, gpsTelemetry),
+            data = shareData,
             showCentiseconds = settings.showCentiseconds,
             tileLookup = tileLookup,
             isShareUnlocked = isShareUnlocked,
@@ -595,7 +590,7 @@ private fun DistanceCard(
         label = "distance_border"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) colors.accent.copy(alpha = 0.13f) else colors.cardBackground,
+        targetValue = if (isSelected) colors.accent.copy(alpha = 0.12f) else colors.cardBackground,
         animationSpec = tween(180),
         label = "distance_bg"
     )
@@ -608,7 +603,7 @@ private fun DistanceCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = bgColor,
-        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
+        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor)
     ) {
         BoxWithConstraints {
             val isTight = maxWidth < 104.dp
@@ -616,18 +611,6 @@ private fun DistanceCard(
             val padH = if (isTight) 9.dp else 12.dp
             Column(
                 modifier = Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            colors = if (isSelected) {
-                                listOf(
-                                    colors.accent.copy(alpha = 0.14f),
-                                    colors.maroonSurface.copy(alpha = if (colors.isDark) 0.25f else 0.05f)
-                                )
-                            } else {
-                                listOf(Color.Transparent, Color.Transparent)
-                            }
-                        )
-                    )
                     .padding(horizontal = padH, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -693,25 +676,35 @@ private fun StopwatchDial(
     val isPaused = uiState.status == StopwatchStatus.PAUSED
     val isCompleted = uiState.status == StopwatchStatus.COMPLETED
 
-    val infiniteTransition = rememberInfiniteTransition(label = "dial_pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 0.72f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_alpha"
-    )
-    val sweepRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "dial_sweep_rot"
-    )
+    val shouldAnimate = isRunning && animationsEnabled
+    val pulseAlpha: Float
+    val sweepRotation: Float
+    if (shouldAnimate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "dial_pulse")
+        val animPulse by infiniteTransition.animateFloat(
+            initialValue = 0.22f,
+            targetValue = 0.72f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulse_alpha"
+        )
+        val animSweep by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "dial_sweep_rot"
+        )
+        pulseAlpha = animPulse
+        sweepRotation = animSweep
+    } else {
+        pulseAlpha = 0.22f
+        sweepRotation = 0f
+    }
 
     val ringAccent = when {
         isRunning -> colors.accent
@@ -739,42 +732,18 @@ private fun StopwatchDial(
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val outerRadius = size.minDimension / 2f - 10.dp.toPx()
 
-                // Soft luxury radial aura behind dial
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            colors.maroonSurface.copy(
-                                alpha = if (isRunning && animationsEnabled) pulseAlpha * 0.42f else 0.18f
-                            ),
-                            colors.accent.copy(alpha = if (isRunning && animationsEnabled) 0.08f else 0.02f),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = outerRadius + 20.dp.toPx()
-                    ),
-                    radius = outerRadius + 20.dp.toPx(),
-                    center = center
-                )
-
-                // Pulsing halo & luminous sweeping highlight arc while running
+                // Crisp minimalist pulsing halo while running
                 if (isRunning && animationsEnabled) {
                     drawCircle(
-                        color = colors.secondaryAccent.copy(alpha = pulseAlpha * 0.36f),
+                        color = colors.accent.copy(alpha = pulseAlpha * 0.25f),
                         radius = outerRadius + 7.dp.toPx(),
                         center = center,
-                        style = Stroke(width = 6.dp.toPx())
+                        style = Stroke(width = 4.dp.toPx())
                     )
                     drawArc(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                colors.accent.copy(alpha = 0.55f),
-                                Color.Transparent
-                            ),
-                            center = center
-                        ),
+                        color = colors.accent.copy(alpha = 0.65f),
                         startAngle = sweepRotation,
-                        sweepAngle = 110f,
+                        sweepAngle = 72f,
                         useCenter = false,
                         topLeft = Offset(center.x - outerRadius - 3.dp.toPx(), center.y - outerRadius - 3.dp.toPx()),
                         size = Size((outerRadius + 3.dp.toPx()) * 2f, (outerRadius + 3.dp.toPx()) * 2f),
@@ -805,18 +774,12 @@ private fun StopwatchDial(
                     )
                 }
 
-                // Precision outer instrument bezel ring
+                // Clean hairline outer instrument bezel ring
                 drawCircle(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            colors.accent.copy(alpha = 0.28f),
-                            colors.divider.copy(alpha = 0.55f),
-                            colors.secondaryAccent.copy(alpha = 0.22f)
-                        )
-                    ),
+                    color = colors.divider.copy(alpha = 0.65f),
                     radius = outerRadius + 3.dp.toPx(),
                     center = center,
-                    style = Stroke(width = 1.5.dp.toPx())
+                    style = Stroke(width = 1.2.dp.toPx())
                 )
 
                 // Inner chronograph progress track
@@ -953,16 +916,21 @@ private fun StatusPill(
     animationsEnabled: Boolean
 ) {
     val colors = LocalAthletimerColors.current
-    val infiniteTransition = rememberInfiniteTransition(label = "dot_pulse")
-    val dotAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(550),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dot_alpha"
-    )
+    val dotAlpha: Float = if (status == StopwatchStatus.RUNNING && animationsEnabled) {
+        val infiniteTransition = rememberInfiniteTransition(label = "dot_pulse")
+        val animDot by infiniteTransition.animateFloat(
+            initialValue = 0.3f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(550),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot_alpha"
+        )
+        animDot
+    } else {
+        1f
+    }
 
     val (label, dotColor, containerColor) = when (status) {
         StopwatchStatus.READY -> Triple(
@@ -1234,7 +1202,7 @@ private fun StopwatchControls(
                 OutlinedButton(
                     onClick = onNewRun,
                     border = BorderStroke(1.dp, colors.divider),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -1262,7 +1230,7 @@ private fun StopwatchControls(
                     contentColor = primaryContentColor,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp)
+                        .height(56.dp)
                         .testTag("new_run_button")
                 ) {
                     Icon(
@@ -1283,7 +1251,7 @@ private fun StopwatchControls(
                 OutlinedButton(
                     onClick = onShareHighlight,
                     border = BorderStroke(1.2.dp, colors.accent.copy(alpha = 0.65f)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -1332,7 +1300,7 @@ private fun ScalePressButton(
     Button(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -1466,11 +1434,7 @@ private fun LongRunPillCard(
         label = "long_pill_border"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            colors.maroonSurface.copy(alpha = if (colors.isDark) 0.65f else 0.12f)
-        } else {
-            colors.cardBackground
-        },
+        targetValue = if (isSelected) colors.accent.copy(alpha = 0.12f) else colors.cardBackground,
         animationSpec = tween(180),
         label = "long_pill_bg"
     )
@@ -1483,7 +1447,7 @@ private fun LongRunPillCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
         color = bgColor,
-        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
+        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier
@@ -1575,10 +1539,10 @@ private fun LongRunTelemetryDeck(
             .testTag("long_run_telemetry_deck"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Hero 1cm Distance + Sensor Fusion Badge + GPS Signal + Custom Target Bar
+        // Clean Hero Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(20.dp),
             color = colors.cardBackground,
             border = BorderStroke(
                 width = if (isRunning) 1.5.dp else 1.dp,
@@ -1588,15 +1552,7 @@ private fun LongRunTelemetryDeck(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                colors.maroonSurface.copy(alpha = if (colors.isDark) 0.45f else 0.08f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1612,7 +1568,7 @@ private fun LongRunTelemetryDeck(
                             stringResource(R.string.gps_distance_label)
                         },
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = colors.secondaryAccent,
+                            color = colors.secondaryText,
                             letterSpacing = 1.2.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1657,32 +1613,20 @@ private fun LongRunTelemetryDeck(
                             ),
                             modifier = Modifier.testTag("gps_exact_cm_readout")
                         )
-                        Surface(
-                            color = colors.secondaryBackground,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, colors.divider)
-                        ) {
-                            Text(
-                                text = TimeFormatter.formatKilometers(gpsTelemetry.exactMeters),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.secondaryAccent,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp
-                                ),
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        Text(
+                            text = TimeFormatter.formatKilometers(gpsTelemetry.exactMeters),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryText,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
                             )
-                        }
+                        )
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        color = colors.secondaryBackground.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isRunning) colors.accent.copy(alpha = 0.45f) else colors.divider
-                        ),
-                        modifier = Modifier.size(width = 56.dp, height = 68.dp)
+                    Box(
+                        modifier = Modifier.size(width = 50.dp, height = 60.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         RealisticRunnerCanvas(
                             isRunning = isRunning,
@@ -1693,9 +1637,7 @@ private fun LongRunTelemetryDeck(
                             accentColor = colors.accent,
                             secondaryColor = colors.secondaryAccent,
                             guideColor = colors.divider,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(3.dp)
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -1735,7 +1677,7 @@ private fun LongRunTelemetryDeck(
                             progress = { progressFraction },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(8.dp)
+                                .height(6.dp)
                                 .clip(RoundedCornerShape(50)),
                             color = colors.accent,
                             trackColor = colors.divider
@@ -1761,99 +1703,89 @@ private fun LongRunTelemetryDeck(
             }
         }
 
-        // 3x2 Live Metrics Grid: Duration, Current Pace, Avg Pace, Speed, Cadence/Steps, Elevation+Kcal
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TelemetryStatCell(
-                label = "DURATION",
-                value = TimeFormatter.formatStopwatch(uiState.elapsedMs, showCentiseconds),
-                highlight = isRunning,
-                modifier = Modifier.weight(1f)
-            )
-            TelemetryStatCell(
-                label = stringResource(R.string.gps_pace_label),
-                value = "${TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)} /km",
-                highlight = gpsTelemetry.currentPaceSecPerKm > 0,
-                modifier = Modifier.weight(1f)
-            )
-            TelemetryStatCell(
-                label = stringResource(R.string.gps_avg_pace_label),
-                value = "${TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)} /km",
-                highlight = false,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TelemetryStatCell(
-                label = stringResource(R.string.gps_speed_label),
-                value = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
-                highlight = false,
-                modifier = Modifier.weight(1f)
-            )
-            TelemetryStatCell(
-                label = if (gpsTelemetry.stepsCount > 0) {
-                    "CADENCE · ${gpsTelemetry.stepsCount} ST"
-                } else {
-                    stringResource(R.string.gps_cadence_label)
-                },
-                value = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm),
-                highlight = gpsTelemetry.cadenceSpm > 0,
-                modifier = Modifier.weight(1f)
-            )
-            TelemetryStatCell(
-                label = "ELEV · KCAL",
-                value = "+${gpsTelemetry.elevationGainMeters}m · ${gpsTelemetry.caloriesKcal}",
-                highlight = false,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        // 3D Live Satellite Route Card (with 10 km Offline Map & Background Guard pill)
+        // Clean hairline-divided 2x3 Live Metrics Strip
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = colors.cardBackground,
             border = BorderStroke(1.dp, colors.divider)
         ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Route,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.gps_route_title),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = colors.secondaryAccent,
-                                letterSpacing = 1.2.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
+                    TelemetryStatCell(
+                        label = "DURATION",
+                        value = TimeFormatter.formatStopwatch(uiState.elapsedMs, showCentiseconds),
+                        highlight = isRunning,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.divider.copy(alpha = 0.65f))
+                    TelemetryStatCell(
+                        label = stringResource(R.string.gps_pace_label),
+                        value = "${TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)} /km",
+                        highlight = gpsTelemetry.currentPaceSecPerKm > 0,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.divider.copy(alpha = 0.65f))
+                    TelemetryStatCell(
+                        label = stringResource(R.string.gps_avg_pace_label),
+                        value = "${TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)} /km",
+                        highlight = false,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
+                HorizontalDivider(color = colors.divider.copy(alpha = 0.65f))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                ) {
+                    TelemetryStatCell(
+                        label = stringResource(R.string.gps_speed_label),
+                        value = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
+                        highlight = false,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.divider.copy(alpha = 0.65f))
+                    TelemetryStatCell(
+                        label = if (gpsTelemetry.stepsCount > 0) {
+                            "CADENCE · ${gpsTelemetry.stepsCount}"
+                        } else {
+                            stringResource(R.string.gps_cadence_label)
+                        },
+                        value = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm),
+                        highlight = gpsTelemetry.cadenceSpm > 0,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.divider.copy(alpha = 0.65f))
+                    TelemetryStatCell(
+                        label = "ELEV · KCAL",
+                        value = "+${gpsTelemetry.elevationGainMeters}m · ${gpsTelemetry.caloriesKcal}",
+                        highlight = false,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Edge-to-edge clean 3D Live Satellite Route view
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = colors.cardBackground,
+            border = BorderStroke(1.dp, colors.divider)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(176.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, colors.divider, RoundedCornerShape(14.dp))
+                        .height(190.dp)
+                        .clip(RoundedCornerShape(18.dp))
                 ) {
                     Satellite3DMapView(
                         points = gpsTelemetry.routePoints,
@@ -1877,13 +1809,14 @@ private fun LongRunTelemetryDeck(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         gpsTelemetry.splits.forEach { split ->
                             Surface(
                                 color = colors.secondaryBackground,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(50),
                                 border = BorderStroke(1.dp, colors.divider)
                             ) {
                                 Text(
@@ -1892,7 +1825,7 @@ private fun LongRunTelemetryDeck(
                                         color = colors.primaryText,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -1976,46 +1909,36 @@ private fun TelemetryStatCell(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (highlight) colors.accent.copy(alpha = 0.5f) else colors.divider
-        )
-    ) {
-        BoxWithConstraints {
-            val isTight = maxWidth < 106.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = colors.secondaryText,
-                        fontSize = if (isTight) 8.sp else 9.sp,
-                        letterSpacing = 0.5.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = value,
-                    style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
-                        fontSize = if (isTight) 18.sp else 22.sp,
-                        letterSpacing = 0.6.sp,
-                        fontFeatureSettings = "tnum",
-                        color = if (highlight && colors.isDark) colors.accent else colors.primaryText
-                    ),
-                    maxLines = 1
-                )
-            }
+    BoxWithConstraints(modifier = modifier) {
+        val isTight = maxWidth < 106.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = colors.secondaryText,
+                    fontSize = if (isTight) 8.sp else 9.sp,
+                    letterSpacing = 0.5.sp
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = TextStyle(
+                    fontFamily = BebasNeueFontFamily,
+                    fontSize = if (isTight) 18.sp else 21.sp,
+                    letterSpacing = 0.6.sp,
+                    fontFeatureSettings = "tnum",
+                    color = if (highlight && colors.isDark) colors.accent else colors.primaryText
+                ),
+                maxLines = 1
+            )
         }
     }
 }

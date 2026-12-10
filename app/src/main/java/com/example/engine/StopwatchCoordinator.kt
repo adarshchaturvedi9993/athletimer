@@ -199,8 +199,16 @@ class StopwatchCoordinator(
         healthConnectManager.syncAllHistoryAsync(sessions)
     }
 
-    fun logHydrationMl(amountMl: Int) {
-        healthConnectManager.logHydrationMlAsync(amountMl)
+    fun logHydrationMl(amountMl: Int): kotlinx.coroutines.Job {
+        val clampedMl = amountMl.coerceIn(50, 5_000)
+        val todayIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date())
+        val job = scope.launch {
+            preferencesRepository.addTodayLocalHydrationMl(clampedMl, todayIso)
+            WidgetUpdater.updateAll(appContext)
+        }
+        healthConnectManager.logHydrationMlAsync(clampedMl)
+        return job
     }
 
     fun logWeightKg(weightKg: Double) {
@@ -367,15 +375,16 @@ class StopwatchCoordinator(
         }
     }
 
-    fun requestStop(fromVolume: Boolean = false, respectConfirmation: Boolean = true) {
+    fun requestStop(fromVolume: Boolean = false, respectConfirmation: Boolean = true): kotlinx.coroutines.Job? {
         val status = engine.snapshot().status
-        if (status != StopwatchStatus.RUNNING && status != StopwatchStatus.PAUSED) return
+        if (status != StopwatchStatus.RUNNING && status != StopwatchStatus.PAUSED) return null
 
-        if (respectConfirmation && settings.value.stopConfirmation) {
+        return if (respectConfirmation && settings.value.stopConfirmation) {
             if (status == StopwatchStatus.RUNNING) {
                 pauseSession(fromVolume = false, autoPaused = false)
             }
             _state.update { it.copy(pendingStopConfirmation = true) }
+            null
         } else {
             finalizeStop(fromVolume = fromVolume)
         }
@@ -823,10 +832,10 @@ class StopwatchCoordinator(
         WidgetUpdater.updateAll(appContext)
     }
 
-    private fun finalizeStop(fromVolume: Boolean) {
+    private fun finalizeStop(fromVolume: Boolean): kotlinx.coroutines.Job? {
         stopLoops()
         motionSensorClient.stop()
-        val finalMs = engine.stop() ?: return
+        val finalMs = engine.stop() ?: return null
         val distance = engine.snapshot().distance
         val useGps = isGpsEnabledFor(distance)
         val finalGps = if (useGps) {
@@ -857,7 +866,7 @@ class StopwatchCoordinator(
 
         val targetMetersToSave = if (distance == SprintDistance.CUSTOM) _state.value.customTargetMeters else 0
 
-        scope.launch {
+        return scope.launch {
             val previousBest = historyRepository.getPersonalBest(distance).first()
             val finalCm = finalGps?.exactDistanceCm ?: 0L
             val isNewBest = when {

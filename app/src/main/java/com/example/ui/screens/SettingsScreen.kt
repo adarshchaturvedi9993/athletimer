@@ -86,7 +86,10 @@ import com.example.R
 import com.example.ads.AdLoadStatus
 import com.example.ads.AdsUiState
 import com.example.domain.model.AppSettings
+import com.example.domain.model.GpsRunTelemetry
 import com.example.domain.model.SprintDistance
+import com.example.domain.model.StopwatchSession
+import com.example.domain.model.StopwatchStatus
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.TickVolume
 import com.example.health.HealthConnectAvailability
@@ -95,13 +98,21 @@ import com.example.location.BackgroundReadinessState
 import com.example.map.MapDownloadStatus
 import com.example.map.MapNetworkState
 import com.example.map.OfflineMapUiState
+import com.example.ui.StopwatchUiState
 import com.example.ui.components.BackgroundStatusPill
 import com.example.ui.components.PermissionActionRow
+import com.example.ui.components.ProWidgetsCatalogList
+import com.example.ui.components.StudioGroupHeader
+import com.example.ui.components.WeeklyGoalFreeWidgetItem
 import com.example.ui.theme.BebasNeueFontFamily
 import com.example.ui.theme.LocalAthletimerColors
+import com.example.util.TimeFormatter
+import com.example.widget.AthletimerWidgetCatalog
 import com.example.widget.AthletimerWidgetProvider
+import com.example.widget.AthletimerWidgetSpec
 import com.example.widget.LongRunTelemetryWidgetProvider
 import com.example.widget.PersonalBestWidgetProvider
+import com.example.widget.WeeklyGoalWidgetProvider
 
 @Composable
 fun SettingsScreen(
@@ -148,6 +159,16 @@ fun SettingsScreen(
     onSetHapticFeedbackEnabled: (Boolean) -> Unit,
     onClearAllHistory: () -> Unit,
     onResetSettings: () -> Unit,
+    unlockedProWidgetIds: Set<String> = emptySet(),
+    onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit = {},
+    allSessions: List<StopwatchSession> = emptyList(),
+    stopwatchState: StopwatchUiState = StopwatchUiState(),
+    gpsTelemetry: GpsRunTelemetry = GpsRunTelemetry(),
+    best100m: StopwatchSession? = null,
+    best200m: StopwatchSession? = null,
+    best400m: StopwatchSession? = null,
+    longestRunSession: StopwatchSession? = null,
+    todayLocalHydrationMl: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
@@ -913,11 +934,31 @@ fun SettingsScreen(
             // Unique Home Screen Widgets Studio
             val widgetRequestedMsg = stringResource(R.string.widget_pin_requested)
             val widgetManualMsg = stringResource(R.string.widget_pin_manual)
+            val widgetSnapshot = remember(
+                allSessions,
+                settings,
+                healthConnectState,
+                todayLocalHydrationMl,
+                unlockedProWidgetIds
+            ) {
+                AthletimerWidgetCatalog.buildTelemetrySnapshot(
+                    sessions = allSessions,
+                    settings = settings,
+                    healthState = healthConnectState,
+                    localTodayHydrationMl = todayLocalHydrationMl,
+                    unlockedProWidgetIds = unlockedProWidgetIds
+                )
+            }
             SettingsSection(title = stringResource(R.string.settings_section_widget)) {
                 Text(
                     text = stringResource(R.string.widget_studio_subtitle),
                     style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
                     modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                StudioGroupHeader(
+                    title = stringResource(R.string.widget_studio_free_group),
+                    trailingBadge = stringResource(R.string.widget_free_badge)
                 )
 
                 WidgetStudioCard(
@@ -934,7 +975,12 @@ fun SettingsScreen(
                         )
                     },
                     testTag = "add_widget_button",
-                    previewContent = { StopwatchWidgetMiniPreview() }
+                    previewContent = {
+                        StopwatchWidgetMiniPreview(
+                            uiState = stopwatchState,
+                            showCentiseconds = settings.showCentiseconds
+                        )
+                    }
                 )
 
                 HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 14.dp))
@@ -953,7 +999,12 @@ fun SettingsScreen(
                         )
                     },
                     testTag = "add_telemetry_widget_button",
-                    previewContent = { LiveRunWidgetMiniPreview() }
+                    previewContent = {
+                        LiveRunWidgetMiniPreview(
+                            uiState = stopwatchState,
+                            gpsTelemetry = gpsTelemetry
+                        )
+                    }
                 )
 
                 HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 14.dp))
@@ -972,7 +1023,47 @@ fun SettingsScreen(
                         )
                     },
                     testTag = "add_pb_widget_button",
-                    previewContent = { TrophyBoardWidgetMiniPreview() }
+                    previewContent = {
+                        TrophyBoardWidgetMiniPreview(
+                            best100m = best100m,
+                            best200m = best200m,
+                            best400m = best400m,
+                            longestRunSession = longestRunSession,
+                            totalSessionCount = totalSessionCount,
+                            showCentiseconds = settings.showCentiseconds
+                        )
+                    }
+                )
+
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 14.dp))
+
+                WeeklyGoalFreeWidgetItem(
+                    snapshot = widgetSnapshot,
+                    onPinClick = {
+                        requestHomeWidgetPin(
+                            context = context,
+                            providerClass = WeeklyGoalWidgetProvider::class.java,
+                            requestedMsg = widgetRequestedMsg,
+                            manualMsg = widgetManualMsg
+                        )
+                    }
+                )
+
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 16.dp))
+
+                ProWidgetsCatalogList(
+                    snapshot = widgetSnapshot,
+                    unlockedProWidgetIds = unlockedProWidgetIds,
+                    adsUiState = adsUiState,
+                    onWatchAdToUnlock = onWatchAdToUnlockWidget,
+                    onPinWidget = { spec ->
+                        requestHomeWidgetPin(
+                            context = context,
+                            providerClass = spec.providerClass,
+                            requestedMsg = widgetRequestedMsg,
+                            manualMsg = widgetManualMsg
+                        )
+                    }
                 )
             }
 
@@ -1577,7 +1668,30 @@ private fun WidgetStudioCard(
 }
 
 @Composable
-private fun StopwatchWidgetMiniPreview() {
+private fun StopwatchWidgetMiniPreview(
+    uiState: StopwatchUiState = StopwatchUiState(),
+    showCentiseconds: Boolean = true
+) {
+    val dotColor = when (uiState.status) {
+        StopwatchStatus.RUNNING -> Color(0xFF32D583)
+        StopwatchStatus.PAUSED -> Color(0xFFF5A623)
+        StopwatchStatus.COMPLETED -> Color(0xFFE85C75)
+        StopwatchStatus.READY -> Color(0xFF9E737D)
+    }
+    val statusTextColor = when (uiState.status) {
+        StopwatchStatus.RUNNING -> Color(0xFF5FE3A1)
+        StopwatchStatus.PAUSED -> Color(0xFFF7C46C)
+        StopwatchStatus.COMPLETED -> Color(0xFFF39CA9)
+        StopwatchStatus.READY -> Color(0xFFD8BDC3)
+    }
+    val primaryActionText = when (uiState.status) {
+        StopwatchStatus.RUNNING -> "PAUSE"
+        StopwatchStatus.PAUSED -> "RESUME"
+        StopwatchStatus.COMPLETED -> "NEW RUN"
+        StopwatchStatus.READY -> "START RUN"
+    }
+    val showSecondaryStop = uiState.status == StopwatchStatus.RUNNING || uiState.status == StopwatchStatus.PAUSED
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -1634,11 +1748,11 @@ private fun StopwatchWidgetMiniPreview() {
                                 modifier = Modifier
                                     .size(5.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF32D583))
+                                    .background(dotColor)
                             )
                             Text(
-                                text = "RUNNING",
-                                color = Color(0xFF5FE3A1),
+                                text = uiState.status.name,
+                                color = statusTextColor,
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp
@@ -1652,7 +1766,7 @@ private fun StopwatchWidgetMiniPreview() {
                     border = BorderStroke(1.dp, Color(0xFFBA3B52))
                 ) {
                     Text(
-                        text = "100M",
+                        text = uiState.selectedDistance.code,
                         color = Color(0xFFFBF7F0),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -1679,7 +1793,7 @@ private fun StopwatchWidgetMiniPreview() {
                         letterSpacing = 1.4.sp
                     )
                     Text(
-                        text = "00:11.24",
+                        text = TimeFormatter.formatStopwatch(uiState.elapsedMs, showCentiseconds),
                         style = TextStyle(
                             fontFamily = BebasNeueFontFamily,
                             fontSize = 30.sp,
@@ -1703,28 +1817,30 @@ private fun StopwatchWidgetMiniPreview() {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "PAUSE",
+                        text = primaryActionText,
                         color = Color(0xFF24090E),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.9.sp
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .width(74.dp)
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFFCC2E24), Color(0xFF9B1D16)))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "STOP",
-                        color = Color(0xFFFBF7F0),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
+                if (showSecondaryStop) {
+                    Box(
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFFCC2E24), Color(0xFF9B1D16)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "STOP",
+                            color = Color(0xFFFBF7F0),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                    }
                 }
             }
         }
@@ -1732,7 +1848,33 @@ private fun StopwatchWidgetMiniPreview() {
 }
 
 @Composable
-private fun LiveRunWidgetMiniPreview() {
+private fun LiveRunWidgetMiniPreview(
+    uiState: StopwatchUiState = StopwatchUiState(),
+    gpsTelemetry: GpsRunTelemetry = GpsRunTelemetry()
+) {
+    val isLiveGpsStatus = uiState.status == StopwatchStatus.RUNNING || gpsTelemetry.hasFix
+    val statusDotColor = when {
+        uiState.status == StopwatchStatus.RUNNING && gpsTelemetry.hasFix -> Color(0xFF1E9E63)
+        uiState.status == StopwatchStatus.RUNNING -> Color(0xFFD9822B)
+        gpsTelemetry.hasFix -> Color(0xFF1E9E63)
+        else -> Color(0xFF7A525B)
+    }
+    val statusTextColor = if (isLiveGpsStatus) Color(0xFF157F4D) else Color(0xFF7A525B)
+    val statusLabel = when {
+        uiState.status == StopwatchStatus.RUNNING && gpsTelemetry.hasFix -> "RUNNING · GPS LOCKED"
+        uiState.status == StopwatchStatus.RUNNING -> "RUNNING · ACQUIRING GPS"
+        uiState.status == StopwatchStatus.PAUSED -> "PAUSED · GPS STANDBY"
+        gpsTelemetry.hasFix -> "READY · GPS LOCKED"
+        gpsTelemetry.hasPermission -> "READY · GPS STANDBY"
+        else -> "TAP TO ENABLE GPS"
+    }
+    val ctaLabel = when (uiState.status) {
+        StopwatchStatus.RUNNING -> "PAUSE · STOP"
+        StopwatchStatus.PAUSED -> "RESUME · STOP"
+        StopwatchStatus.COMPLETED -> "NEW LONG RUN"
+        StopwatchStatus.READY -> "START LONG RUN"
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -1789,11 +1931,11 @@ private fun LiveRunWidgetMiniPreview() {
                                 modifier = Modifier
                                     .size(5.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF1E9E63))
+                                    .background(statusDotColor)
                             )
                             Text(
-                                text = "RUNNING · GPS LOCKED",
-                                color = Color(0xFF157F4D),
+                                text = statusLabel,
+                                color = statusTextColor,
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.6.sp
@@ -1806,7 +1948,7 @@ private fun LiveRunWidgetMiniPreview() {
                     color = Color(0xFF7D1628)
                 ) {
                     Text(
-                        text = "+48 m",
+                        text = "+${gpsTelemetry.elevationGainMeters} m",
                         color = Color(0xFFFBF7F0),
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -1821,22 +1963,22 @@ private fun LiveRunWidgetMiniPreview() {
             ) {
                 MiniTelemetryCell(
                     label = "DISTANCE",
-                    value = "5,420.15 m",
-                    subValue = "5.42 km",
+                    value = TimeFormatter.formatCentimeterDistance(gpsTelemetry.exactDistanceCm),
+                    subValue = TimeFormatter.formatKilometers(gpsTelemetry.exactMeters),
                     subColor = Color(0xFF8A1529),
                     modifier = Modifier.weight(1.2f)
                 )
                 MiniTelemetryCell(
                     label = "AVG PACE",
-                    value = "04:12",
+                    value = TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm),
                     subValue = "/km",
                     subColor = Color(0xFF7A525B),
                     modifier = Modifier.weight(0.95f)
                 )
                 MiniTelemetryCell(
                     label = "DURATION",
-                    value = "22:45",
-                    subValue = "14.3 km/h",
+                    value = TimeFormatter.formatDurationCompact(uiState.elapsedMs),
+                    subValue = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
                     subColor = Color(0xFF7A525B),
                     valueColor = Color(0xFF6E0F1F),
                     modifier = Modifier.weight(1f)
@@ -1852,7 +1994,7 @@ private fun LiveRunWidgetMiniPreview() {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "START LONG RUN",
+                    text = ctaLabel,
                     color = Color(0xFFFBF7F0),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -1916,7 +2058,27 @@ private fun MiniTelemetryCell(
 }
 
 @Composable
-private fun TrophyBoardWidgetMiniPreview() {
+private fun TrophyBoardWidgetMiniPreview(
+    best100m: StopwatchSession? = null,
+    best200m: StopwatchSession? = null,
+    best400m: StopwatchSession? = null,
+    longestRunSession: StopwatchSession? = null,
+    totalSessionCount: Int = 0,
+    showCentiseconds: Boolean = true
+) {
+    val sessionsSubtitle = if (totalSessionCount > 0) {
+        "$totalSessionCount RECORDED SESSIONS"
+    } else {
+        "NO SESSIONS RECORDED YET"
+    }
+    val pb100Text = best100m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: "--:--"
+    val pb200Text = best200m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: "--:--"
+    val pb400Text = best400m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: "--:--"
+    val longestMeters = longestRunSession?.let {
+        it.distanceMeters.coerceAtLeast((it.effectiveDistanceCm / 100L).toInt())
+    } ?: 0
+    val longestText = TimeFormatter.formatExactMeters(longestMeters)
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -1966,7 +2128,7 @@ private fun TrophyBoardWidgetMiniPreview() {
                             letterSpacing = 1.2.sp
                         )
                         Text(
-                            text = "24 RECORDED SESSIONS",
+                            text = sessionsSubtitle,
                             color = Color(0xFFD8BDC3),
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -1996,12 +2158,12 @@ private fun TrophyBoardWidgetMiniPreview() {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                MiniPbCell(label = "100M PB", value = "11.18", modifier = Modifier.weight(1f))
-                MiniPbCell(label = "200M PB", value = "22.84", modifier = Modifier.weight(1f))
-                MiniPbCell(label = "400M PB", value = "49.92", modifier = Modifier.weight(1f))
+                MiniPbCell(label = "100M PB", value = pb100Text, modifier = Modifier.weight(1f))
+                MiniPbCell(label = "200M PB", value = pb200Text, modifier = Modifier.weight(1f))
+                MiniPbCell(label = "400M PB", value = pb400Text, modifier = Modifier.weight(1f))
                 MiniPbCell(
                     label = "LONGEST",
-                    value = "10,420 m",
+                    value = longestText,
                     labelColor = Color(0xFFF8ECD9),
                     valueColor = Color(0xFFF8ECD9),
                     modifier = Modifier.weight(1.15f)

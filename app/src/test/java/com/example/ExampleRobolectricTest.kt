@@ -40,11 +40,11 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `app identity matches Athletimer com luckydev stopwatch and version 2_0_0`() {
+    fun `app identity matches Athletimer com luckydev stopwatch and version 2_0_3`() {
         assertEquals("Athletimer", context.getString(R.string.app_name))
         assertEquals("com.luckydev.stopwatch", BuildConfig.APPLICATION_ID)
-        assertEquals(2, BuildConfig.VERSION_CODE)
-        assertEquals("2.0.0", BuildConfig.VERSION_NAME)
+        assertEquals(5, BuildConfig.VERSION_CODE)
+        assertEquals("2.0.3", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -734,6 +734,25 @@ class ExampleRobolectricTest {
         val uri = com.example.share.SocialShareDispatcher.writeCsvToShareUri(context, csv)
         assertEquals("com.luckydev.stopwatch.fileprovider", uri.authority)
         org.junit.Assert.assertTrue(uri.toString().endsWith(".csv"))
+
+        // PNG sticker export & clipboard copy via FileProvider in same Robolectric cacheDir
+        val stickerBmp = android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888)
+        val stickerUri = com.example.share.SocialShareDispatcher.writeBitmapToShareUri(
+            context = context,
+            bitmap = stickerBmp,
+            fileStem = "test_sticker"
+        )
+        assertEquals("com.luckydev.stopwatch.fileprovider", stickerUri.authority)
+        org.junit.Assert.assertTrue(stickerUri.toString().endsWith(".png"))
+        val copied = com.example.share.SocialShareDispatcher.copyStickerUriToClipboard(
+            context = context,
+            imageUri = stickerUri,
+            label = "Athletimer Start Time"
+        )
+        org.junit.Assert.assertTrue(copied)
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        assertEquals(stickerUri, clipboard.primaryClip?.getItemAt(0)?.uri)
+        stickerBmp.recycle()
     }
 
     @Test
@@ -798,5 +817,377 @@ class ExampleRobolectricTest {
         )
         assertEquals(0, android.graphics.Color.alpha(stickerBmp.getPixel(4, 4)))
         stickerBmp.recycle()
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `all 20 highlight template styles and sticker clipboard copy work cleanly`() {
+        val route = listOf(
+            com.example.domain.model.RoutePoint(24.0226, 81.3812, 385.0, 0.0),
+            com.example.domain.model.RoutePoint(24.0278, 81.3834, 388.0, 620.0),
+            com.example.domain.model.RoutePoint(24.0332, 81.3821, 394.0, 1280.0),
+            com.example.domain.model.RoutePoint(24.0410, 81.3845, 391.0, 2060.0)
+        )
+        val splits = listOf(
+            com.example.domain.model.RunSplit(splitIndex = 1, distanceMeters = 1000, splitTimeMs = 282_000L, paceSecPerKm = 282),
+            com.example.domain.model.RunSplit(splitIndex = 2, distanceMeters = 2000, splitTimeMs = 564_000L, paceSecPerKm = 282)
+        )
+        val gpsData = com.example.share.HighlightShareData(
+            sessionId = 505L,
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 582_000L,
+            timestampMs = 1_733_600_000_000L,
+            distanceMeters = 2060,
+            distanceCm = 206_000L,
+            avgPaceSecPerKm = 282,
+            topSpeedKmh = 14.8f,
+            elevationGainMeters = 7,
+            caloriesKcal = 158,
+            cadenceSpm = 172,
+            stepsCount = 2140,
+            isPersonalBest = true,
+            routePoints = route,
+            splits = splits
+        )
+
+        assertEquals(20, com.example.share.HighlightTemplateStyle.entries.size)
+
+        com.example.share.HighlightTemplateStyle.entries.forEach { style ->
+            val cfg = com.example.share.HighlightShareConfig(
+                aspectRatio = com.example.share.HighlightAspectRatio.STORY_9_16,
+                headline = "Morning Run",
+                templateStyle = style,
+                locationTitle = "Beohari",
+                locationSubtitle = "MADHYA PRADESH"
+            )
+            assertEquals(style.isTransparent, cfg.isEffectivelyTransparent)
+            val bmp = com.example.share.RunHighlightBitmapRenderer.render(
+                context = context,
+                data = gpsData,
+                config = cfg,
+                scaleFactor = 0.35f
+            )
+            assertEquals((cfg.aspectRatio.widthPx * 0.35f).toInt().coerceAtLeast(240), bmp.width)
+            assertEquals((cfg.aspectRatio.heightPx * 0.35f).toInt().coerceAtLeast(240), bmp.height)
+            if (style.isTransparent) {
+                val cornerAlpha = android.graphics.Color.alpha(bmp.getPixel(2, 2))
+                assertEquals("Expected transparent corner for ${style.id}", 0, cornerAlpha)
+            }
+            bmp.recycle()
+        }
+
+        // Verify VERTICAL_EDGE_CLEAN omits center orange route while VERTICAL_ROUTE_EDGE draws it
+        val routeEdgeBmp = com.example.share.RunHighlightBitmapRenderer.render(
+            context = context,
+            data = gpsData,
+            config = com.example.share.HighlightShareConfig(
+                aspectRatio = com.example.share.HighlightAspectRatio.STORY_9_16,
+                templateStyle = com.example.share.HighlightTemplateStyle.VERTICAL_ROUTE_EDGE
+            ),
+            scaleFactor = 0.35f
+        )
+        val cleanEdgeBmp = com.example.share.RunHighlightBitmapRenderer.render(
+            context = context,
+            data = gpsData,
+            config = com.example.share.HighlightShareConfig(
+                aspectRatio = com.example.share.HighlightAspectRatio.STORY_9_16,
+                templateStyle = com.example.share.HighlightTemplateStyle.VERTICAL_EDGE_CLEAN
+            ),
+            scaleFactor = 0.35f
+        )
+        var diffPixels = 0
+        for (y in 0 until routeEdgeBmp.height step 4) {
+            for (x in 0 until routeEdgeBmp.width step 4) {
+                if (routeEdgeBmp.getPixel(x, y) != cleanEdgeBmp.getPixel(x, y)) diffPixels++
+            }
+        }
+        org.junit.Assert.assertTrue(
+            "VERTICAL_ROUTE_EDGE and VERTICAL_EDGE_CLEAN should differ where center route renders",
+            diffPixels > 10
+        )
+        routeEdgeBmp.recycle()
+        cleanEdgeBmp.recycle()
+
+        // Verify small scaleFactor preserves exact aspect ratio even when width clamps at 240
+        val minScaleBmp = com.example.share.RunHighlightBitmapRenderer.render(
+            context = context,
+            data = gpsData,
+            config = com.example.share.HighlightShareConfig(
+                aspectRatio = com.example.share.HighlightAspectRatio.STORY_9_16,
+                templateStyle = com.example.share.HighlightTemplateStyle.CAPSULE_CLUSTER
+            ),
+            scaleFactor = 0.15f
+        )
+        assertEquals(240, minScaleBmp.width)
+        assertEquals(kotlin.math.round(240f / (9f / 16f)).toInt(), minScaleBmp.height)
+        minScaleBmp.recycle()
+
+        // Verify non-GPS sprint run renders cleanly across poster & sticker templates
+        val sprintData = com.example.share.HighlightShareData(
+            sessionId = 506L,
+            distance = SprintDistance.D100M,
+            elapsedTimeMs = 11_420L,
+            timestampMs = 1_733_600_000_000L,
+            distanceMeters = 100,
+            distanceCm = 10_000L
+        )
+        listOf(
+            com.example.share.HighlightTemplateStyle.LIGHT_MAP_POSTER,
+            com.example.share.HighlightTemplateStyle.STAMP_TICKET,
+            com.example.share.HighlightTemplateStyle.STICKER_HUD_3COL,
+            com.example.share.HighlightTemplateStyle.KM_SPLITS_BARS
+        ).forEach { style ->
+            val bmp = com.example.share.RunHighlightBitmapRenderer.render(
+                context = context,
+                data = sprintData,
+                config = com.example.share.HighlightShareConfig(
+                    aspectRatio = com.example.share.HighlightAspectRatio.STORY_9_16,
+                    templateStyle = style
+                ),
+                scaleFactor = 0.35f
+            )
+            org.junit.Assert.assertTrue(bmp.width > 0 && bmp.height > 0)
+            bmp.recycle()
+        }
+    }
+
+    @Test
+    fun `gps run tracker prevents false auto pause on low bounce jogging and auto pauses plus resumes on stop`() {
+        val tracker = com.example.location.GpsRunTracker()
+        tracker.startNewSession()
+
+        // 1. Low-bounce jogging waveform (oscillating smoothly 0.35f -> 1.60f with sub-threshold transitions)
+        // must NOT trigger false auto-pause over 5 seconds
+        var ts = 1_000L
+        var elapsed = 1_000L
+        val waveform = floatArrayOf(1.45f, 1.60f, 1.30f, 0.90f, 0.55f, 0.35f, 0.60f, 1.15f)
+        repeat(100) { idx ->
+            val mag = waveform[idx % waveform.size]
+            tracker.onMotionSample(
+                linearAccelMagnitudeMps2 = mag,
+                dtSec = 0.05,
+                timestampMs = ts,
+                elapsedRunMs = elapsed
+            )
+            ts += 50L
+            elapsed += 50L
+        }
+        val joggingTelemetry = tracker.snapshot()
+        org.junit.Assert.assertTrue(
+            "Low-bounce jogging should keep stationaryDurationMs well below 4500ms, got ${joggingTelemetry.stationaryDurationMs}",
+            joggingTelemetry.stationaryDurationMs < 2_000L
+        )
+
+        // 2. Coming to a full stand-still (0.10 m/s^2) for 4.6 seconds triggers stationaryDurationMs >= 4500ms
+        repeat(92) {
+            tracker.onMotionSample(
+                linearAccelMagnitudeMps2 = 0.10f,
+                dtSec = 0.05,
+                timestampMs = ts,
+                elapsedRunMs = elapsed
+            )
+            ts += 50L
+            elapsed += 50L
+        }
+        val stoppedTelemetry = tracker.snapshot()
+        org.junit.Assert.assertTrue(
+            "Expected stationaryDurationMs >= 4500ms after full stop, got ${stoppedTelemetry.stationaryDurationMs}",
+            stoppedTelemetry.stationaryDurationMs >= 4_500L
+        )
+
+        // 3. Auto-pause engages resume monitoring, and renewed running motion triggers auto-resume
+        tracker.pauseSession(monitorForAutoResume = true)
+        repeat(24) {
+            tracker.onMotionSample(
+                linearAccelMagnitudeMps2 = 1.65f,
+                dtSec = 0.05,
+                timestampMs = ts,
+                elapsedRunMs = elapsed
+            )
+            ts += 50L
+        }
+        org.junit.Assert.assertTrue(
+            "Expected renewed running motion to trigger shouldAutoResume",
+            tracker.snapshot().shouldAutoResume
+        )
+    }
+
+    @Test
+    fun `widget catalog has 4 free and 12 rewarded-ad pro widgets all registered in manifest with valid remote views`() = runTest {
+        assertEquals(16, com.example.widget.AthletimerWidgetCatalog.allWidgets.size)
+        assertEquals(4, com.example.widget.AthletimerWidgetCatalog.freeWidgets.size)
+        assertEquals(12, com.example.widget.AthletimerWidgetCatalog.proWidgets.size)
+
+        // All 16 AppWidgetProvider receivers must be registered in AndroidManifest.xml
+        val pm = context.packageManager
+        com.example.widget.AthletimerWidgetCatalog.allWidgets.forEach { spec ->
+            val info = pm.getReceiverInfo(
+                android.content.ComponentName(context, spec.providerClass),
+                android.content.pm.PackageManager.GET_META_DATA
+            )
+            org.junit.Assert.assertTrue("Receiver ${spec.providerClass.simpleName} must be exported", info.exported)
+        }
+
+        // All 4 shared Pro/Free XML layouts must inflate cleanly with required view IDs
+        val inflater = android.view.LayoutInflater.from(context)
+
+        val compact = inflater.inflate(R.layout.widget_pro_compact, null)
+        org.junit.Assert.assertNotNull(compact.findViewById(R.id.widget_compact_root))
+        org.junit.Assert.assertNotNull(compact.findViewById(R.id.widget_compact_title))
+        org.junit.Assert.assertNotNull(compact.findViewById(R.id.widget_compact_value))
+        org.junit.Assert.assertNotNull(compact.findViewById(R.id.widget_compact_progress))
+
+        val fourCell = inflater.inflate(R.layout.widget_pro_4cell, null)
+        org.junit.Assert.assertNotNull(fourCell.findViewById(R.id.widget_4cell_root))
+        org.junit.Assert.assertNotNull(fourCell.findViewById(R.id.widget_4cell_title))
+        org.junit.Assert.assertNotNull(fourCell.findViewById(R.id.widget_cell1_value))
+        org.junit.Assert.assertNotNull(fourCell.findViewById(R.id.widget_cell4_value))
+
+        val wide = inflater.inflate(R.layout.widget_pro_progress_wide, null)
+        org.junit.Assert.assertNotNull(wide.findViewById(R.id.widget_wide_root))
+        org.junit.Assert.assertNotNull(wide.findViewById(R.id.widget_wide_hero_value))
+        org.junit.Assert.assertNotNull(wide.findViewById(R.id.widget_wide_progress))
+        org.junit.Assert.assertNotNull(wide.findViewById(R.id.widget_day_0))
+        org.junit.Assert.assertNotNull(wide.findViewById(R.id.widget_day_6))
+
+        val locked = inflater.inflate(R.layout.widget_pro_locked, null)
+        org.junit.Assert.assertNotNull(locked.findViewById(R.id.widget_locked_root))
+        org.junit.Assert.assertNotNull(locked.findViewById(R.id.widget_locked_title))
+        org.junit.Assert.assertNotNull(locked.findViewById(R.id.widget_locked_unlock_btn))
+
+        // Build snapshot and verify Free vs Locked vs Unlocked RemoteViews gating
+        val now = 1_733_600_000_000L
+        val session = com.example.domain.model.StopwatchSession(
+            id = 88L,
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_500_000L,
+            sessionDate = "2026-12-08",
+            sessionTimestamp = now,
+            createdAt = now,
+            distanceMeters = 5000,
+            caloriesKcal = 325,
+            stepsCount = 4100
+        )
+        val lockedSnapshot = com.example.widget.AthletimerWidgetCatalog.buildTelemetrySnapshot(
+            sessions = listOf(session),
+            settings = com.example.domain.model.AppSettings(),
+            healthState = com.example.health.HealthConnectUiState(),
+            localTodayHydrationMl = 750,
+            unlockedProWidgetIds = emptySet(),
+            nowMs = now
+        )
+        assertEquals(750, lockedSnapshot.todayHydrationMl)
+
+        // Free #4 (weekly_goal) renders live wide layout even when unlockedProWidgetIds is empty
+        val weeklyGoalSpec = com.example.widget.AthletimerWidgetCatalog.findById(
+            com.example.widget.AthletimerWidgetCatalog.ID_WEEKLY_GOAL
+        )!!
+        val weeklyGoalViews = com.example.widget.BaseDataWidgetProvider.buildRemoteViews(
+            context,
+            weeklyGoalSpec,
+            lockedSnapshot
+        )
+        assertEquals(R.layout.widget_pro_progress_wide, weeklyGoalViews.layoutId)
+
+        // Locked Pro widget (daily_steps) renders locked gate layout
+        val stepsSpec = com.example.widget.AthletimerWidgetCatalog.findById(
+            com.example.widget.AthletimerWidgetCatalog.ID_DAILY_STEPS
+        )!!
+        val lockedStepsViews = com.example.widget.BaseDataWidgetProvider.buildRemoteViews(
+            context,
+            stepsSpec,
+            lockedSnapshot
+        )
+        assertEquals(R.layout.widget_pro_locked, lockedStepsViews.layoutId)
+
+        // Unlocked Pro widget renders live telemetry layout
+        val unlockedSnapshot = lockedSnapshot.copy(
+            unlockedProWidgetIds = com.example.widget.AthletimerWidgetCatalog.proWidgets.map { it.id }.toSet()
+        )
+        val unlockedStepsViews = com.example.widget.BaseDataWidgetProvider.buildRemoteViews(
+            context,
+            stepsSpec,
+            unlockedSnapshot
+        )
+        assertEquals(R.layout.widget_pro_compact, unlockedStepsViews.layoutId)
+
+        val raceSpec = com.example.widget.AthletimerWidgetCatalog.findById(
+            com.example.widget.AthletimerWidgetCatalog.ID_RACE_PREDICTOR
+        )!!
+        val unlockedRaceViews = com.example.widget.BaseDataWidgetProvider.buildRemoteViews(
+            context,
+            raceSpec,
+            unlockedSnapshot
+        )
+        assertEquals(R.layout.widget_pro_4cell, unlockedRaceViews.layoutId)
+    }
+
+    @Test
+    fun `indoor custom target run stays non-GPS while GPS custom and long run activate GPS workspace`() {
+        val indoorCustom = com.example.ui.StopwatchUiState(
+            selectedDistance = SprintDistance.CUSTOM,
+            customGpsEnabled = false
+        )
+        val outdoorCustom = com.example.ui.StopwatchUiState(
+            selectedDistance = SprintDistance.CUSTOM,
+            customGpsEnabled = true
+        )
+        val longRun = com.example.ui.StopwatchUiState(
+            selectedDistance = SprintDistance.LONG_RUN
+        )
+        val sprint = com.example.ui.StopwatchUiState(
+            selectedDistance = SprintDistance.D100M
+        )
+
+        assertEquals(false, indoorCustom.isGpsActiveForCurrentRun)
+        assertEquals(true, outdoorCustom.isGpsActiveForCurrentRun)
+        assertEquals(true, longRun.isGpsActiveForCurrentRun)
+        assertEquals(false, sprint.isGpsActiveForCurrentRun)
+    }
+
+    @Test
+    fun `longest run query ranks by centimeter precision and tie-breaks by faster elapsed time`() = runTest {
+        repository.saveSession(
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_510_000L,
+            timestampMs = 1_000L,
+            distanceMeters = 5000,
+            distanceCm = 500_020L
+        )
+        val bestCmId = repository.saveSession(
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_520_000L,
+            timestampMs = 2_000L,
+            distanceMeters = 5000,
+            distanceCm = 500_085L
+        )
+
+        val longest = repository.longestRunSession.first()
+        assertEquals(bestCmId, longest?.id)
+        assertEquals(500_085L, longest?.distanceCm)
+
+        // Same centimeter distance should prefer faster elapsedTimeMs
+        val fasterTieId = repository.saveSession(
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_490_000L,
+            timestampMs = 3_000L,
+            distanceMeters = 5000,
+            distanceCm = 500_085L
+        )
+        assertEquals(fasterTieId, repository.longestRunSession.first()?.id)
+    }
+
+    @Test
+    fun `fitness dashboard calculator merges local today hydration with empty health connect state`() {
+        val model = com.example.domain.model.FitnessDashboardCalculator.compute(
+            timeframe = com.example.health.StatsTimeframe.WEEK_7D,
+            healthState = com.example.health.HealthConnectUiState(),
+            sessions = emptyList(),
+            settings = com.example.domain.model.AppSettings(dailyHydrationGoalMl = 2500),
+            localTodayHydrationMl = 1250
+        )
+
+        assertEquals(1250, model.todayHydrationMl)
+        assertEquals(0.5f, model.hydrationGoalProgress, 0.01f)
     }
 }

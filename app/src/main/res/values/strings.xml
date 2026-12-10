@@ -398,7 +398,21 @@
     <string name="stats_goal_calories_label">Calories (kcal)</string>
     <string name="stats_goal_active_min_label">Active Min</string>
     <string name="stats_goal_hydration_label">Water (ml)</string>
+    <string name="stats_goal_weekly_runs_label">Weekly Runs</string>
+    <string name="stats_goal_weekly_km_label">Weekly km</string>
     <string name="stats_goals_save_cta">Save Goals</string>
+    <string name="stats_progress_run_badge">Run</string>
+    <string name="stats_past_12_weeks">Past 12 weeks</string>
+    <string name="stats_streak_title">Streak</string>
+    <string name="stats_streak_this_month">This month</string>
+    <string name="stats_predictions_title">Performance Predictions</string>
+    <string name="stats_predictions_subtitle">Projected finish time from your actual runs</string>
+    <string name="stats_best_efforts_title">Best Efforts &amp; PRs</string>
+    <string name="stats_achievements_title">Achievements</string>
+    <string name="stats_goals_card_title">Goals</string>
+    <string name="stats_weekly_run_goal_label">Weekly Run Goal</string>
+    <string name="stats_relative_effort_title">Relative Effort</string>
+    <string name="stats_training_log_title">Training Log</string>
 
     <!-- Target Run Dedicated Screen & Haptic Pacing -->
     <string name="custom_run_screen_title">TARGET RUN</string>
@@ -460,4 +474,54 @@
     <string name="share_toggle_rings">Rings &amp; Bars</string>
     <string name="custom_gps_toggle_title">GPS Route &amp; Elevation</string>
     <string name="custom_gps_toggle_desc">Track outdoor 1cm GPS route or disable for indoor stopwatch mode</string>
+    <string name="share_templates_title">SHARE ACTIVITY</string>
+    <string name="share_customize_cta">Customize</string>
+    <string name="share_dock_copy_caption">Copy Caption</string>
+    <string name="share_dock_save">Save</string>
+    <string name="share_dock_copy_clipboard">Copy to\nClipboard</string>
+    <string name="share_dock_stories">Stories</string>
+    <string name="share_dock_whatsapp">WhatsApp</string>
+    <string name="share_dock_more">More</string>
+    <string name="share_sticker_copied_msg">Sticker copied to clipboard — paste into Stories!</string>
+    <string name="share_badge_new">NEW</string>
+
+    <!-- 13 New Data-Viable Home Screen Widgets (4 Free Total · 12 Watch-Ad Pro) -->
+    <string name="widget_studio_free_group">FREE WIDGETS (4)</string>
+    <string name="widget_studio_pro_group">PRO WIDGETS (12 · WATCH AD TO UNLOCK)</string>
+    <string name="widget_free_badge">FREE</string>
+    <string name="widget_locked_badge">WATCH AD</string>
+    <string name="widget_unlocked_badge">UNLOCKED</string>
+    <string name="widget_unlock_cta">Watch Ad</string>
+    <string name="widget_size_2x2">2×2 WIDGET</string>
+    <string name="widget_unlock_dialog_title">Unlock Pro Widget</string>
+    <string name="widget_unlock_dialog_msg">Watch 1 short rewarded video to permanently unlock the %1$s home screen widget with live athlete telemetry.</string>
+    <string name="widget_unlock_dialog_cta">Watch Ad to Unlock</string>
+    <string name="widget_unlocked_toast">%1$s widget unlocked! Live telemetry enabled.</string>
+
+    <string name="widget_weekly_goal_name">Weekly Run Goal</string>
+    <string name="widget_weekly_goal_desc">Weekly distance, run target progress and 7-day M-S training strip.</string>
+    <string name="widget_daily_steps_name">Daily Steps Tracker</string>
+    <string name="widget_daily_steps_desc">Today\'s live step count vs daily step goal with percentage bar.</string>
+    <string name="widget_calories_burn_name">Calories &amp; Burn</string>
+    <string name="widget_calories_burn_desc">Today\'s energy burn (kcal) vs goal plus active training minutes.</string>
+    <string name="widget_relative_effort_name">Relative Effort</string>
+    <string name="widget_relative_effort_desc">Weekly training strain score compared against last week\'s load.</string>
+    <string name="widget_elevation_climb_name">Elevation Climb</string>
+    <string name="widget_elevation_climb_desc">Weekly and daily elevation climb in metres from GPS runs.</string>
+    <string name="widget_achievements_name">Achievements Rank</string>
+    <string name="widget_achievements_desc">Unlocked athlete achievement badges and next milestone progress.</string>
+    <string name="widget_race_predictor_name">5K &amp; 10K Predictor</string>
+    <string name="widget_race_predictor_desc">Dynamic 5K and 10K projected finish times, VO2max and consistency score.</string>
+    <string name="widget_weekly_streak_name">Weekly Streak</string>
+    <string name="widget_weekly_streak_desc">Active running week streak, personal best streak and 7-day calendar strip.</string>
+    <string name="widget_road_prs_name">Road &amp; Distance PRs</string>
+    <string name="widget_road_prs_desc">All-time fastest 1K, 5K, 10K and longest endurance distance records.</string>
+    <string name="widget_cadence_speed_name">Cadence &amp; Top Speed</string>
+    <string name="widget_cadence_speed_desc">Average pace, peak speed (km/h), running cadence (spm) and total sessions.</string>
+    <string name="widget_hydration_name">Hydration Tracker</string>
+    <string name="widget_hydration_desc">Daily fluid intake vs goal with instant +250ml and +500ml widget buttons.</string>
+    <string name="widget_recovery_vitals_name">Recovery &amp; Vitals</string>
+    <string name="widget_recovery_vitals_desc">Resting HR, sleep duration, heart rate and latest body weight from Health Connect.</string>
+    <string name="widget_last_run_name">Latest Run Summary</string>
+    <string name="widget_last_run_desc">Your most recent completed run distance, duration, pace and burn.</string>
 </resources>
