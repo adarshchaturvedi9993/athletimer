@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetProvider
 import androidx.annotation.StringRes
 import com.luckydev.athletimer.AthletimerApp
 import com.luckydev.athletimer.R
+import com.luckydev.athletimer.config.FeatureFlags
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.FitnessDashboardCalculator
 import com.luckydev.athletimer.domain.model.FitnessDashboardUiModel
@@ -226,6 +227,9 @@ object AthletimerWidgetCatalog {
 
     val proWidgets: List<AthletimerWidgetSpec>
         get() = allWidgets.filter { !it.isFree }
+
+    val enabledProWidgets: List<AthletimerWidgetSpec>
+        get() = proWidgets.filter { FeatureFlags.isProWidgetEnabled(it.id) }
 
     fun findById(id: String): AthletimerWidgetSpec? = allWidgets.firstOrNull { it.id == id }
 

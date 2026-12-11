@@ -1,0 +1,271 @@
+package com.luckydev.athletimer
+
+import androidx.compose.ui.geometry.Offset
+import com.luckydev.athletimer.ads.AdShowRules
+import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.domain.model.SprintDistance
+import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.engine.StopwatchSessionLogic
+import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.ui.components.ActiveSide
+import com.luckydev.athletimer.ui.components.AvatarRenderLayer
+import com.luckydev.athletimer.ui.components.ExerciseAnimType
+import com.luckydev.athletimer.ui.components.HumanAnatomyGeometry
+import com.luckydev.athletimer.ui.components.computeHumanPose
+import com.luckydev.athletimer.widget.AthletimerWidgetCatalog
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class FeatureFlagsAndSplitLogicTest {
+
+    @Before
+    fun setup() {
+        FeatureFlags.resetToDefaults()
+    }
+
+    @After
+    fun tearDown() {
+        FeatureFlags.resetToDefaults()
+    }
+
+    @Test
+    fun `feature flags default ad setup enables only banner interstitial and rewarded`() {
+        assertTrue(FeatureFlags.enableHumanAnatomyRenderer)
+        assertTrue(FeatureFlags.enable3DMapView)
+
+        assertTrue(FeatureFlags.enableBannerAds)
+        assertTrue(FeatureFlags.enablePostRunInterstitialAds)
+        assertTrue(FeatureFlags.enableRewardedAds)
+
+        assertFalse(FeatureFlags.enableAppOpenAds)
+        assertFalse(FeatureFlags.enableRewardedInterstitialAds)
+        assertFalse(FeatureFlags.enableNativeAds)
+        assertFalse(FeatureFlags.preferRewardedOnRunCompleted)
+
+        FeatureFlags.enableAll()
+        assertTrue(FeatureFlags.enableAppOpenAds)
+        assertTrue(FeatureFlags.enableRewardedInterstitialAds)
+        assertTrue(FeatureFlags.enableNativeAds)
+        assertTrue(FeatureFlags.preferRewardedOnRunCompleted)
+    }
+
+    @Test
+    fun `feature flags toggle each of the 12 pro widgets individually without removing catalog entries`() {
+        assertEquals(16, AthletimerWidgetCatalog.allWidgets.size)
+        assertEquals(12, AthletimerWidgetCatalog.proWidgets.size)
+        assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets.size)
+
+        val toggles: List<Pair<String, (Boolean) -> Unit>> = listOf(
+            AthletimerWidgetCatalog.ID_DAILY_STEPS to { FeatureFlags.enableWidgetDailySteps = it },
+            AthletimerWidgetCatalog.ID_CALORIES_BURN to { FeatureFlags.enableWidgetCaloriesBurn = it },
+            AthletimerWidgetCatalog.ID_RELATIVE_EFFORT to { FeatureFlags.enableWidgetRelativeEffort = it },
+            AthletimerWidgetCatalog.ID_ELEVATION_CLIMB to { FeatureFlags.enableWidgetElevationClimb = it },
+            AthletimerWidgetCatalog.ID_ACHIEVEMENTS to { FeatureFlags.enableWidgetAchievements = it },
+            AthletimerWidgetCatalog.ID_RACE_PREDICTOR to { FeatureFlags.enableWidgetRacePredictor = it },
+            AthletimerWidgetCatalog.ID_WEEKLY_STREAK to { FeatureFlags.enableWidgetWeeklyStreak = it },
+            AthletimerWidgetCatalog.ID_ROAD_PRS to { FeatureFlags.enableWidgetRoadPrs = it },
+            AthletimerWidgetCatalog.ID_CADENCE_SPEED to { FeatureFlags.enableWidgetCadenceSpeed = it },
+            AthletimerWidgetCatalog.ID_HYDRATION to { FeatureFlags.enableWidgetHydration = it },
+            AthletimerWidgetCatalog.ID_RECOVERY_VITALS to { FeatureFlags.enableWidgetRecoveryVitals = it },
+            AthletimerWidgetCatalog.ID_LAST_RUN to { FeatureFlags.enableWidgetLastRun = it }
+        )
+
+        toggles.forEach { (id, setter) ->
+            setter(false)
+            assertFalse(FeatureFlags.isWidgetEnabled(id))
+            assertEquals(11, AthletimerWidgetCatalog.enabledProWidgets.size)
+            assertTrue(AthletimerWidgetCatalog.enabledProWidgets.none { it.id == id })
+
+            setter(true)
+            assertTrue(FeatureFlags.isWidgetEnabled(id))
+            assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets.size)
+        }
+
+        // Free widgets always remain enabled
+        AthletimerWidgetCatalog.freeWidgets.forEach { freeSpec ->
+            assertTrue(FeatureFlags.isWidgetEnabled(freeSpec.id))
+        }
+        assertEquals(16, AthletimerWidgetCatalog.allWidgets.size)
+        assertEquals(12, AthletimerWidgetCatalog.proWidgets.size)
+    }
+
+    @Test
+    fun `ad show rules enforce defaults cooldowns focus mode and no-ads-during-a-run`() {
+        var runActive = false
+        val rules = AdShowRules(shouldBlockInterruptiveAd = { runActive })
+
+        val now = 1_000_000L
+
+        // With default FeatureFlags: app open & rewarded interstitial are off; interstitial & rewarded are on
+        assertFalse(rules.canShowAppOpen(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
+        assertFalse(rules.canShowRewardedInterstitial(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
+        assertTrue(rules.canShowInterstitialAfterRun(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
+        assertTrue(rules.canShowRewardedForUnlock(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
+        assertTrue(rules.canShowAutoRunAd(runElapsedMs = 10_000L, nowMs = now))
+
+        // Runs shorter than MIN_ELAPSED_FOR_POST_RUN_AD_MS skip auto post-run ads
+        assertFalse(rules.canShowAutoRunAd(runElapsedMs = AdShowRules.MIN_ELAPSED_FOR_POST_RUN_AD_MS - 1L, nowMs = now))
+
+        // No-ads-during-a-run blocks interruptive ads cleanly
+        runActive = true
+        assertFalse(rules.canShowInterstitialAfterRun(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
+        assertFalse(rules.canShowAutoRunAd(runElapsedMs = 10_000L, nowMs = now))
+        runActive = false
+
+        // Turn on all flags -> AppOpen and RewardedInterstitial become eligible
+        FeatureFlags.enableAll()
+        assertTrue(rules.canShowAppOpen(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
+        assertTrue(rules.canShowRewardedInterstitial(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
+
+        // Cooldown enforcement
+        rules.recordInterstitialShown(now)
+        assertFalse(
+            rules.canShowInterstitialAfterRun(
+                nowMs = now + AdShowRules.INTERSTITIAL_COOLDOWN_MS - 1L,
+                isShowingFullScreenAd = false,
+                isConsentFlowInProgress = false
+            )
+        )
+        assertTrue(
+            rules.canShowInterstitialAfterRun(
+                nowMs = now + AdShowRules.INTERSTITIAL_COOLDOWN_MS,
+                isShowingFullScreenAd = false,
+                isConsentFlowInProgress = false
+            )
+        )
+
+        rules.recordAppOpenShown(now)
+        assertFalse(
+            rules.canShowAppOpen(
+                nowMs = now + AdShowRules.APP_OPEN_COOLDOWN_MS - 1L,
+                isShowingFullScreenAd = false,
+                isConsentFlowInProgress = false
+            )
+        )
+        assertTrue(
+            rules.canShowAppOpen(
+                nowMs = now + AdShowRules.APP_OPEN_COOLDOWN_MS,
+                isShowingFullScreenAd = false,
+                isConsentFlowInProgress = false
+            )
+        )
+
+        // Focus mode suppresses interruptive ads for 15 minutes
+        rules.grantFocusWindow(minutes = 15, nowMs = now)
+        assertTrue(rules.isAdFreeFocusActive(now + 60_000L))
+        assertEquals(14, rules.remainingFocusMinutes(now + 60_000L))
+        assertFalse(rules.canShowAutoRunAd(runElapsedMs = 20_000L, nowMs = now + 60_000L))
+        assertFalse(rules.canShowAppOpen(nowMs = now + 60_000L, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
+
+        rules.resetCooldownsAndFocus()
+        assertFalse(rules.isAdFreeFocusActive(now))
+        assertTrue(rules.canShowAutoRunAd(runElapsedMs = 20_000L, nowMs = now))
+    }
+
+    @Test
+    fun `stopwatch session logic evaluates gps mode auto-pause milestones and personal bests`() {
+        assertTrue(StopwatchSessionLogic.isGpsEnabledFor(SprintDistance.LONG_RUN, customGpsEnabled = false))
+        assertTrue(StopwatchSessionLogic.isGpsEnabledFor(SprintDistance.CUSTOM, customGpsEnabled = true))
+        assertFalse(StopwatchSessionLogic.isGpsEnabledFor(SprintDistance.CUSTOM, customGpsEnabled = false))
+        assertFalse(StopwatchSessionLogic.isGpsEnabledFor(SprintDistance.D100M, customGpsEnabled = true))
+
+        val ui = StopwatchUiState(
+            selectedDistance = SprintDistance.CUSTOM,
+            customTargetMeters = 500,
+            customGpsEnabled = true
+        )
+        val idleTelemetry = GpsRunTelemetry(
+            hasFix = true,
+            exactMeters = 480,
+            exactDistanceCm = 48_000L,
+            stationaryDurationMs = StopwatchSessionLogic.AUTO_PAUSE_THRESHOLD_MS
+        )
+        assertTrue(
+            StopwatchSessionLogic.shouldTriggerAutoPause(
+                autoPauseEnabled = true,
+                ui = ui,
+                elapsedRunMs = 20_000L,
+                telemetry = idleTelemetry,
+                hasMotionSensor = true
+            )
+        )
+        assertFalse(StopwatchSessionLogic.isCustomTargetReached(SprintDistance.CUSTOM, ui, idleTelemetry))
+
+        val reachedTelemetry = idleTelemetry.copy(exactMeters = 500, exactDistanceCm = 50_000L)
+        assertTrue(StopwatchSessionLogic.isCustomTargetReached(SprintDistance.CUSTOM, ui, reachedTelemetry))
+
+        assertEquals(2, StopwatchSessionLogic.findNewAnnouncedKm(SprintDistance.LONG_RUN, exactMeters = 2015, lastAnnouncedKm = 1))
+        assertNull(StopwatchSessionLogic.findNewAnnouncedKm(SprintDistance.LONG_RUN, exactMeters = 1990, lastAnnouncedKm = 1))
+
+        val best100 = StopwatchSession(
+            id = 1L,
+            distance = SprintDistance.D100M,
+            elapsedTimeMs = 11_500L,
+            sessionDate = "2026-12-10",
+            sessionTimestamp = 1_000L,
+            createdAt = 1_000L
+        )
+        assertTrue(
+            StopwatchSessionLogic.evaluateIsNewPersonalBest(
+                distance = SprintDistance.D100M,
+                useGps = false,
+                targetMetersToSave = 0,
+                finalMs = 11_200L,
+                finalCm = 0L,
+                previousBest = best100,
+                allSessions = listOf(best100)
+            )
+        )
+        assertFalse(
+            StopwatchSessionLogic.evaluateIsNewPersonalBest(
+                distance = SprintDistance.D100M,
+                useGps = false,
+                targetMetersToSave = 0,
+                finalMs = 11_800L,
+                finalCm = 0L,
+                previousBest = best100,
+                allSessions = listOf(best100)
+            )
+        )
+    }
+
+    @Test
+    fun `human anatomy geometry sorts layers by depth and computes shading deterministically`() {
+        val near = HumanAnatomyGeometry.computeLimbSkinPalette(0.8f)
+        val far = HumanAnatomyGeometry.computeLimbSkinPalette(-0.8f)
+        assertTrue(near.isNearLayer)
+        assertFalse(far.isNearLayer)
+        assertTrue(near.depthLum > far.depthLum)
+
+        assertEquals(0f, HumanAnatomyGeometry.computeBlinkFactor(1.0f), 0.001f)
+        assertTrue(HumanAnatomyGeometry.computeBlinkFactor(5.93f) > 0.8f)
+
+        val pose = computeHumanPose(
+            type = ExerciseAnimType.HIGH_KNEE_MARCH,
+            phase = 0.25f,
+            activeSide = ActiveSide.RIGHT,
+            cx = 200f,
+            groundY = 360f,
+            unit = 90f,
+            cameraYawDeg = 90f
+        )
+        val layers = mutableListOf<Pair<AvatarRenderLayer, Float>>()
+        HumanAnatomyGeometry.sortAvatarLayers(pose, includeProp = false, out = layers)
+        assertEquals(6, layers.size)
+        for (i in 0 until layers.lastIndex) {
+            assertTrue(layers[i].second <= layers[i + 1].second)
+        }
+        assertEquals(1f, HumanAnatomyGeometry.computeLimbSideSign(Offset(0f, 0f), Offset(0f, 100f), facingSign = -1f, profileTurn = 1f, lateralSideSign = 1f), 0.01f)
+    }
+}

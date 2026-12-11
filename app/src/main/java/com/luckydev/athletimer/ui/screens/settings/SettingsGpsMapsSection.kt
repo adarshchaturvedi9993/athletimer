@@ -1,7 +1,10 @@
 package com.luckydev.athletimer.ui.screens.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,17 +16,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.SatelliteAlt
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.map.MapDownloadStatus
 import com.luckydev.athletimer.map.MapNetworkState
+import com.luckydev.athletimer.map.MapStyleProvider
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import java.util.Locale
@@ -46,9 +53,14 @@ import java.util.Locale
 internal fun SettingsGpsMapsSection(
     offlineMapState: OfflineMapUiState,
     autoDownloadOfflineMap: Boolean,
+    offlineMapRadiusKm: Int,
+    offlineMapWifiOnly: Boolean,
     onSetAutoDownloadOfflineMap: (Boolean) -> Unit,
-    onDownload10KmMap: () -> Unit,
+    onSetOfflineMapRadiusKm: (Int) -> Unit,
+    onSetOfflineMapWifiOnly: (Boolean) -> Unit,
+    onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
+    onDeleteRegion: (Long) -> Unit,
     onClearMapCache: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
@@ -129,7 +141,7 @@ internal fun SettingsGpsMapsSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.SatelliteAlt,
+                    imageVector = Icons.Filled.Map,
                     contentDescription = null,
                     tint = colors.accent,
                     modifier = Modifier.size(16.dp)
@@ -137,7 +149,7 @@ internal fun SettingsGpsMapsSection(
                 Text(
                     text = stringResource(
                         R.string.settings_map_tiles_cached_format,
-                        offlineMapState.cachedTileCount,
+                        offlineMapState.regionCount,
                         offlineMapState.cachedSizeMbText
                     ),
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -197,8 +209,8 @@ internal fun SettingsGpsMapsSection(
             Text(
                 text = stringResource(
                     R.string.settings_map_download_progress_format,
-                    offlineMapState.downloadedTiles,
-                    offlineMapState.totalTiles,
+                    offlineMapState.downloadedResources,
+                    offlineMapState.totalResources,
                     (offlineMapState.progressFraction * 100).toInt()
                 ),
                 style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText),
@@ -215,6 +227,82 @@ internal fun SettingsGpsMapsSection(
         }
 
         HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+
+        // Download radius selector (default 3 km, max zoom 16)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.map_radius_label),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+                Text(
+                    text = stringResource(
+                        R.string.map_radius_zoom_note,
+                        offlineMapRadiusKm,
+                        MapStyleProvider.MAX_OFFLINE_ZOOM.toInt()
+                    ),
+                    style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MapStyleProvider.SUPPORTED_RADIUS_OPTIONS_KM.forEach { radiusKm ->
+                    val selected = offlineMapRadiusKm == radiusKm
+                    Surface(
+                        color = if (selected) colors.accent else colors.secondaryBackground,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) colors.accent else colors.divider
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSetOfflineMapRadiusKm(radiusKm) }
+                            .testTag("map_radius_chip_$radiusKm")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.map_radius_km_format, radiusKm),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = if (selected) {
+                                        if (colors.isDark) colors.background else Color.White
+                                    } else {
+                                        colors.primaryText
+                                    },
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        SettingsToggleRow(
+            title = stringResource(R.string.map_wifi_only_title),
+            subtitle = stringResource(R.string.map_wifi_only_desc),
+            checked = offlineMapWifiOnly,
+            onCheckedChange = onSetOfflineMapWifiOnly,
+            testTag = "switch_wifi_only_map"
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         SettingsToggleRow(
             title = stringResource(R.string.map_auto_download_title),
@@ -237,7 +325,7 @@ internal fun SettingsGpsMapsSection(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("cancel_10km_map_button")
+                        .testTag("cancel_offline_map_button")
                 ) {
                     Text(
                         text = stringResource(R.string.map_cancel_cta),
@@ -247,7 +335,7 @@ internal fun SettingsGpsMapsSection(
                 }
             } else {
                 Button(
-                    onClick = onDownload10KmMap,
+                    onClick = onDownloadMap,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = if (colors.isDark) colors.background else Color.White
@@ -255,7 +343,7 @@ internal fun SettingsGpsMapsSection(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1.2f)
-                        .testTag("download_10km_map_button")
+                        .testTag("download_offline_map_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Download,
@@ -265,9 +353,9 @@ internal fun SettingsGpsMapsSection(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (offlineMapState.downloadStatus == MapDownloadStatus.READY_OFFLINE) {
-                            stringResource(R.string.map_redownload_10km_cta)
+                            stringResource(R.string.map_redownload_area_cta, offlineMapRadiusKm)
                         } else {
-                            stringResource(R.string.map_download_10km_cta)
+                            stringResource(R.string.map_download_area_cta, offlineMapRadiusKm)
                         },
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -278,20 +366,96 @@ internal fun SettingsGpsMapsSection(
 
             OutlinedButton(
                 onClick = onClearMapCache,
-                enabled = offlineMapState.cachedTileCount > 0,
+                enabled = offlineMapState.regionCount > 0 || offlineMapState.cachedBytes > 0L,
                 border = BorderStroke(1.dp, colors.divider),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .weight(0.9f)
-                    .testTag("clear_10km_map_button")
+                    .testTag("clear_offline_map_button")
             ) {
                 Text(
                     text = stringResource(R.string.map_clear_cache_cta),
-                    color = if (offlineMapState.cachedTileCount > 0) colors.primaryText else colors.secondaryText,
+                    color = if (offlineMapState.regionCount > 0 || offlineMapState.cachedBytes > 0L) {
+                        colors.primaryText
+                    } else {
+                        colors.secondaryText
+                    },
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+
+        if (offlineMapState.regions.isNotEmpty()) {
+            HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+            Text(
+                text = stringResource(R.string.map_saved_regions_title),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = colors.secondaryText,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                offlineMapState.regions.forEach { region ->
+                    Surface(
+                        color = colors.secondaryBackground,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, colors.divider),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("offline_region_row_${region.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = region.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = colors.primaryText,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.map_region_subtitle_format,
+                                        region.sizeMbText,
+                                        region.completedResourceCount,
+                                        region.requiredResourceCount
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = colors.secondaryText
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDeleteRegion(region.id) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("delete_offline_region_${region.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteOutline,
+                                    contentDescription = stringResource(R.string.map_delete_region_desc),
+                                    tint = colors.danger
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

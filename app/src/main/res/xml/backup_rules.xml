@@ -4,8 +4,17 @@
     <include domain="database" path="." />
     <include domain="file" path="." />
 
-    <!-- Exclude offline map tile caches, temporary share images/exports, and cache folders -->
-    <exclude domain="file" path="offline_satellite_tiles" />
+    <!-- Exclude MapLibre offline database/cache, temporary share images/exports, and cache folders -->
+    <exclude domain="file" path="mbgl-offline.db" />
+    <exclude domain="file" path="mbgl-offline.db-wal" />
+    <exclude domain="file" path="mbgl-offline.db-shm" />
+    <exclude domain="file" path="mbgl-offline.db-journal" />
+    <exclude domain="file" path="mbgl-cache.db" />
+    <exclude domain="file" path="mbgl-cache.db-wal" />
+    <exclude domain="file" path="mbgl-cache.db-shm" />
+    <exclude domain="file" path="mbgl-cache.db-journal" />
+    <exclude domain="database" path="mbgl-offline.db" />
+    <exclude domain="database" path="mbgl-cache.db" />
     <exclude domain="file" path="shared_highlights" />
     <exclude domain="file" path="shared_exports" />
     <exclude domain="file" path="cache" />

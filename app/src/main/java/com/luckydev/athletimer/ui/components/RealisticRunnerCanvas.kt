@@ -16,19 +16,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import com.luckydev.athletimer.config.FeatureFlags
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
-
-private enum class RunnerBodyLayer {
-    LEFT_LEG,
-    RIGHT_LEG,
-    TORSO,
-    HEAD,
-    LEFT_ARM,
-    RIGHT_ARM
-}
 
 /**
  * Biomechanical 3D human running gait solver driving the realistic HumanAnatomyRenderer.
@@ -260,7 +252,7 @@ fun RealisticRunnerCanvas(
     modifier: Modifier = Modifier
 ) {
     val scratchPath = remember { Path() }
-    val sortedLayers = remember { ArrayList<Pair<RunnerBodyLayer, Float>>(6) }
+    val sortedLayers = remember { ArrayList<Pair<AvatarRenderLayer, Float>>(6) }
     var stridePhase by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(isRunning, isAutoPaused, speedMps, cadenceSpm, animationsEnabled) {
@@ -303,6 +295,28 @@ fun RealisticRunnerCanvas(
         val groundY = size.height * 0.89f
         val unit = size.minDimension * 0.34f
         val activeRun = isRunning && !isAutoPaused
+
+        if (!FeatureFlags.enableHumanAnatomyRenderer) {
+            val cy = size.height * 0.50f
+            val pulse = (sin(stridePhase) + 1f) * 0.5f
+            val outerR = size.minDimension * (0.24f + if (activeRun) pulse * 0.12f else 0.03f)
+            drawCircle(
+                color = accentColor.copy(alpha = if (activeRun) 0.22f else 0.10f),
+                radius = outerR,
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                color = if (activeRun) accentColor else guideColor,
+                radius = size.minDimension * 0.13f,
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                color = secondaryColor,
+                radius = size.minDimension * 0.055f,
+                center = Offset(cx, cy)
+            )
+            return@Canvas
+        }
 
         val pose = computeRunningHumanPose(
             stridePhase = stridePhase,
@@ -357,18 +371,11 @@ fun RealisticRunnerCanvas(
         }
 
         // Z-sorted photorealistic anatomical athlete layers
-        sortedLayers.clear()
-        sortedLayers.add(RunnerBodyLayer.TORSO to pose.torsoDepth)
-        sortedLayers.add(RunnerBodyLayer.HEAD to pose.headDepth)
-        sortedLayers.add(RunnerBodyLayer.LEFT_LEG to pose.leftLegDepth)
-        sortedLayers.add(RunnerBodyLayer.RIGHT_LEG to pose.rightLegDepth)
-        sortedLayers.add(RunnerBodyLayer.LEFT_ARM to pose.leftArmDepth)
-        sortedLayers.add(RunnerBodyLayer.RIGHT_ARM to pose.rightArmDepth)
-        sortedLayers.sortBy { it.second }
+        HumanAnatomyGeometry.sortAvatarLayers(pose = pose, includeProp = false, out = sortedLayers)
 
         for (i in sortedLayers.indices) {
             when (sortedLayers[i].first) {
-                RunnerBodyLayer.LEFT_LEG -> drawPhotorealLeg(
+                AvatarRenderLayer.LEFT_LEG -> drawPhotorealLeg(
                     path = scratchPath,
                     hip = pose.leftHip,
                     knee = pose.leftKnee,
@@ -384,7 +391,7 @@ fun RealisticRunnerCanvas(
                     profileTurn = pose.profileTurn,
                     isLeftLeg = true
                 )
-                RunnerBodyLayer.RIGHT_LEG -> drawPhotorealLeg(
+                AvatarRenderLayer.RIGHT_LEG -> drawPhotorealLeg(
                     path = scratchPath,
                     hip = pose.rightHip,
                     knee = pose.rightKnee,
@@ -400,20 +407,20 @@ fun RealisticRunnerCanvas(
                     profileTurn = pose.profileTurn,
                     isLeftLeg = false
                 )
-                RunnerBodyLayer.TORSO -> drawPhotorealTorso(
+                AvatarRenderLayer.TORSO -> drawPhotorealTorso(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
                     trimColor = accentColor
                 )
-                RunnerBodyLayer.HEAD -> drawPhotorealHead(
+                AvatarRenderLayer.HEAD -> drawPhotorealHead(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
                     blinkFactor = 0f,
                     headbandColor = secondaryColor
                 )
-                RunnerBodyLayer.LEFT_ARM -> drawPhotorealArm(
+                AvatarRenderLayer.LEFT_ARM -> drawPhotorealArm(
                     path = scratchPath,
                     shoulder = pose.leftShoulder,
                     elbow = pose.leftElbow,
@@ -427,7 +434,7 @@ fun RealisticRunnerCanvas(
                     profileTurn = pose.profileTurn,
                     isLeftArm = true
                 )
-                RunnerBodyLayer.RIGHT_ARM -> drawPhotorealArm(
+                AvatarRenderLayer.RIGHT_ARM -> drawPhotorealArm(
                     path = scratchPath,
                     shoulder = pose.rightShoulder,
                     elbow = pose.rightElbow,
@@ -441,6 +448,7 @@ fun RealisticRunnerCanvas(
                     profileTurn = pose.profileTurn,
                     isLeftArm = false
                 )
+                AvatarRenderLayer.PROP -> Unit
             }
         }
     }

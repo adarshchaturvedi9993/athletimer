@@ -11,7 +11,6 @@ import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.util.TimeFormatter
 
@@ -23,8 +22,7 @@ fun LongRunFullScreen(
     longestRunSession: StopwatchSession?,
     @Suppress("UNUSED_PARAMETER") backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
-    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
-    onDownload10KmMap: () -> Unit = {},
+    onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
     onClearMapCache: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onOpenBackgroundPermissions: () -> Unit = {},
@@ -71,8 +69,7 @@ fun LongRunFullScreen(
         gpsTelemetry = gpsTelemetry,
         settings = settings,
         offlineMapState = offlineMapState,
-        tileLookup = tileLookup,
-        onDownload10KmMap = onDownload10KmMap,
+        onDownloadMap = onDownloadMap,
         onCancelMapDownload = onCancelMapDownload,
         onClearMapCache = onClearMapCache,
         onExitToHome = onExitLongRun,

@@ -157,12 +157,26 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setAutoDownloadOfflineMap(enabled) }
     }
 
-    fun download10KmOfflineMap(forceRefresh: Boolean = false) {
-        coordinator.download10KmOfflineMap(forceRefresh)
+    fun setOfflineMapRadiusKm(radiusKm: Int) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setOfflineMapRadiusKm(radiusKm) }
+    }
+
+    fun setOfflineMapWifiOnly(wifiOnly: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setOfflineMapWifiOnly(wifiOnly) }
+    }
+
+    fun downloadOfflineMap(isDarkTheme: Boolean = false) {
+        coordinator.downloadOfflineMap(isDarkTheme = isDarkTheme)
     }
 
     fun cancelOfflineMapDownload() {
         coordinator.cancelOfflineMapDownload()
+    }
+
+    fun deleteOfflineRegion(regionId: Long) {
+        coordinator.deleteOfflineRegion(regionId)
     }
 
     fun clearOfflineMapCache() {

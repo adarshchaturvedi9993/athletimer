@@ -43,10 +43,9 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.share.HighlightShareData
 import com.luckydev.athletimer.ui.StopwatchUiState
-import com.luckydev.athletimer.ui.components.FullScreenSatelliteMapDialog
+import com.luckydev.athletimer.ui.components.FullScreenRunMapDialog
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
 import com.luckydev.athletimer.ui.components.LocationPermissionDisclosureDialog
 import com.luckydev.athletimer.ui.components.ShareHighlightStudioDialog
@@ -350,7 +349,6 @@ internal fun RunTrackingDialogs(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState,
-    tileLookup: (Int, Int, Int) -> TileLookupResult?,
     isRunning: Boolean,
     primaryContentColor: Color,
     isShareUnlocked: Boolean,
@@ -364,9 +362,9 @@ internal fun RunTrackingDialogs(
     onDismissShareHighlightDialog: () -> Unit,
     onContinueLocationDisclosure: () -> Unit,
     onDismissLocationDisclosure: () -> Unit,
-    onDownload10KmMap: () -> Unit,
+    onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
-    onClearMapCache: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onClearMapCache: () -> Unit,
     onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit,
     onConfirmStop: () -> Unit,
     onDismissStopConfirmation: () -> Unit,
@@ -379,7 +377,7 @@ internal fun RunTrackingDialogs(
     val colors = LocalAthletimerColors.current
 
     if (showFullScreenMap) {
-        FullScreenSatelliteMapDialog(
+        FullScreenRunMapDialog(
             points = gpsTelemetry.routePoints,
             currentLat = gpsTelemetry.currentLatitude,
             currentLon = gpsTelemetry.currentLongitude,
@@ -389,10 +387,8 @@ internal fun RunTrackingDialogs(
             isActive = isRunning,
             animationsEnabled = settings.animationsEnabled,
             mapState = offlineMapState,
-            tileLookup = tileLookup,
-            onDownload10Km = onDownload10KmMap,
+            onDownloadMap = onDownloadMap,
             onCancelDownload = onCancelMapDownload,
-            onClearCache = onClearMapCache,
             onShareClick = onShareFromMap,
             onDismiss = onDismissFullScreenMap
         )
@@ -405,7 +401,6 @@ internal fun RunTrackingDialogs(
         ShareHighlightStudioDialog(
             data = shareData,
             showCentiseconds = settings.showCentiseconds,
-            tileLookup = tileLookup,
             isShareUnlocked = isShareUnlocked,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,

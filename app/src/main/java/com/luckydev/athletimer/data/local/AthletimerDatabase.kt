@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [StopwatchSessionEntity::class],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class AthletimerDatabase : RoomDatabase() {
     abstract fun stopwatchSessionDao(): StopwatchSessionDao
@@ -19,7 +19,7 @@ abstract class AthletimerDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AthletimerDatabase? = null
 
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE stopwatch_sessions ADD COLUMN distance_meters INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE stopwatch_sessions ADD COLUMN avg_pace_sec_per_km INTEGER NOT NULL DEFAULT 0")
@@ -30,7 +30,7 @@ abstract class AthletimerDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE stopwatch_sessions ADD COLUMN distance_cm INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE stopwatch_sessions ADD COLUMN target_meters INTEGER NOT NULL DEFAULT 0")

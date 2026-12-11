@@ -18,20 +18,10 @@ import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.RoutePoint
-import com.luckydev.athletimer.map.SatelliteTileMath
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.util.TimeFormatter
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
 
 object RunHighlightBitmapRenderer {
 
@@ -55,6 +45,7 @@ object RunHighlightBitmapRenderer {
         val tileBrightness: Float,
         val mapVignetteColor: Int,
         val badgeTextOnAccent: Int,
+        val isLightMap: Boolean = false,
         val isTransparentSticker: Boolean = false
     )
 
@@ -78,7 +69,8 @@ object RunHighlightBitmapRenderer {
             tileContrast = 1.20f,
             tileBrightness = -18f,
             mapVignetteColor = Color.parseColor("#CC13070B"),
-            badgeTextOnAccent = Color.parseColor("#140408")
+            badgeTextOnAccent = Color.parseColor("#140408"),
+            isLightMap = false
         )
         HighlightCardTheme.DRONE_MONO -> Palette(
             bgTop = Color.parseColor("#0B0B0E"),
@@ -99,7 +91,8 @@ object RunHighlightBitmapRenderer {
             tileContrast = 1.32f,
             tileBrightness = -8f,
             mapVignetteColor = Color.parseColor("#C80B0B0E"),
-            badgeTextOnAccent = Color.parseColor("#09090B")
+            badgeTextOnAccent = Color.parseColor("#09090B"),
+            isLightMap = false
         )
         HighlightCardTheme.EDITORIAL_CREAM -> Palette(
             bgTop = Color.parseColor("#FBF8F3"),
@@ -116,11 +109,12 @@ object RunHighlightBitmapRenderer {
             routeEndColor = Color.parseColor("#E11D48"),
             mapFallbackBg = Color.parseColor("#EDE4D6"),
             mapGridLine = Color.parseColor("#247A162E"),
-            tileSaturation = 0.25f,
-            tileContrast = 1.12f,
-            tileBrightness = 14f,
+            tileSaturation = 0.35f,
+            tileContrast = 1.08f,
+            tileBrightness = 10f,
             mapVignetteColor = Color.parseColor("#482D0A14"),
-            badgeTextOnAccent = Color.parseColor("#FFF8F4")
+            badgeTextOnAccent = Color.parseColor("#FFF8F4"),
+            isLightMap = true
         )
         HighlightCardTheme.TRANSPARENT_STICKER -> Palette(
             bgTop = Color.TRANSPARENT,
@@ -142,6 +136,7 @@ object RunHighlightBitmapRenderer {
             tileBrightness = 0f,
             mapVignetteColor = Color.TRANSPARENT,
             badgeTextOnAccent = Color.parseColor("#140408"),
+            isLightMap = false,
             isTransparentSticker = true
         )
     }
@@ -150,7 +145,7 @@ object RunHighlightBitmapRenderer {
         context: Context,
         data: HighlightShareData,
         config: HighlightShareConfig,
-        tileLookup: (z: Int, x: Int, y: Int) -> TileLookupResult? = { _, _, _ -> null },
+        mapSnapshots: RouteMapSnapshots = RouteMapSnapshots(),
         scaleFactor: Float = 1f
     ): Bitmap {
         config.templateStyle?.let { templateStyle ->
@@ -159,7 +154,7 @@ object RunHighlightBitmapRenderer {
                 data = data,
                 config = config,
                 style = templateStyle,
-                tileLookup = tileLookup,
+                mapSnapshots = mapSnapshots,
                 scaleFactor = scaleFactor
             )
         }
@@ -263,7 +258,7 @@ object RunHighlightBitmapRenderer {
             data = data,
             palette = palette,
             config = config,
-            tileLookup = tileLookup,
+            mapSnapshots = mapSnapshots,
             displayFont = displayFont,
             bodyBoldFont = bodyBoldFont,
             s = s
@@ -395,7 +390,7 @@ object RunHighlightBitmapRenderer {
         data: HighlightShareData,
         palette: Palette,
         config: HighlightShareConfig,
-        tileLookup: (z: Int, x: Int, y: Int) -> TileLookupResult?,
+        mapSnapshots: RouteMapSnapshots,
         displayFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
@@ -422,7 +417,7 @@ object RunHighlightBitmapRenderer {
                 points = data.routePoints,
                 palette = palette,
                 showProfile = config.showRouteProfile,
-                tileLookup = tileLookup,
+                mapSnapshots = mapSnapshots,
                 bodyBoldFont = bodyBoldFont,
                 s = s
             )
@@ -474,7 +469,7 @@ object RunHighlightBitmapRenderer {
         points: List<RoutePoint>,
         palette: Palette,
         showProfile: Boolean,
-        tileLookup: (z: Int, x: Int, y: Int) -> TileLookupResult?,
+        mapSnapshots: RouteMapSnapshots,
         bodyBoldFont: Typeface,
         s: Float
     ) {
@@ -485,111 +480,56 @@ object RunHighlightBitmapRenderer {
         val centerLat = (minLat + maxLat) * 0.5
         val centerLon = (minLon + maxLon) * 0.5
 
-        val padFactor = 0.72f
         val profileReserveH = if (showProfile && points.size >= 4) 84f * s else 0f
-        val usableW = rect.width() * padFactor
-        val usableH = (rect.height() - profileReserveH) * padFactor
+        val routeStageRect = RectF(rect.left, rect.top, rect.right, (rect.bottom - profileReserveH).coerceAtLeast(rect.top + 80f * s))
 
-        // Pick zoom so bounding box fits inside usableW x usableH
-        var chosenZoom = 16.5
-        for (zTest in 18 downTo 11) {
-            val (px1, py1) = SatelliteTileMath.latLonToWorldPixel(maxLat, minLon, zTest.toDouble())
-            val (px2, py2) = SatelliteTileMath.latLonToWorldPixel(minLat, maxLon, zTest.toDouble())
-            val spanW = abs(px2 - px1).coerceAtLeast(1.0)
-            val spanH = abs(py2 - py1).coerceAtLeast(1.0)
-            if (spanW <= usableW && spanH <= usableH) {
-                chosenZoom = zTest.toDouble()
-                break
-            }
-            if (zTest == 11) chosenZoom = 11.0
-        }
-
-        // Refine fractional zoom nicely
-        run {
-            val (px1, py1) = SatelliteTileMath.latLonToWorldPixel(maxLat, minLon, chosenZoom)
-            val (px2, py2) = SatelliteTileMath.latLonToWorldPixel(minLat, maxLon, chosenZoom)
-            val spanW = abs(px2 - px1).coerceAtLeast(8.0)
-            val spanH = abs(px2 - px1).coerceAtLeast(8.0).let {
-                abs(py2 - py1).coerceAtLeast(8.0)
-            }
-            val scaleAdjust = min(usableW / spanW, usableH / spanH)
-            if (scaleAdjust in 0.4..4.0) {
-                chosenZoom = (chosenZoom + ln(scaleAdjust) / ln(2.0)).coerceIn(11.0, 18.2)
-            }
-        }
-
-        val virtualZoomInt = chosenZoom.toInt().coerceIn(11, 18)
-        val zoomScale = 2.0.pow(chosenZoom - virtualZoomInt).toFloat()
-        val (centerWorldPx, centerWorldPy) = SatelliteTileMath.latLonToWorldPixel(
-            centerLat,
-            centerLon,
-            virtualZoomInt.toDouble()
-        )
-        val stageCenterX = rect.centerX()
-        val stageCenterY = rect.top + (rect.height() - profileReserveH) * 0.5f
-
-        // Draw satellite tiles when not transparent sticker
-        var tilesDrawn = 0
+        // Draw MapLibre snapshot background when not transparent sticker; fall back to clean topo vector backdrop offline
+        var projectedPts: List<Pair<Float, Float>>? = null
         if (!palette.isTransparentSticker) {
-            val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                val sat = ColorMatrix().apply { setSaturation(palette.tileSaturation) }
-                val c = palette.tileContrast
-                val b = palette.tileBrightness
-                val contrast = ColorMatrix(
-                    floatArrayOf(
-                        c, 0f, 0f, 0f, b,
-                        0f, c, 0f, 0f, b,
-                        0f, 0f, c, 0f, b,
-                        0f, 0f, 0f, 1f, 0f
+            val preferredSnapshot = if (palette.isLightMap) {
+                mapSnapshots.lightSnapshot ?: mapSnapshots.darkSnapshot
+            } else {
+                mapSnapshots.darkSnapshot ?: mapSnapshots.lightSnapshot
+            }
+            if (preferredSnapshot != null) {
+                val mapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    val sat = ColorMatrix().apply { setSaturation(palette.tileSaturation) }
+                    val c = palette.tileContrast
+                    val b = palette.tileBrightness
+                    val contrast = ColorMatrix(
+                        floatArrayOf(
+                            c, 0f, 0f, 0f, b,
+                            0f, c, 0f, 0f, b,
+                            0f, 0f, c, 0f, b,
+                            0f, 0f, 0f, 1f, 0f
+                        )
                     )
-                )
-                sat.postConcat(contrast)
-                colorFilter = ColorMatrixColorFilter(sat)
-            }
-
-            val halfWWorld = rect.width() * 0.5f / zoomScale
-            val halfHWorld = rect.height() * 0.5f / zoomScale
-            val minTx = floor((centerWorldPx - halfWWorld) / SatelliteTileMath.TILE_SIZE).toInt()
-            val maxTx = ceil((centerWorldPx + halfWWorld) / SatelliteTileMath.TILE_SIZE).toInt()
-            val nTiles = 1 shl virtualZoomInt
-            val minTy = floor((centerWorldPy - halfHWorld) / SatelliteTileMath.TILE_SIZE).toInt().coerceIn(0, nTiles - 1)
-            val maxTy = ceil((centerWorldPy + halfHWorld) / SatelliteTileMath.TILE_SIZE).toInt().coerceIn(0, nTiles - 1)
-            val tilePxSize = SatelliteTileMath.TILE_SIZE * zoomScale
-            val dst = RectF()
-
-            for (tx in minTx..maxTx) {
-                val wrappedX = SatelliteTileMath.wrapX(tx, virtualZoomInt)
-                for (ty in minTy..maxTy) {
-                    val left = stageCenterX + ((tx * SatelliteTileMath.TILE_SIZE - centerWorldPx) * zoomScale).toFloat()
-                    val top = stageCenterY + ((ty * SatelliteTileMath.TILE_SIZE - centerWorldPy) * zoomScale).toFloat()
-                    dst.set(left - 1f, top - 1f, left + tilePxSize + 1f, top + tilePxSize + 1f)
-                    val tile = tileLookup(virtualZoomInt, wrappedX, ty)
-                    if (tile != null) {
-                        canvas.drawBitmap(tile.bitmap, tile.srcRect, dst, tilePaint)
-                        tilesDrawn++
-                    }
+                    sat.postConcat(contrast)
+                    colorFilter = ColorMatrixColorFilter(sat)
                 }
+                projectedPts = MapSnapshotHelper.drawSnapshotAndProjectRoute(
+                    canvas = canvas,
+                    snapshot = preferredSnapshot,
+                    clipRect = rect,
+                    routeRect = routeStageRect,
+                    paint = mapPaint
+                )
             }
-
-            // If no offline satellite tiles were cached for this spot, render tactical topo contour backdrop
-            if (tilesDrawn == 0) {
+            if (projectedPts == null) {
                 drawTacticalTopoBackdrop(canvas, rect, palette, s)
             } else {
-                // Darken / unify satellite layer slightly for crisp route contrast
                 val scrim = Paint().apply {
-                    color = adjustAlpha(palette.mapFallbackBg, 0.28f)
+                    color = adjustAlpha(palette.mapFallbackBg, 0.22f)
                 }
                 canvas.drawRect(rect, scrim)
             }
         }
 
-        // Map route points to screen pixels
-        val screenPts = points.map { pt ->
-            val (wx, wy) = SatelliteTileMath.latLonToWorldPixel(pt.latitude, pt.longitude, virtualZoomInt.toDouble())
-            val sx = stageCenterX + ((wx - centerWorldPx) * zoomScale).toFloat()
-            val sy = stageCenterY + ((wy - centerWorldPy) * zoomScale).toFloat()
-            sx to sy
-        }
+        val screenPts = projectedPts ?: MapSnapshotHelper.projectRouteMercator(
+            points = points,
+            routeRect = routeStageRect,
+            fillRatio = 0.72f
+        )
 
         val routePath = Path()
         screenPts.forEachIndexed { idx, (x, y) ->
@@ -660,6 +600,20 @@ object RunHighlightBitmapRenderer {
         }
         canvas.drawRoundRect(coordRect, 14f * s, 14f * s, coordBg)
         canvas.drawText(coordLabel, coordRect.left + 14f * s, coordRect.centerY() + 7f * s, coordTextPaint)
+
+        // Top-right OpenMapTiles / OpenStreetMap attribution whenever a map backdrop is present
+        if (!palette.isTransparentSticker) {
+            val availAttrWidth = (rect.right - coordRect.right - 36f * s).coerceAtLeast(180f * s)
+            MapSnapshotHelper.drawAttributionBadge(
+                canvas = canvas,
+                bounds = rect,
+                bodyFont = bodyBoldFont,
+                s = s,
+                topMarginPx = 20f * s,
+                rightMarginPx = 20f * s,
+                maxWidthPx = availAttrWidth
+            )
+        }
 
         // Bottom Elevation / Route Profile strip
         if (showProfile && points.size >= 4) {

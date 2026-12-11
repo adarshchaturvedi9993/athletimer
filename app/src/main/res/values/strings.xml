@@ -125,7 +125,7 @@
     <string name="dialog_reset_settings_title">Reset App Settings?</string>
     <string name="dialog_reset_settings_message">Restore theme, sound, display, and control preferences back to defaults?</string>
     <string name="dialog_delete_all_data_title">Delete All My Data?</string>
-    <string name="dialog_delete_all_data_message">This will permanently delete all recorded runs, reset your preferences, clear offline satellite map tiles, and remove saved share images. Health Connect records are managed separately in Health Connect. Continue?</string>
+    <string name="dialog_delete_all_data_message">This will permanently delete all recorded runs, reset your preferences, clear offline map cache, and remove saved share images. Health Connect records are managed separately in Health Connect. Continue?</string>
     <string name="dialog_delete_all_data_confirm">Delete Everything</string>
     <string name="delete_all_data_done">All local data deleted. App reset to first-launch state.</string>
     <string name="settings_section_connect">CONNECT US</string>
@@ -315,19 +315,27 @@
     <string name="bg_tile_battery_title">Unrestricted Battery</string>
     <string name="bg_tile_battery_desc">Zero Doze GPS limits</string>
 
-    <!-- Data-Friendly Drone Terrain Map & 10 km Offline Area -->
-    <string name="map_section_title">DRONE TERRAIN &amp; DATA SAVER</string>
-    <string name="map_auto_download_title">Wi-Fi Only Auto-Cache (10 km)</string>
-    <string name="map_auto_download_desc">Never downloads bulk tiles on cellular data; optional Wi-Fi cache only</string>
-    <string name="map_download_10km_cta">Cache 10 km</string>
-    <string name="map_redownload_10km_cta">Refresh 10 km</string>
+    <!-- Offline Map Regions & Data Saver -->
+    <string name="map_section_title">OFFLINE MAPS &amp; DATA SAVER</string>
+    <string name="map_radius_label">Offline Area Radius</string>
+    <string name="map_radius_zoom_note">%1$d km · max zoom %2$d</string>
+    <string name="map_radius_km_format">%1$d km</string>
+    <string name="map_wifi_only_title">Download on Wi-Fi Only</string>
+    <string name="map_wifi_only_desc">Prevent offline map downloads over mobile cellular data</string>
+    <string name="map_auto_download_title">Wi-Fi Auto-Download Area</string>
+    <string name="map_auto_download_desc">Automatically save your running area for offline use when connected to Wi-Fi</string>
+    <string name="map_download_area_cta">Download %1$d km</string>
+    <string name="map_redownload_area_cta">Add %1$d km Area</string>
     <string name="map_cancel_cta">Cancel</string>
-    <string name="map_clear_cache_cta">Clear Cache</string>
-    <string name="map_status_ready">10KM READY</string>
-    <string name="map_status_syncing">CACHING</string>
+    <string name="map_clear_cache_cta">Clear All</string>
+    <string name="map_saved_regions_title">SAVED OFFLINE REGIONS</string>
+    <string name="map_region_subtitle_format">%1$s · %2$d / %3$d resources</string>
+    <string name="map_delete_region_desc">Delete offline region</string>
+    <string name="map_status_ready">OFFLINE READY</string>
+    <string name="map_status_syncing">DOWNLOADING</string>
     <string name="map_status_waiting_gps">GPS LOCK</string>
-    <string name="map_status_waiting_net">LOCAL</string>
-    <string name="map_status_not_cached">STANDARD</string>
+    <string name="map_status_waiting_net">WI-FI WAIT</string>
+    <string name="map_status_not_cached">ONLINE MAP</string>
 
     <!-- Pro Analytics Studio -->
     <string name="analytics_studio_title">PRO PERFORMANCE ANALYTICS</string>
@@ -452,7 +460,7 @@
     <string name="share_stats_cta">Share Stats Card</string>
     <string name="share_stats_studio_title">FITNESS STATS STUDIO</string>
     <string name="share_stats_studio_subtitle">Share your steps, distance, streak &amp; readiness card</string>
-    <string name="share_theme_satellite">Satellite</string>
+    <string name="share_theme_satellite">Map Track</string>
     <string name="share_theme_drone">Drone B&amp;W</string>
     <string name="share_theme_editorial">Editorial</string>
     <string name="share_theme_sticker">Sticker</string>
@@ -637,7 +645,7 @@
     <string name="perm_item_hc_title">Health Connect</string>
     <string name="perm_item_hc_desc">Reads and writes workouts, GPS routes, steps, distance, calories, heart rate, sleep, hydration, and weight.</string>
     <string name="perm_item_internet_title">Internet &amp; Network State</string>
-    <string name="perm_item_internet_desc">Loads Google AdMob ads, ad consent forms, and optional Wi-Fi satellite terrain map tiles.</string>
+    <string name="perm_item_internet_desc">Loads Google AdMob ads, ad consent forms, and OpenFreeMap / OpenStreetMap map tiles.</string>
     <string name="perm_item_fg_service_title">Foreground Location Service</string>
     <string name="perm_item_fg_service_desc">Keeps the active GPS run tracker running as a visible foreground service while a run is active.</string>
     <string name="perm_hc_status_detail">%1$d of %2$d Health Connect permissions active</string>
@@ -776,10 +784,10 @@
     <string name="settings_map_online_cell">ONLINE · CELLULAR</string>
     <string name="settings_map_offline">OFFLINE</string>
     <string name="settings_map_retry">RETRY</string>
-    <string name="settings_map_tiles_cached_format">%1$d tiles · %2$s</string>
-    <string name="settings_map_saver_format">SAVER · %1$s</string>
+    <string name="settings_map_tiles_cached_format">%1$d regions · %2$s</string>
+    <string name="settings_map_saver_format">WI-FI ONLY · %1$s</string>
     <string name="settings_map_session_format">SESSION %1$s</string>
-    <string name="settings_map_download_progress_format">%1$d / %2$d satellite tiles (%3$d%%)</string>
+    <string name="settings_map_download_progress_format">%1$d / %2$d map resources (%3$d%%)</string>
 
     <string name="stats_weekly_streak_chip_format">%1$dw streak</string>
     <string name="stats_daily_streak_chip_format">%1$dd streak</string>
@@ -961,12 +969,12 @@
     <string name="target_goal_delta_format">Goal %1$s · %2$s</string>
 
     <string name="map_hud_alt_lite">LITE</string>
-    <string name="map_style_sat_short">SAT</string>
-    <string name="map_style_sat_full">Satellite</string>
+    <string name="map_style_auto_short">AUTO</string>
+    <string name="map_style_auto_full">Auto Theme</string>
     <string name="map_style_dark_short">DARK</string>
-    <string name="map_style_dark_full">Slate Noir</string>
-    <string name="map_style_topo_short">TOPO</string>
-    <string name="map_style_topo_full">Topo Grid</string>
+    <string name="map_style_dark_full">Dark Map</string>
+    <string name="map_style_minimal_short">LIGHT</string>
+    <string name="map_style_minimal_full">Positron</string>
 
     <string name="custom_preset_400m">400m</string>
     <string name="custom_preset_800m">800m</string>

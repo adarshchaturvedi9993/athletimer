@@ -20,7 +20,7 @@ import com.luckydev.athletimer.engine.StopwatchEngine
 import com.luckydev.athletimer.engine.SystemMonotonicClock
 import com.luckydev.athletimer.health.HealthConnectManager
 import com.luckydev.athletimer.location.GpsRunTracker
-import com.luckydev.athletimer.map.OfflineSatelliteTileRepository
+import com.luckydev.athletimer.map.OfflineMapRepository
 import com.luckydev.athletimer.ui.AthletimerViewModel
 import com.luckydev.athletimer.ui.SettingsViewModel
 
@@ -42,7 +42,7 @@ class AppContainer(application: Application) {
 
     val gpsRunTracker: GpsRunTracker = GpsRunTracker()
 
-    val offlineMapRepository: OfflineSatelliteTileRepository = OfflineSatelliteTileRepository(application)
+    val offlineMapRepository: OfflineMapRepository = OfflineMapRepository(application)
 
     val healthConnectManager: HealthConnectManager = HealthConnectManager(application)
 

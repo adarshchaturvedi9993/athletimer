@@ -20,7 +20,6 @@ import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -295,20 +294,20 @@ class AthletimerViewModel(
         coordinator.openHealthConnectSettings(context)
     }
 
-    fun download10KmOfflineMap(forceRefresh: Boolean = false) {
-        coordinator.download10KmOfflineMap(forceRefresh)
+    fun downloadOfflineMap(isDarkTheme: Boolean = false) {
+        coordinator.downloadOfflineMap(isDarkTheme = isDarkTheme)
     }
 
     fun cancelOfflineMapDownload() {
         coordinator.cancelOfflineMapDownload()
     }
 
-    fun clearOfflineMapCache() {
-        coordinator.clearOfflineMapCache()
+    fun deleteOfflineRegion(regionId: Long) {
+        coordinator.deleteOfflineRegion(regionId)
     }
 
-    fun lookupSatelliteTile(z: Int, x: Int, y: Int): TileLookupResult? {
-        return coordinator.lookupSatelliteTile(z, x, y)
+    fun clearOfflineMapCache() {
+        coordinator.clearOfflineMapCache()
     }
 
     fun setAutoDownloadOfflineMap(enabled: Boolean) {

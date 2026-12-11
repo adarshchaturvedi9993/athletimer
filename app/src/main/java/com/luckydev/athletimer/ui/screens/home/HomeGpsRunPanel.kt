@@ -41,10 +41,9 @@ import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.TargetPaceStatus
-import com.luckydev.athletimer.ui.components.FullScreenSatelliteMapDialog
+import com.luckydev.athletimer.ui.components.FullScreenRunMapDialog
 import com.luckydev.athletimer.ui.components.RealisticRunnerCanvas
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
@@ -59,10 +58,9 @@ internal fun LongRunTelemetryDeck(
     animationsEnabled: Boolean,
     @Suppress("UNUSED_PARAMETER") backgroundReadiness: BackgroundReadinessState,
     offlineMapState: OfflineMapUiState,
-    tileLookup: (Int, Int, Int) -> TileLookupResult?,
-    onDownload10KmMap: () -> Unit,
+    onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
-    onClearMapCache: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onClearMapCache: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenBackgroundPermissions: () -> Unit,
     onRequestPermission: () -> Unit
 ) {
@@ -263,15 +261,14 @@ internal fun LongRunTelemetryDeck(
             isRunning = isRunning,
             animationsEnabled = animationsEnabled,
             offlineMapState = offlineMapState,
-            tileLookup = tileLookup,
-            onDownload10KmMap = onDownload10KmMap,
+            onDownloadMap = onDownloadMap,
             onCancelMapDownload = onCancelMapDownload,
             onExpandMap = { showFullScreenMap = true }
         )
     }
 
     if (showFullScreenMap) {
-        FullScreenSatelliteMapDialog(
+        FullScreenRunMapDialog(
             points = gpsTelemetry.routePoints,
             currentLat = gpsTelemetry.currentLatitude,
             currentLon = gpsTelemetry.currentLongitude,
@@ -281,10 +278,8 @@ internal fun LongRunTelemetryDeck(
             isActive = isRunning,
             animationsEnabled = animationsEnabled,
             mapState = offlineMapState,
-            tileLookup = tileLookup,
-            onDownload10Km = onDownload10KmMap,
+            onDownloadMap = onDownloadMap,
             onCancelDownload = onCancelMapDownload,
-            onClearCache = onClearMapCache,
             onDismiss = { showFullScreenMap = false }
         )
     }

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.ads.AdsUiState
+import com.luckydev.athletimer.config.FeatureFlags
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 
 // TODO: Replace with your hosted Privacy Policy URL before publishing
@@ -64,73 +65,75 @@ internal fun SettingsAdsRewardsSection(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .minimumInteractiveComponentSize(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
+        if (FeatureFlags.enableRewardedInterstitialAds) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = stringResource(R.string.reward_focus_title),
-                    style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
-                )
-                Text(
-                    text = if (isFocusModeActive) {
-                        stringResource(R.string.reward_focus_active_desc, remainingFocusMinutes.coerceAtLeast(1))
-                    } else {
-                        stringResource(R.string.reward_focus_desc)
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-                )
-            }
-
-            if (isFocusModeActive) {
-                Surface(
-                    color = colors.accent.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.55f))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.reward_focus_active_badge),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            color = if (colors.isDark) colors.accent else colors.primaryText,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        text = stringResource(R.string.reward_focus_title),
+                        style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+                    )
+                    Text(
+                        text = if (isFocusModeActive) {
+                            stringResource(R.string.reward_focus_active_desc, remainingFocusMinutes.coerceAtLeast(1))
+                        } else {
+                            stringResource(R.string.reward_focus_desc)
+                        },
+                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
                     )
                 }
-            } else {
-                val focusCtaText = when {
-                    !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
-                    adsUiState.rewardedInterstitialStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
-                    adsUiState.rewardedInterstitialStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
-                    else -> stringResource(R.string.reward_focus_cta)
-                }
-                OutlinedButton(
-                    onClick = onActivateFocusMode,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
-                    modifier = Modifier.testTag("activate_focus_mode_button")
-                ) {
-                    Text(
-                        text = focusCtaText,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            color = colors.accent,
-                            fontWeight = FontWeight.Bold
+
+                if (isFocusModeActive) {
+                    Surface(
+                        color = colors.accent.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reward_focus_active_badge),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = if (colors.isDark) colors.accent else colors.primaryText,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
-                    )
+                    }
+                } else {
+                    val focusCtaText = when {
+                        !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
+                        adsUiState.rewardedInterstitialStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                        adsUiState.rewardedInterstitialStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+                        else -> stringResource(R.string.reward_focus_cta)
+                    }
+                    OutlinedButton(
+                        onClick = onActivateFocusMode,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.6f)),
+                        modifier = Modifier.testTag("activate_focus_mode_button")
+                    ) {
+                        Text(
+                            text = focusCtaText,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = colors.accent,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
                 }
             }
-        }
 
-        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+            HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+        }
 
         Row(
             modifier = Modifier

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -196,7 +197,8 @@ fun ProWidgetsCatalogList(
     onPinWidget: (AthletimerWidgetSpec) -> Unit
 ) {
     val colors = LocalAthletimerColors.current
-    val proWidgets = AthletimerWidgetCatalog.proWidgets
+    val proWidgets = AthletimerWidgetCatalog.enabledProWidgets
+    if (proWidgets.isEmpty()) return
     val unlockedCount = proWidgets.count { unlockedProWidgetIds.contains(it.id) }
 
     StudioGroupHeader(
@@ -703,7 +705,8 @@ private fun ProWidgetMiniPreview(
                     stringResource(R.string.empty_pace_placeholder)
                 }
                 val cal = s.caloriesKcal.coerceAtLeast(((meters / 1000.0) * 65).roundToInt())
-                val dateStr = SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()).format(Date(s.sessionTimestamp))
+                val locale = LocalLocale.current.platformLocale
+                val dateStr = SimpleDateFormat("MMM d · HH:mm", locale).format(Date(s.sessionTimestamp))
                 FourCellMaroonMiniPreview(
                     title = stringResource(R.string.widget_preview_latest_code_format, s.distance.code),
                     subtitle = dateStr.uppercase(),

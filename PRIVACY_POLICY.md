@@ -13,9 +13,9 @@ Athletimer does **not** operate a developer-owned cloud account system or remote
 
 - **Workout History (Room Database):** Run durations, sprint distances, timestamps, notes, distance in metres/centimetres, pace, speed, elevation gain, estimated calories, cadence, step counts, and GPS route coordinates are stored in a local SQLite/Room database (`athletimer_database`) on your device.
 - **App Settings & Goals (Jetpack DataStore):** Theme, audio/haptic toggles, custom target settings, daily/weekly fitness goals, hydration logs, active run recovery checkpoints, and unlocked home-screen widget states are stored locally in Jetpack DataStore (`athletimer_preferences`).
-- **Offline Satellite Map Tiles:** If you view the satellite map or download the optional 10 km offline map pack, tile images and metadata (`offline_map_meta`) are stored locally in app internal storage (`filesDir/offline_satellite_tiles`). Map tile downloads request geographic tile imagery (zoom/X/Y coordinates) from Esri World Imagery servers without sending any account or personal profile data.
+- **Offline Map Regions:** If you view the run map or download an optional offline map area (default 3 km radius around your location or route, max zoom 16), vector tiles and style assets are stored locally by MapLibre in app internal databases (`mbgl-offline.db`, `mbgl-cache.db`). Map requests fetch OpenStreetMap-based vector tiles from OpenFreeMap without an API key or personal profile data.
 - **Share Cards & CSV Exports:** Generated highlight images and CSV workout exports are temporarily written to app cache (`cacheDir/shared_highlights` and `cacheDir/shared_exports`). Images are only saved to your device gallery (`Pictures/Athletimer`) or shared to other apps when you explicitly choose **Save** or **Share**.
-- **Android Auto Backup:** Standard Android backup/restore backs up your Room database and DataStore preferences while excluding offline satellite map tile caches and temporary share/cache folders.
+- **Android Auto Backup:** Standard Android backup/restore backs up your Room database and DataStore preferences while excluding offline map databases/caches and temporary share/cache folders.
 
 ---
 
@@ -24,7 +24,7 @@ Athletimer does **not** operate a developer-owned cloud account system or remote
 Athletimer declares the following permissions in `AndroidManifest.xml`, each used only for the described purpose:
 
 ### Location & Background Run Tracking
-- `ACCESS_FINE_LOCATION` & `ACCESS_COARSE_LOCATION`: Measure real-time outdoor GPS distance, pace, speed, elevation, and route trace during GPS-tracked runs (Long Run and outdoor Target Run), and center the optional offline satellite map download.
+- `ACCESS_FINE_LOCATION` & `ACCESS_COARSE_LOCATION`: Measure real-time outdoor GPS distance, pace, speed, elevation, and route trace during GPS-tracked runs (Long Run and outdoor Target Run), and center the optional offline map download.
 - `ACCESS_BACKGROUND_LOCATION`: Continue recording accurate GPS route points and splits when your screen is off or you switch apps during an active run.
 - `FOREGROUND_SERVICE` & `FOREGROUND_SERVICE_LOCATION`: Keep the live run tracking service active with a persistent notification while a GPS workout is in progress.
 - `POST_NOTIFICATIONS`: Display the live run notification on Android 13+.
@@ -35,7 +35,7 @@ Athletimer declares the following permissions in `AndroidManifest.xml`, each use
 - `VIBRATE`: Provide haptic feedback for stopwatch controls, interval countdowns, and target-pace alerts.
 
 ### Network & Advertising
-- `INTERNET` & `ACCESS_NETWORK_STATE`: Check connectivity, fetch satellite map tiles when online, request Google UMP privacy consent information, and load Google AdMob ads.
+- `INTERNET` & `ACCESS_NETWORK_STATE`: Check connectivity, load OpenFreeMap vector map styles/tiles when online, request Google UMP privacy consent information, and load Google AdMob ads.
 
 ---
 
@@ -65,7 +65,7 @@ Athletimer displays banner, native, app-open, interstitial, rewarded, and reward
 
 ## 5. Data Retention
 
-- **On-Device App Data:** Your workout history, settings, offline satellite map tiles, and temporary share exports remain on your device until you delete them or uninstall Athletimer.
+- **On-Device App Data:** Your workout history, settings, offline map regions, and temporary share exports remain on your device until you delete them or uninstall Athletimer.
 - **Health Connect Data:** Records written to Health Connect remain managed by Android Health Connect under your system retention settings.
 - **AdMob Data:** Any advertising/diagnostic data processed by Google AdMob is retained according to Google's policies.
 
@@ -75,9 +75,9 @@ Athletimer displays banner, native, app-open, interstitial, rewarded, and reward
 
 You can delete all app-stored data directly inside Athletimer or via Android system controls:
 
-1. **Delete All My Data (In-App):** Open **Settings -> Data Management -> Delete All My Data** and confirm. This permanently deletes your Room workout history, resets all DataStore preferences and widget unlocks, clears the offline satellite map tile cache, removes cached share images/CSVs (and app-created gallery highlights in `Pictures/Athletimer` where permitted), and returns Athletimer to its first-launch state.
+1. **Delete All My Data (In-App):** Open **Settings -> Data Management -> Delete All My Data** and confirm. This permanently deletes your Room workout history, resets all DataStore preferences and widget unlocks, clears offline map regions and caches, removes cached share images/CSVs (and app-created gallery highlights in `Pictures/Athletimer` where permitted), and returns Athletimer to its first-launch state.
 2. **Delete Health Connect Records:** Open Android **Health Connect settings** to revoke permissions or delete synced exercise/hydration/weight records.
-3. **Uninstall the App:** Uninstalling Athletimer removes its internal database, preferences, map tiles, and cache files from your device.
+3. **Uninstall the App:** Uninstalling Athletimer removes its internal database, preferences, offline maps, and cache files from your device.
 
 ---
 

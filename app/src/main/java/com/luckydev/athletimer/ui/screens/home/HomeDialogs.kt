@@ -23,7 +23,6 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.share.HighlightShareData
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.components.CustomTargetConfigModalSheet
@@ -42,7 +41,6 @@ internal fun HomeDialogs(
     showTargetConfigSheet: Boolean,
     showShareHighlightDialog: Boolean,
     showLocationDisclosure: Boolean,
-    tileLookup: (Int, Int, Int) -> TileLookupResult?,
     isShareUnlocked: Boolean,
     rewardedAdStatus: AdLoadStatus,
     isNetworkConnected: Boolean,
@@ -79,7 +77,6 @@ internal fun HomeDialogs(
         ShareHighlightStudioDialog(
             data = shareData,
             showCentiseconds = settings.showCentiseconds,
-            tileLookup = tileLookup,
             isShareUnlocked = isShareUnlocked,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,

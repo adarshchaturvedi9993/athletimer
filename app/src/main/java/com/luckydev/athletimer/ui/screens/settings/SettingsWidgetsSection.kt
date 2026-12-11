@@ -192,22 +192,24 @@ internal fun SettingsWidgetsSection(
             }
         )
 
-        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 16.dp))
+        if (AthletimerWidgetCatalog.enabledProWidgets.isNotEmpty()) {
+            HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 16.dp))
 
-        ProWidgetsCatalogList(
-            snapshot = widgetSnapshot,
-            unlockedProWidgetIds = unlockedProWidgetIds,
-            adsUiState = adsUiState,
-            onWatchAdToUnlock = onWatchAdToUnlockWidget,
-            onPinWidget = { spec ->
-                requestHomeWidgetPin(
-                    context = context,
-                    providerClass = spec.providerClass,
-                    requestedMsg = widgetRequestedMsg,
-                    manualMsg = widgetManualMsg
-                )
-            }
-        )
+            ProWidgetsCatalogList(
+                snapshot = widgetSnapshot,
+                unlockedProWidgetIds = unlockedProWidgetIds,
+                adsUiState = adsUiState,
+                onWatchAdToUnlock = onWatchAdToUnlockWidget,
+                onPinWidget = { spec ->
+                    requestHomeWidgetPin(
+                        context = context,
+                        providerClass = spec.providerClass,
+                        requestedMsg = widgetRequestedMsg,
+                        manualMsg = widgetManualMsg
+                    )
+                }
+            )
+        }
     }
 }
 

@@ -27,10 +27,10 @@ import com.google.android.gms.ads.nativead.NativeAd
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.ads.AthletimerNativeAdCard
+import com.luckydev.athletimer.config.FeatureFlags
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.share.HighlightShareData
 import com.luckydev.athletimer.ui.HistoryFilter
 import com.luckydev.athletimer.ui.HistoryUiState
@@ -70,10 +70,9 @@ fun HistoryScreen(
     isSdkInitialized: Boolean = true,
     cachedNativeAd: NativeAd? = null,
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
-    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
     isShareUnlocked: Boolean = true,
     onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
-    onDownload10KmMap: () -> Unit = {},
+    onDownloadMap: () -> Unit = {},
     onRequestNativeLoad: (() -> Unit)? = null,
     onUnlockProInsights: () -> Unit,
     onExportCsv: () -> Unit,
@@ -200,7 +199,7 @@ fun HistoryScreen(
                                     .animateItem()
                                     .testTag("history_record_${session.id}")
                             )
-                            if (contentSessions.size >= 2 && index == 1) {
+                            if (FeatureFlags.enableNativeAds && contentSessions.size >= 2 && index == 1) {
                                 AthletimerNativeAdCard(
                                     isFocusModeActive = isFocusModeActive,
                                     isNetworkConnected = isNetworkConnected,
@@ -212,7 +211,7 @@ fun HistoryScreen(
                         }
                     }
 
-                    if (contentSessions.size == 1) {
+                    if (FeatureFlags.enableNativeAds && contentSessions.size == 1) {
                         item(key = "native_ad_single_post") {
                             AthletimerNativeAdCard(
                                 isFocusModeActive = isFocusModeActive,
@@ -234,8 +233,7 @@ fun HistoryScreen(
             isPersonalBest = bestIds.contains(session.id),
             settings = settings,
             offlineMapState = offlineMapState,
-            tileLookup = tileLookup,
-            onDownload10KmMap = onDownload10KmMap,
+            onDownloadMap = onDownloadMap,
             onUpdateNotes = onUpdateNotes,
             onRequestShare = { shareTargetData = it },
             onRequestDelete = { pendingDeleteSession = it },
@@ -247,7 +245,6 @@ fun HistoryScreen(
         ShareHighlightStudioDialog(
             data = target,
             showCentiseconds = settings.showCentiseconds,
-            tileLookup = tileLookup,
             isShareUnlocked = isShareUnlocked,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,

@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.luckydev.athletimer.di.AppContainer
+import com.luckydev.athletimer.config.FeatureFlags
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.ui.AthletimerAppRoot
 import com.luckydev.athletimer.ui.AthletimerViewModel
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
             appContainer.stopwatchCoordinator.selectDistance(distance)
         }
         launchIntent?.getStringExtra(EXTRA_UNLOCK_WIDGET_ID)?.let { unlockId ->
-            if (AthletimerWidgetCatalog.findById(unlockId) != null) {
+            if (AthletimerWidgetCatalog.findById(unlockId) != null && FeatureFlags.isWidgetEnabled(unlockId)) {
                 pendingUnlockWidgetId.value = unlockId
             }
         }

@@ -15,18 +15,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.luckydev.athletimer.config.FeatureFlags
 import kotlin.math.PI
 import kotlin.math.sin
-
-private enum class AvatarLayer {
-    LEFT_LEG,
-    RIGHT_LEG,
-    TORSO,
-    HEAD,
-    LEFT_ARM,
-    RIGHT_ARM,
-    PROP
-}
 
 @Composable
 fun KineticExerciseCanvas(
@@ -50,7 +41,7 @@ fun KineticExerciseCanvas(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
-    val sortedLayers = remember { ArrayList<Pair<AvatarLayer, Float>>(7) }
+    val sortedLayers = remember { ArrayList<Pair<AvatarRenderLayer, Float>>(7) }
 
     Canvas(modifier = modifier) {
         val cx = size.width * 0.50f
@@ -59,12 +50,29 @@ fun KineticExerciseCanvas(
         val activeGlow = if (isCoolDown) secondaryColor else accentColor
         val partnerGlow = if (isCoolDown) accentColor else secondaryColor
 
-        val wrappedPhase = ((phase % (2f * PI.toFloat())) + 2f * PI.toFloat()) % (2f * PI.toFloat())
-        val blinkFactor = if (wrappedPhase in 5.75f..6.12f) {
-            sin(((wrappedPhase - 5.75f) / 0.37f) * PI.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
+        if (!FeatureFlags.enableHumanAnatomyRenderer) {
+            val cy = size.height * 0.50f
+            val pulseR = size.minDimension * (0.20f + 0.08f * ((sin(phase) + 1f) * 0.5f))
+            drawCircle(
+                color = activeGlow.copy(alpha = 0.14f),
+                radius = pulseR * 1.45f,
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                color = partnerGlow.copy(alpha = 0.55f),
+                radius = pulseR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 3.dp.toPx())
+            )
+            drawCircle(
+                color = activeGlow,
+                radius = size.minDimension * 0.085f,
+                center = Offset(cx, cy)
+            )
+            return@Canvas
         }
+
+        val blinkFactor = HumanAnatomyGeometry.computeBlinkFactor(phase)
 
         val pose = computeHumanPose(
             type = type,
@@ -219,21 +227,11 @@ fun KineticExerciseCanvas(
         }
 
         // 7. True 3D Z-sorted anatomical rendering (painter's algorithm: farthest back -> nearest camera)
-        sortedLayers.clear()
-        sortedLayers.add(AvatarLayer.TORSO to pose.torsoDepth)
-        sortedLayers.add(AvatarLayer.HEAD to pose.headDepth)
-        sortedLayers.add(AvatarLayer.LEFT_LEG to pose.leftLegDepth)
-        sortedLayers.add(AvatarLayer.RIGHT_LEG to pose.rightLegDepth)
-        sortedLayers.add(AvatarLayer.LEFT_ARM to pose.leftArmDepth)
-        sortedLayers.add(AvatarLayer.RIGHT_ARM to pose.rightArmDepth)
-        if (pose.propLineStart != null && pose.propLineEnd != null) {
-            sortedLayers.add(AvatarLayer.PROP to pose.propDepth)
-        }
-        sortedLayers.sortBy { it.second }
+        HumanAnatomyGeometry.sortAvatarLayers(pose = pose, includeProp = true, out = sortedLayers)
 
         for (i in sortedLayers.indices) {
             when (sortedLayers[i].first) {
-                AvatarLayer.PROP -> {
+                AvatarRenderLayer.PROP -> {
                     val pStart = pose.propLineStart
                     val pEnd = pose.propLineEnd
                     if (pStart != null && pEnd != null) {
@@ -273,7 +271,7 @@ fun KineticExerciseCanvas(
                         }
                     }
                 }
-                AvatarLayer.LEFT_LEG -> drawPhotorealLeg(
+                AvatarRenderLayer.LEFT_LEG -> drawPhotorealLeg(
                     path = scratchPath,
                     hip = pose.leftHip,
                     knee = pose.leftKnee,
@@ -289,7 +287,7 @@ fun KineticExerciseCanvas(
                     profileTurn = pose.profileTurn,
                     isLeftLeg = true
                 )
-                AvatarLayer.RIGHT_LEG -> drawPhotorealLeg(
+                AvatarRenderLayer.RIGHT_LEG -> drawPhotorealLeg(
                     path = scratchPath,
                     hip = pose.rightHip,
                     knee = pose.rightKnee,
@@ -305,20 +303,20 @@ fun KineticExerciseCanvas(
                     profileTurn = pose.profileTurn,
                     isLeftLeg = false
                 )
-                AvatarLayer.TORSO -> drawPhotorealTorso(
+                AvatarRenderLayer.TORSO -> drawPhotorealTorso(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
                     trimColor = activeGlow
                 )
-                AvatarLayer.HEAD -> drawPhotorealHead(
+                AvatarRenderLayer.HEAD -> drawPhotorealHead(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
                     blinkFactor = blinkFactor,
                     headbandColor = activeGlow
                 )
-                AvatarLayer.LEFT_ARM -> drawPhotorealArm(
+                AvatarRenderLayer.LEFT_ARM -> drawPhotorealArm(
                     path = scratchPath,
                     shoulder = pose.leftShoulder,
                     elbow = pose.leftElbow,
@@ -332,7 +330,7 @@ fun KineticExerciseCanvas(
                     profileTurn = pose.profileTurn,
                     isLeftArm = true
                 )
-                AvatarLayer.RIGHT_ARM -> drawPhotorealArm(
+                AvatarRenderLayer.RIGHT_ARM -> drawPhotorealArm(
                     path = scratchPath,
                     shoulder = pose.rightShoulder,
                     elbow = pose.rightElbow,

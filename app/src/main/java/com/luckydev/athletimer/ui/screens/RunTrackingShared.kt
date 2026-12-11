@@ -39,7 +39,6 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingBottomControls
 import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingDialogs
@@ -67,8 +66,7 @@ fun UnifiedGpsRunScreen(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState,
-    tileLookup: (Int, Int, Int) -> TileLookupResult?,
-    onDownload10KmMap: () -> Unit,
+    onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
     onClearMapCache: () -> Unit,
     onExitToHome: (String) -> Unit,
@@ -256,9 +254,8 @@ fun UnifiedGpsRunScreen(
                 isRunning = isRunning,
                 settings = settings,
                 offlineMapState = offlineMapState,
-                tileLookup = tileLookup,
                 bestRouteRightText = bestRouteRightText,
-                onDownload10KmMap = onDownload10KmMap,
+                onDownloadMap = onDownloadMap,
                 onCancelMapDownload = onCancelMapDownload,
                 onExpandClick = { showFullScreenMap = true },
                 modifier = Modifier.weight(1f)
@@ -288,7 +285,6 @@ fun UnifiedGpsRunScreen(
         gpsTelemetry = gpsTelemetry,
         settings = settings,
         offlineMapState = offlineMapState,
-        tileLookup = tileLookup,
         isRunning = isRunning,
         primaryContentColor = primaryContentColor,
         isShareUnlocked = isShareUnlocked,
@@ -308,7 +304,7 @@ fun UnifiedGpsRunScreen(
             permissionLauncher.launch(permissionsToRequest)
         },
         onDismissLocationDisclosure = { showLocationDisclosure = false },
-        onDownload10KmMap = onDownload10KmMap,
+        onDownloadMap = onDownloadMap,
         onCancelMapDownload = onCancelMapDownload,
         onClearMapCache = onClearMapCache,
         onWatchRewardedAd = onWatchRewardedAd,

@@ -41,6 +41,8 @@ data class AppSettings(
     val coolDownGuideEnabled: Boolean = true,
     val voiceCoachEnabled: Boolean = true,
     val autoDownloadOfflineMap: Boolean = false,
+    val offlineMapRadiusKm: Int = 3,
+    val offlineMapWifiOnly: Boolean = true,
     val dailyStepsGoal: Int = 10_000,
     val dailyDistanceGoalMeters: Int = 5_000,
     val dailyCaloriesGoalKcal: Int = 500,

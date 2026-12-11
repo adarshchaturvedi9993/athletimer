@@ -178,9 +178,14 @@ fun SettingsScreen(
             SettingsGpsMapsSection(
                 offlineMapState = offlineMapState,
                 autoDownloadOfflineMap = settings.autoDownloadOfflineMap,
+                offlineMapRadiusKm = settings.offlineMapRadiusKm,
+                offlineMapWifiOnly = settings.offlineMapWifiOnly,
                 onSetAutoDownloadOfflineMap = settingsViewModel::setAutoDownloadOfflineMap,
-                onDownload10KmMap = { settingsViewModel.download10KmOfflineMap() },
+                onSetOfflineMapRadiusKm = settingsViewModel::setOfflineMapRadiusKm,
+                onSetOfflineMapWifiOnly = settingsViewModel::setOfflineMapWifiOnly,
+                onDownloadMap = { settingsViewModel.downloadOfflineMap(isDarkTheme = colors.isDark) },
                 onCancelMapDownload = settingsViewModel::cancelOfflineMapDownload,
+                onDeleteRegion = settingsViewModel::deleteOfflineRegion,
                 onClearMapCache = settingsViewModel::clearOfflineMapCache
             )
 

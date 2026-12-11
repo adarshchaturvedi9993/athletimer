@@ -58,9 +58,8 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.share.HighlightShareData
-import com.luckydev.athletimer.ui.components.Satellite3DMapView
+import com.luckydev.athletimer.ui.components.RunMapView
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.util.TimeFormatter
@@ -72,8 +71,7 @@ internal fun HistorySessionDetailSheet(
     isPersonalBest: Boolean,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState,
-    tileLookup: (Int, Int, Int) -> TileLookupResult?,
-    onDownload10KmMap: () -> Unit,
+    onDownloadMap: () -> Unit,
     onUpdateNotes: (Long, String?) -> Unit,
     onRequestShare: (HighlightShareData) -> Unit,
     onRequestDelete: (StopwatchSession) -> Unit,
@@ -224,7 +222,7 @@ internal fun HistorySessionDetailSheet(
                             .clip(RoundedCornerShape(14.dp))
                             .border(1.dp, colors.divider, RoundedCornerShape(14.dp))
                     ) {
-                        Satellite3DMapView(
+                        RunMapView(
                             points = session.routePoints,
                             currentLat = session.routePoints.lastOrNull()?.latitude,
                             currentLon = session.routePoints.lastOrNull()?.longitude,
@@ -232,8 +230,7 @@ internal fun HistorySessionDetailSheet(
                             isActive = false,
                             animationsEnabled = settings.animationsEnabled,
                             mapState = offlineMapState,
-                            tileLookup = tileLookup,
-                            onDownload10Km = onDownload10KmMap,
+                            onDownloadMap = onDownloadMap,
                             interactiveGestures = true,
                             compactHud = true,
                             modifier = Modifier.fillMaxSize()

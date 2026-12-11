@@ -86,6 +86,7 @@ fun AthletimerNavHost(
     unlockedProWidgets: Set<String>,
     isFocusModeActive: Boolean,
     shareAndExportUnlocked: Boolean,
+    isDarkTheme: Boolean = false,
     onOpenBackgroundPermissions: () -> Unit,
     onBypassFullScreenWorkspaceChanged: (Boolean) -> Unit,
     onWarmUpCompletedReset: () -> Unit,
@@ -210,8 +211,7 @@ fun AthletimerNavHost(
                 settings = settings,
                 backgroundReadiness = backgroundReadiness,
                 offlineMapState = offlineMapState,
-                tileLookup = viewModel::lookupSatelliteTile,
-                onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                onDownloadMap = { viewModel.downloadOfflineMap(isDarkTheme = isDarkTheme) },
                 onCancelMapDownload = viewModel::cancelOfflineMapDownload,
                 onClearMapCache = viewModel::clearOfflineMapCache,
                 onOpenBackgroundPermissions = onOpenBackgroundPermissions,
@@ -288,7 +288,6 @@ fun AthletimerNavHost(
                         restoreState = true
                     }
                 },
-                tileLookup = viewModel::lookupSatelliteTile,
                 isShareUnlocked = shareAndExportUnlocked,
                 rewardedAdStatus = adsUiState.rewardedStatus,
                 isNetworkConnected = adsUiState.isNetworkConnected,
@@ -317,10 +316,9 @@ fun AthletimerNavHost(
                 isSdkInitialized = adsUiState.isSdkInitialized,
                 cachedNativeAd = cachedNativeAd,
                 offlineMapState = offlineMapState,
-                tileLookup = viewModel::lookupSatelliteTile,
                 isShareUnlocked = shareAndExportUnlocked,
                 onWatchRewardedAd = onUnlockShareWithRewardedAd,
-                onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                onDownloadMap = { viewModel.downloadOfflineMap(isDarkTheme = isDarkTheme) },
                 onRequestNativeLoad = { adManager.loadNativeAd(forceRetry = true) },
                 onUnlockProInsights = {
                     onUnlockShareWithRewardedAd {}

@@ -38,7 +38,6 @@ import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.screens.home.HomeDialogs
 import com.luckydev.athletimer.ui.screens.home.HomeDistanceSelector
@@ -56,8 +55,7 @@ fun HomeScreen(
     settings: AppSettings,
     backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
-    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
-    onDownload10KmMap: () -> Unit = {},
+    onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
     onClearMapCache: () -> Unit = {},
     onOpenBackgroundPermissions: () -> Unit = {},
@@ -153,8 +151,7 @@ fun HomeScreen(
                         animationsEnabled = settings.animationsEnabled,
                         backgroundReadiness = backgroundReadiness,
                         offlineMapState = offlineMapState,
-                        tileLookup = tileLookup,
-                        onDownload10KmMap = onDownload10KmMap,
+                        onDownloadMap = onDownloadMap,
                         onCancelMapDownload = onCancelMapDownload,
                         onClearMapCache = onClearMapCache,
                         onOpenBackgroundPermissions = onOpenBackgroundPermissions,
@@ -196,7 +193,6 @@ fun HomeScreen(
         showTargetConfigSheet = showTargetConfigSheet,
         showShareHighlightDialog = showShareHighlightDialog,
         showLocationDisclosure = showLocationDisclosure,
-        tileLookup = tileLookup,
         isShareUnlocked = isShareUnlocked,
         rewardedAdStatus = rewardedAdStatus,
         isNetworkConnected = isNetworkConnected,

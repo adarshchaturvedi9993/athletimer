@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import com.luckydev.athletimer.AthletimerApp
 import com.luckydev.athletimer.MainActivity
 import com.luckydev.athletimer.R
+import com.luckydev.athletimer.config.FeatureFlags
 import com.luckydev.athletimer.ui.navigation.ROUTE_HISTORY
 import com.luckydev.athletimer.ui.navigation.ROUTE_HOME
 import com.luckydev.athletimer.ui.navigation.ROUTE_STATS
@@ -93,7 +94,8 @@ abstract class BaseDataWidgetProvider(
             spec: AthletimerWidgetSpec,
             snapshot: WidgetTelemetrySnapshot
         ): RemoteViews {
-            val isUnlocked = AthletimerWidgetCatalog.isWidgetUnlocked(spec, snapshot.unlockedProWidgetIds)
+            val isEnabled = FeatureFlags.isWidgetEnabled(spec.id)
+            val isUnlocked = isEnabled && AthletimerWidgetCatalog.isWidgetUnlocked(spec, snapshot.unlockedProWidgetIds)
             if (!isUnlocked) {
                 return buildLockedRemoteViews(context, spec)
             }

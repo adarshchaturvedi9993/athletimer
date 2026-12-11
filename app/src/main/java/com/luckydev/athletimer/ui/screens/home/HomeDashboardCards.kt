@@ -59,11 +59,10 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.VolumeBannerType
 import com.luckydev.athletimer.ui.components.AthletimerMark
-import com.luckydev.athletimer.ui.components.Satellite3DMapView
+import com.luckydev.athletimer.ui.components.RunMapView
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.util.TimeFormatter
@@ -418,8 +417,7 @@ internal fun HomeLiveMapCard(
     isRunning: Boolean,
     animationsEnabled: Boolean,
     offlineMapState: OfflineMapUiState,
-    tileLookup: (Int, Int, Int) -> TileLookupResult?,
-    onDownload10KmMap: () -> Unit,
+    onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
     onExpandMap: () -> Unit
 ) {
@@ -437,7 +435,7 @@ internal fun HomeLiveMapCard(
                     .height(190.dp)
                     .clip(RoundedCornerShape(18.dp))
             ) {
-                Satellite3DMapView(
+                RunMapView(
                     points = gpsTelemetry.routePoints,
                     currentLat = gpsTelemetry.currentLatitude,
                     currentLon = gpsTelemetry.currentLongitude,
@@ -445,8 +443,7 @@ internal fun HomeLiveMapCard(
                     isActive = isRunning,
                     animationsEnabled = animationsEnabled,
                     mapState = offlineMapState,
-                    tileLookup = tileLookup,
-                    onDownload10Km = onDownload10KmMap,
+                    onDownloadMap = onDownloadMap,
                     onCancelDownload = onCancelMapDownload,
                     interactiveGestures = true,
                     onExpandClick = onExpandMap,

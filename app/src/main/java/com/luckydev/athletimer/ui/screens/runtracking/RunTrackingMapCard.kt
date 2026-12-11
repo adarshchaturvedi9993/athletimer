@@ -28,8 +28,7 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
-import com.luckydev.athletimer.ui.components.Satellite3DMapView
+import com.luckydev.athletimer.ui.components.RunMapView
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.util.TimeFormatter
 
@@ -39,9 +38,8 @@ internal fun RunTrackingMapCard(
     isRunning: Boolean,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState,
-    tileLookup: (Int, Int, Int) -> TileLookupResult?,
     bestRouteRightText: String?,
-    onDownload10KmMap: () -> Unit,
+    onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
     onExpandClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -66,7 +64,7 @@ internal fun RunTrackingMapCard(
                         }
                     )
             ) {
-                Satellite3DMapView(
+                RunMapView(
                     points = gpsTelemetry.routePoints,
                     currentLat = gpsTelemetry.currentLatitude,
                     currentLon = gpsTelemetry.currentLongitude,
@@ -74,8 +72,7 @@ internal fun RunTrackingMapCard(
                     isActive = isRunning,
                     animationsEnabled = settings.animationsEnabled,
                     mapState = offlineMapState,
-                    tileLookup = tileLookup,
-                    onDownload10Km = onDownload10KmMap,
+                    onDownloadMap = onDownloadMap,
                     onCancelDownload = onCancelMapDownload,
                     interactiveGestures = true,
                     onExpandClick = onExpandClick,
@@ -97,8 +94,8 @@ internal fun RunTrackingMapCard(
                         color = colors.background.copy(alpha = 0.78f),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(10.dp)
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
                     ) {
                         Text(
                             text = mapMetaText,

@@ -2,6 +2,7 @@ package com.luckydev.athletimer
 
 import android.app.Application
 import com.luckydev.athletimer.di.AppContainer
+import com.luckydev.athletimer.map.MapLibreInitializer
 
 class AthletimerApp : Application() {
 
@@ -10,6 +11,7 @@ class AthletimerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        MapLibreInitializer.ensureInitialized(this)
         container = AppContainer(this)
     }
 

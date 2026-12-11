@@ -56,6 +56,8 @@ interface UserPreferencesRepository {
     suspend fun setCoolDownGuideEnabled(enabled: Boolean)
     suspend fun setVoiceCoachEnabled(enabled: Boolean)
     suspend fun setAutoDownloadOfflineMap(enabled: Boolean)
+    suspend fun setOfflineMapRadiusKm(radiusKm: Int)
+    suspend fun setOfflineMapWifiOnly(wifiOnly: Boolean)
     suspend fun setDailyFitnessGoals(
         stepsGoal: Int,
         distanceGoalMeters: Int,
@@ -98,6 +100,8 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         val COOL_DOWN_GUIDE_ENABLED = booleanPreferencesKey("cool_down_guide_enabled")
         val VOICE_COACH_ENABLED = booleanPreferencesKey("voice_coach_enabled")
         val AUTO_DOWNLOAD_OFFLINE_MAP = booleanPreferencesKey("auto_download_offline_map")
+        val OFFLINE_MAP_RADIUS_KM = intPreferencesKey("offline_map_radius_km")
+        val OFFLINE_MAP_WIFI_ONLY = booleanPreferencesKey("offline_map_wifi_only")
         val HAS_PROMPTED_INITIAL_PERMISSIONS = booleanPreferencesKey("has_prompted_initial_permissions")
         val HAS_PROMPTED_HEALTH_ACTIVITY = booleanPreferencesKey("has_prompted_health_activity")
         val DAILY_STEPS_GOAL = intPreferencesKey("daily_steps_goal")
@@ -143,6 +147,8 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
             voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true,
             autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: false,
+            offlineMapRadiusKm = (prefs[Keys.OFFLINE_MAP_RADIUS_KM] ?: 3).coerceIn(1, 25),
+            offlineMapWifiOnly = prefs[Keys.OFFLINE_MAP_WIFI_ONLY] ?: true,
             dailyStepsGoal = (prefs[Keys.DAILY_STEPS_GOAL] ?: 10_000).coerceIn(1_000, 100_000),
             dailyDistanceGoalMeters = (prefs[Keys.DAILY_DISTANCE_GOAL_METERS] ?: 5_000).coerceIn(500, 100_000),
             dailyCaloriesGoalKcal = (prefs[Keys.DAILY_CALORIES_GOAL_KCAL] ?: 500).coerceIn(100, 10_000),
@@ -290,6 +296,14 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         context.dataStore.edit { it[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = enabled }
     }
 
+    override suspend fun setOfflineMapRadiusKm(radiusKm: Int) {
+        context.dataStore.edit { it[Keys.OFFLINE_MAP_RADIUS_KM] = radiusKm.coerceIn(1, 25) }
+    }
+
+    override suspend fun setOfflineMapWifiOnly(wifiOnly: Boolean) {
+        context.dataStore.edit { it[Keys.OFFLINE_MAP_WIFI_ONLY] = wifiOnly }
+    }
+
     override suspend fun setDailyFitnessGoals(
         stepsGoal: Int,
         distanceGoalMeters: Int,
@@ -334,6 +348,8 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs.remove(Keys.COOL_DOWN_GUIDE_ENABLED)
             prefs.remove(Keys.VOICE_COACH_ENABLED)
             prefs.remove(Keys.AUTO_DOWNLOAD_OFFLINE_MAP)
+            prefs.remove(Keys.OFFLINE_MAP_RADIUS_KM)
+            prefs.remove(Keys.OFFLINE_MAP_WIFI_ONLY)
             prefs.remove(Keys.DAILY_STEPS_GOAL)
             prefs.remove(Keys.DAILY_DISTANCE_GOAL_METERS)
             prefs.remove(Keys.DAILY_CALORIES_GOAL_KCAL)

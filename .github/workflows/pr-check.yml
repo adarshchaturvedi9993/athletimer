@@ -1,0 +1,61 @@
+name: PR Unit Tests and Lint
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify Java environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=${JAVA_HOME:-UNSET}"
+          java -version
+          JAVA_VERSION_STR=$(java -version 2>&1 | head -n 1 | sed -n 's/.*"\(.*\)".*/\1/p')
+          FIRST_PART=$(echo "$JAVA_VERSION_STR" | cut -d'.' -f1)
+          if [ "$FIRST_PART" = "1" ]; then
+            MAJOR_VERSION=$(echo "$JAVA_VERSION_STR" | cut -d'.' -f2)
+          else
+            MAJOR_VERSION="$FIRST_PART"
+          fi
+          if [ -z "$MAJOR_VERSION" ] || [ "$MAJOR_VERSION" -lt 17 ]; then
+            echo "::error::Java 17 or newer is required."
+            exit 1
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        shell: bash
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests and lint
+        shell: bash
+        run: ./gradlew testDebugUnitTest lintDebug --stacktrace --no-daemon
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-test-and-lint-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+          if-no-files-found: warn

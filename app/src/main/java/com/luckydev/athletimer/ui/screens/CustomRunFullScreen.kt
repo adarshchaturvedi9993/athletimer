@@ -16,7 +16,6 @@ import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.components.CustomTargetConfigModalSheet
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
@@ -29,8 +28,7 @@ fun CustomRunFullScreen(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
-    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
-    onDownload10KmMap: () -> Unit = {},
+    onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
     onClearMapCache: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onOpenBackgroundPermissions: () -> Unit = {},
@@ -109,8 +107,7 @@ fun CustomRunFullScreen(
         gpsTelemetry = gpsTelemetry,
         settings = settings,
         offlineMapState = offlineMapState,
-        tileLookup = tileLookup,
-        onDownload10KmMap = onDownload10KmMap,
+        onDownloadMap = onDownloadMap,
         onCancelMapDownload = onCancelMapDownload,
         onClearMapCache = onClearMapCache,
         onExitToHome = onExitCustomRun,

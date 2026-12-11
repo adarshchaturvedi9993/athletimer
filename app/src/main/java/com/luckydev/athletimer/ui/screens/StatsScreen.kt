@@ -62,7 +62,6 @@ import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.health.HealthConnectAvailability
 import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
-import com.luckydev.athletimer.map.TileLookupResult
 import com.luckydev.athletimer.share.FitnessStatsShareData
 import com.luckydev.athletimer.share.HighlightShareData
 import androidx.compose.runtime.mutableIntStateOf
@@ -106,7 +105,6 @@ fun StatsScreen(
     onSaveDailyGoals: (Int, Int, Int, Int, Int, Int, Int) -> Unit,
     onOpenHistory: () -> Unit,
     todayLocalHydrationMl: Int = 0,
-    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
     isShareUnlocked: Boolean = true,
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
@@ -501,7 +499,6 @@ fun StatsScreen(
         ShareHighlightStudioDialog(
             data = highlight,
             showCentiseconds = settings.showCentiseconds,
-            tileLookup = tileLookup,
             isShareUnlocked = isShareUnlocked,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,

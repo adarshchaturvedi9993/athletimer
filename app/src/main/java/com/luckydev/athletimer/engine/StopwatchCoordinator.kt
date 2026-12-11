@@ -7,31 +7,22 @@ import com.luckydev.athletimer.data.local.UserPreferencesRepository
 import com.luckydev.athletimer.data.repository.SessionHistoryRepository
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.domain.model.RoutePoint
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.domain.model.ThemeMode
 import com.luckydev.athletimer.health.HealthConnectManager
 import com.luckydev.athletimer.health.HealthConnectUiState
-import com.luckydev.athletimer.location.BackgroundPowerHelper
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.location.GpsRunTracker
-import com.luckydev.athletimer.location.GpsSample
-import com.luckydev.athletimer.location.LocationTrackingClient
-import com.luckydev.athletimer.location.MotionSensorClient
-import com.luckydev.athletimer.location.RunTrackingService
+import com.luckydev.athletimer.map.OfflineMapRepository
 import com.luckydev.athletimer.map.OfflineMapUiState
-import com.luckydev.athletimer.map.OfflineSatelliteTileRepository
-import com.luckydev.athletimer.map.TileLookupResult
-import com.luckydev.athletimer.share.SocialShareDispatcher
 import com.luckydev.athletimer.ui.HapticPattern
 import com.luckydev.athletimer.ui.StopwatchUiState
-import com.luckydev.athletimer.ui.TargetPaceStatus
 import com.luckydev.athletimer.ui.UiFeedbackEvent
 import com.luckydev.athletimer.ui.VolumeBannerMessage
 import com.luckydev.athletimer.ui.VolumeBannerType
-import com.luckydev.athletimer.widget.WidgetUpdater
-import kotlin.math.roundToInt
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +35,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -58,7 +48,7 @@ class StopwatchCoordinator(
     private val preferencesRepository: UserPreferencesRepository,
     private val tickSoundPlayer: TickSoundPlayer,
     private val voiceCoach: VoiceCoach,
-    private val offlineMapRepository: OfflineSatelliteTileRepository = OfflineSatelliteTileRepository(appContext),
+    private val offlineMapRepository: OfflineMapRepository = OfflineMapRepository(appContext),
     private val healthConnectManager: HealthConnectManager = HealthConnectManager(appContext),
     private val clock: MonotonicClock = SystemMonotonicClock
 ) {
@@ -78,216 +68,164 @@ class StopwatchCoordinator(
     val feedbackEvents: SharedFlow<UiFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
     val settings: StateFlow<AppSettings> = preferencesRepository.settingsFlow
-        .stateIn(
-            scope = scope,
-            started = SharingStarted.Eagerly,
-            initialValue = AppSettings()
-        )
+        .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = AppSettings())
 
-    private val _backgroundReadiness = MutableStateFlow(BackgroundPowerHelper.readState(appContext))
+    private val sideEffects: StopwatchSideEffects = StopwatchSideEffects(
+        appContext = appContext,
+        scope = scope,
+        gpsRunTracker = gpsRunTracker,
+        historyRepository = historyRepository,
+        preferencesRepository = preferencesRepository,
+        tickSoundPlayer = tickSoundPlayer,
+        voiceCoach = voiceCoach,
+        offlineMapRepository = offlineMapRepository,
+        healthConnectManager = healthConnectManager,
+        clock = clock,
+        onLocationSample = { sample -> telemetryBridge.handleLocationSample(sample) },
+        onMotionSample = { mag, dt, ts -> telemetryBridge.handleMotionSample(mag, dt, ts) },
+        onHardwareStep = { ts -> telemetryBridge.handleHardwareStep(ts) }
+    )
+
+    private val telemetryBridge: StopwatchTelemetryBridge = StopwatchTelemetryBridge(
+        engine = engine,
+        gpsRunTracker = gpsRunTracker,
+        state = _state,
+        settings = settings,
+        sideEffects = sideEffects,
+        clock = clock,
+        onAutoPause = { pauseSession(fromVolume = false, autoPaused = true) },
+        onAutoResume = { resumeSession(fromVolume = false, autoResumed = true) },
+        onEmitHaptic = { emitHaptic(it) },
+        onShowBanner = { showVolumeBanner(it) }
+    )
+
+    private val _backgroundReadiness = MutableStateFlow(sideEffects.readBackgroundReadiness())
     val backgroundReadiness: StateFlow<BackgroundReadinessState> = _backgroundReadiness.asStateFlow()
 
-    private val locationClient = LocationTrackingClient(
-        context = appContext,
-        onSample = { sample -> handleLocationSample(sample) },
-        onMapSeed = { lat, lon ->
-            gpsRunTracker.onMapSeedCoordinate(lat, lon)
-            offlineMapRepository.updateCurrentCoordinate(lat, lon)
-        }
-    )
-
-    private val motionSensorClient = MotionSensorClient(
-        context = appContext,
-        onMotionSample = { mag, dtSec, ts -> handleMotionSample(mag, dtSec, ts) },
-        onHardwareStep = { handleHardwareStep(System.currentTimeMillis()) },
-        onCompassHeading = { azimuthDeg -> gpsRunTracker.onCompassHeading(azimuthDeg) }
-    )
-
     private var timerLoopJob: Job? = null
-    private var tickLoopJob: Job? = null
     private var bannerJob: Job? = null
-    private var lastWidgetMetersBroadcast = -1
-    private var lastAnnouncedKm = 0
-    private var lastPaceStatus = TargetPaceStatus.NONE
-    private var lastOnPaceAlertAtMs = 0L
-    private var lastSlowerAlertAtMs = 0L
 
     init {
         scope.launch {
             val initialSettings = preferencesRepository.getInitialSettings()
-            offlineMapRepository.setAutoDownloadEnabled(initialSettings.autoDownloadOfflineMap)
+            offlineMapRepository.updateSettings(
+                autoDownload = initialSettings.autoDownloadOfflineMap,
+                radiusKm = initialSettings.offlineMapRadiusKm,
+                wifiOnly = initialSettings.offlineMapWifiOnly,
+                isDarkTheme = initialSettings.themeMode == ThemeMode.DARK
+            )
             engine.selectDistance(initialSettings.defaultDistance)
             val interrupted = preferencesRepository.readInterruptedSession(clock.elapsedMillis())
-            gpsRunTracker.setPermissionState(locationClient.hasLocationPermission())
-            gpsRunTracker.setSensorFusionActive(motionSensorClient.isAvailable())
-            _state.update {
-                it.copy(
-                    selectedDistance = initialSettings.defaultDistance,
-                    customTargetMeters = initialSettings.customTargetMeters,
-                    customTargetTimeSeconds = initialSettings.customTargetTimeSeconds,
-                    customGpsEnabled = initialSettings.customGpsEnabled,
-                    interruptedSession = interrupted
-                )
-            }
-            if (isGpsEnabledFor(initialSettings.defaultDistance, initialSettings.customGpsEnabled)) {
+            gpsRunTracker.setPermissionState(sideEffects.hasLocationPermission())
+            gpsRunTracker.setSensorFusionActive(sideEffects.hasMotionSensor())
+            _state.update { StopwatchSessionLogic.applyInitialLoad(it, initialSettings, interrupted) }
+            if (StopwatchSessionLogic.isGpsEnabledFor(initialSettings.defaultDistance, initialSettings.customGpsEnabled)) {
                 ensureGpsUpdatesStarted()
             }
             _isReady.value = true
-            WidgetUpdater.updateAll(appContext)
+            sideEffects.updateWidgets()
         }
         scope.launch {
             settings.collect { cfg ->
-                offlineMapRepository.setAutoDownloadEnabled(cfg.autoDownloadOfflineMap)
+                offlineMapRepository.updateSettings(
+                    autoDownload = cfg.autoDownloadOfflineMap,
+                    radiusKm = cfg.offlineMapRadiusKm,
+                    wifiOnly = cfg.offlineMapWifiOnly,
+                    isDarkTheme = cfg.themeMode == ThemeMode.DARK
+                )
                 if (!cfg.autoPauseEnabled &&
                     engine.snapshot().status == StopwatchStatus.PAUSED &&
                     _state.value.autoPausedByInactivity
                 ) {
-                    motionSensorClient.stop()
+                    val useGps = isCurrentSessionGpsTracked()
+                    sideEffects.motionSensorClient.stop()
                     gpsRunTracker.pauseSession(monitorForAutoResume = false)
                     _state.update { it.copy(autoPausedByInactivity = false) }
-                    if (isCurrentSessionGpsTracked() && locationClient.hasLocationPermission()) {
-                        RunTrackingService.startOrUpdate(appContext)
+                    if (useGps && sideEffects.hasLocationPermission()) {
+                        com.luckydev.athletimer.location.RunTrackingService.startOrUpdate(appContext)
                     }
                 }
             }
         }
         scope.launch {
             gpsTelemetry.collect { telemetry ->
-                if (telemetry.currentLatitude != null && telemetry.currentLongitude != null) {
-                    offlineMapRepository.updateCurrentCoordinate(
-                        telemetry.currentLatitude,
-                        telemetry.currentLongitude
-                    )
+                val lat = telemetry.currentLatitude
+                val lon = telemetry.currentLongitude
+                if (lat != null && lon != null) {
+                    offlineMapRepository.updateCurrentCoordinate(lat, lon)
                 }
             }
         }
     }
 
-    fun isCurrentSessionGpsTracked(): Boolean {
-        val snap = engine.snapshot()
-        return isGpsEnabledFor(snap.distance, _state.value.customGpsEnabled)
-    }
-
-    private fun isGpsEnabledFor(
-        distance: SprintDistance,
-        customGpsEnabled: Boolean = _state.value.customGpsEnabled
-    ): Boolean {
-        return distance == SprintDistance.LONG_RUN ||
-            (distance == SprintDistance.CUSTOM && customGpsEnabled)
-    }
+    fun isCurrentSessionGpsTracked(): Boolean =
+        StopwatchSessionLogic.isGpsEnabledFor(engine.snapshot().distance, _state.value.customGpsEnabled)
 
     fun refreshLocationPermissionState() {
-        val granted = locationClient.hasLocationPermission()
+        val granted = sideEffects.hasLocationPermission()
         gpsRunTracker.setPermissionState(granted)
-        _backgroundReadiness.value = BackgroundPowerHelper.readState(appContext)
+        _backgroundReadiness.value = sideEffects.readBackgroundReadiness()
         offlineMapRepository.refreshNetworkState()
-        if (granted && isCurrentSessionGpsTracked()) {
-            ensureGpsUpdatesStarted()
-        }
+        if (granted && isCurrentSessionGpsTracked()) ensureGpsUpdatesStarted()
     }
 
     fun refreshBackgroundReadiness() {
-        _backgroundReadiness.value = BackgroundPowerHelper.readState(appContext)
-        gpsRunTracker.setPermissionState(locationClient.hasLocationPermission())
+        _backgroundReadiness.value = sideEffects.readBackgroundReadiness()
+        gpsRunTracker.setPermissionState(sideEffects.hasLocationPermission())
         offlineMapRepository.refreshNetworkState()
         healthConnectManager.refreshStatus()
     }
 
-    fun refreshHealthConnectStatus() {
-        healthConnectManager.refreshStatus()
-    }
+    fun refreshHealthConnectStatus() = healthConnectManager.refreshStatus()
 
-    fun syncAllHistoryToHealthConnect(sessions: List<StopwatchSession>) {
+    fun syncAllHistoryToHealthConnect(sessions: List<StopwatchSession>) =
         healthConnectManager.syncAllHistoryAsync(sessions)
-    }
 
-    fun logHydrationMl(amountMl: Int): kotlinx.coroutines.Job {
-        val clampedMl = amountMl.coerceIn(50, 5_000)
-        val todayIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-            .format(java.util.Date())
-        val job = scope.launch {
-            preferencesRepository.addTodayLocalHydrationMl(clampedMl, todayIso)
-            WidgetUpdater.updateAll(appContext)
-        }
-        healthConnectManager.logHydrationMlAsync(clampedMl)
-        return job
-    }
+    fun logHydrationMl(amountMl: Int): Job = sideEffects.logHydration(amountMl)
 
-    fun logWeightKg(weightKg: Double) {
-        healthConnectManager.logWeightKgAsync(weightKg)
-    }
+    fun logWeightKg(weightKg: Double) = healthConnectManager.logWeightKgAsync(weightKg)
 
-    fun openHealthConnectSettings(context: Context) {
+    fun openHealthConnectSettings(context: Context) =
         healthConnectManager.openHealthConnectSettingsOrInstall(context)
-    }
 
-    fun download10KmOfflineMap(forceRefresh: Boolean = false) {
+    fun downloadOfflineMap(
+        routePoints: List<RoutePoint> = gpsTelemetry.value.routePoints,
+        isDarkTheme: Boolean = settings.value.themeMode == ThemeMode.DARK
+    ) {
         val telemetry = gpsTelemetry.value
-        offlineMapRepository.download10KmRadius(
+        offlineMapRepository.downloadArea(
             centerLat = telemetry.currentLatitude ?: offlineMapState.value.centerLatitude,
             centerLon = telemetry.currentLongitude ?: offlineMapState.value.centerLongitude,
-            forceRefresh = forceRefresh
+            routePoints = routePoints,
+            radiusKm = settings.value.offlineMapRadiusKm,
+            isDarkTheme = isDarkTheme
         )
     }
 
-    fun cancelOfflineMapDownload() {
-        offlineMapRepository.cancelDownload()
-    }
-
-    fun clearOfflineMapCache() {
-        offlineMapRepository.clearCache()
-    }
+    fun deleteOfflineRegion(regionId: Long) = offlineMapRepository.deleteRegion(regionId)
+    fun cancelOfflineMapDownload() = offlineMapRepository.cancelDownload()
+    fun clearOfflineMapCache() = offlineMapRepository.clearCache()
+    fun refreshOfflineRegions() = offlineMapRepository.refreshRegions()
 
     suspend fun deleteAllUserData() {
         stopLoops()
         bannerJob?.cancel()
         bannerJob = null
-        motionSensorClient.stop()
-        motionSensorClient.stopCompass()
-        locationClient.stopUpdates()
-        RunTrackingService.stop(appContext)
-        stopAudio()
-
+        sideEffects.stopAllSensorsForWipe()
         engine.reset()
         engine.selectDistance(SprintDistance.D100M)
-        gpsRunTracker.reset()
-        gpsRunTracker.setPermissionState(locationClient.hasLocationPermission())
-        gpsRunTracker.setSensorFusionActive(motionSensorClient.isAvailable())
-        lastWidgetMetersBroadcast = -1
-        lastAnnouncedKm = 0
-        resetPaceTracking()
-
-        withContext(Dispatchers.IO) {
-            historyRepository.clearAllHistory()
-            preferencesRepository.clearAll()
-            offlineMapRepository.clearCacheAndWait()
-            SocialShareDispatcher.clearSavedShareFiles(appContext)
-        }
-
+        telemetryBridge.resetAllTracking()
         _state.value = StopwatchUiState()
-        _backgroundReadiness.value = BackgroundPowerHelper.readState(appContext)
-        WidgetUpdater.updateAll(appContext)
+        _backgroundReadiness.value = sideEffects.readBackgroundReadiness()
+        sideEffects.wipeAllData()
     }
 
-    fun lookupSatelliteTile(z: Int, x: Int, y: Int): TileLookupResult? {
-        return offlineMapRepository.lookupCachedTileOrParent(z, x, y)
-    }
-
-    fun ensureGpsUpdatesStarted() {
-        val granted = locationClient.hasLocationPermission()
-        gpsRunTracker.setPermissionState(granted)
-        motionSensorClient.startCompass()
-        if (granted) {
-            locationClient.startUpdates()
-        }
-    }
+    fun ensureGpsUpdatesStarted() = sideEffects.ensureGpsUpdatesStarted()
 
     fun selectDistance(distance: SprintDistance, lockedMessage: String? = null) {
         val snap = engine.snapshot()
         if (snap.status == StopwatchStatus.RUNNING || snap.status == StopwatchStatus.PAUSED) {
-            if (lockedMessage != null) {
-                _feedbackEvents.tryEmit(UiFeedbackEvent.ShowMessage(lockedMessage))
-            }
+            if (lockedMessage != null) _feedbackEvents.tryEmit(UiFeedbackEvent.ShowMessage(lockedMessage))
             return
         }
         if (snap.status == StopwatchStatus.COMPLETED) {
@@ -297,27 +235,12 @@ class StopwatchCoordinator(
         if (engine.selectDistance(distance)) {
             emitHaptic(strong = false)
             playUiClickSound()
-            resetPaceTracking()
-            _state.update {
-                it.copy(
-                    status = StopwatchStatus.READY,
-                    selectedDistance = distance,
-                    elapsedMs = 0L,
-                    targetPaceStatus = TargetPaceStatus.NONE,
-                    paceDeltaSecPerKm = 0,
-                    targetReached = false,
-                    autoPausedByInactivity = false,
-                    lastCompletedIsPersonalBest = false
-                )
-            }
-            if (isGpsEnabledFor(distance)) {
-                ensureGpsUpdatesStarted()
-            } else {
-                locationClient.stopUpdates()
-                motionSensorClient.stopCompass()
-                gpsRunTracker.reset()
-            }
-            WidgetUpdater.updateAll(appContext)
+            telemetryBridge.resetPaceTracking()
+            _state.update { StopwatchSessionLogic.applyDistanceSelected(it, distance) }
+            sideEffects.applyGpsMode(
+                StopwatchSessionLogic.isGpsEnabledFor(distance, _state.value.customGpsEnabled)
+            )
+            sideEffects.updateWidgets()
         }
     }
 
@@ -329,16 +252,12 @@ class StopwatchCoordinator(
     ) {
         val snap = engine.snapshot()
         if (snap.status == StopwatchStatus.RUNNING || snap.status == StopwatchStatus.PAUSED) {
-            if (lockedMessage != null) {
-                _feedbackEvents.tryEmit(UiFeedbackEvent.ShowMessage(lockedMessage))
-            }
+            if (lockedMessage != null) _feedbackEvents.tryEmit(UiFeedbackEvent.ShowMessage(lockedMessage))
             return
         }
-        val clampedMeters = targetMeters.coerceIn(1, 100_000)
-        val clampedTimeSec = targetTimeSeconds.coerceIn(0, 86_400)
-        scope.launch {
-            preferencesRepository.setCustomRunConfig(clampedMeters, useGps, clampedTimeSec)
-        }
+        val clampedMeters = StopwatchSessionLogic.clampCustomTargetMeters(targetMeters)
+        val clampedTimeSec = StopwatchSessionLogic.clampCustomTargetTimeSeconds(targetTimeSeconds)
+        scope.launch { preferencesRepository.setCustomRunConfig(clampedMeters, useGps, clampedTimeSec) }
         if (snap.status == StopwatchStatus.COMPLETED) {
             engine.reset()
             gpsRunTracker.reset()
@@ -346,39 +265,17 @@ class StopwatchCoordinator(
         if (engine.selectDistance(SprintDistance.CUSTOM)) {
             emitHaptic(strong = false)
             playUiClickSound()
-            resetPaceTracking()
-            _state.update {
-                it.copy(
-                    status = StopwatchStatus.READY,
-                    selectedDistance = SprintDistance.CUSTOM,
-                    customTargetMeters = clampedMeters,
-                    customTargetTimeSeconds = clampedTimeSec,
-                    customGpsEnabled = useGps,
-                    targetPaceStatus = TargetPaceStatus.NONE,
-                    paceDeltaSecPerKm = 0,
-                    elapsedMs = 0L,
-                    targetReached = false,
-                    autoPausedByInactivity = false,
-                    lastCompletedIsPersonalBest = false
-                )
-            }
-            if (useGps) {
-                ensureGpsUpdatesStarted()
-            } else {
-                locationClient.stopUpdates()
-                motionSensorClient.stopCompass()
-                gpsRunTracker.reset()
-            }
-            WidgetUpdater.updateAll(appContext)
+            telemetryBridge.resetPaceTracking()
+            _state.update { StopwatchSessionLogic.applyCustomRunSelected(it, clampedMeters, clampedTimeSec, useGps) }
+            sideEffects.applyGpsMode(useGps)
+            sideEffects.updateWidgets()
         }
     }
 
     fun cycleDistanceFromWidget() {
         val snap = engine.snapshot()
         if (snap.status == StopwatchStatus.RUNNING || snap.status == StopwatchStatus.PAUSED) return
-        val entries = SprintDistance.entries
-        val next = entries[(entries.indexOf(snap.distance) + 1) % entries.size]
-        selectDistance(next)
+        selectDistance(StopwatchSessionLogic.nextCycleDistance(snap.distance))
     }
 
     fun startOrResume(fromVolume: Boolean = false) {
@@ -408,14 +305,11 @@ class StopwatchCoordinator(
         }
     }
 
-    fun requestStop(fromVolume: Boolean = false, respectConfirmation: Boolean = true): kotlinx.coroutines.Job? {
+    fun requestStop(fromVolume: Boolean = false, respectConfirmation: Boolean = true): Job? {
         val status = engine.snapshot().status
         if (status != StopwatchStatus.RUNNING && status != StopwatchStatus.PAUSED) return null
-
         return if (respectConfirmation && settings.value.stopConfirmation) {
-            if (status == StopwatchStatus.RUNNING) {
-                pauseSession(fromVolume = false, autoPaused = false)
-            }
+            if (status == StopwatchStatus.RUNNING) pauseSession(fromVolume = false, autoPaused = false)
             _state.update { it.copy(pendingStopConfirmation = true) }
             null
         } else {
@@ -428,9 +322,7 @@ class StopwatchCoordinator(
         finalizeStop(fromVolume = false)
     }
 
-    fun dismissStopConfirmation() {
-        _state.update { it.copy(pendingStopConfirmation = false) }
-    }
+    fun dismissStopConfirmation() { _state.update { it.copy(pendingStopConfirmation = false) } }
 
     fun requestNewRun() {
         val status = engine.snapshot().status
@@ -446,26 +338,12 @@ class StopwatchCoordinator(
         performReset()
     }
 
-    fun dismissDiscardDialog() {
-        _state.update { it.copy(pendingDiscardConfirmation = false) }
-    }
+    fun dismissDiscardDialog() { _state.update { it.copy(pendingDiscardConfirmation = false) } }
 
     fun saveInterruptedSession() {
         val snapshot = _state.value.interruptedSession ?: return
         _state.update { it.copy(interruptedSession = null) }
-        scope.launch {
-            historyRepository.saveSession(
-                distance = snapshot.distance,
-                elapsedTimeMs = snapshot.elapsedMs,
-                targetMeters = if (snapshot.distance == SprintDistance.CUSTOM) {
-                    _state.value.customTargetMeters
-                } else {
-                    0
-                }
-            )
-            preferencesRepository.clearActiveSessionCheckpoint()
-            WidgetUpdater.updateAll(appContext)
-        }
+        sideEffects.saveInterruptedSession(snapshot, _state.value.customTargetMeters)
     }
 
     fun resumeInterruptedSession() {
@@ -480,27 +358,17 @@ class StopwatchCoordinator(
                 lastCompletedIsPersonalBest = false
             )
         }
-        if (isGpsEnabledFor(snapshot.distance)) {
+        if (StopwatchSessionLogic.isGpsEnabledFor(snapshot.distance, _state.value.customGpsEnabled)) {
             gpsRunTracker.startNewSession()
             gpsRunTracker.pauseSession()
             ensureGpsUpdatesStarted()
         }
-        scope.launch {
-            preferencesRepository.saveActiveSessionCheckpoint(
-                distance = snapshot.distance,
-                accumulatedMs = snapshot.elapsedMs,
-                startedElapsedRealtimeMs = 0L,
-                isRunning = false
-            )
-            WidgetUpdater.updateAll(appContext)
-        }
+        sideEffects.restoreInterruptedCheckpoint(snapshot)
     }
 
     fun discardInterruptedSession() {
         _state.update { it.copy(interruptedSession = null) }
-        scope.launch {
-            preferencesRepository.clearActiveSessionCheckpoint()
-        }
+        sideEffects.clearCheckpointAsync()
     }
 
     fun syncDefaultDistanceIfReady(distance: SprintDistance) {
@@ -513,451 +381,95 @@ class StopwatchCoordinator(
                     autoPausedByInactivity = false
                 )
             }
-            if (isGpsEnabledFor(distance)) {
-                ensureGpsUpdatesStarted()
-            } else {
-                locationClient.stopUpdates()
-                motionSensorClient.stopCompass()
-                gpsRunTracker.reset()
-            }
-            WidgetUpdater.updateAll(appContext)
-        }
-    }
-
-    fun stopAudio() {
-        tickSoundPlayer.stopAll()
-        voiceCoach.stop()
-    }
-
-    fun playPreviewTick(volume: Float) {
-        tickSoundPlayer.playFinishFanfare(volume)
-    }
-
-    fun playStretchTransitionSound() {
-        val cfg = settings.value
-        if (cfg.tickSoundEnabled) {
-            tickSoundPlayer.playStretchTransition(cfg.tickVolume.gain)
-        }
-    }
-
-    fun playFinishFanfareSound() {
-        val cfg = settings.value
-        if (cfg.tickSoundEnabled) {
-            tickSoundPlayer.playFinishFanfare(cfg.tickVolume.gain)
-        }
-    }
-
-    fun playExerciseStartCue(voiceText: String) {
-        val cfg = settings.value
-        if (cfg.tickSoundEnabled) {
-            tickSoundPlayer.playStretchTransition(cfg.tickVolume.gain)
-        }
-        if (cfg.voiceCoachEnabled) {
-            voiceCoach.speakCue(voiceText, flush = true)
-        }
-    }
-
-    fun speakExerciseCue(voiceText: String) {
-        if (settings.value.voiceCoachEnabled) {
-            voiceCoach.speakCue(voiceText, flush = true)
-        }
-    }
-
-    fun playExerciseCountdown(secondsLeft: Int) {
-        val cfg = settings.value
-        if (cfg.tickSoundEnabled) {
-            tickSoundPlayer.playCountdownPip(cfg.tickVolume.gain, urgent = secondsLeft <= 3)
-        }
-        if (cfg.voiceCoachEnabled && secondsLeft in 1..10) {
-            voiceCoach.speakCountdown(secondsLeft)
-        }
-    }
-
-    fun stopVoiceCoach() {
-        voiceCoach.stop()
-    }
-
-    fun playUiClickSound() {
-        val cfg = settings.value
-        if (cfg.tickSoundEnabled) {
-            tickSoundPlayer.playUiClick(cfg.tickVolume.gain)
-        }
-    }
-
-    private fun handleHardwareStep(timestampMs: Long) {
-        val snap = engine.snapshot()
-        if (!isGpsEnabledFor(snap.distance)) return
-        gpsRunTracker.onHardwareStepSample(timestampMs)
-        if (snap.status == StopwatchStatus.PAUSED && shouldTriggerAutoResume()) {
-            val updated = gpsRunTracker.snapshot()
-            if (updated.shouldAutoResume) {
-                resumeSession(fromVolume = false, autoResumed = true)
-            }
-        }
-    }
-
-    private fun handleLocationSample(sample: GpsSample) {
-        val snap = engine.snapshot()
-        if (!isGpsEnabledFor(snap.distance)) return
-
-        when {
-            snap.status == StopwatchStatus.RUNNING -> {
-                val elapsedRunMs = engine.currentElapsedMs()
-                val updated = gpsRunTracker.onActiveSample(sample, elapsedRunMs)
-                checkTelemetryMilestonesAndAutoPause(updated, snap.distance, elapsedRunMs)
-            }
-            snap.status == StopwatchStatus.PAUSED && shouldTriggerAutoResume() -> {
-                val updated = gpsRunTracker.onPausedGpsSample(sample)
-                if (updated.shouldAutoResume) {
-                    resumeSession(fromVolume = false, autoResumed = true)
-                }
-            }
-            else -> {
-                gpsRunTracker.onPassiveSignalSample(sample)
-            }
-        }
-    }
-
-    private fun handleMotionSample(linearMagMps2: Float, dtSec: Double, timestampMs: Long) {
-        val snap = engine.snapshot()
-        if (!isGpsEnabledFor(snap.distance)) return
-
-        if (snap.status == StopwatchStatus.RUNNING) {
-            val elapsedRunMs = engine.currentElapsedMs()
-            val updated = gpsRunTracker.onMotionSample(linearMagMps2, dtSec, timestampMs, elapsedRunMs)
-            checkTelemetryMilestonesAndAutoPause(updated, snap.distance, elapsedRunMs)
-        } else if (snap.status == StopwatchStatus.PAUSED && shouldTriggerAutoResume()) {
-            val updated = gpsRunTracker.onMotionSample(linearMagMps2, dtSec, timestampMs, snap.elapsedMs)
-            if (updated.shouldAutoResume) {
-                resumeSession(fromVolume = false, autoResumed = true)
-            }
-        }
-    }
-
-    private fun shouldTriggerAutoResume(): Boolean {
-        val ui = _state.value
-        return ui.autoPausedByInactivity &&
-            settings.value.autoPauseEnabled &&
-            !ui.pendingStopConfirmation &&
-            !ui.pendingDiscardConfirmation
-    }
-
-    private fun checkTelemetryMilestonesAndAutoPause(
-        telemetry: GpsRunTelemetry,
-        distance: SprintDistance,
-        elapsedRunMs: Long
-    ) {
-        if (telemetry.exactMeters != lastWidgetMetersBroadcast) {
-            lastWidgetMetersBroadcast = telemetry.exactMeters
-            WidgetUpdater.updateAll(appContext)
-        }
-
-        val currentUi = _state.value
-        val targetCm = currentUi.customTargetMeters.toLong() * 100L
-        if (distance == SprintDistance.CUSTOM &&
-            !currentUi.targetReached &&
-            targetCm > 0L &&
-            telemetry.exactDistanceCm >= targetCm
-        ) {
-            _state.update { it.copy(targetReached = true) }
-            if (settings.value.tickSoundEnabled) {
-                tickSoundPlayer.playMilestoneChime(settings.value.tickVolume.gain)
-            }
-            if (settings.value.voiceCoachEnabled) {
-                voiceCoach.speakCue("Target distance reached", flush = true)
-            }
-            emitHaptic(HapticPattern.SWITCH_TRIPLE)
-            showVolumeBanner(VolumeBannerType.TARGET_REACHED)
-        }
-
-        // Custom Distance + Target Time live pace comparison & distinct haptic feedback
-        if (distance == SprintDistance.CUSTOM && currentUi.customGpsEnabled) {
-            val evaluation = TargetPaceEvaluator.evaluate(
-                targetMeters = currentUi.customTargetMeters,
-                targetTimeSeconds = currentUi.customTargetTimeSeconds,
-                elapsedRunMs = elapsedRunMs,
-                exactMeters = telemetry.exactMeters,
-                currentPaceSecPerKm = telemetry.currentPaceSecPerKm,
-                avgPaceSecPerKm = telemetry.avgPaceSecPerKm,
-                previousStatus = lastPaceStatus,
-                lastOnPaceAlertAtMs = lastOnPaceAlertAtMs,
-                lastSlowerAlertAtMs = lastSlowerAlertAtMs,
-                nowRealtimeMs = clock.elapsedMillis()
+            sideEffects.applyGpsMode(
+                StopwatchSessionLogic.isGpsEnabledFor(distance, _state.value.customGpsEnabled)
             )
-            if (evaluation != null) {
-                if (evaluation.status != currentUi.targetPaceStatus ||
-                    evaluation.deltaSecPerKm != currentUi.paceDeltaSecPerKm
-                ) {
-                    _state.update {
-                        it.copy(
-                            targetPaceStatus = evaluation.status,
-                            paceDeltaSecPerKm = evaluation.deltaSecPerKm
-                        )
-                    }
-                }
-                lastOnPaceAlertAtMs = evaluation.updatedOnPaceAlertAtMs
-                lastSlowerAlertAtMs = evaluation.updatedSlowerAlertAtMs
-                evaluation.hapticToEmit?.let { pattern ->
-                    emitHaptic(pattern)
-                    if (settings.value.tickSoundEnabled) {
-                        when (pattern) {
-                            HapticPattern.PACE_ON_TARGET ->
-                                tickSoundPlayer.playPaceGoodCue(settings.value.tickVolume.gain)
-                            HapticPattern.PACE_SLOWER_ALERT ->
-                                tickSoundPlayer.playPaceSlowCue(settings.value.tickVolume.gain)
-                            else -> Unit
-                        }
-                    }
-                }
-                evaluation.voiceCue?.let { cue ->
-                    if (settings.value.voiceCoachEnabled) {
-                        voiceCoach.speakCue(cue, flush = true)
-                    }
-                }
-                lastPaceStatus = evaluation.status
-            }
-        }
-
-        if (distance == SprintDistance.LONG_RUN) {
-            val currentKm = telemetry.exactMeters / 1000
-            if (currentKm > lastAnnouncedKm) {
-                lastAnnouncedKm = currentKm
-                if (settings.value.tickSoundEnabled) {
-                    tickSoundPlayer.playMilestoneChime(settings.value.tickVolume.gain)
-                }
-                if (settings.value.voiceCoachEnabled) {
-                    voiceCoach.speakCue("$currentKm kilometre completed", flush = true)
-                }
-                emitHaptic(HapticPattern.SWITCH_TRIPLE)
-            }
-        }
-
-        if (settings.value.autoPauseEnabled &&
-            !currentUi.pendingStopConfirmation &&
-            !currentUi.pendingDiscardConfirmation &&
-            elapsedRunMs >= AUTO_PAUSE_THRESHOLD_MS &&
-            telemetry.stationaryDurationMs >= AUTO_PAUSE_THRESHOLD_MS &&
-            (telemetry.hasFix || telemetry.sensorFusionActive || motionSensorClient.isAvailable())
-        ) {
-            pauseSession(fromVolume = false, autoPaused = true)
+            sideEffects.updateWidgets()
         }
     }
+
+    fun stopAudio() = sideEffects.stopAudio()
+    fun playPreviewTick(volume: Float) = sideEffects.playPreviewTick(volume)
+    fun playStretchTransitionSound() = sideEffects.playStretchTransitionSound(settings.value)
+    fun playFinishFanfareSound() = sideEffects.playFinishFanfareSound(settings.value)
+    fun playExerciseStartCue(voiceText: String) = sideEffects.playExerciseStartCue(settings.value, voiceText)
+    fun speakExerciseCue(voiceText: String) = sideEffects.speakExerciseCue(settings.value, voiceText)
+    fun playExerciseCountdown(secondsLeft: Int) = sideEffects.playExerciseCountdown(settings.value, secondsLeft)
+    fun stopVoiceCoach() = sideEffects.stopVoiceCoach()
+    fun playUiClickSound() = sideEffects.playUiClickSound(settings.value)
 
     private fun startSession(fromVolume: Boolean) {
         if (!engine.start()) return
         emitHaptic(HapticPattern.START_DOUBLE)
         val snap = engine.snapshot()
-        val useGps = isGpsEnabledFor(snap.distance)
-        lastWidgetMetersBroadcast = -1
-        lastAnnouncedKm = 0
-        resetPaceTracking()
-
-        if (useGps) {
-            gpsRunTracker.startNewSession()
-            val sensorStarted = motionSensorClient.start()
-            gpsRunTracker.setSensorFusionActive(sensorStarted)
-            ensureGpsUpdatesStarted()
-            if (locationClient.hasLocationPermission()) {
-                RunTrackingService.startOrUpdate(appContext)
-            }
-        } else {
-            motionSensorClient.stop()
-            motionSensorClient.stopCompass()
-        }
-
-        _state.update {
-            it.copy(
-                status = StopwatchStatus.RUNNING,
-                selectedDistance = snap.distance,
-                elapsedMs = 0L,
-                targetPaceStatus = TargetPaceStatus.NONE,
-                paceDeltaSecPerKm = 0,
-                targetReached = false,
-                autoPausedByInactivity = false,
-                lastCompletedIsPersonalBest = false,
-                interruptedSession = null
-            )
-        }
+        val useGps = StopwatchSessionLogic.isGpsEnabledFor(snap.distance, _state.value.customGpsEnabled)
+        telemetryBridge.resetAllTracking()
+        sideEffects.onRunStarted(useGps)
+        _state.update { StopwatchSessionLogic.applyRunStarted(it, snap.distance) }
         if (fromVolume) showVolumeBanner(VolumeBannerType.STARTED)
-        if (settings.value.tickSoundEnabled) {
-            tickSoundPlayer.playStartWhistle(settings.value.tickVolume.gain)
-        }
-        if (settings.value.voiceCoachEnabled && useGps) {
-            voiceCoach.speakCue("Run started", flush = true)
-        }
-        startLoops(playImmediateTick = false)
-        persistCheckpoint(accumulatedMs = 0L, isRunning = true)
-        WidgetUpdater.updateAll(appContext)
+        sideEffects.playStartCue(settings.value, useGps, "Run started")
+        startLoops()
+        sideEffects.persistCheckpoint(snap.distance, 0L, true)
+        sideEffects.updateWidgets()
     }
 
     private fun pauseSession(fromVolume: Boolean, autoPaused: Boolean) {
         if (!engine.pause()) return
         emitHaptic(HapticPattern.PAUSE_SINGLE)
         stopLoops()
-        if (settings.value.tickSoundEnabled) {
-            tickSoundPlayer.playPauseTone(settings.value.tickVolume.gain)
-        }
-        if (settings.value.voiceCoachEnabled && isCurrentSessionGpsTracked()) {
-            voiceCoach.speakCue(if (autoPaused) "Auto paused" else "Run paused", flush = true)
-        }
         val snap = engine.snapshot()
-        val gpsTracked = isGpsEnabledFor(snap.distance)
+        val gpsTracked = StopwatchSessionLogic.isGpsEnabledFor(snap.distance, _state.value.customGpsEnabled)
+        sideEffects.playPauseCue(settings.value, gpsTracked, autoPaused)
         val monitorForAutoResume = autoPaused && gpsTracked && settings.value.autoPauseEnabled
-        if (monitorForAutoResume) {
-            motionSensorClient.start()
-        } else {
-            motionSensorClient.stop()
-        }
-        if (gpsTracked) {
-            gpsRunTracker.pauseSession(monitorForAutoResume = monitorForAutoResume)
-            ensureGpsUpdatesStarted()
-            if (locationClient.hasLocationPermission()) {
-                RunTrackingService.startOrUpdate(appContext)
-            }
-        }
-        _state.update {
-            it.copy(
-                status = StopwatchStatus.PAUSED,
-                elapsedMs = snap.elapsedMs,
-                autoPausedByInactivity = autoPaused
-            )
-        }
+        sideEffects.onRunPaused(gpsTracked, monitorForAutoResume)
+        _state.update { StopwatchSessionLogic.applyRunPaused(it, snap.elapsedMs, autoPaused) }
         when {
             autoPaused -> showVolumeBanner(VolumeBannerType.AUTO_PAUSED)
             fromVolume -> showVolumeBanner(VolumeBannerType.PAUSED)
         }
-        persistCheckpoint(accumulatedMs = snap.elapsedMs, isRunning = false)
-        WidgetUpdater.updateAll(appContext)
+        sideEffects.persistCheckpoint(snap.distance, snap.elapsedMs, false)
+        sideEffects.updateWidgets()
     }
 
     private fun resumeSession(fromVolume: Boolean, autoResumed: Boolean = false) {
         if (!engine.resume()) return
         emitHaptic(HapticPattern.START_DOUBLE)
         val snap = engine.snapshot()
-        if (isGpsEnabledFor(snap.distance)) {
-            gpsRunTracker.resumeSession()
-            val sensorStarted = motionSensorClient.start()
-            gpsRunTracker.setSensorFusionActive(sensorStarted)
-            ensureGpsUpdatesStarted()
-            if (locationClient.hasLocationPermission()) {
-                RunTrackingService.startOrUpdate(appContext)
-            }
-        }
-        _state.update {
-            it.copy(
-                status = StopwatchStatus.RUNNING,
-                elapsedMs = snap.elapsedMs,
-                autoPausedByInactivity = false
-            )
-        }
+        val gpsTracked = StopwatchSessionLogic.isGpsEnabledFor(snap.distance, _state.value.customGpsEnabled)
+        sideEffects.onRunResumed(gpsTracked)
+        _state.update { StopwatchSessionLogic.applyRunResumed(it, snap.elapsedMs) }
         when {
             autoResumed -> showVolumeBanner(VolumeBannerType.AUTO_RESUMED)
             fromVolume -> showVolumeBanner(VolumeBannerType.RESUMED)
         }
-        if (settings.value.tickSoundEnabled) {
-            tickSoundPlayer.playStartWhistle(settings.value.tickVolume.gain)
-        }
-        if (settings.value.voiceCoachEnabled && isGpsEnabledFor(snap.distance)) {
-            voiceCoach.speakCue(if (autoResumed) "Auto resumed" else "Resumed", flush = true)
-        }
-        startLoops(playImmediateTick = false)
-        persistCheckpoint(accumulatedMs = snap.elapsedMs, isRunning = true)
-        WidgetUpdater.updateAll(appContext)
+        sideEffects.playStartCue(settings.value, gpsTracked, if (autoResumed) "Auto resumed" else "Resumed")
+        startLoops()
+        sideEffects.persistCheckpoint(snap.distance, snap.elapsedMs, true)
+        sideEffects.updateWidgets()
     }
 
-    private fun finalizeStop(fromVolume: Boolean): kotlinx.coroutines.Job? {
+    private fun finalizeStop(fromVolume: Boolean): Job? {
         stopLoops()
-        motionSensorClient.stop()
         val finalMs = engine.stop() ?: return null
         val distance = engine.snapshot().distance
-        val useGps = isGpsEnabledFor(distance)
-        val finalGps = if (useGps) {
-            RunTrackingService.stop(appContext)
-            gpsRunTracker.pauseSession()
-            gpsRunTracker.snapshot()
-        } else {
-            null
-        }
+        val useGps = StopwatchSessionLogic.isGpsEnabledFor(distance, _state.value.customGpsEnabled)
+        val finalGps = sideEffects.onRunStopped(useGps)
         emitHaptic(HapticPattern.FINISH_CELEBRATE)
-        if (settings.value.tickSoundEnabled) {
-            tickSoundPlayer.playFinishFanfare(settings.value.tickVolume.gain)
-        }
-        if (settings.value.voiceCoachEnabled && useGps) {
-            voiceCoach.speakCue("Run complete", flush = true)
-        }
-
-        _state.update {
-            it.copy(
-                status = StopwatchStatus.COMPLETED,
-                elapsedMs = finalMs,
-                autoPausedByInactivity = false,
-                lastCompletedIsPersonalBest = false
-            )
-        }
+        sideEffects.playFinishFanfareSound(settings.value)
+        if (useGps) sideEffects.speakExerciseCue(settings.value, "Run complete")
+        _state.update { StopwatchSessionLogic.applyRunStopped(it, finalMs) }
         if (fromVolume) showVolumeBanner(VolumeBannerType.STOPPED)
-        WidgetUpdater.updateAll(appContext)
+        sideEffects.updateWidgets()
 
         val targetMetersToSave = if (distance == SprintDistance.CUSTOM) _state.value.customTargetMeters else 0
-
         return scope.launch {
-            val previousBest = historyRepository.getPersonalBest(distance).first()
-            val finalCm = finalGps?.exactDistanceCm ?: 0L
-            val isNewBest = when {
-                distance == SprintDistance.LONG_RUN -> {
-                    finalCm > 0L && (previousBest == null || finalCm > previousBest.effectiveDistanceCm)
-                }
-                distance == SprintDistance.CUSTOM -> {
-                    val matchingRuns = historyRepository.allSessions.first()
-                        .filter { it.distance == SprintDistance.CUSTOM && it.targetMeters == targetMetersToSave }
-                    if (useGps && targetMetersToSave > 0) {
-                        finalCm >= targetMetersToSave * 100L &&
-                            (matchingRuns.none { it.effectiveDistanceCm >= targetMetersToSave * 100L } ||
-                                finalMs < (matchingRuns.filter { it.effectiveDistanceCm >= targetMetersToSave * 100L }
-                                    .minOfOrNull { it.elapsedTimeMs } ?: Long.MAX_VALUE))
-                    } else {
-                        matchingRuns.isEmpty() || finalMs < matchingRuns.minOf { it.elapsedTimeMs }
-                    }
-                }
-                else -> previousBest == null || finalMs < previousBest.elapsedTimeMs
-            }
-
-            val nowTs = System.currentTimeMillis()
-            val savedId = historyRepository.saveSession(
+            val isNewBest = sideEffects.persistAndSyncCompletedRun(
                 distance = distance,
-                elapsedTimeMs = finalMs,
-                timestampMs = nowTs,
-                distanceMeters = finalGps?.exactMeters ?: 0,
-                distanceCm = finalCm,
-                targetMeters = targetMetersToSave,
-                avgPaceSecPerKm = finalGps?.avgPaceSecPerKm ?: 0,
-                topSpeedKmh = finalGps?.topSpeedKmh ?: 0f,
-                elevationGainMeters = finalGps?.elevationGainMeters ?: 0,
-                caloriesKcal = finalGps?.caloriesKcal ?: 0,
-                cadenceSpm = finalGps?.cadenceSpm ?: 0,
-                stepsCount = finalGps?.stepsCount ?: 0,
-                routePoints = finalGps?.routePoints ?: emptyList()
+                useGps = useGps,
+                targetMetersToSave = targetMetersToSave,
+                finalMs = finalMs,
+                finalGps = finalGps
             )
-            healthConnectManager.syncSessionAsync(
-                StopwatchSession(
-                    id = savedId,
-                    distance = distance,
-                    elapsedTimeMs = finalMs,
-                    sessionDate = "",
-                    sessionTimestamp = nowTs,
-                    createdAt = nowTs,
-                    distanceMeters = finalGps?.exactMeters ?: 0,
-                    distanceCm = finalCm,
-                    targetMeters = targetMetersToSave,
-                    avgPaceSecPerKm = finalGps?.avgPaceSecPerKm ?: 0,
-                    topSpeedKmh = finalGps?.topSpeedKmh ?: 0f,
-                    elevationGainMeters = finalGps?.elevationGainMeters ?: 0,
-                    caloriesKcal = finalGps?.caloriesKcal ?: 0,
-                    cadenceSpm = finalGps?.cadenceSpm ?: 0,
-                    stepsCount = finalGps?.stepsCount ?: 0,
-                    routePoints = finalGps?.routePoints ?: emptyList()
-                )
-            )
-            preferencesRepository.clearActiveSessionCheckpoint()
             _state.update { current ->
                 if (current.status == StopwatchStatus.COMPLETED && current.elapsedMs == finalMs) {
                     current.copy(lastCompletedIsPersonalBest = isNewBest)
@@ -965,76 +477,40 @@ class StopwatchCoordinator(
                     current
                 }
             }
-            WidgetUpdater.updateAll(appContext)
+            sideEffects.updateWidgets()
         }
     }
 
     private fun performReset() {
         stopLoops()
-        motionSensorClient.stop()
-        RunTrackingService.stop(appContext)
         engine.reset()
-        gpsRunTracker.reset()
-        lastWidgetMetersBroadcast = -1
-        lastAnnouncedKm = 0
-        resetPaceTracking()
-        if (isCurrentSessionGpsTracked()) {
-            ensureGpsUpdatesStarted()
-        } else {
-            locationClient.stopUpdates()
-            motionSensorClient.stopCompass()
-        }
+        telemetryBridge.resetAllTracking()
+        sideEffects.onRunReset(isCurrentSessionGpsTracked())
         emitHaptic(strong = false)
         playUiClickSound()
-        _state.update {
-            it.copy(
-                status = StopwatchStatus.READY,
-                elapsedMs = 0L,
-                targetPaceStatus = TargetPaceStatus.NONE,
-                paceDeltaSecPerKm = 0,
-                targetReached = false,
-                autoPausedByInactivity = false,
-                lastCompletedIsPersonalBest = false
-            )
-        }
-        scope.launch {
-            preferencesRepository.clearActiveSessionCheckpoint()
-        }
-        WidgetUpdater.updateAll(appContext)
+        _state.update { StopwatchSessionLogic.applyReset(it) }
     }
 
-    private fun resetPaceTracking() {
-        lastPaceStatus = TargetPaceStatus.NONE
-        lastOnPaceAlertAtMs = 0L
-        lastSlowerAlertAtMs = 0L
-    }
-
-    private fun startLoops(@Suppress("UNUSED_PARAMETER") playImmediateTick: Boolean) {
+    private fun startLoops() {
         timerLoopJob?.cancel()
-        tickLoopJob?.cancel()
-        tickLoopJob = null
-
         timerLoopJob = scope.launch {
             var lastIdleCheckAtMs = clock.elapsedMillis()
             while (isActive) {
                 val currentMs = engine.currentElapsedMs()
-                _state.update { current ->
-                    if (current.status == StopwatchStatus.RUNNING) {
-                        current.copy(elapsedMs = currentMs)
-                    } else {
-                        current
-                    }
-                }
+                _state.update { if (it.status == StopwatchStatus.RUNNING) it.copy(elapsedMs = currentMs) else it }
                 val nowRealtime = clock.elapsedMillis()
                 if (nowRealtime - lastIdleCheckAtMs >= 500L) {
                     lastIdleCheckAtMs = nowRealtime
                     val snap = engine.snapshot()
                     if (snap.status == StopwatchStatus.RUNNING &&
-                        isGpsEnabledFor(snap.distance) &&
+                        StopwatchSessionLogic.isGpsEnabledFor(snap.distance, _state.value.customGpsEnabled) &&
                         settings.value.autoPauseEnabled
                     ) {
-                        val idleTelemetry = gpsRunTracker.advanceStationaryClockIfIdle(System.currentTimeMillis())
-                        checkTelemetryMilestonesAndAutoPause(idleTelemetry, snap.distance, currentMs)
+                        telemetryBridge.checkTelemetryMilestonesAndAutoPause(
+                            gpsRunTracker.advanceStationaryClockIfIdle(System.currentTimeMillis()),
+                            snap.distance,
+                            currentMs
+                        )
                     }
                 }
                 delay(16L)
@@ -1045,22 +521,7 @@ class StopwatchCoordinator(
     private fun stopLoops() {
         timerLoopJob?.cancel()
         timerLoopJob = null
-        tickLoopJob?.cancel()
-        tickLoopJob = null
-        tickSoundPlayer.stopAll()
-    }
-
-    private fun persistCheckpoint(accumulatedMs: Long, isRunning: Boolean) {
-        val distance = engine.snapshot().distance
-        val startedRealtimeMs = if (isRunning) clock.elapsedMillis() else 0L
-        scope.launch {
-            preferencesRepository.saveActiveSessionCheckpoint(
-                distance = distance,
-                accumulatedMs = accumulatedMs,
-                startedElapsedRealtimeMs = startedRealtimeMs,
-                isRunning = isRunning
-            )
-        }
+        sideEffects.stopTicksOnly()
     }
 
     private fun showVolumeBanner(type: VolumeBannerType) {
@@ -1069,23 +530,13 @@ class StopwatchCoordinator(
         _state.update { it.copy(volumeBanner = VolumeBannerMessage(id = id, type = type)) }
         bannerJob = scope.launch {
             delay(2500L)
-            _state.update { current ->
-                if (current.volumeBanner?.id == id) current.copy(volumeBanner = null) else current
-            }
+            _state.update { current -> if (current.volumeBanner?.id == id) current.copy(volumeBanner = null) else current }
         }
     }
 
     private fun emitHaptic(pattern: HapticPattern) {
-        if (settings.value.hapticFeedbackEnabled) {
-            _feedbackEvents.tryEmit(UiFeedbackEvent.Haptic(pattern))
-        }
+        if (settings.value.hapticFeedbackEnabled) _feedbackEvents.tryEmit(UiFeedbackEvent.Haptic(pattern))
     }
 
-    private fun emitHaptic(strong: Boolean) {
-        emitHaptic(if (strong) HapticPattern.START_DOUBLE else HapticPattern.TAP)
-    }
-
-    companion object {
-        private const val AUTO_PAUSE_THRESHOLD_MS = 4500L
-    }
+    private fun emitHaptic(strong: Boolean) = emitHaptic(if (strong) HapticPattern.START_DOUBLE else HapticPattern.TAP)
 }

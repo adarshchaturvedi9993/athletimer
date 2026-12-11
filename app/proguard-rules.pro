@@ -38,3 +38,14 @@
 -keepclassmembers class kotlinx.coroutines.** {
     volatile <fields>;
 }
+
+# MapLibre Native Android SDK & GeoJSON
+-keep class org.maplibre.android.** { *; }
+-dontwarn org.maplibre.android.**
+-keep class org.maplibre.geojson.** { *; }
+-dontwarn org.maplibre.geojson.**
+-keep class com.mapbox.geojson.** { *; }
+-dontwarn com.mapbox.geojson.**
+-keepclasseswithmembernames class * {
+    native <methods>;
+}

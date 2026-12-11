@@ -32,7 +32,7 @@ enum class HighlightTemplateStyle(
     HERO_TRIO_MINI_ROUTE("hero_trio_mini", "Hero Trio", isTransparent = true),
     ROUTE_TRIO_SHOE("route_trio_shoe", "Route Trio", isTransparent = true),
     MINIMAL_ROUTE_MARK("minimal_route_mark", "Pure Route", isTransparent = true),
-    SATELLITE_FLYOVER_POSTER("satellite_flyover", "Satellite 3D", isTransparent = false),
+    SATELLITE_FLYOVER_POSTER("map_flyover", "Map 3D", isTransparent = false),
     LIGHT_MAP_MINIMAL_REPLAY("light_map_replay", "Minimal Map", isTransparent = false)
 }
 
