@@ -1,0 +1,163 @@
+package com.luckydev.athletimer.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.luckydev.athletimer.R
+import com.luckydev.athletimer.ads.AdLoadStatus
+import com.luckydev.athletimer.domain.model.AppSettings
+import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.map.TileLookupResult
+import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.ui.components.CustomTargetConfigModalSheet
+import com.luckydev.athletimer.ui.components.LocationDisclosureMode
+import com.luckydev.athletimer.ui.components.LocationPermissionDisclosureDialog
+import com.luckydev.athletimer.util.TimeFormatter
+
+@Composable
+fun CustomRunFullScreen(
+    uiState: StopwatchUiState,
+    gpsTelemetry: GpsRunTelemetry,
+    settings: AppSettings,
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
+    onDownload10KmMap: () -> Unit = {},
+    onCancelMapDownload: () -> Unit = {},
+    onClearMapCache: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onOpenBackgroundPermissions: () -> Unit = {},
+    onUpdateCustomRun: (meters: Int, useGps: Boolean, targetTimeSeconds: Int, lockedMsg: String) -> Unit,
+    onExitCustomRun: (String) -> Unit,
+    onOpenWarmUp: () -> Unit = {},
+    onOpenCoolDown: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onLocationPermissionResult: () -> Unit,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    onStop: () -> Unit,
+    onNewRun: () -> Unit,
+    onConfirmStop: () -> Unit,
+    onDismissStopConfirmation: () -> Unit,
+    onConfirmDiscard: () -> Unit,
+    onDismissDiscard: () -> Unit,
+    onSaveInterrupted: () -> Unit,
+    onResumeInterrupted: () -> Unit,
+    onDiscardInterrupted: () -> Unit,
+    isShareUnlocked: Boolean = true,
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
+    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    modifier: Modifier = Modifier
+) {
+    val distanceLockedMsg = stringResource(R.string.distance_locked_message)
+    var showEditTargetSheet by remember { mutableStateOf(false) }
+    var showLocationDisclosure by remember { mutableStateOf(false) }
+    val targetMeters = uiState.customTargetMeters.coerceAtLeast(1)
+
+    val permissionsToRequest = remember {
+        buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        onLocationPermissionResult()
+    }
+
+    val subtitle = if (uiState.customTargetTimeSeconds > 0 && uiState.targetPaceSecPerKm > 0) {
+        "Goal ${TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)} · ${
+            TimeFormatter.formatPace(uiState.targetPaceSecPerKm)
+        }/km"
+    } else {
+        stringResource(R.string.custom_run_screen_title)
+    }
+    val bestGoalRightText = if (uiState.customTargetTimeSeconds > 0) {
+        "Goal ${TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)}"
+    } else {
+        null
+    }
+
+    UnifiedGpsRunScreen(
+        tagPrefix = "custom_run",
+        screenTitle = stringResource(R.string.distance_custom_title, targetMeters),
+        screenSubtitle = subtitle,
+        distanceHeaderLabel = "TARGET ${targetMeters}M",
+        stopDialogModeName = stringResource(R.string.distance_custom_title, targetMeters),
+        uiState = uiState,
+        gpsTelemetry = gpsTelemetry,
+        settings = settings,
+        offlineMapState = offlineMapState,
+        tileLookup = tileLookup,
+        onDownload10KmMap = onDownload10KmMap,
+        onCancelMapDownload = onCancelMapDownload,
+        onClearMapCache = onClearMapCache,
+        onExitToHome = onExitCustomRun,
+        onOpenWarmUp = onOpenWarmUp,
+        onOpenCoolDown = onOpenCoolDown,
+        onOpenHistory = onOpenHistory,
+        onLocationPermissionResult = onLocationPermissionResult,
+        onStartOrResume = onStartOrResume,
+        onPause = onPause,
+        onStop = onStop,
+        onNewRun = onNewRun,
+        onConfirmStop = onConfirmStop,
+        onDismissStopConfirmation = onDismissStopConfirmation,
+        onConfirmDiscard = onConfirmDiscard,
+        onDismissDiscard = onDismissDiscard,
+        onSaveInterrupted = onSaveInterrupted,
+        onResumeInterrupted = onResumeInterrupted,
+        onDiscardInterrupted = onDiscardInterrupted,
+        modifier = modifier,
+        targetMetersGoal = targetMeters,
+        bestRouteRightText = bestGoalRightText,
+        showHydrationCue = false,
+        isShareUnlocked = isShareUnlocked,
+        rewardedAdStatus = rewardedAdStatus,
+        isNetworkConnected = isNetworkConnected,
+        onWatchRewardedAd = onWatchRewardedAd,
+        onEditTargetClick = { showEditTargetSheet = true }
+    )
+
+    if (showEditTargetSheet) {
+        CustomTargetConfigModalSheet(
+            initialCustomMeters = uiState.customTargetMeters,
+            initialCustomTargetTimeSeconds = uiState.customTargetTimeSeconds,
+            initialCustomGpsEnabled = uiState.customGpsEnabled,
+            onConfirmCustomRun = { meters, useGps, targetTimeSec ->
+                showEditTargetSheet = false
+                if (useGps && !gpsTelemetry.hasPermission) {
+                    showLocationDisclosure = true
+                }
+                onUpdateCustomRun(meters, useGps, targetTimeSec, distanceLockedMsg)
+            },
+            onDismiss = { showEditTargetSheet = false }
+        )
+    }
+
+    if (showLocationDisclosure) {
+        LocationPermissionDisclosureDialog(
+            mode = LocationDisclosureMode.FOREGROUND,
+            onContinue = {
+                showLocationDisclosure = false
+                permissionLauncher.launch(permissionsToRequest)
+            },
+            onDismiss = { showLocationDisclosure = false }
+        )
+    }
+}

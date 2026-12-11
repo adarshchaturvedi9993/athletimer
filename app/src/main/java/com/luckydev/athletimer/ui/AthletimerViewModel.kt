@@ -1,0 +1,602 @@
+package com.luckydev.athletimer.ui
+
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.luckydev.athletimer.data.local.InterruptedSessionSnapshot
+import com.luckydev.athletimer.data.local.PreferencesRepository
+import com.luckydev.athletimer.data.repository.HistoryRepository
+import com.luckydev.athletimer.domain.model.AppSettings
+import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.domain.model.SprintDistance
+import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.domain.model.ThemeMode
+import com.luckydev.athletimer.domain.model.TickVolume
+import com.luckydev.athletimer.engine.StopwatchCoordinator
+import com.luckydev.athletimer.health.HealthConnectUiState
+import com.luckydev.athletimer.health.StatsTimeframe
+import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.map.TileLookupResult
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+enum class HistoryFilter(val label: String, val distance: SprintDistance?) {
+    ALL("ALL", null),
+    D100M("100M", SprintDistance.D100M),
+    D200M("200M", SprintDistance.D200M),
+    D400M("400M", SprintDistance.D400M),
+    CUSTOM("TARGET", SprintDistance.CUSTOM),
+    LONG("LONG", SprintDistance.LONG_RUN)
+}
+
+enum class VolumeBannerType {
+    STARTED,
+    PAUSED,
+    RESUMED,
+    STOPPED,
+    AUTO_PAUSED,
+    AUTO_RESUMED,
+    TARGET_REACHED
+}
+
+data class VolumeBannerMessage(
+    val id: Long,
+    val type: VolumeBannerType
+)
+
+enum class TargetPaceStatus {
+    NONE,
+    AHEAD,
+    ON_PACE,
+    SLOWER
+}
+
+data class StopwatchUiState(
+    val status: StopwatchStatus = StopwatchStatus.READY,
+    val selectedDistance: SprintDistance = SprintDistance.D100M,
+    val elapsedMs: Long = 0L,
+    val customTargetMeters: Int = 800,
+    val customTargetTimeSeconds: Int = 0,
+    val customGpsEnabled: Boolean = true,
+    val targetPaceStatus: TargetPaceStatus = TargetPaceStatus.NONE,
+    val paceDeltaSecPerKm: Int = 0,
+    val targetReached: Boolean = false,
+    val autoPausedByInactivity: Boolean = false,
+    val lastCompletedIsPersonalBest: Boolean = false,
+    val volumeBanner: VolumeBannerMessage? = null,
+    val pendingStopConfirmation: Boolean = false,
+    val pendingDiscardConfirmation: Boolean = false,
+    val interruptedSession: InterruptedSessionSnapshot? = null
+) {
+    val isGpsActiveForCurrentRun: Boolean
+        get() = selectedDistance == SprintDistance.LONG_RUN ||
+            (selectedDistance == SprintDistance.CUSTOM && customGpsEnabled)
+
+    val targetPaceSecPerKm: Int
+        get() = if (customTargetTimeSeconds > 0 && customTargetMeters > 0) {
+            ((customTargetTimeSeconds * 1000.0) / customTargetMeters).toInt().coerceIn(60, 3599)
+        } else {
+            0
+        }
+}
+
+enum class HapticPattern {
+    TAP,
+    START_DOUBLE,
+    PAUSE_SINGLE,
+    COUNTDOWN_TICK,
+    SWITCH_TRIPLE,
+    FINISH_CELEBRATE,
+    PACE_ON_TARGET,
+    PACE_SLOWER_ALERT
+}
+
+sealed interface UiFeedbackEvent {
+    data class Haptic(val pattern: HapticPattern) : UiFeedbackEvent
+    data class ShowMessage(val message: String) : UiFeedbackEvent
+}
+
+sealed interface HistoryUiState {
+    data object Loading : HistoryUiState
+    data class Empty(val hasAnySessions: Boolean) : HistoryUiState
+    data class Content(val sessions: List<StopwatchSession>) : HistoryUiState
+}
+
+class AthletimerViewModel(
+    private val coordinator: StopwatchCoordinator,
+    private val historyRepository: HistoryRepository,
+    private val preferencesRepository: PreferencesRepository
+) : ViewModel() {
+
+    val isAppReady: StateFlow<Boolean> = coordinator.isReady
+    val stopwatchState: StateFlow<StopwatchUiState> = coordinator.state
+    val gpsTelemetry: StateFlow<GpsRunTelemetry> = coordinator.gpsTelemetry
+    val settings: StateFlow<AppSettings> = coordinator.settings
+    val backgroundReadiness: StateFlow<BackgroundReadinessState> = coordinator.backgroundReadiness
+    val offlineMapState: StateFlow<OfflineMapUiState> = coordinator.offlineMapState
+    val healthConnectState: StateFlow<HealthConnectUiState> = coordinator.healthConnectState
+
+    val unlockedProWidgets: StateFlow<Set<String>> =
+        preferencesRepository.unlockedProWidgetsFlow
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val todayLocalHydrationMl: StateFlow<Int> =
+        preferencesRepository.todayLocalHydrationFlow
+            .map { (dateIso, ml) ->
+                val todayIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    .format(java.util.Date())
+                if (dateIso == todayIso) ml.coerceAtLeast(0) else 0
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val hasPromptedInitialPermissions: StateFlow<Boolean?> =
+        preferencesRepository.hasPromptedInitialPermissionsFlow
+            .map<Boolean, Boolean?> { it }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val hasPromptedHealthActivity: StateFlow<Boolean?> =
+        preferencesRepository.hasPromptedHealthActivityFlow
+            .map<Boolean, Boolean?> { it }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _historyFilter = MutableStateFlow(HistoryFilter.ALL)
+    val historyFilter: StateFlow<HistoryFilter> = _historyFilter.asStateFlow()
+
+    private val _statsTimeframe = MutableStateFlow(StatsTimeframe.WEEK_7D)
+    val statsTimeframe: StateFlow<StatsTimeframe> = _statsTimeframe.asStateFlow()
+
+    private val _localFeedbackEvents = MutableSharedFlow<UiFeedbackEvent>(extraBufferCapacity = 8)
+    val feedbackEvents = merge(coordinator.feedbackEvents, _localFeedbackEvents)
+
+    val personalBest100m: StateFlow<StopwatchSession?> =
+        historyRepository.getPersonalBest(SprintDistance.D100M)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val personalBest200m: StateFlow<StopwatchSession?> =
+        historyRepository.getPersonalBest(SprintDistance.D200M)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val personalBest400m: StateFlow<StopwatchSession?> =
+        historyRepository.getPersonalBest(SprintDistance.D400M)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val longestRunSession: StateFlow<StopwatchSession?> =
+        historyRepository.longestRunSession
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val totalLongRunMeters: StateFlow<Int> =
+        historyRepository.totalLongRunMeters
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val totalSessionCount: StateFlow<Int> =
+        historyRepository.totalSessionCount
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    private val _hasLoadedSessions = MutableStateFlow(false)
+
+    val allSessions: StateFlow<List<StopwatchSession>> =
+        historyRepository.allSessions
+            .onEach { _hasLoadedSessions.value = true }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredSessions: StateFlow<List<StopwatchSession>> =
+        combine(allSessions, _historyFilter) { sessions, filter ->
+            val target = filter.distance
+            if (target == null) sessions else sessions.filter { it.distance == target }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val historyUiState: StateFlow<HistoryUiState> =
+        combine(_hasLoadedSessions, allSessions, _historyFilter) { loaded, sessions, filter ->
+            if (!loaded) {
+                HistoryUiState.Loading
+            } else {
+                val target = filter.distance
+                val filtered = if (target == null) sessions else sessions.filter { it.distance == target }
+                if (filtered.isEmpty()) {
+                    HistoryUiState.Empty(hasAnySessions = sessions.isNotEmpty())
+                } else {
+                    HistoryUiState.Content(sessions = filtered)
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HistoryUiState.Loading)
+
+    private var lastVolumeUpAtMs: Long = 0L
+    private var lastVolumeDownAtMs: Long = 0L
+
+    fun selectDistance(distance: SprintDistance, lockedMessage: String) {
+        coordinator.selectDistance(distance, lockedMessage)
+    }
+
+    fun selectCustomRun(
+        targetMeters: Int,
+        useGps: Boolean,
+        lockedMessage: String,
+        targetTimeSeconds: Int = 0
+    ) {
+        coordinator.selectCustomRun(targetMeters, useGps, lockedMessage, targetTimeSeconds)
+    }
+
+    fun onLocationPermissionResult() {
+        coordinator.refreshLocationPermissionState()
+    }
+
+    fun refreshBackgroundReadiness() {
+        coordinator.refreshBackgroundReadiness()
+    }
+
+    fun refreshHealthConnectStatus() {
+        coordinator.refreshHealthConnectStatus()
+    }
+
+    fun syncAllHistoryToHealthConnect() {
+        coordinator.syncAllHistoryToHealthConnect(allSessions.value)
+    }
+
+    fun setStatsTimeframe(timeframe: StatsTimeframe) {
+        emitHaptic(strong = false)
+        _statsTimeframe.value = timeframe
+    }
+
+    fun logHydrationMl(amountMl: Int) {
+        emitHaptic(strong = false)
+        coordinator.logHydrationMl(amountMl)
+    }
+
+    fun logWeightKg(weightKg: Double) {
+        emitHaptic(strong = false)
+        coordinator.logWeightKg(weightKg)
+    }
+
+    fun setDailyFitnessGoals(
+        stepsGoal: Int,
+        distanceGoalMeters: Int,
+        caloriesGoalKcal: Int,
+        activeMinutesGoal: Int,
+        hydrationGoalMl: Int,
+        weeklyRunsGoal: Int? = null,
+        weeklyDistanceGoalMeters: Int? = null
+    ) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            preferencesRepository.setDailyFitnessGoals(
+                stepsGoal = stepsGoal,
+                distanceGoalMeters = distanceGoalMeters,
+                caloriesGoalKcal = caloriesGoalKcal,
+                activeMinutesGoal = activeMinutesGoal,
+                hydrationGoalMl = hydrationGoalMl,
+                weeklyRunsGoal = weeklyRunsGoal,
+                weeklyDistanceGoalMeters = weeklyDistanceGoalMeters
+            )
+        }
+    }
+
+    fun unlockProWidget(widgetId: String, context: android.content.Context) {
+        viewModelScope.launch {
+            preferencesRepository.unlockProWidget(widgetId)
+            com.luckydev.athletimer.widget.WidgetUpdater.updateAll(context.applicationContext)
+        }
+    }
+
+    fun openHealthConnectSettings(context: android.content.Context) {
+        coordinator.openHealthConnectSettings(context)
+    }
+
+    fun download10KmOfflineMap(forceRefresh: Boolean = false) {
+        coordinator.download10KmOfflineMap(forceRefresh)
+    }
+
+    fun cancelOfflineMapDownload() {
+        coordinator.cancelOfflineMapDownload()
+    }
+
+    fun clearOfflineMapCache() {
+        coordinator.clearOfflineMapCache()
+    }
+
+    fun lookupSatelliteTile(z: Int, x: Int, y: Int): TileLookupResult? {
+        return coordinator.lookupSatelliteTile(z, x, y)
+    }
+
+    fun setAutoDownloadOfflineMap(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setAutoDownloadOfflineMap(enabled) }
+    }
+
+    fun markInitialPermissionsPrompted() {
+        viewModelScope.launch {
+            preferencesRepository.markInitialPermissionsPrompted()
+        }
+    }
+
+    fun markHealthActivityPrompted() {
+        viewModelScope.launch {
+            preferencesRepository.markHealthActivityPrompted()
+        }
+    }
+
+    fun onStartOrResumeClicked() {
+        coordinator.startOrResumeFromUi()
+    }
+
+    fun onPauseClicked() {
+        coordinator.pause(fromVolume = false)
+    }
+
+    fun onStopClicked() {
+        coordinator.requestStop(fromVolume = false, respectConfirmation = true)
+    }
+
+    fun onNewRunClicked() {
+        coordinator.requestNewRun()
+    }
+
+    fun confirmDiscardSession() {
+        coordinator.confirmDiscard()
+    }
+
+    fun dismissDiscardDialog() {
+        coordinator.dismissDiscardDialog()
+    }
+
+    fun confirmStopSession() {
+        coordinator.confirmStop()
+    }
+
+    fun dismissStopConfirmation() {
+        coordinator.dismissStopConfirmation()
+    }
+
+    fun saveInterruptedSession() {
+        coordinator.saveInterruptedSession()
+    }
+
+    fun resumeInterruptedSession() {
+        coordinator.resumeInterruptedSession()
+    }
+
+    fun discardInterruptedSession() {
+        coordinator.discardInterruptedSession()
+    }
+
+    fun canInterceptVolumeKeys(isOnHomeScreen: Boolean, isSplashVisible: Boolean): Boolean {
+        if (isSplashVisible || !isOnHomeScreen) return false
+        if (!settings.value.volumeControlsEnabled) return false
+        val state = stopwatchState.value
+        if (state.pendingStopConfirmation || state.pendingDiscardConfirmation || state.interruptedSession != null) {
+            return false
+        }
+        return true
+    }
+
+    fun onVolumeUpPressed() {
+        if (!settings.value.volumeControlsEnabled) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastVolumeUpAtMs < 140L) return
+        lastVolumeUpAtMs = now
+
+        when (coordinator.engine.snapshot().status) {
+            StopwatchStatus.READY -> coordinator.startOrResume(fromVolume = true)
+            StopwatchStatus.RUNNING -> coordinator.pause(fromVolume = true)
+            StopwatchStatus.PAUSED -> coordinator.startOrResume(fromVolume = true)
+            StopwatchStatus.COMPLETED -> Unit
+        }
+    }
+
+    fun onVolumeDownPressed() {
+        if (!settings.value.volumeControlsEnabled) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastVolumeDownAtMs < 140L) return
+        lastVolumeDownAtMs = now
+
+        val status = coordinator.engine.snapshot().status
+        if (status == StopwatchStatus.RUNNING || status == StopwatchStatus.PAUSED) {
+            coordinator.requestStop(fromVolume = true, respectConfirmation = true)
+        }
+    }
+
+    private fun emitHaptic(pattern: HapticPattern) {
+        if (settings.value.hapticFeedbackEnabled) {
+            _localFeedbackEvents.tryEmit(UiFeedbackEvent.Haptic(pattern))
+        }
+    }
+
+    private fun emitHaptic(strong: Boolean) {
+        emitHaptic(if (strong) HapticPattern.START_DOUBLE else HapticPattern.TAP)
+    }
+
+    // History Actions
+    fun setHistoryFilter(filter: HistoryFilter) {
+        emitHaptic(strong = false)
+        _historyFilter.value = filter
+    }
+
+    fun updateSessionNotes(sessionId: Long, notes: String?) {
+        viewModelScope.launch {
+            historyRepository.updateSessionNotes(sessionId, notes)
+        }
+    }
+
+    fun deleteSession(sessionId: Long) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            historyRepository.deleteSession(sessionId)
+        }
+    }
+
+    fun clearAllHistory() {
+        emitHaptic(strong = true)
+        viewModelScope.launch {
+            historyRepository.clearAllHistory()
+        }
+    }
+
+    // Settings Actions
+    fun setThemeMode(mode: ThemeMode) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+    }
+
+    fun setTickSoundEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        if (!enabled) coordinator.stopAudio()
+        viewModelScope.launch { preferencesRepository.setTickSoundEnabled(enabled) }
+    }
+
+    fun setTickVolume(volume: TickVolume) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            preferencesRepository.setTickVolume(volume)
+            if (settings.value.tickSoundEnabled) {
+                coordinator.playPreviewTick(volume.gain)
+            }
+        }
+    }
+
+    fun setDefaultDistance(distance: SprintDistance) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            preferencesRepository.setDefaultDistance(distance)
+            coordinator.syncDefaultDistanceIfReady(distance)
+        }
+    }
+
+    fun setVolumeControlsEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setVolumeControlsEnabled(enabled) }
+    }
+
+    fun setStopConfirmation(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setStopConfirmation(enabled) }
+    }
+
+    fun setKeepScreenAwake(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setKeepScreenAwake(enabled) }
+    }
+
+    fun setShowCentiseconds(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setShowCentiseconds(enabled) }
+    }
+
+    fun setAnimationsEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setAnimationsEnabled(enabled) }
+    }
+
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setHapticFeedbackEnabled(enabled) }
+    }
+
+    fun setAutoPauseEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setAutoPauseEnabled(enabled) }
+    }
+
+    fun setWarmUpGuideEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setWarmUpGuideEnabled(enabled) }
+    }
+
+    fun setCoolDownGuideEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setCoolDownGuideEnabled(enabled) }
+    }
+
+    fun setVoiceCoachEnabled(enabled: Boolean) {
+        emitHaptic(strong = false)
+        if (!enabled) coordinator.stopVoiceCoach()
+        viewModelScope.launch { preferencesRepository.setVoiceCoachEnabled(enabled) }
+    }
+
+    fun onExerciseStart(voiceCue: String) {
+        coordinator.playExerciseStartCue(voiceCue)
+        emitHaptic(HapticPattern.START_DOUBLE)
+    }
+
+    fun onExerciseSwitchSides(voiceCue: String?) {
+        coordinator.playStretchTransitionSound()
+        if (!voiceCue.isNullOrBlank()) {
+            coordinator.speakExerciseCue(voiceCue)
+        }
+        emitHaptic(HapticPattern.SWITCH_TRIPLE)
+    }
+
+    fun onExerciseCountdownTick(secondsLeft: Int) {
+        coordinator.playExerciseCountdown(secondsLeft)
+        emitHaptic(HapticPattern.COUNTDOWN_TICK)
+    }
+
+    fun playWarmUpChime() {
+        coordinator.playStretchTransitionSound()
+        emitHaptic(HapticPattern.SWITCH_TRIPLE)
+    }
+
+    fun playWarmUpCompleteFanfare(completionCue: String? = null) {
+        coordinator.playFinishFanfareSound()
+        if (!completionCue.isNullOrBlank()) {
+            coordinator.speakExerciseCue(completionCue)
+        }
+        emitHaptic(HapticPattern.FINISH_CELEBRATE)
+    }
+
+    fun stopVoiceCoach() {
+        coordinator.stopVoiceCoach()
+    }
+
+    fun playUiClick() {
+        coordinator.playUiClickSound()
+        emitHaptic(HapticPattern.TAP)
+    }
+
+    fun previewPaceHaptic(pattern: HapticPattern) {
+        coordinator.playUiClickSound()
+        _localFeedbackEvents.tryEmit(UiFeedbackEvent.Haptic(pattern))
+    }
+
+    fun resetSettings() {
+        emitHaptic(HapticPattern.FINISH_CELEBRATE)
+        viewModelScope.launch {
+            preferencesRepository.resetSettings()
+            coordinator.syncDefaultDistanceIfReady(SprintDistance.D100M)
+        }
+    }
+
+    fun deleteAllUserData(onCompleted: () -> Unit = {}) {
+        emitHaptic(HapticPattern.FINISH_CELEBRATE)
+        viewModelScope.launch {
+            coordinator.deleteAllUserData()
+            _historyFilter.value = HistoryFilter.ALL
+            _statsTimeframe.value = StatsTimeframe.WEEK_7D
+            onCompleted()
+        }
+    }
+
+    class Factory(
+        private val coordinator: StopwatchCoordinator,
+        private val historyRepository: HistoryRepository,
+        private val preferencesRepository: PreferencesRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return AthletimerViewModel(
+                coordinator = coordinator,
+                historyRepository = historyRepository,
+                preferencesRepository = preferencesRepository
+            ) as T
+        }
+    }
+}

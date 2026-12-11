@@ -1,0 +1,350 @@
+package com.luckydev.athletimer.data.local
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.luckydev.athletimer.domain.model.AppSettings
+import com.luckydev.athletimer.domain.model.SprintDistance
+import com.luckydev.athletimer.domain.model.ThemeMode
+import com.luckydev.athletimer.domain.model.TickVolume
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "athletimer_preferences")
+
+data class InterruptedSessionSnapshot(
+    val distance: SprintDistance,
+    val elapsedMs: Long,
+    val wasRunning: Boolean
+)
+
+class PreferencesRepository(private val context: Context) {
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val TICK_SOUND_ENABLED = booleanPreferencesKey("tick_sound_enabled")
+        val TICK_VOLUME = stringPreferencesKey("tick_volume")
+        val DEFAULT_DISTANCE = stringPreferencesKey("default_distance")
+        val VOLUME_CONTROLS_ENABLED = booleanPreferencesKey("volume_controls_enabled")
+        val STOP_CONFIRMATION = booleanPreferencesKey("stop_confirmation")
+        val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
+        val SHOW_CENTISECONDS = booleanPreferencesKey("show_centiseconds")
+        val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
+        val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
+        val CUSTOM_TARGET_METERS = intPreferencesKey("custom_target_meters")
+        val CUSTOM_TARGET_TIME_SECONDS = intPreferencesKey("custom_target_time_seconds")
+        val CUSTOM_GPS_ENABLED = booleanPreferencesKey("custom_gps_enabled")
+        val AUTO_PAUSE_ENABLED = booleanPreferencesKey("auto_pause_enabled")
+        val WARM_UP_GUIDE_ENABLED = booleanPreferencesKey("warm_up_guide_enabled")
+        val COOL_DOWN_GUIDE_ENABLED = booleanPreferencesKey("cool_down_guide_enabled")
+        val VOICE_COACH_ENABLED = booleanPreferencesKey("voice_coach_enabled")
+        val AUTO_DOWNLOAD_OFFLINE_MAP = booleanPreferencesKey("auto_download_offline_map")
+        val HAS_PROMPTED_INITIAL_PERMISSIONS = booleanPreferencesKey("has_prompted_initial_permissions")
+        val HAS_PROMPTED_HEALTH_ACTIVITY = booleanPreferencesKey("has_prompted_health_activity")
+        val DAILY_STEPS_GOAL = intPreferencesKey("daily_steps_goal")
+        val DAILY_DISTANCE_GOAL_METERS = intPreferencesKey("daily_distance_goal_meters")
+        val DAILY_CALORIES_GOAL_KCAL = intPreferencesKey("daily_calories_goal_kcal")
+        val DAILY_ACTIVE_MINUTES_GOAL = intPreferencesKey("daily_active_minutes_goal")
+        val DAILY_HYDRATION_GOAL_ML = intPreferencesKey("daily_hydration_goal_ml")
+        val WEEKLY_RUNS_GOAL = intPreferencesKey("weekly_runs_goal")
+        val WEEKLY_DISTANCE_GOAL_METERS = intPreferencesKey("weekly_distance_goal_meters")
+
+        // Unfinished session interruption recovery
+        val ACTIVE_DISTANCE = stringPreferencesKey("active_session_distance")
+        val ACTIVE_ACCUMULATED_MS = longPreferencesKey("active_session_accumulated_ms")
+        val ACTIVE_STARTED_ELAPSED_REALTIME_MS = longPreferencesKey("active_session_started_realtime_ms")
+        val ACTIVE_WAS_RUNNING = booleanPreferencesKey("active_session_was_running")
+        val HAS_ACTIVE_SESSION = booleanPreferencesKey("has_active_session")
+
+        // Rewarded-ad unlocked Pro home-screen widgets
+        val UNLOCKED_PRO_WIDGETS = stringSetPreferencesKey("unlocked_pro_widgets")
+
+        // Local daily hydration log (works even without Health Connect permission)
+        val TODAY_HYDRATION_DATE = stringPreferencesKey("today_hydration_date")
+        val TODAY_HYDRATION_ML = intPreferencesKey("today_hydration_ml")
+    }
+
+    val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+        AppSettings(
+            themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
+            tickSoundEnabled = prefs[Keys.TICK_SOUND_ENABLED] ?: true,
+            tickVolume = TickVolume.fromKey(prefs[Keys.TICK_VOLUME]),
+            defaultDistance = SprintDistance.fromCode(prefs[Keys.DEFAULT_DISTANCE]),
+            volumeControlsEnabled = prefs[Keys.VOLUME_CONTROLS_ENABLED] ?: true,
+            stopConfirmation = prefs[Keys.STOP_CONFIRMATION] ?: false,
+            keepScreenAwake = prefs[Keys.KEEP_SCREEN_AWAKE] ?: true,
+            showCentiseconds = prefs[Keys.SHOW_CENTISECONDS] ?: true,
+            animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
+            hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
+            customTargetMeters = (prefs[Keys.CUSTOM_TARGET_METERS] ?: 800).coerceIn(1, 100_000),
+            customTargetTimeSeconds = (prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] ?: 0).coerceIn(0, 86_400),
+            customGpsEnabled = prefs[Keys.CUSTOM_GPS_ENABLED] ?: true,
+            autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: true,
+            warmUpGuideEnabled = prefs[Keys.WARM_UP_GUIDE_ENABLED] ?: true,
+            coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
+            voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true,
+            autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: false,
+            dailyStepsGoal = (prefs[Keys.DAILY_STEPS_GOAL] ?: 10_000).coerceIn(1_000, 100_000),
+            dailyDistanceGoalMeters = (prefs[Keys.DAILY_DISTANCE_GOAL_METERS] ?: 5_000).coerceIn(500, 100_000),
+            dailyCaloriesGoalKcal = (prefs[Keys.DAILY_CALORIES_GOAL_KCAL] ?: 500).coerceIn(100, 10_000),
+            dailyActiveMinutesGoal = (prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] ?: 45).coerceIn(10, 600),
+            dailyHydrationGoalMl = (prefs[Keys.DAILY_HYDRATION_GOAL_ML] ?: 2_500).coerceIn(500, 10_000),
+            weeklyRunsGoal = (prefs[Keys.WEEKLY_RUNS_GOAL] ?: 4).coerceIn(1, 21),
+            weeklyDistanceGoalMeters = (prefs[Keys.WEEKLY_DISTANCE_GOAL_METERS] ?: 20_000).coerceIn(1_000, 300_000)
+        )
+    }
+
+    val hasPromptedInitialPermissionsFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] ?: false
+    }
+
+    val hasPromptedHealthActivityFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] ?: false
+    }
+
+    val unlockedProWidgetsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+    }
+
+    val todayLocalHydrationFlow: Flow<Pair<String, Int>> = context.dataStore.data.map { prefs ->
+        (prefs[Keys.TODAY_HYDRATION_DATE] ?: "") to (prefs[Keys.TODAY_HYDRATION_ML] ?: 0)
+    }
+
+    suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
+
+    suspend fun unlockProWidget(widgetId: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+            prefs[Keys.UNLOCKED_PRO_WIDGETS] = current + widgetId
+        }
+    }
+
+    suspend fun getUnlockedProWidgets(): Set<String> {
+        return context.dataStore.data.first()[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+    }
+
+    suspend fun readTodayLocalHydrationMl(todayIso: String): Int {
+        val prefs = context.dataStore.data.first()
+        return if (prefs[Keys.TODAY_HYDRATION_DATE] == todayIso) {
+            (prefs[Keys.TODAY_HYDRATION_ML] ?: 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+    }
+
+    suspend fun addTodayLocalHydrationMl(amountMl: Int, todayIso: String): Int {
+        var updatedTotal = 0
+        context.dataStore.edit { prefs ->
+            val existing = if (prefs[Keys.TODAY_HYDRATION_DATE] == todayIso) {
+                (prefs[Keys.TODAY_HYDRATION_ML] ?: 0).coerceAtLeast(0)
+            } else {
+                0
+            }
+            updatedTotal = (existing + amountMl).coerceIn(0, 20_000)
+            prefs[Keys.TODAY_HYDRATION_DATE] = todayIso
+            prefs[Keys.TODAY_HYDRATION_ML] = updatedTotal
+        }
+        return updatedTotal
+    }
+
+    suspend fun markInitialPermissionsPrompted() {
+        context.dataStore.edit {
+            it[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] = true
+        }
+    }
+
+    suspend fun markHealthActivityPrompted() {
+        context.dataStore.edit {
+            it[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] = true
+        }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.key }
+    }
+
+    suspend fun setTickSoundEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.TICK_SOUND_ENABLED] = enabled }
+    }
+
+    suspend fun setTickVolume(volume: TickVolume) {
+        context.dataStore.edit { it[Keys.TICK_VOLUME] = volume.key }
+    }
+
+    suspend fun setDefaultDistance(distance: SprintDistance) {
+        context.dataStore.edit { it[Keys.DEFAULT_DISTANCE] = distance.code }
+    }
+
+    suspend fun setVolumeControlsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.VOLUME_CONTROLS_ENABLED] = enabled }
+    }
+
+    suspend fun setStopConfirmation(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.STOP_CONFIRMATION] = enabled }
+    }
+
+    suspend fun setKeepScreenAwake(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.KEEP_SCREEN_AWAKE] = enabled }
+    }
+
+    suspend fun setShowCentiseconds(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_CENTISECONDS] = enabled }
+    }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
+    }
+
+    suspend fun setCustomRunConfig(
+        targetMeters: Int,
+        gpsEnabled: Boolean,
+        targetTimeSeconds: Int = 0
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_TARGET_METERS] = targetMeters.coerceIn(1, 100_000)
+            prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] = targetTimeSeconds.coerceIn(0, 86_400)
+            prefs[Keys.CUSTOM_GPS_ENABLED] = gpsEnabled
+        }
+    }
+
+    suspend fun setAutoPauseEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_PAUSE_ENABLED] = enabled }
+    }
+
+    suspend fun setWarmUpGuideEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.WARM_UP_GUIDE_ENABLED] = enabled }
+    }
+
+    suspend fun setCoolDownGuideEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.COOL_DOWN_GUIDE_ENABLED] = enabled }
+    }
+
+    suspend fun setVoiceCoachEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.VOICE_COACH_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = enabled }
+    }
+
+    suspend fun setDailyFitnessGoals(
+        stepsGoal: Int,
+        distanceGoalMeters: Int,
+        caloriesGoalKcal: Int,
+        activeMinutesGoal: Int,
+        hydrationGoalMl: Int,
+        weeklyRunsGoal: Int? = null,
+        weeklyDistanceGoalMeters: Int? = null
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DAILY_STEPS_GOAL] = stepsGoal.coerceIn(1_000, 100_000)
+            prefs[Keys.DAILY_DISTANCE_GOAL_METERS] = distanceGoalMeters.coerceIn(500, 100_000)
+            prefs[Keys.DAILY_CALORIES_GOAL_KCAL] = caloriesGoalKcal.coerceIn(100, 10_000)
+            prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] = activeMinutesGoal.coerceIn(10, 600)
+            prefs[Keys.DAILY_HYDRATION_GOAL_ML] = hydrationGoalMl.coerceIn(500, 10_000)
+            if (weeklyRunsGoal != null) {
+                prefs[Keys.WEEKLY_RUNS_GOAL] = weeklyRunsGoal.coerceIn(1, 21)
+            }
+            if (weeklyDistanceGoalMeters != null) {
+                prefs[Keys.WEEKLY_DISTANCE_GOAL_METERS] = weeklyDistanceGoalMeters.coerceIn(1_000, 300_000)
+            }
+        }
+    }
+
+    suspend fun resetSettings() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.THEME_MODE)
+            prefs.remove(Keys.TICK_SOUND_ENABLED)
+            prefs.remove(Keys.TICK_VOLUME)
+            prefs.remove(Keys.DEFAULT_DISTANCE)
+            prefs.remove(Keys.VOLUME_CONTROLS_ENABLED)
+            prefs.remove(Keys.STOP_CONFIRMATION)
+            prefs.remove(Keys.KEEP_SCREEN_AWAKE)
+            prefs.remove(Keys.SHOW_CENTISECONDS)
+            prefs.remove(Keys.ANIMATIONS_ENABLED)
+            prefs.remove(Keys.HAPTIC_FEEDBACK_ENABLED)
+            prefs.remove(Keys.CUSTOM_TARGET_METERS)
+            prefs.remove(Keys.CUSTOM_TARGET_TIME_SECONDS)
+            prefs.remove(Keys.CUSTOM_GPS_ENABLED)
+            prefs.remove(Keys.AUTO_PAUSE_ENABLED)
+            prefs.remove(Keys.WARM_UP_GUIDE_ENABLED)
+            prefs.remove(Keys.COOL_DOWN_GUIDE_ENABLED)
+            prefs.remove(Keys.VOICE_COACH_ENABLED)
+            prefs.remove(Keys.AUTO_DOWNLOAD_OFFLINE_MAP)
+            prefs.remove(Keys.DAILY_STEPS_GOAL)
+            prefs.remove(Keys.DAILY_DISTANCE_GOAL_METERS)
+            prefs.remove(Keys.DAILY_CALORIES_GOAL_KCAL)
+            prefs.remove(Keys.DAILY_ACTIVE_MINUTES_GOAL)
+            prefs.remove(Keys.DAILY_HYDRATION_GOAL_ML)
+            prefs.remove(Keys.WEEKLY_RUNS_GOAL)
+            prefs.remove(Keys.WEEKLY_DISTANCE_GOAL_METERS)
+        }
+    }
+
+    suspend fun clearAll() {
+        context.dataStore.edit { prefs ->
+            prefs.clear()
+        }
+    }
+
+    suspend fun saveActiveSessionCheckpoint(
+        distance: SprintDistance,
+        accumulatedMs: Long,
+        startedElapsedRealtimeMs: Long,
+        isRunning: Boolean
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HAS_ACTIVE_SESSION] = true
+            prefs[Keys.ACTIVE_DISTANCE] = distance.code
+            prefs[Keys.ACTIVE_ACCUMULATED_MS] = accumulatedMs
+            prefs[Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS] = startedElapsedRealtimeMs
+            prefs[Keys.ACTIVE_WAS_RUNNING] = isRunning
+        }
+    }
+
+    suspend fun clearActiveSessionCheckpoint() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HAS_ACTIVE_SESSION] = false
+            prefs.remove(Keys.ACTIVE_DISTANCE)
+            prefs.remove(Keys.ACTIVE_ACCUMULATED_MS)
+            prefs.remove(Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS)
+            prefs.remove(Keys.ACTIVE_WAS_RUNNING)
+        }
+    }
+
+    suspend fun readInterruptedSession(currentElapsedRealtimeMs: Long): InterruptedSessionSnapshot? {
+        val prefs = context.dataStore.data.first()
+        if (prefs[Keys.HAS_ACTIVE_SESSION] != true) return null
+        val distance = SprintDistance.fromCode(prefs[Keys.ACTIVE_DISTANCE])
+        val accumulatedMs = prefs[Keys.ACTIVE_ACCUMULATED_MS] ?: 0L
+        val startedRealtimeMs = prefs[Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS] ?: 0L
+        val wasRunning = prefs[Keys.ACTIVE_WAS_RUNNING] ?: false
+        val totalMs = if (wasRunning && currentElapsedRealtimeMs >= startedRealtimeMs && startedRealtimeMs > 0L) {
+            accumulatedMs + (currentElapsedRealtimeMs - startedRealtimeMs)
+        } else {
+            accumulatedMs
+        }
+        return if (totalMs > 0L) {
+            InterruptedSessionSnapshot(
+                distance = distance,
+                elapsedMs = totalMs,
+                wasRunning = wasRunning
+            )
+        } else {
+            clearActiveSessionCheckpoint()
+            null
+        }
+    }
+}

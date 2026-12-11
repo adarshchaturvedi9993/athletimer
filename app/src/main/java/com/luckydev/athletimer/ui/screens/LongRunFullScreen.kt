@@ -1,0 +1,99 @@
+package com.luckydev.athletimer.ui.screens
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.luckydev.athletimer.R
+import com.luckydev.athletimer.ads.AdLoadStatus
+import com.luckydev.athletimer.domain.model.AppSettings
+import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.map.TileLookupResult
+import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.util.TimeFormatter
+
+@Composable
+fun LongRunFullScreen(
+    uiState: StopwatchUiState,
+    gpsTelemetry: GpsRunTelemetry,
+    settings: AppSettings,
+    longestRunSession: StopwatchSession?,
+    @Suppress("UNUSED_PARAMETER") backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    tileLookup: (Int, Int, Int) -> TileLookupResult? = { _, _, _ -> null },
+    onDownload10KmMap: () -> Unit = {},
+    onCancelMapDownload: () -> Unit = {},
+    onClearMapCache: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onOpenBackgroundPermissions: () -> Unit = {},
+    onExitLongRun: (String) -> Unit,
+    onOpenWarmUp: () -> Unit,
+    onOpenCoolDown: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onLocationPermissionResult: () -> Unit,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    onStop: () -> Unit,
+    onNewRun: () -> Unit,
+    onConfirmStop: () -> Unit,
+    onDismissStopConfirmation: () -> Unit,
+    onConfirmDiscard: () -> Unit,
+    onDismissDiscard: () -> Unit,
+    onSaveInterrupted: () -> Unit,
+    onResumeInterrupted: () -> Unit,
+    onDiscardInterrupted: () -> Unit,
+    isShareUnlocked: Boolean = true,
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
+    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    modifier: Modifier = Modifier
+) {
+    val isRunning = uiState.status == StopwatchStatus.RUNNING
+    val showHydrationCue = isRunning && (uiState.elapsedMs >= 1_200_000L || gpsTelemetry.exactMeters >= 3000)
+    val bestRouteRightText = longestRunSession
+        ?.takeIf { it.effectiveDistanceCm > 0L }
+        ?.let { "Best ${TimeFormatter.formatCentimeterDistance(it.effectiveDistanceCm)}" }
+
+    UnifiedGpsRunScreen(
+        tagPrefix = "long_run",
+        screenTitle = stringResource(R.string.distance_long_run_title),
+        screenSubtitle = stringResource(R.string.long_run_real_tracking_note),
+        distanceHeaderLabel = stringResource(R.string.gps_distance_label),
+        stopDialogModeName = stringResource(R.string.distance_long_run_title),
+        uiState = uiState,
+        gpsTelemetry = gpsTelemetry,
+        settings = settings,
+        offlineMapState = offlineMapState,
+        tileLookup = tileLookup,
+        onDownload10KmMap = onDownload10KmMap,
+        onCancelMapDownload = onCancelMapDownload,
+        onClearMapCache = onClearMapCache,
+        onExitToHome = onExitLongRun,
+        onOpenWarmUp = onOpenWarmUp,
+        onOpenCoolDown = onOpenCoolDown,
+        onOpenHistory = onOpenHistory,
+        onLocationPermissionResult = onLocationPermissionResult,
+        onStartOrResume = onStartOrResume,
+        onPause = onPause,
+        onStop = onStop,
+        onNewRun = onNewRun,
+        onConfirmStop = onConfirmStop,
+        onDismissStopConfirmation = onDismissStopConfirmation,
+        onConfirmDiscard = onConfirmDiscard,
+        onDismissDiscard = onDismissDiscard,
+        onSaveInterrupted = onSaveInterrupted,
+        onResumeInterrupted = onResumeInterrupted,
+        onDiscardInterrupted = onDiscardInterrupted,
+        modifier = modifier,
+        targetMetersGoal = null,
+        bestRouteRightText = bestRouteRightText,
+        showHydrationCue = showHydrationCue,
+        isShareUnlocked = isShareUnlocked,
+        rewardedAdStatus = rewardedAdStatus,
+        isNetworkConnected = isNetworkConnected,
+        onWatchRewardedAd = onWatchRewardedAd,
+        onEditTargetClick = null
+    )
+}

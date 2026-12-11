@@ -118,10 +118,16 @@
     <string name="settings_clear_history_desc">Permanently delete all locally saved sprint records</string>
     <string name="settings_reset_preferences">Reset App Settings</string>
     <string name="settings_reset_preferences_desc">Restore default preferences without deleting history</string>
+    <string name="settings_delete_all_data">Delete All My Data</string>
+    <string name="settings_delete_all_data_desc">Erase run history, preferences, offline map cache, and saved share images, then reset the app</string>
     <string name="dialog_clear_history_title">Clear All History?</string>
     <string name="dialog_clear_history_message">This will permanently delete all %1$d saved sprint records and reset all personal bests. This action cannot be undone.</string>
     <string name="dialog_reset_settings_title">Reset App Settings?</string>
     <string name="dialog_reset_settings_message">Restore theme, sound, display, and control preferences back to defaults?</string>
+    <string name="dialog_delete_all_data_title">Delete All My Data?</string>
+    <string name="dialog_delete_all_data_message">This will permanently delete all recorded runs, reset your preferences, clear offline satellite map tiles, and remove saved share images. Health Connect records are managed separately in Health Connect. Continue?</string>
+    <string name="dialog_delete_all_data_confirm">Delete Everything</string>
+    <string name="delete_all_data_done">All local data deleted. App reset to first-launch state.</string>
     <string name="settings_section_connect">CONNECT US</string>
     <string name="connect_instagram_label">Instagram</string>
     <string name="connect_instagram_handle">instagram.com/@adarshchaturvedi9_</string>
@@ -130,7 +136,12 @@
     <string name="connect_open_error">No app available to open this link.</string>
     <string name="settings_section_about">ABOUT ATHLETIMER</string>
     <string name="about_designed_by">Designed &amp; Developed by LuckyDev</string>
-    <string name="about_privacy_statement">Your data belongs to you. Athletimer stores your performance history locally on your device.</string>
+    <string name="about_privacy_statement">Your run, workout, and health data stays locally on your device (and in Android Health Connect if enabled). Ads are served by Google AdMob, which may collect device identifiers and ad interaction data.</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_privacy_policy_desc">Read how location, Health Connect, local storage, and AdMob work</string>
+    <string name="settings_privacy_options">Privacy Options</string>
+    <string name="settings_privacy_options_desc">Manage or update your ad consent preferences</string>
+    <string name="privacy_options_unavailable">Privacy options are currently unavailable.</string>
     <string name="about_version_label">Version</string>
     <string name="about_version_format">v%1$s (%2$d)</string>
     <string name="about_package_label">Package</string>
@@ -170,9 +181,10 @@
     <string name="gps_splits_label">500M / 1KM SPLITS</string>
     <string name="best_long_label">LONGEST RUN</string>
     <string name="notification_channel_tracking">Active Run GPS Tracking</string>
-    <string name="notification_tracking_title">Athletimer Live Run</string>
-    <string name="notification_tracking_paused">Athletimer Run Paused</string>
-    <string name="notification_tracking_auto_paused">Auto-Paused · Move to resume</string>
+    <string name="notification_tracking_title">Athletimer is tracking your run</string>
+    <string name="notification_tracking_paused">Run paused · Athletimer tracking</string>
+    <string name="notification_tracking_auto_paused">Run auto-paused · Move to resume tracking</string>
+    <string name="notification_tracking_subtext">Live GPS run tracking</string>
 
     <!-- Target Run (Distance & Time) -->
     <string name="action_choose_run_mode">Choose Run Mode</string>
@@ -349,7 +361,7 @@
     <string name="hc_rationale_wellness_title">Heart Rate, Sleep, Hydration &amp; Weight</string>
     <string name="hc_rationale_wellness_desc">Reads heart rate, resting heart rate, and sleep duration from connected wearables, and logs water intake or body weight entries you save.</string>
     <string name="hc_rationale_privacy_title">On-Device Control</string>
-    <string name="hc_rationale_privacy_desc">Athletimer never uploads or sells your health records. You can revoke or edit permissions anytime inside Health Connect.</string>
+    <string name="hc_rationale_privacy_desc">Your run and Health Connect records stay on your device and are never uploaded by Athletimer. Ads in the app are served by Google AdMob, which may collect device identifiers separately for advertising; you can revoke or edit permissions anytime inside Health Connect.</string>
 
     <!-- Fitness & Statistics Dashboard -->
     <string name="stats_screen_title">FITNESS &amp; STATS</string>
@@ -524,4 +536,110 @@
     <string name="widget_recovery_vitals_desc">Resting HR, sleep duration, heart rate and latest body weight from Health Connect.</string>
     <string name="widget_last_run_name">Latest Run Summary</string>
     <string name="widget_last_run_desc">Your most recent completed run distance, duration, pace and burn.</string>
+
+    <!-- Health Connect Detailed Per-Permission Rationale Strings (All 22 Manifest Permissions) -->
+    <string name="hc_access_read">READ</string>
+    <string name="hc_access_write">WRITE</string>
+    <string name="hc_cat_workouts_title">WORKOUTS &amp; ROUTES</string>
+    <string name="hc_cat_workouts_desc">Records your completed sprints and GPS runs and displays multi-app workout history on Stats.</string>
+    <string name="hc_cat_steps_distance_title">STEPS, DISTANCE, SPEED &amp; ELEVATION</string>
+    <string name="hc_cat_steps_distance_desc">Keeps daily step totals, run distance, speed pacing, and climb synced across Stats and Home widgets.</string>
+    <string name="hc_cat_calories_title">CALORIES</string>
+    <string name="hc_cat_calories_desc">Tracks active and total energy burned during runs and across your daily Health Connect goals.</string>
+    <string name="hc_cat_heart_title">HEART &amp; VITALS</string>
+    <string name="hc_cat_heart_desc">Reads heart rate and resting heart rate from your wearables to measure recovery readiness.</string>
+    <string name="hc_cat_sleep_title">SLEEP</string>
+    <string name="hc_cat_sleep_desc">Reads nightly sleep duration from connected trackers to show recovery balance in Stats and widgets.</string>
+    <string name="hc_cat_body_hydration_title">BODY &amp; HYDRATION</string>
+    <string name="hc_cat_body_hydration_desc">Syncs water intake and body weight entries between Stats, Widgets, and Health Connect.</string>
+
+    <string name="hc_perm_read_exercise_title">Exercise Sessions</string>
+    <string name="hc_perm_read_exercise_desc">Read access used by Stats and Home Widgets to list your past 30 days of workouts and active minutes from wearables and fitness apps.</string>
+    <string name="hc_perm_write_exercise_title">Exercise Sessions</string>
+    <string name="hc_perm_write_exercise_desc">Write access used by Timing and Settings Sync to save every finished 100M/200M/400M sprint, Target Run, and Long Run to Health Connect.</string>
+    <string name="hc_perm_write_exercise_route_title">Exercise GPS Routes</string>
+    <string name="hc_perm_write_exercise_route_desc">Write access used by Long Run and GPS Target Run to attach your GPS path and altitude points so outdoor maps appear in Health Connect.</string>
+    <string name="hc_perm_read_steps_title">Steps</string>
+    <string name="hc_perm_read_steps_desc">Read access used by Stats and the Daily Steps widget to display your daily and 30-day step totals alongside goal progress.</string>
+    <string name="hc_perm_write_steps_title">Steps</string>
+    <string name="hc_perm_write_steps_desc">Write access used when saving a run so your measured step count contributes accurately to your daily Health Connect step total.</string>
+    <string name="hc_perm_read_distance_title">Distance</string>
+    <string name="hc_perm_read_distance_desc">Read access used by Stats and the Weekly Run Goal widget to combine your Health Connect distance with Athletimer training volume.</string>
+    <string name="hc_perm_write_distance_title">Distance</string>
+    <string name="hc_perm_write_distance_desc">Write access used when finishing a sprint or GPS run so exact metres covered are recorded in Health Connect.</string>
+    <string name="hc_perm_read_speed_title">Running Speed</string>
+    <string name="hc_perm_read_speed_desc">Read access used by Health Connect Sync and performance dashboards to inspect recorded speed telemetry across workouts.</string>
+    <string name="hc_perm_write_speed_title">Running Speed</string>
+    <string name="hc_perm_write_speed_desc">Write access used by Long Run and Target Run to store average and peak running speed samples for post-run analysis.</string>
+    <string name="hc_perm_read_elevation_title">Elevation Gained</string>
+    <string name="hc_perm_read_elevation_desc">Read access used by Stats to include your daily and workout vertical climb alongside Elevation Climb analytics.</string>
+    <string name="hc_perm_write_elevation_title">Elevation Gained</string>
+    <string name="hc_perm_write_elevation_desc">Write access used by outdoor GPS runs to record cumulative hill climb metres inside Health Connect.</string>
+    <string name="hc_perm_read_total_calories_title">Total Calories Burned</string>
+    <string name="hc_perm_read_total_calories_desc">Read access used by Stats and the Calories &amp; Burn widget to show your combined daily energy expenditure against your goal.</string>
+    <string name="hc_perm_write_total_calories_title">Total Calories Burned</string>
+    <string name="hc_perm_write_total_calories_desc">Write access used after each run to record total calories burned during the workout in Health Connect.</string>
+    <string name="hc_perm_read_active_calories_title">Active Calories Burned</string>
+    <string name="hc_perm_read_active_calories_desc">Read access used by Stats and Calories widgets to highlight active exercise energy separate from resting burn.</string>
+    <string name="hc_perm_write_active_calories_title">Active Calories Burned</string>
+    <string name="hc_perm_write_active_calories_desc">Write access used when saving runs to record active workout energy so other health apps avoid double-counting.</string>
+    <string name="hc_perm_read_heart_rate_title">Heart Rate</string>
+    <string name="hc_perm_read_heart_rate_desc">Read access used by Stats and Recovery &amp; Vitals widgets to display today\'s average, minimum, and peak BPM from your smartwatch.</string>
+    <string name="hc_perm_read_resting_hr_title">Resting Heart Rate</string>
+    <string name="hc_perm_read_resting_hr_desc">Read access used by Stats and Recovery &amp; Vitals widgets to show your 7-day resting heart rate baseline for training readiness.</string>
+    <string name="hc_perm_read_sleep_title">Sleep Sessions</string>
+    <string name="hc_perm_read_sleep_desc">Read access used by Stats and Recovery &amp; Vitals widgets to show last night\'s sleep duration alongside your training load.</string>
+    <string name="hc_perm_read_hydration_title">Hydration</string>
+    <string name="hc_perm_read_hydration_desc">Read access used by Stats and the Hydration Tracker widget to track daily water intake (ml) against your hydration target.</string>
+    <string name="hc_perm_write_hydration_title">Hydration</string>
+    <string name="hc_perm_write_hydration_desc">Write access used by Stats and Hydration widget +250ml/+500ml quick-log buttons to save water entries into Health Connect.</string>
+    <string name="hc_perm_read_weight_title">Weight</string>
+    <string name="hc_perm_read_weight_desc">Read access used by Stats and Recovery &amp; Vitals widgets to display your most recent body weight measurement in kg.</string>
+    <string name="hc_perm_write_weight_title">Weight</string>
+    <string name="hc_perm_write_weight_desc">Write access used by the Stats Log Weight dialog so weight updates you enter are saved directly to Health Connect.</string>
+
+    <!-- Prominent Location Pre-Permission Disclosure -->
+    <string name="location_disclosure_title">LOCATION ACCESS DISCLOSURE</string>
+    <string name="location_disclosure_subtitle">Before Android asks for location permission, here is how Athletimer uses GPS during your runs.</string>
+    <string name="location_disclosure_fg_title">During Runs (Precise GPS Location)</string>
+    <string name="location_disclosure_fg_desc">Athletimer collects location data to measure centimeter-accurate outdoor distance, live running pace, elevation climb, 500m/1km splits, and to map your route on Home, Long Run, and GPS Target Run screens.</string>
+    <string name="location_disclosure_bg_title">In the Background (Allow All The Time)</string>
+    <string name="location_disclosure_bg_desc">Athletimer uses location in the background so your GPS route, distance, and pace tracking continue without gaps even when your screen is off, your phone is in your pocket, or you switch apps during an active run.</string>
+    <string name="location_disclosure_bg_focus_note">You are about to enable Background Location ("Allow all the time") so active runs keep recording when minimized or with the screen off.</string>
+    <string name="location_disclosure_privacy_note">Tracking starts only when you begin a GPS run, displays an ongoing notification ("Athletimer is tracking your run"), and stays on your device unless you sync to Health Connect.</string>
+    <string name="location_disclosure_continue">Continue</string>
+    <string name="location_disclosure_not_now">Not Now</string>
+
+    <!-- Settings App Permissions Screen -->
+    <string name="settings_permissions_row_title">App Permissions</string>
+    <string name="settings_permissions_row_desc">Inspect every permission Athletimer uses, its current status, and open system settings</string>
+    <string name="permissions_screen_title">APP PERMISSIONS</string>
+    <string name="permissions_screen_subtitle">Every Android permission declared by Athletimer, why it is needed, its live status, and a direct link to system settings.</string>
+    <string name="permissions_summary_badge">%1$d / %2$d GRANTED</string>
+    <string name="permissions_status_granted">GRANTED</string>
+    <string name="permissions_status_denied">DENIED</string>
+    <string name="permissions_open_system_settings">System Settings</string>
+    <string name="permissions_back_desc">Back to Settings</string>
+    <string name="perm_item_location_title">Location (Precise &amp; Approximate)</string>
+    <string name="perm_item_location_desc">Records your live outdoor GPS route, distance, pace, splits, and elevation gain while running.</string>
+    <string name="perm_item_bg_location_title">Background Location</string>
+    <string name="perm_item_bg_location_desc">Continues GPS route and pace tracking when the screen is off or you switch apps during a run.</string>
+    <string name="perm_item_notifications_title">Notifications</string>
+    <string name="perm_item_notifications_desc">Displays the ongoing live run tracking notification with elapsed duration, distance, and pause/stop controls.</string>
+    <string name="perm_item_activity_title">Activity Recognition</string>
+    <string name="perm_item_activity_desc">Reads hardware step and cadence sensors for stride rate and smart auto-pause/auto-resume.</string>
+    <string name="perm_item_battery_title">Battery Optimization Exemption</string>
+    <string name="perm_item_battery_desc">Prevents Android Doze from pausing GPS updates or timing during long background runs.</string>
+    <string name="perm_item_vibrate_title">Vibrate</string>
+    <string name="perm_item_vibrate_desc">Delivers haptic pace alerts during Target Runs and tactile feedback on start, pause, and stop actions.</string>
+    <string name="perm_item_wake_lock_title">Wake Lock</string>
+    <string name="perm_item_wake_lock_desc">Keeps CPU timing and GPS run tracking accurate while the screen is dimmed or locked.</string>
+    <string name="perm_item_hc_title">Health Connect</string>
+    <string name="perm_item_hc_desc">Reads and writes workouts, GPS routes, steps, distance, calories, heart rate, sleep, hydration, and weight.</string>
+    <string name="perm_item_internet_title">Internet &amp; Network State</string>
+    <string name="perm_item_internet_desc">Loads Google AdMob ads, ad consent forms, and optional Wi-Fi satellite terrain map tiles.</string>
+    <string name="perm_item_fg_service_title">Foreground Location Service</string>
+    <string name="perm_item_fg_service_desc">Keeps the active GPS run tracker running as a visible foreground service while a run is active.</string>
+    <string name="perm_hc_status_detail">%1$d of %2$d Health Connect permissions active</string>
+    <string name="perm_hc_view_rationale">View Health Connect Disclosures</string>
 </resources>

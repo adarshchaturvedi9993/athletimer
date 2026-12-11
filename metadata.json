@@ -1,6 +1,6 @@
 {
   "name": "Athletimer",
-  "description": "Precision offline athletic stopwatch for 100M, 200M, and 400M sprints with physical volume-button controls, local Room history, and personal best tracking.",
+  "description": "Precision Android running stopwatch and GPS tracker for 100M, 200M, 400M sprints, target runs, and outdoor long runs with volume-button controls, 3D warm-up/cool-down guides, Health Connect sync, home widgets, and local Room history.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
