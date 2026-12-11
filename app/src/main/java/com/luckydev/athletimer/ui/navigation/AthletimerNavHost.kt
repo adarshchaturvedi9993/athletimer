@@ -1,0 +1,394 @@
+package com.luckydev.athletimer.ui.navigation
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import com.google.android.gms.ads.nativead.NativeAd
+import com.luckydev.athletimer.ads.AdManager
+import com.luckydev.athletimer.ads.AdsUiState
+import com.luckydev.athletimer.domain.model.AppSettings
+import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.domain.model.SprintDistance
+import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.health.HealthConnectUiState
+import com.luckydev.athletimer.health.StatsTimeframe
+import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.ui.AthletimerViewModel
+import com.luckydev.athletimer.ui.HistoryFilter
+import com.luckydev.athletimer.ui.HistoryUiState
+import com.luckydev.athletimer.ui.SettingsViewModel
+import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.ui.screens.HistoryScreen
+import com.luckydev.athletimer.ui.screens.HomeScreen
+import com.luckydev.athletimer.ui.screens.PermissionsScreen
+import com.luckydev.athletimer.ui.screens.SettingsScreen
+import com.luckydev.athletimer.ui.screens.StatsScreen
+import com.luckydev.athletimer.widget.AthletimerWidgetSpec
+
+const val ROUTE_HOME = "home"
+const val ROUTE_STATS = "stats"
+const val ROUTE_HISTORY = "history"
+const val ROUTE_SETTINGS = "settings"
+const val ROUTE_PERMISSIONS = "permissions"
+
+private val AthleticNavEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+fun routeOrder(route: String?): Int = when (route) {
+    ROUTE_HOME -> 0
+    ROUTE_STATS -> 1
+    ROUTE_HISTORY -> 2
+    ROUTE_SETTINGS, ROUTE_PERMISSIONS -> 3
+    else -> 0
+}
+
+@Composable
+fun AthletimerNavHost(
+    navController: NavHostController,
+    viewModel: AthletimerViewModel,
+    settingsViewModel: SettingsViewModel,
+    adManager: AdManager,
+    stopwatchState: StopwatchUiState,
+    gpsTelemetry: GpsRunTelemetry,
+    settings: AppSettings,
+    adsUiState: AdsUiState,
+    cachedNativeAd: NativeAd?,
+    backgroundReadiness: BackgroundReadinessState,
+    offlineMapState: OfflineMapUiState,
+    healthConnectState: HealthConnectUiState,
+    statsTimeframe: StatsTimeframe,
+    allSessions: List<StopwatchSession>,
+    filteredSessions: List<StopwatchSession>,
+    historyUiState: HistoryUiState,
+    historyFilter: HistoryFilter,
+    totalSessionCount: Int,
+    best100m: StopwatchSession?,
+    best200m: StopwatchSession?,
+    best400m: StopwatchSession?,
+    longestRunSession: StopwatchSession?,
+    totalLongRunMeters: Int,
+    todayLocalHydrationMl: Int,
+    unlockedProWidgets: Set<String>,
+    isFocusModeActive: Boolean,
+    shareAndExportUnlocked: Boolean,
+    onOpenBackgroundPermissions: () -> Unit,
+    onBypassFullScreenWorkspaceChanged: (Boolean) -> Unit,
+    onWarmUpCompletedReset: () -> Unit,
+    onOpenWarmUpGuide: () -> Unit,
+    onGpsStartOrResume: () -> Unit,
+    onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit),
+    onGrantFineLocation: () -> Unit,
+    onGrantBackgroundLocation: () -> Unit,
+    onGrantActivityRecognition: () -> Unit,
+    onRequestHealthConnectPermissions: () -> Unit,
+    onGrantNotifications: () -> Unit,
+    onRequestUnrestrictedBattery: () -> Unit,
+    onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit,
+    onActivateFocusMode: () -> Unit,
+    onExportCsv: () -> Unit,
+    onOpenHealthConnectSettings: () -> Unit,
+    onResetAllDataUiState: () -> Unit,
+    onOpenPrivacyOptions: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavHost(
+        navController = navController,
+        startDestination = ROUTE_HOME,
+        modifier = modifier,
+        enterTransition = {
+            if (!settings.animationsEnabled) {
+                EnterTransition.None
+            } else {
+                val from = routeOrder(initialState.destination.route)
+                val to = routeOrder(targetState.destination.route)
+                val dir = if (to >= from) {
+                    AnimatedContentTransitionScope.SlideDirection.Left
+                } else {
+                    AnimatedContentTransitionScope.SlideDirection.Right
+                }
+                slideIntoContainer(
+                    towards = dir,
+                    animationSpec = tween(360, easing = AthleticNavEasing),
+                    initialOffset = { (it * 0.55f).toInt() }
+                ) + fadeIn(
+                    animationSpec = tween(260, delayMillis = 40)
+                ) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = tween(360, easing = AthleticNavEasing)
+                )
+            }
+        },
+        exitTransition = {
+            if (!settings.animationsEnabled) {
+                ExitTransition.None
+            } else {
+                val from = routeOrder(initialState.destination.route)
+                val to = routeOrder(targetState.destination.route)
+                val dir = if (to >= from) {
+                    AnimatedContentTransitionScope.SlideDirection.Left
+                } else {
+                    AnimatedContentTransitionScope.SlideDirection.Right
+                }
+                slideOutOfContainer(
+                    towards = dir,
+                    animationSpec = tween(300, easing = AthleticNavEasing),
+                    targetOffset = { (it * 0.28f).toInt() }
+                ) + fadeOut(
+                    animationSpec = tween(190)
+                ) + scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = tween(300, easing = AthleticNavEasing)
+                )
+            }
+        },
+        popEnterTransition = {
+            if (!settings.animationsEnabled) {
+                EnterTransition.None
+            } else {
+                val from = routeOrder(initialState.destination.route)
+                val to = routeOrder(targetState.destination.route)
+                val dir = if (to >= from) {
+                    AnimatedContentTransitionScope.SlideDirection.Left
+                } else {
+                    AnimatedContentTransitionScope.SlideDirection.Right
+                }
+                slideIntoContainer(
+                    towards = dir,
+                    animationSpec = tween(340, easing = AthleticNavEasing),
+                    initialOffset = { (it * 0.45f).toInt() }
+                ) + fadeIn(
+                    animationSpec = tween(240, delayMillis = 30)
+                ) + scaleIn(
+                    initialScale = 0.95f,
+                    animationSpec = tween(340, easing = AthleticNavEasing)
+                )
+            }
+        },
+        popExitTransition = {
+            if (!settings.animationsEnabled) {
+                ExitTransition.None
+            } else {
+                val from = routeOrder(initialState.destination.route)
+                val to = routeOrder(targetState.destination.route)
+                val dir = if (to >= from) {
+                    AnimatedContentTransitionScope.SlideDirection.Left
+                } else {
+                    AnimatedContentTransitionScope.SlideDirection.Right
+                }
+                slideOutOfContainer(
+                    towards = dir,
+                    animationSpec = tween(300, easing = AthleticNavEasing),
+                    targetOffset = { (it * 0.35f).toInt() }
+                ) + fadeOut(
+                    animationSpec = tween(190)
+                ) + scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = tween(300, easing = AthleticNavEasing)
+                )
+            }
+        }
+    ) {
+        composable(ROUTE_HOME) {
+            HomeScreen(
+                uiState = stopwatchState,
+                gpsTelemetry = gpsTelemetry,
+                settings = settings,
+                backgroundReadiness = backgroundReadiness,
+                offlineMapState = offlineMapState,
+                tileLookup = viewModel::lookupSatelliteTile,
+                onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                onCancelMapDownload = viewModel::cancelOfflineMapDownload,
+                onClearMapCache = viewModel::clearOfflineMapCache,
+                onOpenBackgroundPermissions = onOpenBackgroundPermissions,
+                onSelectDistance = { dist, msg ->
+                    if (dist == SprintDistance.LONG_RUN || dist == SprintDistance.CUSTOM) {
+                        onBypassFullScreenWorkspaceChanged(false)
+                    }
+                    viewModel.selectDistance(dist, msg)
+                    if (dist == SprintDistance.LONG_RUN &&
+                        settings.warmUpGuideEnabled &&
+                        stopwatchState.status == StopwatchStatus.READY
+                    ) {
+                        onWarmUpCompletedReset()
+                        onOpenWarmUpGuide()
+                    }
+                },
+                onSelectCustomRun = { meters, useGps, targetTimeSeconds, msg ->
+                    onBypassFullScreenWorkspaceChanged(false)
+                    viewModel.selectCustomRun(meters, useGps, msg, targetTimeSeconds)
+                },
+                onLocationPermissionResult = viewModel::onLocationPermissionResult,
+                onStartOrResume = onGpsStartOrResume,
+                onPause = viewModel::onPauseClicked,
+                onStop = viewModel::onStopClicked,
+                onNewRun = viewModel::onNewRunClicked,
+                onConfirmStop = viewModel::confirmStopSession,
+                onDismissStopConfirmation = viewModel::dismissStopConfirmation,
+                onConfirmDiscard = viewModel::confirmDiscardSession,
+                onDismissDiscard = viewModel::dismissDiscardDialog,
+                onSaveInterrupted = viewModel::saveInterruptedSession,
+                onResumeInterrupted = viewModel::resumeInterruptedSession,
+                onDiscardInterrupted = viewModel::discardInterruptedSession,
+                onNavigateToSettings = {
+                    navController.navigate(ROUTE_SETTINGS) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                isShareUnlocked = shareAndExportUnlocked,
+                rewardedAdStatus = adsUiState.rewardedStatus,
+                isNetworkConnected = adsUiState.isNetworkConnected,
+                onWatchRewardedAd = onUnlockShareWithRewardedAd,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        composable(ROUTE_STATS) {
+            StatsScreen(
+                timeframe = statsTimeframe,
+                healthConnectState = healthConnectState,
+                allSessions = allSessions,
+                settings = settings,
+                best100m = best100m,
+                best200m = best200m,
+                best400m = best400m,
+                todayLocalHydrationMl = todayLocalHydrationMl,
+                onSelectTimeframe = viewModel::setStatsTimeframe,
+                onRefreshHealthConnect = viewModel::refreshHealthConnectStatus,
+                onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                onOpenHealthConnectSettings = onOpenHealthConnectSettings,
+                onSyncAllToHealthConnect = viewModel::syncAllHistoryToHealthConnect,
+                onLogHydrationMl = viewModel::logHydrationMl,
+                onLogWeightKg = viewModel::logWeightKg,
+                onSaveDailyGoals = viewModel::setDailyFitnessGoals,
+                onOpenHistory = {
+                    navController.navigate(ROUTE_HISTORY) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                tileLookup = viewModel::lookupSatelliteTile,
+                isShareUnlocked = shareAndExportUnlocked,
+                rewardedAdStatus = adsUiState.rewardedStatus,
+                isNetworkConnected = adsUiState.isNetworkConnected,
+                onWatchRewardedAd = onUnlockShareWithRewardedAd,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        composable(ROUTE_HISTORY) {
+            HistoryScreen(
+                sessions = filteredSessions,
+                allSessions = allSessions,
+                allSessionsCount = totalSessionCount,
+                activeFilter = historyFilter,
+                settings = settings,
+                best100m = best100m,
+                best200m = best200m,
+                best400m = best400m,
+                longestRunSession = longestRunSession,
+                totalLongRunMeters = totalLongRunMeters,
+                isFocusModeActive = isFocusModeActive,
+                proInsightsUnlocked = shareAndExportUnlocked,
+                historyUiState = historyUiState,
+                rewardedAdStatus = adsUiState.rewardedStatus,
+                isNetworkConnected = adsUiState.isNetworkConnected,
+                isSdkInitialized = adsUiState.isSdkInitialized,
+                cachedNativeAd = cachedNativeAd,
+                offlineMapState = offlineMapState,
+                tileLookup = viewModel::lookupSatelliteTile,
+                isShareUnlocked = shareAndExportUnlocked,
+                onWatchRewardedAd = onUnlockShareWithRewardedAd,
+                onDownload10KmMap = { viewModel.download10KmOfflineMap() },
+                onRequestNativeLoad = { adManager.loadNativeAd(forceRetry = true) },
+                onUnlockProInsights = {
+                    onUnlockShareWithRewardedAd {}
+                },
+                onExportCsv = onExportCsv,
+                onSelectFilter = viewModel::setHistoryFilter,
+                onUpdateNotes = viewModel::updateSessionNotes,
+                onDeleteSession = viewModel::deleteSession,
+                onStartRunning = {
+                    onBypassFullScreenWorkspaceChanged(false)
+                    navController.navigate(ROUTE_HOME) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        composable(ROUTE_SETTINGS) {
+            SettingsScreen(
+                settingsViewModel = settingsViewModel,
+                isFocusModeActive = isFocusModeActive,
+                remainingFocusMinutes = adsUiState.remainingFocusMinutes,
+                proInsightsUnlocked = shareAndExportUnlocked,
+                adsUiState = adsUiState,
+                onGrantFineLocation = onGrantFineLocation,
+                onGrantBackgroundLocation = onGrantBackgroundLocation,
+                onGrantActivityRecognition = onGrantActivityRecognition,
+                onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                onGrantNotifications = onGrantNotifications,
+                onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
+                onActivateFocusMode = onActivateFocusMode,
+                onUnlockOrExportCsv = onExportCsv,
+                onDeleteAllDataCompleted = {
+                    adManager.resetSessionRewards()
+                    onResetAllDataUiState()
+                },
+                onOpenPrivacyOptions = onOpenPrivacyOptions,
+                onOpenPermissionsScreen = {
+                    navController.navigate(ROUTE_PERMISSIONS) {
+                        launchSingleTop = true
+                    }
+                },
+                onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
+                allSessions = allSessions,
+                stopwatchState = stopwatchState,
+                gpsTelemetry = gpsTelemetry,
+                best100m = best100m,
+                best200m = best200m,
+                best400m = best400m,
+                longestRunSession = longestRunSession,
+                todayLocalHydrationMl = todayLocalHydrationMl,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        composable(ROUTE_PERMISSIONS) {
+            PermissionsScreen(
+                backgroundReadiness = backgroundReadiness,
+                healthConnectState = healthConnectState,
+                onOpenHealthConnectSettings = onOpenHealthConnectSettings,
+                onBack = { navController.popBackStack() },
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+    }
+}

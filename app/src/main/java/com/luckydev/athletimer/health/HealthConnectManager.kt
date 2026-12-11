@@ -36,6 +36,7 @@ import androidx.health.connect.client.units.Velocity
 import androidx.health.connect.client.units.Volume
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.util.AthletimerLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,7 +79,8 @@ class HealthConnectManager(context: Context) {
                     HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED
                 else -> HealthConnectAvailability.NOT_SUPPORTED
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("HealthConnectManager", "Failed checking Health Connect SDK status", t)
             HealthConnectAvailability.NOT_SUPPORTED
         }
     }
@@ -87,7 +89,8 @@ class HealthConnectManager(context: Context) {
         if (readAvailability() != HealthConnectAvailability.AVAILABLE) return null
         return try {
             HealthConnectClient.getOrCreate(appContext)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("HealthConnectManager", "Failed obtaining HealthConnectClient", t)
             null
         }
     }
@@ -212,6 +215,7 @@ class HealthConnectManager(context: Context) {
             }
             hasCore
         } catch (t: Throwable) {
+            AthletimerLog.w("HealthConnectManager", "Failed refreshing Health Connect status", t)
             _uiState.update {
                 it.copy(
                     lastError = t.localizedMessage,
@@ -318,8 +322,8 @@ class HealthConnectManager(context: Context) {
                     val bucketDate = bucket.startTime.toLocalDate()
                     periodResultsByDate[bucketDate] = bucket.result
                 }
-            } catch (_: Throwable) {
-                // Fall back to today-only aggregate below if period query fails on older provider
+            } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed 30-day period aggregate query", t)
             }
         }
 
@@ -332,7 +336,8 @@ class HealthConnectManager(context: Context) {
                         timeRangeFilter = TimeRangeFilter.between(startOfDayInstant, nowInstant)
                     )
                 )
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed reading today aggregate metrics", t)
                 null
             }
         } else {
@@ -387,7 +392,8 @@ class HealthConnectManager(context: Context) {
                 avgHr = (hrAgg[HeartRateRecord.BPM_AVG] ?: 0L).toInt()
                 minHr = (hrAgg[HeartRateRecord.BPM_MIN] ?: 0L).toInt()
                 maxHr = (hrAgg[HeartRateRecord.BPM_MAX] ?: 0L).toInt()
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed reading today heart rate metrics", t)
             }
         }
 
@@ -403,7 +409,8 @@ class HealthConnectManager(context: Context) {
                     )
                 )
                 restingHr = (rhrAgg[RestingHeartRateRecord.BPM_AVG] ?: 0L).toInt()
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed reading resting heart rate", t)
             }
         }
 
@@ -419,7 +426,8 @@ class HealthConnectManager(context: Context) {
                     )
                 )
                 sleepMinutes = sleepAgg[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes()?.toInt() ?: 0
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed reading sleep duration", t)
             }
         }
 
@@ -440,7 +448,8 @@ class HealthConnectManager(context: Context) {
                     latestWeightKg = w.weight.inKilograms.toFloat()
                     latestWeightDate = w.time.atZone(zone).toLocalDate().format(fullFormatter)
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed reading weight records", t)
             }
         }
 
@@ -480,7 +489,8 @@ class HealthConnectManager(context: Context) {
                 )
             )
             response.records
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("HealthConnectManager", "Failed reading recent exercise sessions", t)
             emptyList()
         }
     }
@@ -519,6 +529,7 @@ class HealthConnectManager(context: Context) {
                 }
                 refreshStatusSuspend()
             } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed logging hydration=${clampedMl}ml", t)
                 _uiState.update { it.copy(lastError = t.localizedMessage) }
             }
         }
@@ -555,6 +566,7 @@ class HealthConnectManager(context: Context) {
                 }
                 refreshStatusSuspend()
             } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed logging weight=${safeWeight}kg", t)
                 _uiState.update { it.copy(lastError = t.localizedMessage) }
             }
         }
@@ -579,6 +591,7 @@ class HealthConnectManager(context: Context) {
                     refreshStatusSuspend()
                 }
             } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Failed syncing session id=${session.id}", t)
                 _uiState.update { it.copy(lastError = t.localizedMessage) }
             }
         }
@@ -608,7 +621,8 @@ class HealthConnectManager(context: Context) {
                 sessions.filter { it.elapsedTimeMs >= 1_000L }.forEach { session ->
                     val inserted = try {
                         insertSessionRecords(client, granted, session)
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        AthletimerLog.w("HealthConnectManager", "Failed syncing session id=${session.id} during bulk sync", t)
                         false
                     }
                     if (inserted) {
@@ -625,6 +639,7 @@ class HealthConnectManager(context: Context) {
                 }
                 refreshStatusSuspend()
             } catch (t: Throwable) {
+                AthletimerLog.w("HealthConnectManager", "Bulk Health Connect history sync failed", t)
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
@@ -844,7 +859,8 @@ class HealthConnectManager(context: Context) {
             try {
                 context.startActivity(marketIntent)
                 return
-            } catch (_: ActivityNotFoundException) {
+            } catch (e: ActivityNotFoundException) {
+                AthletimerLog.w("HealthConnectManager", "Play Store unavailable for Health Connect update; trying web URI", e)
                 val webIntent = Intent(
                     Intent.ACTION_VIEW,
                     Uri.parse("https://play.google.com/store/apps/details?id=$PROVIDER_PACKAGE_NAME")
@@ -852,7 +868,8 @@ class HealthConnectManager(context: Context) {
                 try {
                     context.startActivity(webIntent)
                     return
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AthletimerLog.w("HealthConnectManager", "Failed opening Health Connect Play Store web fallback", t)
                 }
             }
         }
@@ -862,7 +879,8 @@ class HealthConnectManager(context: Context) {
         }
         try {
             context.startActivity(settingsIntent)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("HealthConnectManager", "Failed opening Health Connect settings activity", t)
         }
     }
 

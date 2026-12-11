@@ -12,9 +12,9 @@ import android.widget.RemoteViews
 import com.luckydev.athletimer.AthletimerApp
 import com.luckydev.athletimer.MainActivity
 import com.luckydev.athletimer.R
-import com.luckydev.athletimer.ROUTE_HISTORY
-import com.luckydev.athletimer.ROUTE_HOME
-import com.luckydev.athletimer.ROUTE_STATS
+import com.luckydev.athletimer.ui.navigation.ROUTE_HISTORY
+import com.luckydev.athletimer.ui.navigation.ROUTE_HOME
+import com.luckydev.athletimer.ui.navigation.ROUTE_STATS
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.util.TimeFormatter
 import kotlinx.coroutines.CoroutineScope

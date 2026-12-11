@@ -9,6 +9,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.util.LruCache
 import com.luckydev.athletimer.location.GpsRunTracker
+import com.luckydev.athletimer.util.AthletimerLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -250,10 +251,14 @@ class OfflineSatelliteTileRepository(context: Context) {
 
     fun updateCurrentCoordinate(lat: Double?, lon: Double?) {
         if (lat == null || lon == null) return
-        val changedSignificantly = lastKnownLat == null || lastKnownLon == null ||
-            GpsRunTracker.haversineMeters(lastKnownLat!!, lastKnownLon!!, lat, lon) > 25.0
-        val movedForPrewarm = lastPrewarmLat == null || lastPrewarmLon == null ||
-            GpsRunTracker.haversineMeters(lastPrewarmLat!!, lastPrewarmLon!!, lat, lon) > 350.0
+        val prevLat = lastKnownLat
+        val prevLon = lastKnownLon
+        val changedSignificantly = prevLat == null || prevLon == null ||
+            GpsRunTracker.haversineMeters(prevLat, prevLon, lat, lon) > 25.0
+        val preLat = lastPrewarmLat
+        val preLon = lastPrewarmLon
+        val movedForPrewarm = preLat == null || preLon == null ||
+            GpsRunTracker.haversineMeters(preLat, preLon, lat, lon) > 350.0
         lastKnownLat = lat
         lastKnownLon = lon
         if (movedForPrewarm) {
@@ -409,9 +414,10 @@ class OfflineSatelliteTileRepository(context: Context) {
                         )
                     }
                 }
-            } catch (_: CancellationException) {
-                // Respect job cancellation cleanly
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
+                AthletimerLog.w("OfflineTileRepo", "10km region download failed", t)
                 _uiState.update {
                     it.copy(
                         downloadStatus = MapDownloadStatus.FAILED,
@@ -518,7 +524,8 @@ class OfflineSatelliteTileRepository(context: Context) {
         networkCallback?.let { cb ->
             try {
                 connectivityManager?.unregisterNetworkCallback(cb)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("OfflineTileRepo", "Failed unregistering network callback", t)
             }
         }
         networkCallback = null
@@ -659,7 +666,8 @@ class OfflineSatelliteTileRepository(context: Context) {
             } else {
                 0L
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("OfflineTileRepo", "Tile HTTP fetch failed z=$z x=$x y=$y", t)
             0L
         } finally {
             tmpFile?.let { file ->
@@ -682,7 +690,8 @@ class OfflineSatelliteTileRepository(context: Context) {
             BitmapFactory.decodeFile(file.absolutePath, opts)?.takeIf {
                 it.width >= 64 && it.height >= 64
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("OfflineTileRepo", "Failed decoding tile bitmap ${file.name}", t)
             null
         }
     }
@@ -718,7 +727,8 @@ class OfflineSatelliteTileRepository(context: Context) {
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> MapNetworkState.ONLINE_WIFI
                 else -> MapNetworkState.ONLINE_CELLULAR
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("OfflineTileRepo", "Failed reading active network state", t)
             MapNetworkState.OFFLINE
         }
     }
@@ -741,7 +751,8 @@ class OfflineSatelliteTileRepository(context: Context) {
         try {
             cm.registerDefaultNetworkCallback(cb)
             networkCallback = cb
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("OfflineTileRepo", "Failed registering default network callback", t)
         }
     }
 

@@ -29,6 +29,16 @@ data class AthletimerColors(
     val secondaryText: Color,
     val danger: Color,
     val divider: Color,
+    val brandAccent: Color,
+    val brandGlow: Color,
+    val success: Color,
+    val warning: Color,
+    val goldMedal: Color,
+    val goldSurface: Color,
+    val deltaImprovedBg: Color,
+    val deltaImprovedFg: Color,
+    val waterAccent: Color,
+    val seriesViolet: Color,
     val isDark: Boolean
 )
 
@@ -43,6 +53,16 @@ private val DarkAthletimerColors = AthletimerColors(
     secondaryText = CreamSecondaryText,
     danger = CrimsonDanger,
     divider = BurgundyDivider,
+    brandAccent = AthletimerTrackAccent,
+    brandGlow = AthletimerTrackGlow,
+    success = EmeraldSuccess,
+    warning = AthletimerAmberGold,
+    goldMedal = GoldMedal,
+    goldSurface = GoldMedalDarkSurface,
+    deltaImprovedBg = DeltaImprovedBgDark,
+    deltaImprovedFg = DeltaImprovedFgDark,
+    waterAccent = SkyHydration,
+    seriesViolet = VioletSeries,
     isDark = true
 )
 
@@ -57,6 +77,16 @@ private val LightAthletimerColors = AthletimerColors(
     secondaryText = MaroonSecondaryText,
     danger = MaroonDanger,
     divider = CreamDivider,
+    brandAccent = AthletimerTrackAccentLight,
+    brandGlow = BurgundySecondaryAccent,
+    success = EmeraldSuccessDark,
+    warning = AthletimerAmberGoldLight,
+    goldMedal = GoldMedalLightText,
+    goldSurface = GoldMedalLightSurface,
+    deltaImprovedBg = DeltaImprovedBgLight,
+    deltaImprovedFg = DeltaImprovedFgLight,
+    waterAccent = SkyHydrationDark,
+    seriesViolet = VioletSeriesDark,
     isDark = false
 )
 

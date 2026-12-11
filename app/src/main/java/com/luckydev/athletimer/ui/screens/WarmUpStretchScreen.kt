@@ -468,7 +468,10 @@ fun GuidedExerciseCoach(
                             )
                             if (isCoolDown) {
                                 Text(
-                                    text = "• ${stringResource(R.string.cooldown_total_remaining, totalRemainingFormatted)}",
+                                    text = stringResource(
+                                        R.string.warmup_cooldown_remaining_dot_format,
+                                        stringResource(R.string.cooldown_total_remaining, totalRemainingFormatted)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = colors.secondaryText,
                                         fontWeight = FontWeight.SemiBold,
@@ -794,7 +797,11 @@ fun GuidedExerciseCoach(
                                         .background(if (!isPlaying) colors.secondaryText else ringAccent)
                                 )
                                 Text(
-                                    text = "${stringResource(R.string.studio_live_form_label)} · ${displayYawDeg}°",
+                                    text = stringResource(
+                                        R.string.warmup_live_form_yaw_format,
+                                        stringResource(R.string.studio_live_form_label),
+                                        displayYawDeg
+                                    ),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = colors.primaryText.copy(alpha = 0.88f),
                                         fontWeight = FontWeight.Bold,
@@ -923,7 +930,7 @@ fun GuidedExerciseCoach(
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        text = "${secondsLeft}s",
+                                        text = stringResource(R.string.unit_seconds_format, secondsLeft),
                                         style = TextStyle(
                                             fontFamily = BebasNeueFontFamily,
                                             fontSize = ringFontSp,
@@ -950,7 +957,7 @@ fun GuidedExerciseCoach(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "${item.number}. ${item.title}",
+                                text = stringResource(R.string.warmup_step_title_format, item.number, item.title),
                                 style = TextStyle(
                                     fontFamily = BebasNeueFontFamily,
                                     fontSize = titleFontSp,
@@ -973,7 +980,7 @@ fun GuidedExerciseCoach(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Tip: ${item.tip}",
+                                text = stringResource(R.string.warmup_tip_format, item.tip),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     color = colors.secondaryAccent,
                                     fontSize = tipFontSp

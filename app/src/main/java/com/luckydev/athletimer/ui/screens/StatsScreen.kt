@@ -183,7 +183,7 @@ fun StatsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val badgeTint = if (dashboard.isHealthConnectLive) Color(0xFF22C55E) else colors.secondaryAccent
+                        val badgeTint = if (dashboard.isHealthConnectLive) colors.success else colors.secondaryAccent
                         Surface(
                             color = badgeTint.copy(alpha = 0.14f),
                             shape = RoundedCornerShape(50),
@@ -206,15 +206,21 @@ fun StatsScreen(
                         }
                         if (dashboard.runningProgress.weeklyStreakCount > 0) {
                             Text(
-                                text = "${dashboard.runningProgress.weeklyStreakCount}w streak",
+                                text = stringResource(
+                                    R.string.stats_weekly_streak_chip_format,
+                                    dashboard.runningProgress.weeklyStreakCount
+                                ),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFFFC4C02),
+                                    color = colors.brandAccent,
                                     fontWeight = FontWeight.Bold
                                 )
                             )
                         } else if (dashboard.activeStreakDays > 0) {
                             Text(
-                                text = "${dashboard.activeStreakDays}d streak",
+                                text = stringResource(
+                                    R.string.stats_daily_streak_chip_format,
+                                    dashboard.activeStreakDays
+                                ),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = colors.accent,
                                     fontWeight = FontWeight.Bold
@@ -311,7 +317,7 @@ fun StatsScreen(
                 }
             }
 
-            // 4. Strava-Style 12-Week Running Progress + Weekly Summary
+            // 4. Athletimer 12-Week Running Progress + Weekly Summary
             RunningProgress12WeekCard(
                 progress = dashboard.runningProgress,
                 selectedWeekIdx = selectedWeekIdx,
@@ -356,19 +362,41 @@ fun StatsScreen(
                 onEditGoals = { showGoalsSheet = true }
             )
 
+            val dashPlaceholder = stringResource(R.string.dash_placeholder)
             // 11. Timeframe Complete Telemetry Grid
             PeriodTelemetryGrid(
                 timeframe = timeframe,
                 stepsText = numberFmt.format(dashboard.periodSteps),
                 distanceText = TimeFormatter.formatKilometers(dashboard.periodDistanceMeters.toInt()),
-                caloriesText = "${numberFmt.format(dashboard.periodCaloriesKcal)} kcal",
-                activeMinText = "${dashboard.periodActiveMinutes} min",
-                workoutsText = "${dashboard.periodWorkoutsCount}",
-                elevationText = "${dashboard.periodElevationGainMeters} m",
-                avgPaceText = if (dashboard.avgPaceSecPerKm > 0) "${TimeFormatter.formatPace(dashboard.avgPaceSecPerKm)} /km" else "—",
-                peakSpeedText = if (dashboard.peakSpeedKmh > 0f) String.format(Locale.US, "%.1f km/h", dashboard.peakSpeedKmh) else "—",
-                cadenceText = if (dashboard.avgCadenceSpm > 0) "${dashboard.avgCadenceSpm} spm" else "—",
-                avgStepsDayText = "${numberFmt.format(dashboard.avgDailySteps)}/day",
+                caloriesText = stringResource(
+                    R.string.stats_calories_kcal_format,
+                    numberFmt.format(dashboard.periodCaloriesKcal)
+                ),
+                activeMinText = stringResource(R.string.stats_minutes_format, dashboard.periodActiveMinutes),
+                workoutsText = dashboard.periodWorkoutsCount.toString(),
+                elevationText = stringResource(R.string.stats_elev_meters_format, dashboard.periodElevationGainMeters),
+                avgPaceText = if (dashboard.avgPaceSecPerKm > 0) {
+                    stringResource(
+                        R.string.pace_per_km_spaced_format,
+                        TimeFormatter.formatPace(dashboard.avgPaceSecPerKm)
+                    )
+                } else {
+                    dashPlaceholder
+                },
+                peakSpeedText = if (dashboard.peakSpeedKmh > 0f) {
+                    stringResource(R.string.stats_kmh_format, dashboard.peakSpeedKmh)
+                } else {
+                    dashPlaceholder
+                },
+                cadenceText = if (dashboard.avgCadenceSpm > 0) {
+                    stringResource(R.string.stats_spm_format, dashboard.avgCadenceSpm)
+                } else {
+                    dashPlaceholder
+                },
+                avgStepsDayText = stringResource(
+                    R.string.stats_period_steps_day_format,
+                    numberFmt.format(dashboard.avgDailySteps)
+                ),
                 onShareSummary = { showShareStatsDialog = true }
             )
 
@@ -600,7 +628,7 @@ private fun PeriodTelemetryGrid(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${timeframe.label} SUMMARY",
+                    text = stringResource(R.string.stats_period_summary_format, timeframe.label),
                     style = TextStyle(
                         fontFamily = BebasNeueFontFamily,
                         fontSize = 20.sp,
@@ -651,19 +679,19 @@ private fun PeriodTelemetryGrid(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(Icons.Filled.DirectionsRun, "STEPS", stepsText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.Route, "DISTANCE", distanceText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.LocalFireDepartment, "CALORIES", caloriesText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.DirectionsRun, stringResource(R.string.stats_metric_steps), stepsText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.Route, stringResource(R.string.stats_metric_distance), distanceText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.LocalFireDepartment, stringResource(R.string.stats_metric_calories), caloriesText, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(Icons.Filled.Timer, "ACTIVE MIN", activeMinText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.Bolt, "WORKOUTS", workoutsText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.Terrain, "ELEVATION", elevationText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.Timer, stringResource(R.string.stats_metric_active_min_full), activeMinText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.Bolt, stringResource(R.string.stats_metric_workouts), workoutsText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.Terrain, stringResource(R.string.stats_metric_elevation), elevationText, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(Icons.Filled.Speed, "AVG PACE", avgPaceText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.Speed, "TOP SPEED", peakSpeedText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.DirectionsRun, "CADENCE", cadenceText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.Speed, stringResource(R.string.widget_preview_avg_pace), avgPaceText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.Speed, stringResource(R.string.stats_metric_top_speed), peakSpeedText, Modifier.weight(1f))
+                MetricCell(Icons.Filled.DirectionsRun, stringResource(R.string.widget_preview_cadence), cadenceText, Modifier.weight(1f))
             }
         }
     }
@@ -778,23 +806,24 @@ private fun PerformanceReadinessCard(
                 }
             }
 
+            val dashPlaceholder = stringResource(R.string.dash_placeholder)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricCell(
                     icon = Icons.Filled.Bolt,
-                    label = "CONSISTENCY",
-                    value = if (consistencyScore > 0) "$consistencyScore%" else "—",
+                    label = stringResource(R.string.pro_label_consistency),
+                    value = if (consistencyScore > 0) stringResource(R.string.percent_format, consistencyScore) else dashPlaceholder,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
                     icon = Icons.Filled.Favorite,
-                    label = "EST. VO2MAX",
-                    value = if (estimatedVo2Max > 0) "$estimatedVo2Max" else "—",
+                    label = stringResource(R.string.stats_metric_est_vo2max),
+                    value = if (estimatedVo2Max > 0) estimatedVo2Max.toString() else dashPlaceholder,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
                     icon = Icons.Filled.Timer,
-                    label = "RECOVERY",
-                    value = "${recoveryHours}h",
+                    label = stringResource(R.string.stats_metric_recovery),
+                    value = stringResource(R.string.stats_recovery_hours_format, recoveryHours),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -802,20 +831,20 @@ private fun PerformanceReadinessCard(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricCell(
                     icon = Icons.Filled.Timer,
-                    label = "100M PB",
-                    value = best100m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: "—",
+                    label = stringResource(R.string.personal_best_100m),
+                    value = best100m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: dashPlaceholder,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
                     icon = Icons.Filled.Timer,
-                    label = "200M PB",
-                    value = best200m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: "—",
+                    label = stringResource(R.string.personal_best_200m),
+                    value = best200m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: dashPlaceholder,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
                     icon = Icons.Filled.Timer,
-                    label = "400M PB",
-                    value = best400m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: "—",
+                    label = stringResource(R.string.personal_best_400m),
+                    value = best400m?.let { TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds) } ?: dashPlaceholder,
                     modifier = Modifier.weight(1f)
                 )
             }

@@ -3,6 +3,7 @@ package com.luckydev.athletimer.health
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import com.luckydev.athletimer.util.AthletimerLog
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ui.theme.AthletimerTheme
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.EmeraldReadBadge
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 
 enum class HealthAccessKind {
@@ -276,7 +278,8 @@ class HealthConnectRationaleActivity : ComponentActivity() {
                     onOpenSettings = {
                         try {
                             startActivity(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"))
-                        } catch (_: Throwable) {
+                        } catch (t: Throwable) {
+                            AthletimerLog.w("HealthConnectRationale", "Failed opening Health Connect settings", t)
                         }
                     },
                     onClose = { finish() }
@@ -441,7 +444,7 @@ private fun PermissionExplanationRow(
 ) {
     val colors = LocalAthletimerColors.current
     val isRead = item.accessKind == HealthAccessKind.READ
-    val badgeColor = if (isRead) Color(0xFF0E9F6E) else colors.accent
+    val badgeColor = if (isRead) EmeraldReadBadge else colors.accent
     val badgeLabel = stringResource(if (isRead) R.string.hc_access_read else R.string.hc_access_write)
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

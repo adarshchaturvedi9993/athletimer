@@ -122,7 +122,7 @@ fun FitnessGoalModalSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 GoalPresetChip(
-                    label = "5K Starter",
+                    label = stringResource(R.string.goal_preset_5k_starter),
                     onClick = {
                         stepsInput = "6000"
                         distanceKmInput = "3.0"
@@ -135,7 +135,7 @@ fun FitnessGoalModalSheet(
                     modifier = Modifier.weight(1f)
                 )
                 GoalPresetChip(
-                    label = "10K Fit",
+                    label = stringResource(R.string.goal_preset_10k_fit),
                     onClick = {
                         stepsInput = "10000"
                         distanceKmInput = "5.0"
@@ -148,7 +148,7 @@ fun FitnessGoalModalSheet(
                     modifier = Modifier.weight(1f)
                 )
                 GoalPresetChip(
-                    label = "Athlete",
+                    label = stringResource(R.string.goal_preset_athlete),
                     onClick = {
                         stepsInput = "15000"
                         distanceKmInput = "10.0"

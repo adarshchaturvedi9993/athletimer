@@ -11,7 +11,7 @@ import android.widget.RemoteViews
 import com.luckydev.athletimer.AthletimerApp
 import com.luckydev.athletimer.MainActivity
 import com.luckydev.athletimer.R
-import com.luckydev.athletimer.ROUTE_HISTORY
+import com.luckydev.athletimer.ui.navigation.ROUTE_HISTORY
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.util.TimeFormatter
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +35,7 @@ class PersonalBestWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent.action == ACTION_QUICK_START) {
             val app = context.applicationContext as? AthletimerApp ?: return
-            app.stopwatchCoordinator.startOrResume(fromVolume = false)
+            app.container.stopwatchCoordinator.startOrResume(fromVolume = false)
             WidgetUpdater.updateAll(context)
         }
     }
@@ -63,7 +63,7 @@ class PersonalBestWidgetProvider : AppWidgetProvider() {
                 pendingResult?.finish()
                 return
             }
-            val repo = app.historyRepository
+            val repo = app.container.historyRepository
             scope.launch {
                 try {
                     val pb100 = repo.getPersonalBest(SprintDistance.D100M).first()

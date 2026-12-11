@@ -20,6 +20,7 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.RoutePoint
 import com.luckydev.athletimer.map.SatelliteTileMath
 import com.luckydev.athletimer.map.TileLookupResult
+import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.util.TimeFormatter
 import kotlin.math.PI
 import kotlin.math.abs
@@ -1079,29 +1080,18 @@ object RunHighlightBitmapRenderer {
         canvas.drawRoundRect(rect, 26f * s, 26f * s, pillBg)
         canvas.drawRoundRect(rect, 26f * s, 26f * s, pillBorder)
 
-        // Draw Athletimer custom stopwatch mark on left
+        // Draw Athletimer Chronograph Mark on left
         val markCx = rect.left + 48f * s
         val markCy = rect.centerY()
-        val markR = 22f * s
-        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = palette.accent
-            style = Paint.Style.STROKE
-            strokeWidth = 4.5f * s
-            strokeCap = Paint.Cap.ROUND
-        }
-        canvas.drawCircle(markCx, markCy + 2f * s, markR, ringPaint)
-        val crownPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = palette.accentSecondary
-            strokeWidth = 5f * s
-            strokeCap = Paint.Cap.ROUND
-        }
-        canvas.drawLine(markCx - 7f * s, markCy - markR - 5f * s, markCx + 7f * s, markCy - markR - 5f * s, crownPaint)
-        val handPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = palette.primaryText
-            strokeWidth = 3.5f * s
-            strokeCap = Paint.Cap.ROUND
-        }
-        canvas.drawLine(markCx, markCy + 2f * s, markCx + 9f * s, markCy - 7f * s, handPaint)
+        drawAthletimerChronographMark(
+            canvas = canvas,
+            cx = markCx,
+            cy = markCy,
+            sizePx = 56f * s,
+            accentColor = palette.accent,
+            secondaryColor = palette.accentSecondary,
+            handColor = palette.primaryText
+        )
 
         // Brand title & free promo tagline
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1122,10 +1112,79 @@ object RunHighlightBitmapRenderer {
         canvas.drawText("PRO GPS & TRACK · FREE ON ANDROID", rect.right - 26f * s, rect.centerY() + 7f * s, ctaPaint)
     }
 
+    internal fun drawAthletimerChronographMark(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        sizePx: Float,
+        accentColor: Int,
+        secondaryColor: Int,
+        handColor: Int = accentColor,
+        sweepDegrees: Float = 265f,
+        shadow: Boolean = false,
+        shadowColor: Int = Color.parseColor("#B5000000")
+    ) {
+        val strokeW = (sizePx * 0.095f).coerceAtLeast(2.2f)
+        val centerY = cy + sizePx * 0.04f
+        val radius = sizePx * 0.36f
+        val crownTop = centerY - radius - sizePx * 0.13f
+
+        fun makeStrokePaint(colorInt: Int, width: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorInt
+            style = Paint.Style.STROKE
+            strokeWidth = width
+            strokeCap = Paint.Cap.ROUND
+            if (shadow) setShadowLayer(sizePx * 0.12f, 0f, 2f, shadowColor)
+        }
+
+        // Top crown stem & T-bar
+        val crownPaint = makeStrokePaint(accentColor, strokeW * 0.9f)
+        canvas.drawLine(cx, centerY - radius, cx, crownTop, crownPaint)
+        val tBarPaint = makeStrokePaint(accentColor, strokeW * 1.05f)
+        canvas.drawLine(cx - sizePx * 0.09f, crownTop, cx + sizePx * 0.09f, crownTop, tBarPaint)
+
+        // Angled side pusher (-45 deg)
+        val pusherRad = Math.toRadians(-45.0)
+        val pCos = kotlin.math.cos(pusherRad).toFloat()
+        val pSin = kotlin.math.sin(pusherRad).toFloat()
+        val pusherPaint = makeStrokePaint(secondaryColor, strokeW * 0.8f)
+        canvas.drawLine(
+            cx + radius * pCos,
+            centerY + radius * pSin,
+            cx + (radius + sizePx * 0.095f) * pCos,
+            centerY + (radius + sizePx * 0.095f) * pSin,
+            pusherPaint
+        )
+
+        // Outer subtle base ring (28% alpha)
+        val baseRingPaint = makeStrokePaint(adjustAlpha(secondaryColor, 0.28f), strokeW)
+        canvas.drawCircle(cx, centerY, radius, baseRingPaint)
+
+        // Dynamic accent arc
+        val arcRect = RectF(cx - radius, centerY - radius, cx + radius, centerY + radius)
+        val arcPaint = makeStrokePaint(accentColor, strokeW)
+        canvas.drawArc(arcRect, -90f, sweepDegrees, false, arcPaint)
+
+        // Chronograph hand (-52 deg)
+        val handRad = Math.toRadians(-52.0)
+        val handEndX = cx + (radius * 0.65f * kotlin.math.cos(handRad)).toFloat()
+        val handEndY = centerY + (radius * 0.65f * kotlin.math.sin(handRad)).toFloat()
+        val handPaint = makeStrokePaint(handColor, strokeW * 0.78f)
+        canvas.drawLine(cx, centerY, handEndX, handEndY, handPaint)
+
+        // Center pivot
+        val pivotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = secondaryColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, centerY, strokeW * 0.72f, pivotPaint)
+    }
+
     private fun loadFontSafe(context: Context, fontRes: Int, fallback: Typeface): Typeface {
         return try {
             ResourcesCompat.getFont(context, fontRes) ?: fallback
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("RunHighlightRenderer", "Failed loading fontRes=$fontRes; using fallback", t)
             fallback
         }
     }

@@ -1,11 +1,10 @@
 package com.luckydev.athletimer.engine
 
 import android.content.Context
-import android.os.SystemClock
 import com.luckydev.athletimer.audio.TickSoundPlayer
 import com.luckydev.athletimer.audio.VoiceCoach
-import com.luckydev.athletimer.data.local.PreferencesRepository
-import com.luckydev.athletimer.data.repository.HistoryRepository
+import com.luckydev.athletimer.data.local.UserPreferencesRepository
+import com.luckydev.athletimer.data.repository.SessionHistoryRepository
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.SprintDistance
@@ -55,12 +54,13 @@ class StopwatchCoordinator(
     private val appContext: Context,
     val engine: StopwatchEngine,
     val gpsRunTracker: GpsRunTracker,
-    private val historyRepository: HistoryRepository,
-    private val preferencesRepository: PreferencesRepository,
+    private val historyRepository: SessionHistoryRepository,
+    private val preferencesRepository: UserPreferencesRepository,
     private val tickSoundPlayer: TickSoundPlayer,
     private val voiceCoach: VoiceCoach,
     private val offlineMapRepository: OfflineSatelliteTileRepository = OfflineSatelliteTileRepository(appContext),
-    private val healthConnectManager: HealthConnectManager = HealthConnectManager(appContext)
+    private val healthConnectManager: HealthConnectManager = HealthConnectManager(appContext),
+    private val clock: MonotonicClock = SystemMonotonicClock
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -117,7 +117,7 @@ class StopwatchCoordinator(
             val initialSettings = preferencesRepository.getInitialSettings()
             offlineMapRepository.setAutoDownloadEnabled(initialSettings.autoDownloadOfflineMap)
             engine.selectDistance(initialSettings.defaultDistance)
-            val interrupted = preferencesRepository.readInterruptedSession(SystemClock.elapsedRealtime())
+            val interrupted = preferencesRepository.readInterruptedSession(clock.elapsedMillis())
             gpsRunTracker.setPermissionState(locationClient.hasLocationPermission())
             gpsRunTracker.setSensorFusionActive(motionSensorClient.isAvailable())
             _state.update {
@@ -682,7 +682,7 @@ class StopwatchCoordinator(
                 previousStatus = lastPaceStatus,
                 lastOnPaceAlertAtMs = lastOnPaceAlertAtMs,
                 lastSlowerAlertAtMs = lastSlowerAlertAtMs,
-                nowRealtimeMs = SystemClock.elapsedRealtime()
+                nowRealtimeMs = clock.elapsedMillis()
             )
             if (evaluation != null) {
                 if (evaluation.status != currentUi.targetPaceStatus ||
@@ -1015,7 +1015,7 @@ class StopwatchCoordinator(
         tickLoopJob = null
 
         timerLoopJob = scope.launch {
-            var lastIdleCheckAtMs = SystemClock.elapsedRealtime()
+            var lastIdleCheckAtMs = clock.elapsedMillis()
             while (isActive) {
                 val currentMs = engine.currentElapsedMs()
                 _state.update { current ->
@@ -1025,7 +1025,7 @@ class StopwatchCoordinator(
                         current
                     }
                 }
-                val nowRealtime = SystemClock.elapsedRealtime()
+                val nowRealtime = clock.elapsedMillis()
                 if (nowRealtime - lastIdleCheckAtMs >= 500L) {
                     lastIdleCheckAtMs = nowRealtime
                     val snap = engine.snapshot()
@@ -1052,7 +1052,7 @@ class StopwatchCoordinator(
 
     private fun persistCheckpoint(accumulatedMs: Long, isRunning: Boolean) {
         val distance = engine.snapshot().distance
-        val startedRealtimeMs = if (isRunning) SystemClock.elapsedRealtime() else 0L
+        val startedRealtimeMs = if (isRunning) clock.elapsedMillis() else 0L
         scope.launch {
             preferencesRepository.saveActiveSessionCheckpoint(
                 distance = distance,
@@ -1065,7 +1065,7 @@ class StopwatchCoordinator(
 
     private fun showVolumeBanner(type: VolumeBannerType) {
         bannerJob?.cancel()
-        val id = SystemClock.elapsedRealtimeNanos()
+        val id = clock.elapsedNanos()
         _state.update { it.copy(volumeBanner = VolumeBannerMessage(id = id, type = type)) }
         bannerJob = scope.launch {
             delay(2500L)

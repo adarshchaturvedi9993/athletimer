@@ -14,6 +14,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.util.TimeFormatter
 import java.io.File
 import java.io.FileOutputStream
@@ -113,8 +114,8 @@ object SocialShareDispatcher {
             }
             context.startActivity(chooser)
             return ShareDispatchResult.OPENED_DIRECT
-        } catch (_: Throwable) {
-            // Fallback to plain-text share sheet if no CSV receiver handles the stream
+        } catch (t: Throwable) {
+            AthletimerLog.w("SocialShareDispatcher", "CSV share intent failed; falling back to plain text share", t)
         }
 
         val fallbackTextIntent = Intent(Intent.ACTION_SEND).apply {
@@ -125,8 +126,34 @@ object SocialShareDispatcher {
         return try {
             context.startActivity(Intent.createChooser(fallbackTextIntent, chooserTitle))
             ShareDispatchResult.OPENED_SYSTEM_CHOOSER_FALLBACK
-        } catch (_: ActivityNotFoundException) {
+        } catch (e: ActivityNotFoundException) {
+            AthletimerLog.w("SocialShareDispatcher", "No target app found for plain-text CSV fallback", e)
             ShareDispatchResult.NO_TARGET_APP
+        }
+    }
+
+    fun shareTrainingCsv(
+        context: Context,
+        sessions: List<StopwatchSession>,
+        showCentiseconds: Boolean,
+        noAppMessage: String
+    ) {
+        if (sessions.isEmpty()) {
+            android.widget.Toast.makeText(
+                context,
+                context.getString(com.luckydev.athletimer.R.string.csv_export_empty_msg),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val result = shareCsvFile(
+            context = context,
+            sessions = sessions,
+            showCentiseconds = showCentiseconds,
+            chooserTitle = context.getString(com.luckydev.athletimer.R.string.csv_export_chooser_title)
+        )
+        if (result == ShareDispatchResult.NO_TARGET_APP) {
+            android.widget.Toast.makeText(context, noAppMessage, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -162,8 +189,8 @@ object SocialShareDispatcher {
                     context.startActivity(storyIntent)
                     return ShareDispatchResult.OPENED_DIRECT
                 }
-            } catch (_: Throwable) {
-                // Fall back to system chooser cleanly below
+            } catch (t: Throwable) {
+                AthletimerLog.w("SocialShareDispatcher", "Instagram Story direct share failed; using system chooser", t)
             }
         }
         val chooserOk = launchSystemChooser(context, imageUri, fallbackCaption, chooserTitle)
@@ -202,8 +229,8 @@ object SocialShareDispatcher {
                 }
                 context.startActivity(waIntent)
                 return ShareDispatchResult.OPENED_DIRECT
-            } catch (_: Throwable) {
-                // Fall back to system chooser
+            } catch (t: Throwable) {
+                AthletimerLog.w("SocialShareDispatcher", "WhatsApp direct share failed for pkg=$targetPkg; using system chooser", t)
             }
         }
         val chooserOk = launchSystemChooser(context, imageUri, caption, chooserTitle)
@@ -235,7 +262,8 @@ object SocialShareDispatcher {
             }
             context.startActivity(chooser)
             true
-        } catch (_: ActivityNotFoundException) {
+        } catch (e: ActivityNotFoundException) {
+            AthletimerLog.w("SocialShareDispatcher", "No activity available for system share chooser", e)
             false
         }
     }
@@ -273,7 +301,8 @@ object SocialShareDispatcher {
                     }
                     resolver.update(uri, updateValues, null, null)
                     return ShareDispatchResult.SAVED_TO_GALLERY
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AthletimerLog.w("SocialShareDispatcher", "Failed saving highlight image to MediaStore; cleaning pending row", t)
                     resolver.delete(uri, null, null)
                 }
             }
@@ -297,7 +326,8 @@ object SocialShareDispatcher {
         return try {
             clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, label, imageUri))
             true
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("SocialShareDispatcher", "Failed copying sticker URI to clipboard", t)
             false
         }
     }
@@ -314,7 +344,8 @@ object SocialShareDispatcher {
                 context.packageManager.getPackageInfo(packageName, 0)
             }
             true
-        } catch (_: PackageManager.NameNotFoundException) {
+        } catch (e: PackageManager.NameNotFoundException) {
+            AthletimerLog.w("SocialShareDispatcher", "Optional share target package not installed: $packageName", e)
             false
         }
     }
@@ -326,7 +357,8 @@ object SocialShareDispatcher {
                 if (dir.exists()) {
                     dir.deleteRecursively()
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("SocialShareDispatcher", "Failed deleting cached share directory=$dirName", t)
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -337,7 +369,8 @@ object SocialShareDispatcher {
                     "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
                     arrayOf(relPath)
                 )
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("SocialShareDispatcher", "Failed deleting MediaStore exported highlights", t)
             }
         }
     }

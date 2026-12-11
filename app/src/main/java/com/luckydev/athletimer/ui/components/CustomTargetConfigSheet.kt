@@ -165,13 +165,18 @@ fun CustomTargetBuilderCard(
             }
 
             // 1-Tap Distance Presets
-            val presets = remember {
+            val preset400m = stringResource(R.string.custom_preset_400m)
+            val preset800m = stringResource(R.string.custom_preset_800m)
+            val preset1k = stringResource(R.string.custom_preset_1k)
+            val preset5k = stringResource(R.string.custom_preset_5k)
+            val preset10k = stringResource(R.string.custom_preset_10k)
+            val presets = remember(preset400m, preset800m, preset1k, preset5k, preset10k) {
                 listOf(
-                    400 to "400m",
-                    800 to "800m",
-                    1000 to "1K",
-                    5000 to "5K",
-                    10_000 to "10K"
+                    400 to preset400m,
+                    800 to preset800m,
+                    1000 to preset1k,
+                    5000 to preset5k,
+                    10_000 to preset10k
                 )
             }
             Row(
@@ -214,7 +219,7 @@ fun CustomTargetBuilderCard(
                 },
                 label = { Text(stringResource(R.string.custom_meters_label)) },
                 placeholder = { Text(stringResource(R.string.custom_meters_placeholder)) },
-                suffix = { Text("m") },
+                suffix = { Text(stringResource(R.string.unit_meters_short)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -249,7 +254,7 @@ fun CustomTargetBuilderCard(
                             targetMinText = text.filter { it.isDigit() }.take(3)
                         },
                         label = { Text(stringResource(R.string.custom_target_minutes_label)) },
-                        placeholder = { Text("3") },
+                        placeholder = { Text(stringResource(R.string.custom_target_time_default_min)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -272,7 +277,7 @@ fun CustomTargetBuilderCard(
                             targetSecText = if (num != null && num > 59) "59" else digits
                         },
                         label = { Text(stringResource(R.string.custom_target_seconds_label)) },
-                        placeholder = { Text("20") },
+                        placeholder = { Text(stringResource(R.string.custom_target_time_default_sec)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(

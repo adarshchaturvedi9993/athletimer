@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.SoundPool
 import com.luckydev.athletimer.R
+import com.luckydev.athletimer.util.AthletimerLog
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -80,7 +81,8 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
             idPaceSlow = pool.load(appContext, R.raw.sfx_pace_slow, 1)
             idUiTap = pool.load(appContext, R.raw.sfx_ui_tap, 1)
             soundPool = pool
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("TickSoundPlayer", "Failed to initialize SoundPool", t)
             soundPool = null
         }
     }
@@ -92,7 +94,8 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
         return try {
             val clamped = volume.coerceIn(0f, 1f)
             pool.play(sampleId, clamped, clamped, 1, 0, 1.0f) != 0
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("TickSoundPlayer", "Failed to play SoundPool sample=$sampleId", t)
             false
         }
     }
@@ -174,7 +177,8 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
                             prev.stop()
                         }
                         prev.release()
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        AthletimerLog.w("TickSoundPlayer", "Failed releasing previous AudioTrack", t)
                     }
                 }
 
@@ -200,8 +204,8 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
                 track.setVolume(volume.coerceIn(0f, 1f))
                 track.play()
                 sfxTrack = track
-            } catch (_: Throwable) {
-                // Sound failure must never interrupt stopwatch precision
+            } catch (t: Throwable) {
+                AthletimerLog.w("TickSoundPlayer", "Failed playing PCM cue on AudioTrack", t)
             }
         }
     }
@@ -213,7 +217,8 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
                     track.stop()
                 }
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("TickSoundPlayer", "Failed stopping AudioTrack", t)
         }
     }
 
@@ -222,7 +227,8 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
             stopAll()
             soundPool?.release()
             sfxTrack?.release()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("TickSoundPlayer", "Failed releasing TickSoundPlayer resources", t)
         } finally {
             soundPool = null
             sfxTrack = null

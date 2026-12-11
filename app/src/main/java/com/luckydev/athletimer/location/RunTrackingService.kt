@@ -19,6 +19,7 @@ import com.luckydev.athletimer.AthletimerApp
 import com.luckydev.athletimer.MainActivity
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.util.TimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,13 +58,13 @@ class RunTrackingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_PAUSE_RUN -> {
-                app.stopwatchCoordinator.pause(fromVolume = false)
+                app.container.stopwatchCoordinator.pause(fromVolume = false)
             }
             ACTION_RESUME_RUN -> {
-                app.stopwatchCoordinator.startOrResume(fromVolume = false)
+                app.container.stopwatchCoordinator.startOrResume(fromVolume = false)
             }
             ACTION_FINISH_RUN -> {
-                app.stopwatchCoordinator.requestStop(fromVolume = false, respectConfirmation = false)
+                app.container.stopwatchCoordinator.requestStop(fromVolume = false, respectConfirmation = false)
                 tickerJob?.cancel()
                 releaseWakeLock()
                 stopForegroundCompat()
@@ -89,21 +90,22 @@ class RunTrackingService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("RunTrackingService", "Failed entering foreground location mode", t)
             releaseWakeLock()
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val snapStatus = app.stopwatchEngine.snapshot().status
+        val snapStatus = app.container.stopwatchEngine.snapshot().status
         val isAutoPaused = snapStatus == StopwatchStatus.PAUSED &&
-            app.stopwatchCoordinator.state.value.autoPausedByInactivity
+            app.container.stopwatchCoordinator.state.value.autoPausedByInactivity
         if (snapStatus == StopwatchStatus.RUNNING || isAutoPaused) {
             acquireWakeLock()
         } else {
             releaseWakeLock()
         }
-        app.stopwatchCoordinator.ensureGpsUpdatesStarted()
+        app.container.stopwatchCoordinator.ensureGpsUpdatesStarted()
         startNotificationUpdater(app)
         return START_STICKY
     }
@@ -128,7 +130,8 @@ class RunTrackingService : Service() {
             }
             wakeLock = lock
             lock.acquire(MAX_WAKELOCK_MS)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("RunTrackingService", "Failed acquiring partial wake lock", t)
         }
     }
 
@@ -137,7 +140,8 @@ class RunTrackingService : Service() {
             if (wakeLock?.isHeld == true) {
                 wakeLock?.release()
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("RunTrackingService", "Failed releasing partial wake lock", t)
         }
     }
 
@@ -146,8 +150,8 @@ class RunTrackingService : Service() {
         tickerJob = serviceScope.launch {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             while (isActive) {
-                val snap = app.stopwatchEngine.snapshot()
-                if (!app.stopwatchCoordinator.isCurrentSessionGpsTracked() ||
+                val snap = app.container.stopwatchEngine.snapshot()
+                if (!app.container.stopwatchCoordinator.isCurrentSessionGpsTracked() ||
                     (snap.status != StopwatchStatus.RUNNING && snap.status != StopwatchStatus.PAUSED)
                 ) {
                     releaseWakeLock()
@@ -162,8 +166,8 @@ class RunTrackingService : Service() {
     }
 
     private fun buildNotification(app: AthletimerApp): Notification {
-        val snap = app.stopwatchEngine.snapshot()
-        val telemetry = app.gpsRunTracker.snapshot()
+        val snap = app.container.stopwatchEngine.snapshot()
+        val telemetry = app.container.gpsRunTracker.snapshot()
         val isPaused = snap.status == StopwatchStatus.PAUSED
 
         val openAppIntent = PendingIntent.getActivity(
@@ -193,7 +197,7 @@ class RunTrackingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val isAutoPaused = isPaused && app.stopwatchCoordinator.state.value.autoPausedByInactivity
+        val isAutoPaused = isPaused && app.container.stopwatchCoordinator.state.value.autoPausedByInactivity
         val title = getString(
             when {
                 isAutoPaused -> R.string.notification_tracking_auto_paused
@@ -280,7 +284,8 @@ class RunTrackingService : Service() {
             }
             try {
                 ContextCompat.startForegroundService(context, intent)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("RunTrackingService", "Unable to start foreground tracking service", t)
             }
         }
 
@@ -290,7 +295,8 @@ class RunTrackingService : Service() {
             }
             try {
                 context.startService(intent)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("RunTrackingService", "Unable to stop tracking service", t)
             }
         }
     }

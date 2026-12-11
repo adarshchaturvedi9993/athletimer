@@ -43,7 +43,7 @@ class HydrationWidgetProvider : BaseDataWidgetProvider(AthletimerWidgetCatalog.I
         }
         val app = context.applicationContext as? AthletimerApp ?: return
         val pendingResult = goAsync()
-        val hydrationJob = app.stopwatchCoordinator.logHydrationMl(amountMl)
+        val hydrationJob = app.container.stopwatchCoordinator.logHydrationMl(amountMl)
         receiverScope.launch {
             try {
                 hydrationJob.join()

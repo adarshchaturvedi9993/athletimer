@@ -2,6 +2,8 @@ package com.luckydev.athletimer.domain.model
 
 import com.luckydev.athletimer.health.DailyFitnessBucket
 import com.luckydev.athletimer.health.HealthConnectUiState
+import com.luckydev.athletimer.util.AthletimerLog
+import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -151,8 +153,12 @@ object RunningProgressCalculator {
         healthState.dailyBuckets.forEach { b ->
             if (b.workoutsCount > 0 || b.distanceMeters >= 1_000) {
                 activeDayIsoSet.add(b.dateIso)
-                runCatching { isoFmt.parse(b.dateIso) }.getOrNull()?.let { d ->
-                    activeWeekStartMsSet.add(startOfMondayWeek(d.time, timeZone).timeInMillis)
+                try {
+                    isoFmt.parse(b.dateIso)?.let { d ->
+                        activeWeekStartMsSet.add(startOfMondayWeek(d.time, timeZone).timeInMillis)
+                    }
+                } catch (e: ParseException) {
+                    AthletimerLog.w("RunningProgressCalculator", "Failed to parse bucket dateIso=${b.dateIso}", e)
                 }
             }
         }

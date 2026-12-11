@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.luckydev.athletimer.util.AthletimerLog
 
 enum class BackgroundReadinessStatus {
     UNLIMITED_READY,
@@ -129,7 +130,8 @@ object BackgroundPowerHelper {
         val ignoringBattery = if (powerManager != null) {
             try {
                 powerManager.isIgnoringBatteryOptimizations(context.packageName)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("BackgroundPowerHelper", "Failed reading battery optimization state", t)
                 false
             }
         } else {
@@ -216,9 +218,11 @@ object BackgroundPowerHelper {
         return try {
             context.startActivity(intent)
             true
-        } catch (_: ActivityNotFoundException) {
+        } catch (e: ActivityNotFoundException) {
+            AthletimerLog.w("BackgroundPowerHelper", "No activity found for action=${intent.action}", e)
             false
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            AthletimerLog.w("BackgroundPowerHelper", "SecurityException launching action=${intent.action}", e)
             false
         }
     }

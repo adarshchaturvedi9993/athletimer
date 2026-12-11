@@ -10,24 +10,13 @@ import com.luckydev.athletimer.util.TimeFormatter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class HistoryRepository(private val dao: StopwatchSessionDao) {
+interface SessionHistoryRepository {
+    val allSessions: Flow<List<StopwatchSession>>
+    val totalSessionCount: Flow<Int>
+    val longestRunSession: Flow<StopwatchSession?>
+    val totalLongRunMeters: Flow<Int>
 
-    val allSessions: Flow<List<StopwatchSession>> = dao.getAllSessions().map { list ->
-        list.map { it.toDomain() }
-    }
-
-    val totalSessionCount: Flow<Int> = dao.getTotalSessionCount()
-
-    val longestRunSession: Flow<StopwatchSession?> = dao.getLongestRunSession().map { it?.toDomain() }
-
-    val totalLongRunMeters: Flow<Int> = dao.getTotalLongRunMeters()
-
-    fun getPersonalBest(distance: SprintDistance): Flow<StopwatchSession?> =
-        if (distance == SprintDistance.LONG_RUN) {
-            longestRunSession
-        } else {
-            dao.getPersonalBestForDistance(distance.code).map { it?.toDomain() }
-        }
+    fun getPersonalBest(distance: SprintDistance): Flow<StopwatchSession?>
 
     suspend fun saveSession(
         distance: SprintDistance,
@@ -44,6 +33,47 @@ class HistoryRepository(private val dao: StopwatchSessionDao) {
         cadenceSpm: Int = 0,
         stepsCount: Int = 0,
         routePoints: List<RoutePoint> = emptyList()
+    ): Long
+
+    suspend fun updateSessionNotes(id: Long, notes: String?)
+    suspend fun deleteSession(id: Long)
+    suspend fun clearAllHistory()
+}
+
+class HistoryRepository(private val dao: StopwatchSessionDao) : SessionHistoryRepository {
+
+    override val allSessions: Flow<List<StopwatchSession>> = dao.getAllSessions().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    override val totalSessionCount: Flow<Int> = dao.getTotalSessionCount()
+
+    override val longestRunSession: Flow<StopwatchSession?> = dao.getLongestRunSession().map { it?.toDomain() }
+
+    override val totalLongRunMeters: Flow<Int> = dao.getTotalLongRunMeters()
+
+    override fun getPersonalBest(distance: SprintDistance): Flow<StopwatchSession?> =
+        if (distance == SprintDistance.LONG_RUN) {
+            longestRunSession
+        } else {
+            dao.getPersonalBestForDistance(distance.code).map { it?.toDomain() }
+        }
+
+    override suspend fun saveSession(
+        distance: SprintDistance,
+        elapsedTimeMs: Long,
+        timestampMs: Long,
+        notes: String?,
+        distanceMeters: Int,
+        distanceCm: Long,
+        targetMeters: Int,
+        avgPaceSecPerKm: Int,
+        topSpeedKmh: Float,
+        elevationGainMeters: Int,
+        caloriesKcal: Int,
+        cadenceSpm: Int,
+        stepsCount: Int,
+        routePoints: List<RoutePoint>
     ): Long {
         val safeCm = distanceCm.coerceAtLeast(0L)
         val safeMeters = if (distanceMeters > 0) distanceMeters else (safeCm / 100L).toInt()
@@ -68,15 +98,15 @@ class HistoryRepository(private val dao: StopwatchSessionDao) {
         return dao.insertSession(entity)
     }
 
-    suspend fun updateSessionNotes(id: Long, notes: String?) {
+    override suspend fun updateSessionNotes(id: Long, notes: String?) {
         dao.updateNotes(id, notes?.trim()?.takeIf { it.isNotEmpty() })
     }
 
-    suspend fun deleteSession(id: Long) {
+    override suspend fun deleteSession(id: Long) {
         dao.deleteSessionById(id)
     }
 
-    suspend fun clearAllHistory() {
+    override suspend fun clearAllHistory() {
         dao.deleteAllSessions()
     }
 

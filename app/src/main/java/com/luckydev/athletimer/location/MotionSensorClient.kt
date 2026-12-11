@@ -10,6 +10,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import com.luckydev.athletimer.util.AthletimerLog
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -178,7 +179,8 @@ class MotionSensorClient(
         useUprightCompassRemap = false
         val registered = try {
             manager.registerListener(compassListener, compassSensor, SensorManager.SENSOR_DELAY_UI)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("MotionSensorClient", "Failed registering compass listener", t)
             false
         }
         isCompassStarted = registered
@@ -192,7 +194,8 @@ class MotionSensorClient(
         lastEmittedCompassDeg = Float.NaN
         try {
             sensorManager?.unregisterListener(compassListener)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("MotionSensorClient", "Failed unregistering compass listener", t)
         }
     }
 
@@ -204,13 +207,15 @@ class MotionSensorClient(
         hasGravityEstimate = false
         val registered = try {
             manager.registerListener(listener, targetSensor, SensorManager.SENSOR_DELAY_GAME)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("MotionSensorClient", "Failed registering accelerometer sensor listener", t)
             false
         }
         if (registered && stepDetectorSensor != null && hasActivityRecognitionPermission()) {
             try {
                 manager.registerListener(listener, stepDetectorSensor, SensorManager.SENSOR_DELAY_NORMAL)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("MotionSensorClient", "Failed registering step detector listener", t)
             }
         }
         isStarted = registered
@@ -224,7 +229,8 @@ class MotionSensorClient(
         hasGravityEstimate = false
         try {
             sensorManager?.unregisterListener(listener)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("MotionSensorClient", "Failed unregistering motion sensor listener", t)
         }
     }
 }

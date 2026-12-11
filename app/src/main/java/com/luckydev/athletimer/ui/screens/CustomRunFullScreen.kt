@@ -81,14 +81,20 @@ fun CustomRunFullScreen(
     }
 
     val subtitle = if (uiState.customTargetTimeSeconds > 0 && uiState.targetPaceSecPerKm > 0) {
-        "Goal ${TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)} · ${
-            TimeFormatter.formatPace(uiState.targetPaceSecPerKm)
-        }/km"
+        stringResource(
+            R.string.custom_run_goal_time_format,
+            "${TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)} · ${
+                TimeFormatter.formatPace(uiState.targetPaceSecPerKm)
+            }/km"
+        )
     } else {
         stringResource(R.string.custom_run_screen_title)
     }
     val bestGoalRightText = if (uiState.customTargetTimeSeconds > 0) {
-        "Goal ${TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)}"
+        stringResource(
+            R.string.custom_run_goal_time_format,
+            TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)
+        )
     } else {
         null
     }
@@ -97,7 +103,7 @@ fun CustomRunFullScreen(
         tagPrefix = "custom_run",
         screenTitle = stringResource(R.string.distance_custom_title, targetMeters),
         screenSubtitle = subtitle,
-        distanceHeaderLabel = "TARGET ${targetMeters}M",
+        distanceHeaderLabel = stringResource(R.string.distance_target_upper_format, targetMeters),
         stopDialogModeName = stringResource(R.string.distance_custom_title, targetMeters),
         uiState = uiState,
         gpsTelemetry = gpsTelemetry,

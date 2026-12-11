@@ -355,7 +355,7 @@ private fun PermissionCompactTile(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
-    val readyGreen = Color(0xFF22C55E)
+    val readyGreen = colors.success
     val borderColor = when {
         granted -> readyGreen.copy(alpha = 0.55f)
         enabled -> colors.accent.copy(alpha = 0.5f)
@@ -448,7 +448,7 @@ private fun PermissionCompactTile(
 fun BackgroundStatusPill(status: BackgroundReadinessStatus) {
     val colors = LocalAthletimerColors.current
     val (label, tint) = when (status) {
-        BackgroundReadinessStatus.UNLIMITED_READY -> stringResource(R.string.bg_guard_ready_badge) to Color(0xFF22C55E)
+        BackgroundReadinessStatus.UNLIMITED_READY -> stringResource(R.string.bg_guard_ready_badge) to colors.success
         BackgroundReadinessStatus.PARTIAL_LIMITED -> stringResource(R.string.bg_guard_limited_badge) to colors.accent
         BackgroundReadinessStatus.BLOCKED -> stringResource(R.string.bg_guard_blocked_badge) to colors.danger
     }
@@ -499,7 +499,7 @@ fun PermissionActionRow(
             Icon(
                 imageVector = if (granted) Icons.Filled.CheckCircle else icon,
                 contentDescription = null,
-                tint = if (granted) Color(0xFF22C55E) else colors.accent,
+                tint = if (granted) colors.success else colors.accent,
                 modifier = Modifier.size(18.dp)
             )
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -522,14 +522,14 @@ fun PermissionActionRow(
 
         if (granted) {
             Surface(
-                color = Color(0xFF22C55E).copy(alpha = 0.14f),
+                color = colors.success.copy(alpha = 0.14f),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f))
+                border = BorderStroke(1.dp, colors.success.copy(alpha = 0.45f))
             ) {
                 Text(
                     text = stringResource(R.string.bg_perm_granted),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = Color(0xFF22C55E),
+                        color = colors.success,
                         fontWeight = FontWeight.Bold
                     ),
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)

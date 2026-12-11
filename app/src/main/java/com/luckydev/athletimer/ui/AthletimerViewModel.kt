@@ -1,12 +1,11 @@
 package com.luckydev.athletimer.ui
 
-import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.luckydev.athletimer.data.local.InterruptedSessionSnapshot
-import com.luckydev.athletimer.data.local.PreferencesRepository
-import com.luckydev.athletimer.data.repository.HistoryRepository
+import com.luckydev.athletimer.data.local.UserPreferencesRepository
+import com.luckydev.athletimer.data.repository.SessionHistoryRepository
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.SprintDistance
@@ -14,7 +13,9 @@ import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.domain.model.ThemeMode
 import com.luckydev.athletimer.domain.model.TickVolume
+import com.luckydev.athletimer.engine.MonotonicClock
 import com.luckydev.athletimer.engine.StopwatchCoordinator
+import com.luckydev.athletimer.engine.SystemMonotonicClock
 import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
 import com.luckydev.athletimer.location.BackgroundReadinessState
@@ -116,8 +117,9 @@ sealed interface HistoryUiState {
 
 class AthletimerViewModel(
     private val coordinator: StopwatchCoordinator,
-    private val historyRepository: HistoryRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val historyRepository: SessionHistoryRepository,
+    private val preferencesRepository: UserPreferencesRepository,
+    private val clock: MonotonicClock = SystemMonotonicClock
 ) : ViewModel() {
 
     val isAppReady: StateFlow<Boolean> = coordinator.isReady
@@ -382,7 +384,7 @@ class AthletimerViewModel(
 
     fun onVolumeUpPressed() {
         if (!settings.value.volumeControlsEnabled) return
-        val now = SystemClock.elapsedRealtime()
+        val now = clock.elapsedMillis()
         if (now - lastVolumeUpAtMs < 140L) return
         lastVolumeUpAtMs = now
 
@@ -396,7 +398,7 @@ class AthletimerViewModel(
 
     fun onVolumeDownPressed() {
         if (!settings.value.volumeControlsEnabled) return
-        val now = SystemClock.elapsedRealtime()
+        val now = clock.elapsedMillis()
         if (now - lastVolumeDownAtMs < 140L) return
         lastVolumeDownAtMs = now
 
@@ -575,27 +577,33 @@ class AthletimerViewModel(
         }
     }
 
+    fun resetFilters() {
+        _historyFilter.value = HistoryFilter.ALL
+        _statsTimeframe.value = StatsTimeframe.WEEK_7D
+    }
+
     fun deleteAllUserData(onCompleted: () -> Unit = {}) {
         emitHaptic(HapticPattern.FINISH_CELEBRATE)
         viewModelScope.launch {
             coordinator.deleteAllUserData()
-            _historyFilter.value = HistoryFilter.ALL
-            _statsTimeframe.value = StatsTimeframe.WEEK_7D
+            resetFilters()
             onCompleted()
         }
     }
 
     class Factory(
         private val coordinator: StopwatchCoordinator,
-        private val historyRepository: HistoryRepository,
-        private val preferencesRepository: PreferencesRepository
+        private val historyRepository: SessionHistoryRepository,
+        private val preferencesRepository: UserPreferencesRepository,
+        private val clock: MonotonicClock = SystemMonotonicClock
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return AthletimerViewModel(
                 coordinator = coordinator,
                 historyRepository = historyRepository,
-                preferencesRepository = preferencesRepository
+                preferencesRepository = preferencesRepository,
+                clock = clock
             ) as T
         }
     }

@@ -54,7 +54,12 @@ fun LongRunFullScreen(
     val showHydrationCue = isRunning && (uiState.elapsedMs >= 1_200_000L || gpsTelemetry.exactMeters >= 3000)
     val bestRouteRightText = longestRunSession
         ?.takeIf { it.effectiveDistanceCm > 0L }
-        ?.let { "Best ${TimeFormatter.formatCentimeterDistance(it.effectiveDistanceCm)}" }
+        ?.let {
+            stringResource(
+                R.string.long_run_best_distance_format,
+                TimeFormatter.formatCentimeterDistance(it.effectiveDistanceCm)
+            )
+        }
 
     UnifiedGpsRunScreen(
         tagPrefix = "long_run",

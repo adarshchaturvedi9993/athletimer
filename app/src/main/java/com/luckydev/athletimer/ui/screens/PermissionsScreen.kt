@@ -261,7 +261,7 @@ fun PermissionsScreen(
                     )
                 }
 
-                val summaryTint = if (grantedCount == items.size) Color(0xFF22C55E) else colors.accent
+                val summaryTint = if (grantedCount == items.size) colors.success else colors.accent
                 Surface(
                     color = summaryTint.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(50),
@@ -339,7 +339,7 @@ private fun PermissionStatusCard(
     extraFooter: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalAthletimerColors.current
-    val grantedColor = Color(0xFF22C55E)
+    val grantedColor = colors.success
     val statusColor = if (item.granted) grantedColor else colors.danger
     val statusText = stringResource(
         if (item.granted) R.string.permissions_status_granted else R.string.permissions_status_denied

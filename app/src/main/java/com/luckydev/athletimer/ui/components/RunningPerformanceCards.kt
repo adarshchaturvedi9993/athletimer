@@ -63,20 +63,13 @@ import com.luckydev.athletimer.domain.model.RunningProgressCalculator
 import com.luckydev.athletimer.domain.model.RunningProgressSummary
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.SilverMedal
 import com.luckydev.athletimer.util.TimeFormatter
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
-
-private val StravaOrange = Color(0xFFFC4C02)
-private val PredictionAmber = Color(0xFFF59E0B)
-private val GoldPrRing = Color(0xFFEAB308)
-private val SilverEffortRing = Color(0xFF94A3B8)
-private val LastWeekViolet = Color(0xFFC084FC)
-private val DeltaGreenBg = Color(0xFF233818)
-private val DeltaGreenFg = Color(0xFF84CC16)
 
 @Composable
 fun PerformancePredictionsCard(
@@ -98,7 +91,7 @@ fun PerformancePredictionsCard(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            StravaOrange.copy(alpha = if (colors.isDark) 0.16f else 0.08f),
+                            colors.brandAccent.copy(alpha = if (colors.isDark) 0.16f else 0.08f),
                             Color.Transparent
                         )
                     )
@@ -128,7 +121,7 @@ fun PerformancePredictionsCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Complete at least one run (200m+) to unlock dynamic 5K and 10K race time predictions based on your real pace.",
+                        text = stringResource(R.string.perf_predictions_empty),
                         style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
                         modifier = Modifier.padding(12.dp)
                     )
@@ -181,18 +174,18 @@ private fun PredictionRow(prediction: DistanceRacePrediction) {
                     path.close()
                     drawPath(
                         path = path,
-                        color = StravaOrange.copy(alpha = 0.16f)
+                        color = colors.brandAccent.copy(alpha = 0.16f)
                     )
                     drawPath(
                         path = path,
-                        color = StravaOrange,
+                        color = colors.brandAccent,
                         style = Stroke(width = 1.8.dp.toPx())
                     )
                 }
                 Text(
                     text = prediction.distanceLabel,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = StravaOrange,
+                        color = colors.brandAccent,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 12.sp
                     )
@@ -211,7 +204,7 @@ private fun PredictionRow(prediction: DistanceRacePrediction) {
                     )
                 )
                 Text(
-                    text = "${TimeFormatter.formatPace(prediction.paceSecPerKm)}/km",
+                    text = stringResource(R.string.pace_per_km_format, TimeFormatter.formatPace(prediction.paceSecPerKm)),
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = colors.secondaryText,
                         fontFeatureSettings = "tnum"
@@ -223,8 +216,8 @@ private fun PredictionRow(prediction: DistanceRacePrediction) {
         val delta = prediction.deltaFromBaselineMs
         if (delta != null && abs(delta) >= 1_000L) {
             val improved = delta > 0L
-            val bg = if (improved) DeltaGreenBg else PredictionAmber.copy(alpha = 0.18f)
-            val fg = if (improved) DeltaGreenFg else PredictionAmber
+            val bg = if (improved) colors.deltaImprovedBg else colors.warning.copy(alpha = 0.18f)
+            val fg = if (improved) colors.deltaImprovedFg else colors.warning
             Surface(
                 shape = RoundedCornerShape(6.dp),
                 color = bg
@@ -235,7 +228,7 @@ private fun PredictionRow(prediction: DistanceRacePrediction) {
                 ) {
                     Icon(
                         imageVector = if (improved) Icons.Filled.ArrowDropDown else Icons.Filled.ArrowDropUp,
-                        contentDescription = if (improved) "Faster" else "Slower",
+                        contentDescription = stringResource(if (improved) R.string.perf_faster else R.string.perf_slower),
                         tint = fg,
                         modifier = Modifier.size(16.dp)
                     )
@@ -299,6 +292,7 @@ fun WeeklyGoalsAndEffortRow(
                     contentAlignment = Alignment.Center
                 ) {
                     val trackColor = colors.divider.copy(alpha = 0.4f)
+                    val trackAccent = colors.brandAccent
                     Canvas(modifier = Modifier.matchParentSize()) {
                         val stroke = 4.5.dp.toPx()
                         drawArc(
@@ -310,7 +304,7 @@ fun WeeklyGoalsAndEffortRow(
                         )
                         if (progress.weeklyRunsProgress > 0f) {
                             drawArc(
-                                color = StravaOrange,
+                                color = trackAccent,
                                 startAngle = -90f,
                                 sweepAngle = (360f * progress.weeklyRunsProgress).coerceIn(12f, 360f),
                                 useCenter = false,
@@ -327,7 +321,7 @@ fun WeeklyGoalsAndEffortRow(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
                                 contentDescription = null,
-                                tint = StravaOrange,
+                                tint = colors.brandAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -347,18 +341,24 @@ fun WeeklyGoalsAndEffortRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${progress.weeklyRunsCompleted}/${progress.weeklyRunsGoal} runs",
+                        text = stringResource(
+                            R.string.perf_weekly_runs_format,
+                            progress.weeklyRunsCompleted,
+                            progress.weeklyRunsGoal
+                        ),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontFeatureSettings = "tnum"
                         )
                     )
                     Text(
-                        text = "${String.format(Locale.US, "%.1f", progress.weeklyDistanceMeters / 1000.0)} / ${
-                            String.format(Locale.US, "%.1f km", progress.weeklyDistanceGoalMeters / 1000.0)
-                        }",
+                        text = stringResource(
+                            R.string.perf_weekly_km_format,
+                            String.format(Locale.US, "%.1f", progress.weeklyDistanceMeters / 1000.0),
+                            String.format(Locale.US, "%.1f", progress.weeklyDistanceGoalMeters / 1000.0)
+                        ),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = StravaOrange,
+                            color = colors.brandAccent,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
                             fontFeatureSettings = "tnum"
@@ -407,11 +407,11 @@ fun WeeklyGoalsAndEffortRow(
                             fontFamily = BebasNeueFontFamily,
                             fontSize = 28.sp,
                             fontFeatureSettings = "tnum",
-                            color = StravaOrange
+                            color = colors.brandAccent
                         )
                     )
                     Text(
-                        text = currentWeekRange.ifEmpty { "This week" },
+                        text = currentWeekRange.ifEmpty { stringResource(R.string.perf_this_week) },
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontSize = 10.sp
@@ -430,11 +430,11 @@ fun WeeklyGoalsAndEffortRow(
                             fontFamily = BebasNeueFontFamily,
                             fontSize = 22.sp,
                             fontFeatureSettings = "tnum",
-                            color = LastWeekViolet
+                            color = colors.seriesViolet
                         )
                     )
                     Text(
-                        text = previousWeekRange.ifEmpty { "Last week" },
+                        text = previousWeekRange.ifEmpty { stringResource(R.string.perf_last_week) },
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontSize = 10.sp
@@ -494,12 +494,15 @@ fun BestEffortsAndAchievementsCard(
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("Best PRs", "Badges").forEachIndexed { idx, label ->
+                    listOf(
+                        stringResource(R.string.perf_tab_best_prs),
+                        stringResource(R.string.perf_tab_badges)
+                    ).forEachIndexed { idx, label ->
                         val active = selectedTab == idx
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) StravaOrange else Color.Transparent)
+                                .background(if (active) colors.brandAccent else Color.Transparent)
                                 .clickable { selectedTab = idx }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                                 .testTag("best_efforts_tab_$idx")
@@ -525,7 +528,7 @@ fun BestEffortsAndAchievementsCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Finish your first 5K, 10K, or sprint session to populate gold PR & 2nd-fastest comparisons.",
+                            text = stringResource(R.string.perf_best_efforts_empty),
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
                             modifier = Modifier.padding(12.dp)
                         )
@@ -558,8 +561,8 @@ fun BestEffortsAndAchievementsCard(
 @Composable
 private fun BestEffortRow(entry: BestEffortEntry) {
     val colors = LocalAthletimerColors.current
-    val ringColor = if (entry.isGoldPr) GoldPrRing else SilverEffortRing
-    val fillColor = if (entry.isGoldPr) Color(0xFF423107) else colors.secondaryBackground
+    val ringColor = if (entry.isGoldPr) colors.goldMedal else SilverMedal
+    val fillColor = if (entry.isGoldPr) colors.goldSurface else colors.secondaryBackground
 
     Row(
         modifier = Modifier
@@ -586,7 +589,7 @@ private fun BestEffortRow(entry: BestEffortEntry) {
                     style = TextStyle(
                         fontFamily = BebasNeueFontFamily,
                         fontSize = 15.sp,
-                        color = if (entry.isGoldPr) GoldPrRing else colors.primaryText
+                        color = if (entry.isGoldPr) colors.goldMedal else colors.primaryText
                     )
                 )
             }
@@ -625,14 +628,14 @@ private fun BestEffortRow(entry: BestEffortEntry) {
 @Composable
 private fun AchievementTile(badge: RunningAchievement) {
     val colors = LocalAthletimerColors.current
-    val accent = if (badge.isUnlocked) GoldPrRing else colors.secondaryText
+    val accent = if (badge.isUnlocked) colors.goldMedal else colors.secondaryText
 
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = colors.secondaryBackground,
         border = BorderStroke(
             1.dp,
-            if (badge.isUnlocked) GoldPrRing.copy(alpha = 0.65f) else colors.divider
+            if (badge.isUnlocked) colors.goldMedal.copy(alpha = 0.65f) else colors.divider
         ),
         modifier = Modifier.width(136.dp)
     ) {
@@ -701,14 +704,14 @@ private fun AchievementTile(badge: RunningAchievement) {
                         .fillMaxWidth(badge.progressFraction)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(3.dp))
-                        .background(if (badge.isUnlocked) GoldPrRing else StravaOrange)
+                        .background(if (badge.isUnlocked) colors.goldMedal else colors.brandAccent)
                 )
             }
 
             Text(
-                text = if (badge.isUnlocked) "Unlocked" else badge.currentText,
+                text = if (badge.isUnlocked) stringResource(R.string.perf_badge_unlocked) else badge.currentText,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    color = if (badge.isUnlocked) GoldPrRing else colors.secondaryText,
+                    color = if (badge.isUnlocked) colors.goldMedal else colors.secondaryText,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"

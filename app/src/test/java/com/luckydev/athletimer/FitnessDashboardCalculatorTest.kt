@@ -307,12 +307,12 @@ class FitnessDashboardCalculatorTest {
         assertTrue(rp.bestEfforts.any { it.title == "10K PR" && it.formattedValue == "58:00" })
 
         // Dynamic 5K & 10K predictions should show improvement (positive delta) vs older baseline
-        val pred5k = rp.racePredictions5k10k.firstOrNull { it.distanceLabel == "5K" }
-        val pred10k = rp.racePredictions5k10k.firstOrNull { it.distanceLabel == "10K" }
-        assertTrue(pred5k != null && pred5k.predictedMs in 1_300_000L..1_600_000L)
-        val pred5kDelta = pred5k?.deltaFromBaselineMs
+        val pred5k = requireNotNull(rp.racePredictions5k10k.firstOrNull { it.distanceLabel == "5K" })
+        val pred10k = requireNotNull(rp.racePredictions5k10k.firstOrNull { it.distanceLabel == "10K" })
+        assertTrue(pred5k.predictedMs in 1_300_000L..1_600_000L)
+        val pred5kDelta = pred5k.deltaFromBaselineMs
         assertTrue(pred5kDelta != null && pred5kDelta > 0L)
-        assertTrue(pred10k != null && pred10k.predictedMs > pred5k!!.predictedMs)
+        assertTrue(pred10k.predictedMs > pred5k.predictedMs)
 
         // Month calendar active dots match sessions in May (1st, 7th, 13th, 15th)
         val activeDays = rp.monthDots.filter { it.isActive }.map { it.dayOfMonth }.toSet()

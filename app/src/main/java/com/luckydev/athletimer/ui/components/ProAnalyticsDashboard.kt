@@ -61,6 +61,7 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.ui.theme.AthletimerGoldPeak
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.util.TimeFormatter
@@ -313,9 +314,13 @@ fun ProAnalyticsCard(
                         )
                         Text(
                             text = if (proInsightsUnlocked) {
-                                "${summary.fitnessTier} · ${summary.totalSessions} RUNS ANALYZED"
+                                stringResource(
+                                    R.string.pro_subtitle_analyzed_format,
+                                    summary.fitnessTier,
+                                    summary.totalSessions
+                                )
                             } else {
-                                "RACE PREDICTOR · FORM GRAPH · CONSISTENCY"
+                                stringResource(R.string.pro_subtitle_locked)
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = colors.secondaryText,
@@ -391,25 +396,29 @@ fun ProAnalyticsCard(
                 ) {
                     LockedTeaserTile(
                         icon = Icons.Filled.Speed,
-                        label = "CONSISTENCY",
-                        maskedValue = if (hasSessions) "${summary.consistencyScore}%" else "--%",
+                        label = stringResource(R.string.pro_label_consistency),
+                        maskedValue = if (hasSessions) {
+                            stringResource(R.string.percent_format, summary.consistencyScore)
+                        } else {
+                            stringResource(R.string.pro_empty_percent)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     LockedTeaserTile(
                         icon = Icons.Filled.ShowChart,
-                        label = "5K PREDICT",
+                        label = stringResource(R.string.pro_label_5k_predict),
                         maskedValue = summary.racePredictions.lastOrNull()?.let {
                             TimeFormatter.formatDurationCompact(it.predictedMs)
-                        } ?: "--:--",
+                        } ?: stringResource(R.string.empty_pace_placeholder),
                         modifier = Modifier.weight(1f)
                     )
                     LockedTeaserTile(
                         icon = Icons.Filled.Bolt,
-                        label = "PEAK SPEED",
+                        label = stringResource(R.string.pro_label_peak_speed),
                         maskedValue = if (summary.peakSpeedKmh > 0f) {
                             TimeFormatter.formatSpeedKmh(summary.peakSpeedKmh)
                         } else {
-                            "0.0 km/h"
+                            stringResource(R.string.pro_empty_speed_kmh)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -460,7 +469,11 @@ fun ProAnalyticsCard(
                 }
             } else {
                 // Unlocked 3-Tab Pro Analytics Studio
-                val tabs = listOf("OVERVIEW", "PREDICTOR", "SPLITS")
+                val tabs = listOf(
+                    stringResource(R.string.pro_tab_overview),
+                    stringResource(R.string.pro_tab_predictor),
+                    stringResource(R.string.pro_tab_splits)
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -498,7 +511,7 @@ fun ProAnalyticsCard(
 
                 if (!hasSessions) {
                     Text(
-                        text = "Complete your first timed sprint or Long Run to populate your live analytics dashboard, form curve & race predictions.",
+                        text = stringResource(R.string.pro_overview_empty),
                         style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
                     )
                 } else {
@@ -553,7 +566,7 @@ private fun LockedTeaserTile(
                 )
             }
             Text(
-                text = "••• $maskedValue".take(7),
+                text = stringResource(R.string.pro_locked_masked_format, maskedValue).take(7),
                 style = TextStyle(
                     fontFamily = BebasNeueFontFamily,
                     fontSize = 18.sp,
@@ -581,20 +594,24 @@ private fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             AnalyticsStatPill(
-                label = "CONSISTENCY",
-                value = "${summary.consistencyScore}%",
+                label = stringResource(R.string.pro_label_consistency),
+                value = stringResource(R.string.percent_format, summary.consistencyScore),
                 accent = true,
                 modifier = Modifier.weight(1f)
             )
             AnalyticsStatPill(
-                label = "PEAK SPEED",
+                label = stringResource(R.string.pro_label_peak_speed),
                 value = TimeFormatter.formatSpeedKmh(summary.peakSpeedKmh),
                 accent = false,
                 modifier = Modifier.weight(1f)
             )
             AnalyticsStatPill(
-                label = "VO2MAX EST",
-                value = if (summary.estimatedVo2Max > 0) "${summary.estimatedVo2Max}" else "—",
+                label = stringResource(R.string.pro_label_vo2max),
+                value = if (summary.estimatedVo2Max > 0) {
+                    summary.estimatedVo2Max.toString()
+                } else {
+                    stringResource(R.string.dash_placeholder)
+                },
                 accent = false,
                 modifier = Modifier.weight(1f)
             )
@@ -617,7 +634,7 @@ private fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "RECENT SPEED FORM (KM/H)",
+                            text = stringResource(R.string.pro_speed_form_title),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = colors.secondaryAccent,
                                 fontWeight = FontWeight.Bold,
@@ -625,7 +642,10 @@ private fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
                             )
                         )
                         Text(
-                            text = "7D VOLUME: ${TimeFormatter.formatKilometers(summary.weeklyDistanceMeters.toInt())}",
+                            text = stringResource(
+                                R.string.pro_7d_volume_format,
+                                TimeFormatter.formatKilometers(summary.weeklyDistanceMeters.toInt())
+                            ),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = colors.secondaryText,
                                 fontSize = 9.5.sp
@@ -664,7 +684,7 @@ private fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
                         if (bars.size >= 2) {
                             drawPath(
                                 path = linePath,
-                                color = Color(0xFFFDE68A),
+                                color = AthletimerGoldPeak,
                                 style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
@@ -695,7 +715,7 @@ private fun AnalyticsPredictorTab(summary: AthleteAnalyticsSummary) {
     val colors = LocalAthletimerColors.current
     if (summary.racePredictions.isEmpty()) {
         Text(
-            text = "Complete at least one sprint (100M/200M/400M) or 100m+ run to unlock Riegel race time predictions up to 5K.",
+            text = stringResource(R.string.pro_predictor_empty),
             style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
         )
         return
@@ -735,7 +755,10 @@ private fun AnalyticsPredictorTab(summary: AthleteAnalyticsSummary) {
                                 )
                             )
                             Text(
-                                text = "${TimeFormatter.formatPace(pred.paceSecPerKm)}/km",
+                                text = stringResource(
+                                    R.string.pace_per_km_format,
+                                    TimeFormatter.formatPace(pred.paceSecPerKm)
+                                ),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = colors.secondaryText,
                                     fontSize = 9.sp
@@ -758,20 +781,26 @@ private fun AnalyticsSplitsTab(summary: AthleteAnalyticsSummary) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             AnalyticsStatPill(
-                label = "100M PACE",
-                value = summary.speed100Mps?.let { String.format(Locale.US, "%.2f m/s", it) } ?: "—",
+                label = stringResource(R.string.pro_split_100m_pace),
+                value = summary.speed100Mps?.let {
+                    stringResource(R.string.pro_speed_mps_format, it)
+                } ?: stringResource(R.string.dash_placeholder),
                 accent = summary.speed100Mps != null,
                 modifier = Modifier.weight(1f)
             )
             AnalyticsStatPill(
-                label = "200M / 100M",
-                value = summary.split200Per100Sec?.let { String.format(Locale.US, "%.2fs", it) } ?: "—",
+                label = stringResource(R.string.pro_split_200m_per_100m),
+                value = summary.split200Per100Sec?.let {
+                    stringResource(R.string.pro_split_sec_format, it)
+                } ?: stringResource(R.string.dash_placeholder),
                 accent = false,
                 modifier = Modifier.weight(1f)
             )
             AnalyticsStatPill(
-                label = "400M / 100M",
-                value = summary.split400Per100Sec?.let { String.format(Locale.US, "%.2fs", it) } ?: "—",
+                label = stringResource(R.string.pro_split_400m_per_100m),
+                value = summary.split400Per100Sec?.let {
+                    stringResource(R.string.pro_split_sec_format, it)
+                } ?: stringResource(R.string.dash_placeholder),
                 accent = false,
                 modifier = Modifier.weight(1f)
             )
@@ -783,11 +812,15 @@ private fun AnalyticsSplitsTab(summary: AthleteAnalyticsSummary) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "LIFETIME ${TimeFormatter.formatKilometers(summary.totalDistanceMeters.toInt())} · ${summary.totalCaloriesKcal} kcal",
+                text = stringResource(
+                    R.string.pro_lifetime_format,
+                    TimeFormatter.formatKilometers(summary.totalDistanceMeters.toInt()),
+                    summary.totalCaloriesKcal
+                ),
                 style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
             )
             Text(
-                text = "RECOVERY ${summary.recoveryHoursRecommended}H",
+                text = stringResource(R.string.pro_recovery_format, summary.recoveryHoursRecommended),
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = colors.accent,
                     fontWeight = FontWeight.Bold

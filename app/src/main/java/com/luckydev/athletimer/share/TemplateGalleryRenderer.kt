@@ -10,16 +10,15 @@ import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import com.luckydev.athletimer.R
-import com.luckydev.athletimer.domain.model.RoutePoint
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.map.SatelliteTileMath
 import com.luckydev.athletimer.map.TileLookupResult
+import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.util.TimeFormatter
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -29,16 +28,21 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 
 internal object TemplateGalleryRenderer {
 
-    private val BRAND_ORANGE = Color.parseColor("#FC4C02")
-    private val BRAND_CORAL = Color.parseColor("#FB7185")
+    // Athletimer Brand Palette (Crimson Track + Deep Burgundy + Champagne Cream + Rose)
+    private val BRAND_CRIMSON = Color.parseColor("#D93848")
+    private val BRAND_BURGUNDY = Color.parseColor("#7D1628")
+    private val BRAND_BURGUNDY_DARK = Color.parseColor("#14070B")
+    private val BRAND_BURGUNDY_MID = Color.parseColor("#240B14")
+    private val BRAND_BURGUNDY_GLASS = Color.parseColor("#B814070B")
+    private val BRAND_ROSE = Color.parseColor("#E85C75")
+    private val BRAND_CHAMPAGNE = Color.parseColor("#F3E5CF")
+    private val BRAND_CHAMPAGNE_MUTED = Color.parseColor("#D8C3B0")
     private val BRAND_GREEN = Color.parseColor("#22C55E")
     private val SHADOW_DARK = Color.parseColor("#B5000000")
 
@@ -85,10 +89,10 @@ internal object TemplateGalleryRenderer {
 
         when (style) {
             HighlightTemplateStyle.LIGHT_MAP_POSTER -> drawLightMapPoster(
-                canvas, width, height, data, metrics, config, tileLookup, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, data, metrics, config, tileLookup, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.DARK_FRAME_INSET_MAP -> drawDarkFrameInsetMap(
-                canvas, width, height, data, metrics, config, tileLookup, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, data, metrics, config, tileLookup, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.SATELLITE_FLYOVER_POSTER -> drawSatelliteFlyoverPoster(
                 canvas, width, height, data, metrics, config, tileLookup, displayFont, bodyFont, bodyBoldFont, s
@@ -97,19 +101,19 @@ internal object TemplateGalleryRenderer {
                 canvas, width, height, data, metrics, config, tileLookup, displayFont, bodyFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.STICKER_HUD_3COL -> drawStickerHud3Col(
-                canvas, width, height, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.STICKER_HUD_6COL -> drawStickerHud6Col(
-                canvas, width, height, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.START_TIME_PILL -> drawStartTimePill(
-                canvas, width, height, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.LOCATION_BADGE -> drawLocationBadge(
-                canvas, width, height, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.STAMP_TICKET -> drawStampTicket(
-                canvas, width, height, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.VERTICAL_ROUTE_EDGE -> drawVerticalRouteEdge(
                 canvas, width, height, data, metrics, config, displayFont, bodyBoldFont, s, drawRoute = true
@@ -124,25 +128,25 @@ internal object TemplateGalleryRenderer {
                 canvas, width, height, metrics, config, displayFont, bodyFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.CENTER_STACK_OVER_ROUTE -> drawCenterStackOverRoute(
-                canvas, width, height, data, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, data, metrics, config, displayFont, bodyBoldFont, s
             )
-            HighlightTemplateStyle.ROUTE_TRIO_SHOE -> drawRouteTrioShoe(
-                canvas, width, height, data, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+            HighlightTemplateStyle.ROUTE_TRIO_SHOE -> drawRouteTrioChronograph(
+                canvas, width, height, data, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.MINIMAL_ROUTE_MARK -> drawMinimalRouteMark(
                 canvas, width, height, data, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.VERTICAL_STACK_PURE -> drawVerticalStackPure(
-                canvas, width, height, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.CAPSULE_CLUSTER -> drawCapsuleCluster(
                 canvas, width, height, metrics, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.KM_SPLITS_BARS -> drawKmSplitsBars(
-                canvas, width, height, data, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, data, config, displayFont, bodyBoldFont, s
             )
             HighlightTemplateStyle.HERO_TRIO_MINI_ROUTE -> drawHeroTrioMiniRoute(
-                canvas, width, height, data, metrics, config, displayFont, bodyFont, bodyBoldFont, s
+                canvas, width, height, data, metrics, config, displayFont, bodyBoldFont, s
             )
         }
 
@@ -184,8 +188,8 @@ internal object TemplateGalleryRenderer {
 
         val startTs = (data.timestampMs - data.elapsedTimeMs).coerceAtLeast(0L)
         val start24 = SimpleDateFormat("HH:mm", Locale.US).format(Date(startTs))
-        val weekday = SimpleDateFormat("EEEE", Locale.US).format(Date(data.timestampMs))
-        val shortDate = SimpleDateFormat("d MMM", Locale.US).format(Date(data.timestampMs))
+        val weekday = SimpleDateFormat("EEEE", Locale.US).format(Date(data.timestampMs)).uppercase(Locale.US)
+        val shortDate = SimpleDateFormat("d MMM", Locale.US).format(Date(data.timestampMs)).uppercase(Locale.US)
         val upperDate = SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(data.timestampMs)).uppercase(Locale.US)
 
         val locTitle = config.locationTitle.trim().ifEmpty {
@@ -233,7 +237,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 1. LIGHT MAP POSTER (Screenshot 1 Top-Left)
+    // 1. LIGHT EDITORIAL MAP POSTER
     // -------------------------------------------------------------------------
     private fun drawLightMapPoster(
         canvas: Canvas,
@@ -244,12 +248,11 @@ internal object TemplateGalleryRenderer {
         config: HighlightShareConfig,
         tileLookup: (Int, Int, Int) -> TileLookupResult?,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         val fullRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
-        val mapRect = RectF(0f, 0f, width.toFloat(), height * 0.88f)
+        val mapRect = RectF(0f, 0f, width.toFloat(), height * 0.86f)
         drawMapBackgroundAndRoute(
             canvas = canvas,
             clipRect = fullRect,
@@ -261,44 +264,46 @@ internal object TemplateGalleryRenderer {
             s = s
         )
 
-        // Bottom frosted mist gradient
+        // Deep Burgundy bottom band fade for clean Champagne readability
         val hazePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, height * 0.56f, 0f, height.toFloat(),
                 intArrayOf(
                     Color.TRANSPARENT,
-                    Color.parseColor("#88D9D6D0"),
-                    Color.parseColor("#E6C6C1B8"),
-                    Color.parseColor("#F59C958B")
+                    Color.parseColor("#99240B14"),
+                    Color.parseColor("#EB14070B"),
+                    Color.parseColor("#FA14070B")
                 ),
-                floatArrayOf(0f, 0.34f, 0.70f, 1f),
+                floatArrayOf(0f, 0.36f, 0.72f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(fullRect, hazePaint)
 
         val pad = 54f * s
-        val rowTop = height - 220f * s
-        drawRunningShoeIcon(
-            canvas,
-            cx = pad + 26f * s,
+        val rowTop = height - 228f * s
+
+        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+            canvas = canvas,
+            cx = pad + 24f * s,
             cy = rowTop + 14f * s,
-            sizePx = 44f * s,
-            color = Color.WHITE,
-            filled = true,
+            sizePx = 46f * s,
+            accentColor = BRAND_ROSE,
+            secondaryColor = BRAND_CHAMPAGNE,
+            handColor = Color.WHITE,
             shadow = true
         )
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyBoldFont
-            textSize = 40f * s
-            color = Color.WHITE
-            setShadowLayer(8f * s, 0f, 2f * s, Color.parseColor("#66000000"))
+            textSize = 36f * s
+            color = BRAND_CHAMPAGNE
+            setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
         canvas.drawText(
-            ellipsizeText(metrics.headline, titlePaint, width * 0.54f),
-            pad + 66f * s,
-            rowTop + 28f * s,
+            ellipsizeText(metrics.headline, titlePaint, width * 0.50f),
+            pad + 60f * s,
+            rowTop + 26f * s,
             titlePaint
         )
 
@@ -310,18 +315,23 @@ internal object TemplateGalleryRenderer {
                 y = rowTop + 28f * s,
                 font = displayFont,
                 sizePx = 44f * s,
-                color = Color.WHITE,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.RIGHT,
                 shadow = true
             )
         }
 
-        // Bottom 3 metrics row
-        val metricY = height - 88f * s
+        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = BRAND_ROSE
+            strokeWidth = 2.5f * s
+        }
+        canvas.drawLine(pad, rowTop + 52f * s, width - pad, rowTop + 52f * s, rulePaint)
+
+        val metricY = height - 74f * s
         val cols = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Time" to metrics.time
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "TIME" to metrics.time
         )
         val colSpan = (width - pad * 2f) / 3f
         cols.forEachIndexed { idx, (lbl, valStr) ->
@@ -331,12 +341,12 @@ internal object TemplateGalleryRenderer {
                 value = valStr,
                 x = pad + idx * colSpan,
                 y = metricY,
-                labelSize = 23f * s,
-                valueSize = 44f * s,
-                labelColor = Color.parseColor("#F3F4F6"),
-                valueColor = Color.WHITE,
-                bodyFont = bodyFont,
-                bodyBoldFont = bodyBoldFont,
+                labelSize = 20f * s,
+                valueSize = 54f * s,
+                labelColor = BRAND_ROSE,
+                valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont,
+                valueFont = displayFont,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
@@ -344,7 +354,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 2. DARK FRAME INSET MAP (Screenshot 1 Top-Right)
+    // 2. BURGUNDY ARCHITECTURAL FRAME INSET MAP (Athletimer Signature)
     // -------------------------------------------------------------------------
     private fun drawDarkFrameInsetMap(
         canvas: Canvas,
@@ -355,54 +365,56 @@ internal object TemplateGalleryRenderer {
         config: HighlightShareConfig,
         tileLookup: (Int, Int, Int) -> TileLookupResult?,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
-        // Textured deep charcoal base
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, 0f, height.toFloat(),
-                Color.parseColor("#0D0D10"), Color.parseColor("#18181C"),
+                BRAND_BURGUNDY_DARK, BRAND_BURGUNDY_MID,
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Diagonal Strava-energy crimson-orange corner ribbons
-        val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = BRAND_ORANGE
-            style = Paint.Style.FILL
+        // Subtle Athletimer Chronograph corner rules (architectural L-brackets)
+        val bracketPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f * s
+            strokeCap = Paint.Cap.SQUARE
+            color = BRAND_ROSE
         }
-        val leftStripe = Path().apply {
-            moveTo(width * 0.34f, 0f)
-            lineTo(width * 0.56f, 0f)
-            lineTo(0f, height * 0.34f)
-            lineTo(0f, height * 0.20f)
-            close()
-        }
-        canvas.drawPath(leftStripe, stripePaint)
+        val m = 48f * s
+        val arm = 64f * s
+        // Top-left & Top-right brackets
+        canvas.drawLine(m, m, m + arm, m, bracketPaint)
+        canvas.drawLine(m, m, m, m + arm, bracketPaint)
+        canvas.drawLine(width - m - arm, m, width - m, m, bracketPaint)
+        canvas.drawLine(width - m, m, width - m, m + arm, bracketPaint)
+        // Bottom-left & Bottom-right brackets
+        canvas.drawLine(m, height - m, m + arm, height - m, bracketPaint)
+        canvas.drawLine(m, height - m - arm, m, height - m, bracketPaint)
+        canvas.drawLine(width - m - arm, height - m, width - m, height - m, bracketPaint)
+        canvas.drawLine(width - m, height - m - arm, width - m, height - m, bracketPaint)
 
-        val rightStripe = Path().apply {
-            moveTo(width.toFloat(), height * 0.16f)
-            lineTo(width.toFloat(), height * 0.30f)
-            lineTo(width * 0.62f, height * 0.45f)
-            lineTo(width * 0.62f, height * 0.33f)
-            close()
+        // Top Crimson accent rule strip
+        val topBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = BRAND_CRIMSON
+            strokeWidth = 5f * s
         }
-        canvas.drawPath(rightStripe, stripePaint)
+        canvas.drawLine(m + arm + 18f * s, m + 10f * s, width - m - arm - 18f * s, m + 10f * s, topBarPaint)
 
         // Inset rounded map window
-        val mapPadX = 112f * s
-        val mapRect = RectF(mapPadX, 140f * s, width - mapPadX, height * 0.60f)
-        val cornerR = 30f * s
+        val mapPadX = 98f * s
+        val mapRect = RectF(mapPadX, 128f * s, width - mapPadX, height * 0.59f)
+        val cornerR = 28f * s
         val mapClip = Path().apply { addRoundRect(mapRect, cornerR, cornerR, Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(mapClip)
         drawMapBackgroundAndRoute(
             canvas = canvas,
             clipRect = mapRect,
-            routeRect = RectF(mapRect.left, mapRect.top, mapRect.right, mapRect.bottom - 120f * s),
+            routeRect = RectF(mapRect.left, mapRect.top, mapRect.right, mapRect.bottom - 122f * s),
             data = data,
             tileLookup = tileLookup,
             isSatellite = false,
@@ -413,17 +425,17 @@ internal object TemplateGalleryRenderer {
         val cardMist = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, mapRect.bottom - 220f * s, 0f, mapRect.bottom,
-                intArrayOf(Color.TRANSPARENT, Color.parseColor("#B0A49D93"), Color.parseColor("#EC8B847A")),
-                floatArrayOf(0f, 0.5f, 1f),
+                intArrayOf(Color.TRANSPARENT, Color.parseColor("#BA240B14"), Color.parseColor("#F514070B")),
+                floatArrayOf(0f, 0.48f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(mapRect, cardMist)
 
         val insetCols = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Time" to metrics.time
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "TIME" to metrics.time
         )
         val insetSpan = mapRect.width() / 3f
         insetCols.forEachIndexed { idx, (lbl, valStr) ->
@@ -432,13 +444,13 @@ internal object TemplateGalleryRenderer {
                 label = lbl,
                 value = valStr,
                 x = mapRect.left + insetSpan * (idx + 0.5f),
-                y = mapRect.bottom - 48f * s,
-                labelSize = 19f * s,
-                valueSize = 32f * s,
-                labelColor = Color.parseColor("#E5E7EB"),
-                valueColor = Color.WHITE,
-                bodyFont = bodyFont,
-                bodyBoldFont = bodyBoldFont,
+                y = mapRect.bottom - 42f * s,
+                labelSize = 18f * s,
+                valueSize = 42f * s,
+                labelColor = BRAND_ROSE,
+                valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont,
+                valueFont = displayFont,
                 align = Paint.Align.CENTER,
                 shadow = true
             )
@@ -447,79 +459,78 @@ internal object TemplateGalleryRenderer {
 
         val mapBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2.5f * s
-            color = Color.parseColor("#44FFFFFF")
+            strokeWidth = 2.8f * s
+            color = BRAND_CHAMPAGNE
         }
         canvas.drawRoundRect(mapRect, cornerR, cornerR, mapBorder)
 
-        // Headline below inset card
+        // Bold display headline below card
         val headlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
-            textSize = 48f * s
+            typeface = displayFont
+            textSize = 62f * s
+            letterSpacing = 0.04f
             textAlign = Paint.Align.CENTER
-            color = Color.WHITE
+            color = BRAND_CHAMPAGNE
         }
         canvas.drawText(
-            ellipsizeText(metrics.headline, headlinePaint, width - 120f * s),
+            ellipsizeText(metrics.headline.uppercase(Locale.US), headlinePaint, width - 140f * s),
             width * 0.5f,
-            mapRect.bottom + 84f * s,
+            mapRect.bottom + 88f * s,
             headlinePaint
         )
 
-        // Dashed pill tag ("Tracked free · Athletimer")
-        val pillW = 460f * s
-        val pillH = 74f * s
+        // Crisp bordered metadata pill (Burgundy fill + Champagne hairline)
+        val pillW = 500f * s
+        val pillH = 68f * s
         val pillRect = RectF(
             width * 0.5f - pillW * 0.5f,
-            mapRect.bottom + 132f * s,
+            mapRect.bottom + 124f * s,
             width * 0.5f + pillW * 0.5f,
-            mapRect.bottom + 132f * s + pillH
+            mapRect.bottom + 124f * s + pillH
         )
-        val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2.5f * s
-            color = Color.parseColor("#885A5A60")
-            pathEffect = DashPathEffect(floatArrayOf(12f * s, 9f * s), 0f)
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (data.isPersonalBest) BRAND_CRIMSON else Color.parseColor("#407D1628")
         }
-        canvas.drawRoundRect(pillRect, 20f * s, 20f * s, dashPaint)
+        val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f * s
+            color = if (data.isPersonalBest) BRAND_CHAMPAGNE else BRAND_ROSE
+        }
+        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBg)
+        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillStroke)
+
         val pillTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyBoldFont
-            textSize = 24f * s
+            textSize = 23f * s
+            letterSpacing = 0.07f
             textAlign = Paint.Align.CENTER
-            color = Color.parseColor("#E07A48")
+            color = BRAND_CHAMPAGNE
         }
         canvas.drawText(
-            if (data.isPersonalBest) "NEW PERSONAL BEST" else "${metrics.upperDate} · PRO GPS",
+            if (data.isPersonalBest) "NEW PERSONAL BEST" else "${metrics.upperDate} · TRACK TELEMETRY",
             pillRect.centerX(),
             pillRect.centerY() + 8f * s,
             pillTxt
         )
 
         if (config.showPromoFooter) {
-            val checkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = bodyBoldFont
-                textSize = 26f * s
-                textAlign = Paint.Align.CENTER
-                color = Color.parseColor("#D4D4D8")
-            }
-            canvas.drawText("Check out my activity on", width * 0.5f, pillRect.bottom + 78f * s, checkPaint)
-
-            drawAthletimerWordmark(
+            drawAthletimerLockup(
                 canvas = canvas,
-                text = "ATHLETIMER",
-                x = width * 0.5f,
-                y = pillRect.bottom + 136f * s,
-                font = displayFont,
-                sizePx = 64f * s,
-                color = Color.WHITE,
-                align = Paint.Align.CENTER,
+                cx = width * 0.5f,
+                cy = pillRect.bottom + 94f * s,
+                displayFont = displayFont,
+                markSizePx = 56f * s,
+                wordmarkSizePx = 58f * s,
+                primaryColor = BRAND_CHAMPAGNE,
+                accentColor = BRAND_CRIMSON,
+                secondaryColor = BRAND_ROSE,
                 shadow = false
             )
         }
     }
 
     // -------------------------------------------------------------------------
-    // 19. SATELLITE FLYOVER POSTER (Screenshot 5 Bottom-Left)
+    // 3. SATELLITE ROUTE FLYOVER POSTER
     // -------------------------------------------------------------------------
     private fun drawSatelliteFlyoverPoster(
         canvas: Canvas,
@@ -535,7 +546,7 @@ internal object TemplateGalleryRenderer {
         s: Float
     ) {
         val fullRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
-        val routeRect = RectF(width * 0.08f, height * 0.16f, width * 0.92f, height * 0.78f)
+        val routeRect = RectF(width * 0.08f, height * 0.16f, width * 0.92f, height * 0.76f)
         drawMapBackgroundAndRoute(
             canvas = canvas,
             clipRect = fullRect,
@@ -547,74 +558,74 @@ internal object TemplateGalleryRenderer {
             s = s
         )
 
-        // Subtle atmospheric top & bottom vignette
         val vig = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, 0f, height.toFloat(),
                 intArrayOf(
-                    Color.parseColor("#6609100A"),
+                    Color.parseColor("#8814070B"),
                     Color.TRANSPARENT,
                     Color.TRANSPARENT,
-                    Color.parseColor("#D4070D08")
+                    Color.parseColor("#EB14070B")
                 ),
-                floatArrayOf(0f, 0.22f, 0.72f, 1f),
+                floatArrayOf(0f, 0.22f, 0.68f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(fullRect, vig)
 
-        // Top location stamp
         val locPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyBoldFont
-            textSize = 26f * s
-            color = Color.parseColor("#E7F3E8")
+            textSize = 25f * s
+            letterSpacing = 0.06f
+            color = BRAND_CHAMPAGNE
             setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
-        canvas.drawText(metrics.locationTitle, 52f * s, 88f * s, locPaint)
+        canvas.drawText(metrics.locationTitle.uppercase(Locale.US), 52f * s, 88f * s, locPaint)
 
-        // Bottom Flyover telemetry card matching Screenshot 5 bottom-left
-        drawReplayPlayBadge(canvas, cx = width * 0.5f, cy = height - 242f * s, s = s)
+        drawChronographReplayEmblem(canvas, cx = width * 0.5f, cy = height - 266f * s, s = s)
 
         val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
-            textSize = 38f * s
+            typeface = displayFont
+            textSize = 52f * s
+            letterSpacing = 0.08f
             textAlign = Paint.Align.CENTER
-            color = Color.WHITE
+            color = BRAND_CHAMPAGNE
             setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
-        canvas.drawText("Flyover", width * 0.5f, height - 164f * s, headPaint)
+        canvas.drawText("ROUTE FLYOVER", width * 0.5f, height - 178f * s, headPaint)
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyFont
             textSize = 25f * s
             textAlign = Paint.Align.CENTER
-            color = Color.parseColor("#E5E7EB")
+            color = BRAND_CHAMPAGNE_MUTED
             setShadowLayer(6f * s, 0f, 2f * s, SHADOW_DARK)
         }
         canvas.drawText(
             "${metrics.distance} · ${metrics.pace} · ${metrics.time}",
             width * 0.5f,
-            height - 120f * s,
+            height - 134f * s,
             subPaint
         )
 
         if (config.showPromoFooter) {
-            drawAthletimerWordmark(
+            drawAthletimerLockup(
                 canvas = canvas,
-                text = "ATHLETIMER",
-                x = width * 0.5f,
-                y = height - 60f * s,
-                font = displayFont,
-                sizePx = 38f * s,
-                color = BRAND_ORANGE,
-                align = Paint.Align.CENTER,
+                cx = width * 0.5f,
+                cy = height - 68f * s,
+                displayFont = displayFont,
+                markSizePx = 38f * s,
+                wordmarkSizePx = 38f * s,
+                primaryColor = BRAND_CHAMPAGNE,
+                accentColor = BRAND_CRIMSON,
+                secondaryColor = BRAND_ROSE,
                 shadow = true
             )
         }
     }
 
     // -------------------------------------------------------------------------
-    // 20. LIGHT MAP MINIMAL REPLAY (Screenshot 5 Bottom-Right)
+    // 4. LIGHT MAP TRACK REPLAY POSTER
     // -------------------------------------------------------------------------
     private fun drawLightMapMinimalReplay(
         canvas: Canvas,
@@ -630,7 +641,7 @@ internal object TemplateGalleryRenderer {
         s: Float
     ) {
         val fullRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
-        val routeRect = RectF(0f, 0f, width.toFloat(), height * 0.85f)
+        val routeRect = RectF(0f, 0f, width.toFloat(), height * 0.82f)
         drawMapBackgroundAndRoute(
             canvas = canvas,
             clipRect = fullRect,
@@ -644,56 +655,58 @@ internal object TemplateGalleryRenderer {
 
         val fogPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, height * 0.68f, 0f, height.toFloat(),
-                intArrayOf(Color.TRANSPARENT, Color.parseColor("#B87C7870"), Color.parseColor("#EC5B5750")),
-                floatArrayOf(0f, 0.55f, 1f),
+                0f, height * 0.62f, 0f, height.toFloat(),
+                intArrayOf(Color.TRANSPARENT, Color.parseColor("#B8240B14"), Color.parseColor("#F514070B")),
+                floatArrayOf(0f, 0.52f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(fullRect, fogPaint)
 
-        drawReplayPlayBadge(canvas, cx = width * 0.5f, cy = height - 242f * s, s = s)
+        drawChronographReplayEmblem(canvas, cx = width * 0.5f, cy = height - 266f * s, s = s)
 
         val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
-            textSize = 38f * s
+            typeface = displayFont
+            textSize = 52f * s
+            letterSpacing = 0.08f
             textAlign = Paint.Align.CENTER
-            color = Color.WHITE
+            color = BRAND_CHAMPAGNE
             setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
-        canvas.drawText("Activity Replay", width * 0.5f, height - 164f * s, headPaint)
+        canvas.drawText("TRACK REPLAY", width * 0.5f, height - 178f * s, headPaint)
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyFont
-            textSize = 25f * s
+            typeface = bodyBoldFont
+            textSize = 24f * s
             textAlign = Paint.Align.CENTER
-            color = Color.parseColor("#F3F4F6")
+            color = BRAND_CHAMPAGNE_MUTED
             setShadowLayer(6f * s, 0f, 2f * s, SHADOW_DARK)
         }
         canvas.drawText(
             "${metrics.distance} · ${metrics.pace} · ${metrics.time}",
             width * 0.5f,
-            height - 120f * s,
+            height - 134f * s,
             subPaint
         )
 
         if (config.showPromoFooter) {
-            drawAthletimerWordmark(
+            drawAthletimerLockup(
                 canvas = canvas,
-                text = "ATHLETIMER",
-                x = width * 0.5f,
-                y = height - 60f * s,
-                font = displayFont,
-                sizePx = 38f * s,
-                color = Color.WHITE,
-                align = Paint.Align.CENTER,
+                cx = width * 0.5f,
+                cy = height - 68f * s,
+                displayFont = displayFont,
+                markSizePx = 38f * s,
+                wordmarkSizePx = 38f * s,
+                primaryColor = BRAND_CHAMPAGNE,
+                accentColor = BRAND_CRIMSON,
+                secondaryColor = BRAND_ROSE,
                 shadow = true
             )
         }
     }
 
     // -------------------------------------------------------------------------
-    // 5. STICKER HUD 3-COL (Screenshot 1 Bottom-Left)
+    // 5. STICKER HUD 3-COL
     // -------------------------------------------------------------------------
     private fun drawStickerHud3Col(
         canvas: Canvas,
@@ -702,7 +715,6 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
@@ -710,24 +722,39 @@ internal object TemplateGalleryRenderer {
         val centerY = height * 0.52f
 
         if (config.showPromoFooter) {
-            drawRunningShoeIcon(canvas, pad + 32f * s, centerY - 64f * s, 50f * s, Color.WHITE, filled = true, shadow = true)
+            RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+                canvas = canvas,
+                cx = pad + 28f * s,
+                cy = centerY - 68f * s,
+                sizePx = 50f * s,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
+                handColor = Color.WHITE,
+                shadow = true
+            )
             drawAthletimerWordmark(
                 canvas = canvas,
                 text = "ATHLETIMER",
-                x = pad + 80f * s,
-                y = centerY - 48f * s,
+                x = pad + 72f * s,
+                y = centerY - 52f * s,
                 font = displayFont,
                 sizePx = 48f * s,
-                color = Color.WHITE,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
         }
 
+        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = BRAND_CRIMSON
+            strokeWidth = 3f * s
+        }
+        canvas.drawLine(pad, centerY - 26f * s, width - pad, centerY - 26f * s, rulePaint)
+
         val cols = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Time" to metrics.time
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "TIME" to metrics.time
         )
         val colW = (width - pad * 2f) / 3f
         cols.forEachIndexed { idx, (lbl, v) ->
@@ -736,13 +763,13 @@ internal object TemplateGalleryRenderer {
                 label = lbl,
                 value = v,
                 x = pad + idx * colW,
-                y = centerY + 62f * s,
-                labelSize = 25f * s,
-                valueSize = 48f * s,
-                labelColor = Color.parseColor("#E5E7EB"),
-                valueColor = Color.WHITE,
-                bodyFont = bodyFont,
-                bodyBoldFont = bodyBoldFont,
+                y = centerY + 78f * s,
+                labelSize = 21f * s,
+                valueSize = 58f * s,
+                labelColor = BRAND_ROSE,
+                valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont,
+                valueFont = displayFont,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
@@ -750,7 +777,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 6. STICKER HUD 6-COL (Screenshot 1 Bottom-Right)
+    // 6. STICKER HUD 6-COL
     // -------------------------------------------------------------------------
     private fun drawStickerHud6Col(
         canvas: Canvas,
@@ -759,61 +786,75 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         val pad = 54f * s
-        val startY = height * 0.45f
+        val startY = height * 0.44f
 
         if (config.showPromoFooter) {
-            drawRunningShoeIcon(canvas, pad + 32f * s, startY - 64f * s, 50f * s, Color.WHITE, filled = true, shadow = true)
+            RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+                canvas = canvas,
+                cx = pad + 28f * s,
+                cy = startY - 68f * s,
+                sizePx = 50f * s,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
+                handColor = Color.WHITE,
+                shadow = true
+            )
             drawAthletimerWordmark(
                 canvas = canvas,
                 text = "ATHLETIMER",
-                x = pad + 80f * s,
-                y = startY - 48f * s,
+                x = pad + 72f * s,
+                y = startY - 52f * s,
                 font = displayFont,
                 sizePx = 48f * s,
-                color = Color.WHITE,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
         }
 
+        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = BRAND_CRIMSON
+            strokeWidth = 3f * s
+        }
+        canvas.drawLine(pad, startY - 26f * s, width - pad, startY - 26f * s, rulePaint)
+
         val row1 = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Cal" to metrics.calories
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "CALORIES" to metrics.calories
         )
         val row2 = listOf(
-            "Time" to metrics.time,
-            "Elev Gain" to metrics.elevGain,
-            metrics.maxMetricLabel to metrics.maxMetricValue
+            "TIME" to metrics.time,
+            "ELEV GAIN" to metrics.elevGain,
+            metrics.maxMetricLabel.uppercase(Locale.US) to metrics.maxMetricValue
         )
         val colW = (width - pad * 2f) / 3f
         row1.forEachIndexed { idx, (lbl, v) ->
             drawMetricPair(
                 canvas = canvas, label = lbl, value = v,
-                x = pad + idx * colW, y = startY + 54f * s,
-                labelSize = 24f * s, valueSize = 46f * s,
-                labelColor = Color.parseColor("#E5E7EB"), valueColor = Color.WHITE,
-                bodyFont = bodyFont, bodyBoldFont = bodyBoldFont, align = Paint.Align.LEFT, shadow = true
+                x = pad + idx * colW, y = startY + 72f * s,
+                labelSize = 20f * s, valueSize = 54f * s,
+                labelColor = BRAND_ROSE, valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont, valueFont = displayFont, align = Paint.Align.LEFT, shadow = true
             )
         }
         row2.forEachIndexed { idx, (lbl, v) ->
             drawMetricPair(
                 canvas = canvas, label = lbl, value = v,
-                x = pad + idx * colW, y = startY + 188f * s,
-                labelSize = 24f * s, valueSize = 46f * s,
-                labelColor = Color.parseColor("#E5E7EB"), valueColor = Color.WHITE,
-                bodyFont = bodyFont, bodyBoldFont = bodyBoldFont, align = Paint.Align.LEFT, shadow = true
+                x = pad + idx * colW, y = startY + 206f * s,
+                labelSize = 20f * s, valueSize = 54f * s,
+                labelColor = BRAND_ROSE, valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont, valueFont = displayFont, align = Paint.Align.LEFT, shadow = true
             )
         }
     }
 
     // -------------------------------------------------------------------------
-    // 7. START TIME PILL (Screenshot 3 Top-Left)
+    // 7. START TIME CHRONOGRAPH CAPSULE
     // -------------------------------------------------------------------------
     private fun drawStartTimePill(
         canvas: Canvas,
@@ -822,7 +863,6 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
@@ -830,54 +870,54 @@ internal object TemplateGalleryRenderer {
         val cy = height * 0.49f
 
         val topLblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyFont
-            textSize = 26f * s
-            letterSpacing = 0.08f
+            typeface = bodyBoldFont
+            textSize = 23f * s
+            letterSpacing = 0.14f
             textAlign = Paint.Align.CENTER
-            color = Color.WHITE
+            color = BRAND_ROSE
             setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
-        canvas.drawText("START TIME", cx, cy - 86f * s, topLblPaint)
+        canvas.drawText("SESSION START", cx, cy - 96f * s, topLblPaint)
 
-        val pillW = 600f * s
-        val pillH = 148f * s
+        val pillW = 540f * s
+        val pillH = 152f * s
         val pillRect = RectF(cx - pillW * 0.5f, cy - pillH * 0.5f, cx + pillW * 0.5f, cy + pillH * 0.5f)
-        val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#38000000") }
+        val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_BURGUNDY_GLASS }
         val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 3f * s
-            color = Color.WHITE
+            color = BRAND_ROSE
         }
         canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillFill)
         canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillStroke)
 
-        drawRunningShoeIcon(
-            canvas,
+        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+            canvas = canvas,
             cx = pillRect.left + 84f * s,
             cy = pillRect.centerY(),
-            sizePx = 68f * s,
-            color = BRAND_ORANGE,
-            filled = false,
-            shadow = false
+            sizePx = 74f * s,
+            accentColor = BRAND_CRIMSON,
+            secondaryColor = BRAND_ROSE,
+            handColor = BRAND_CHAMPAGNE
         )
 
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(bodyBoldFont, Typeface.BOLD_ITALIC)
-            textSize = 92f * s
-            letterSpacing = 0.02f
-            color = Color.WHITE
+            typeface = displayFont
+            textSize = 104f * s
+            letterSpacing = 0.04f
+            color = BRAND_CHAMPAGNE
         }
-        canvas.drawText(metrics.startTime24h, pillRect.left + 168f * s, pillRect.centerY() + 32f * s, timePaint)
+        canvas.drawText(metrics.startTime24h, pillRect.left + 168f * s, pillRect.centerY() + 36f * s, timePaint)
 
         if (config.showPromoFooter) {
             drawAthletimerWordmark(
                 canvas = canvas,
                 text = "ATHLETIMER",
                 x = cx,
-                y = pillRect.bottom + 66f * s,
+                y = pillRect.bottom + 64f * s,
                 font = displayFont,
-                sizePx = 44f * s,
-                color = Color.WHITE,
+                sizePx = 42f * s,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.CENTER,
                 shadow = true
             )
@@ -885,7 +925,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 8. LOCATION BADGE (Screenshot 3 Top-Right)
+    // 8. LOCATION TELEMETRY BADGE
     // -------------------------------------------------------------------------
     private fun drawLocationBadge(
         canvas: Canvas,
@@ -894,38 +934,44 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         val pad = 80f * s
         val cy = height * 0.48f
 
-        drawRunningShoeIcon(
+        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
             canvas = canvas,
-            cx = pad + 42f * s,
-            cy = cy - 28f * s,
-            sizePx = 74f * s,
-            color = BRAND_ORANGE,
-            filled = false,
+            cx = pad + 38f * s,
+            cy = cy - 30f * s,
+            sizePx = 70f * s,
+            accentColor = BRAND_ROSE,
+            secondaryColor = BRAND_CHAMPAGNE,
+            handColor = Color.WHITE,
             shadow = true
         )
 
         val locPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
-            textSize = 64f * s
+            typeface = displayFont
+            textSize = 72f * s
+            letterSpacing = 0.03f
             textAlign = Paint.Align.RIGHT
-            color = Color.WHITE
+            color = BRAND_CHAMPAGNE
             setShadowLayer(10f * s, 0f, 3f * s, SHADOW_DARK)
         }
-        fitTextSizeToWidth(locPaint, metrics.locationTitle, width - pad * 2f - 120f * s, 32f * s)
-        canvas.drawText(ellipsizeText(metrics.locationTitle, locPaint, width - pad * 2f - 110f * s), width - pad, cy - 6f * s, locPaint)
+        fitTextSizeToWidth(locPaint, metrics.locationTitle, width - pad * 2f - 120f * s, 36f * s)
+        canvas.drawText(
+            ellipsizeText(metrics.locationTitle.uppercase(Locale.US), locPaint, width - pad * 2f - 110f * s),
+            width - pad,
+            cy - 6f * s,
+            locPaint
+        )
 
         val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#B5FFFFFF")
-            strokeWidth = 2.5f * s
+            color = BRAND_CRIMSON
+            strokeWidth = 3f * s
         }
-        canvas.drawLine(pad, cy + 28f * s, width - pad, cy + 28f * s, rulePaint)
+        canvas.drawLine(pad, cy + 26f * s, width - pad, cy + 26f * s, rulePaint)
 
         if (config.showPromoFooter) {
             drawAthletimerWordmark(
@@ -935,18 +981,18 @@ internal object TemplateGalleryRenderer {
                 y = cy + 78f * s,
                 font = displayFont,
                 sizePx = 44f * s,
-                color = Color.WHITE,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
         }
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyFont
-            textSize = 27f * s
+            typeface = bodyBoldFont
+            textSize = 24f * s
             letterSpacing = 0.08f
             textAlign = Paint.Align.RIGHT
-            color = Color.WHITE
+            color = BRAND_ROSE
             setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
         canvas.drawText(
@@ -958,7 +1004,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 9. STAMP TICKET (Screenshot 3 Bottom-Left)
+    // 9. CHRONOGRAPH TRACK PASS STICKER (Chamfered Octagonal Pass)
     // -------------------------------------------------------------------------
     private fun drawStampTicket(
         canvas: Canvas,
@@ -967,91 +1013,116 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
-        val cardW = 470f * s
-        val cardH = 680f * s
+        val cardW = 476f * s
+        val cardH = 668f * s
         val left = (width - cardW) * 0.5f
         val top = (height - cardH) * 0.50f
         val right = left + cardW
         val bottom = top + cardH
+        val cham = 36f * s
 
-        val zigToothW = 24f * s
-        val zigH = 22f * s
-        val stampPath = Path().apply {
-            moveTo(left, top)
-            lineTo(right, top)
-            lineTo(right, bottom)
-            var x = right
-            var up = true
-            while (x > left + 1f) {
-                val nextX = (x - zigToothW).coerceAtLeast(left)
-                val tipY = if (up) bottom - zigH else bottom
-                lineTo((x + nextX) * 0.5f, tipY)
-                lineTo(nextX, bottom)
-                x = nextX
-                up = !up
-            }
+        val passPath = Path().apply {
+            moveTo(left + cham, top)
+            lineTo(right - cham, top)
+            lineTo(right, top + cham)
+            lineTo(right, bottom - cham)
+            lineTo(right - cham, bottom)
+            lineTo(left + cham, bottom)
+            lineTo(left, bottom - cham)
+            lineTo(left, top + cham)
             close()
         }
 
-        val bgFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2A000000") }
+        val bgFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_BURGUNDY_GLASS }
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 4f * s
-            strokeJoin = Paint.Join.ROUND
-            color = Color.WHITE
+            strokeWidth = 3.5f * s
+            color = BRAND_CHAMPAGNE
         }
-        canvas.drawPath(stampPath, bgFill)
-        canvas.drawPath(stampPath, borderPaint)
+        canvas.drawPath(passPath, bgFill)
+        canvas.drawPath(passPath, borderPaint)
+
+        // Inner rose hairline frame
+        val inset = 14f * s
+        val iCham = 26f * s
+        val innerPath = Path().apply {
+            moveTo(left + inset + iCham, top + inset)
+            lineTo(right - inset - iCham, top + inset)
+            lineTo(right - inset, top + inset + iCham)
+            lineTo(right - inset, bottom - inset - iCham)
+            lineTo(right - inset - iCham, bottom - inset)
+            lineTo(left + inset + iCham, bottom - inset)
+            lineTo(left + inset, bottom - inset - iCham)
+            lineTo(left + inset, top + inset + iCham)
+            close()
+        }
+        canvas.drawPath(
+            innerPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.6f * s
+                color = BRAND_ROSE
+            }
+        )
 
         val cx = width * 0.5f
         if (config.showPromoFooter) {
+            val headerBand = RectF(left + 44f * s, top + 40f * s, right - 44f * s, top + 102f * s)
+            canvas.drawRoundRect(
+                headerBand,
+                16f * s,
+                16f * s,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_CRIMSON }
+            )
             drawAthletimerWordmark(
                 canvas = canvas,
                 text = "ATHLETIMER",
                 x = cx,
-                y = top + 98f * s,
+                y = headerBand.centerY() + 18f * s,
                 font = displayFont,
-                sizePx = 56f * s,
-                color = Color.WHITE,
+                sizePx = 46f * s,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.CENTER,
-                shadow = true
+                shadow = false
             )
         }
 
-        drawRunningShoeIcon(
+        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
             canvas = canvas,
             cx = cx,
-            cy = top + cardH * 0.44f,
-            sizePx = 152f * s,
-            color = BRAND_ORANGE,
-            filled = false,
+            cy = top + cardH * 0.45f,
+            sizePx = 178f * s,
+            accentColor = BRAND_ROSE,
+            secondaryColor = BRAND_CHAMPAGNE,
+            handColor = Color.WHITE,
             shadow = true
         )
 
         val dayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
-            textSize = 48f * s
+            typeface = displayFont
+            textSize = 58f * s
+            letterSpacing = 0.05f
             textAlign = Paint.Align.CENTER
-            color = Color.WHITE
+            color = BRAND_CHAMPAGNE
             setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
-        canvas.drawText(metrics.weekday, cx, bottom - 122f * s, dayPaint)
+        canvas.drawText(metrics.weekday, cx, bottom - 118f * s, dayPaint)
 
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyFont
-            textSize = 28f * s
+            typeface = bodyBoldFont
+            textSize = 25f * s
+            letterSpacing = 0.08f
             textAlign = Paint.Align.CENTER
-            color = Color.parseColor("#E5E7EB")
+            color = BRAND_ROSE
         }
-        canvas.drawText("${metrics.shortDate} · ${metrics.distance}", cx, bottom - 72f * s, datePaint)
+        canvas.drawText("${metrics.shortDate} · ${metrics.distance}", cx, bottom - 68f * s, datePaint)
     }
 
     // -------------------------------------------------------------------------
-    // 8 & 9. VERTICAL ROUTE EDGE & CLEAN EDGE (Screenshot 3 Bottom-Right & Screenshot 2 Top-Left)
+    // 10 & 11. VERTICAL ROUTE EDGE & CLEAN EDGE
     // -------------------------------------------------------------------------
     private fun drawVerticalRouteEdge(
         canvas: Canvas,
@@ -1066,14 +1137,24 @@ internal object TemplateGalleryRenderer {
         drawRoute: Boolean
     ) {
         if (config.showPromoFooter) {
+            RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+                canvas = canvas,
+                cx = 104f * s,
+                cy = height * 0.21f - 18f * s,
+                sizePx = 52f * s,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
+                handColor = Color.WHITE,
+                shadow = true
+            )
             drawAthletimerWordmark(
                 canvas = canvas,
                 text = "ATHLETIMER",
-                x = 76f * s,
-                y = height * 0.23f,
+                x = 148f * s,
+                y = height * 0.21f,
                 font = displayFont,
-                sizePx = 56f * s,
-                color = Color.WHITE,
+                sizePx = 54f * s,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
@@ -1081,14 +1162,13 @@ internal object TemplateGalleryRenderer {
 
         if (drawRoute) {
             val routeRect = RectF(width * 0.14f, height * 0.28f, width * 0.72f, height * 0.84f)
-            drawRouteVectorOnly(canvas, routeRect, data, BRAND_ORANGE, 12f * s, shadow = true)
+            drawRouteVectorOnly(canvas, routeRect, data, BRAND_CRIMSON, 12f * s, shadow = true)
         }
 
-        // Rotated -90deg stacked pairs on right margin matching Screenshots 2 & 3
         val pairs = listOf(
-            listOf("Distance" to metrics.distance, "Elev Gain" to metrics.elevGain),
-            listOf("Pace" to metrics.pace, "Cal" to metrics.calories),
-            listOf("Time" to metrics.time, metrics.maxMetricLabel to metrics.maxMetricValue)
+            listOf("DISTANCE" to metrics.distance, "ELEV GAIN" to metrics.elevGain),
+            listOf("PACE" to metrics.pace, "CALORIES" to metrics.calories),
+            listOf("TIME" to metrics.time, metrics.maxMetricLabel.uppercase(Locale.US) to metrics.maxMetricValue)
         )
         val anchorYs = listOf(height * 0.78f, height * 0.49f, height * 0.22f)
         pairs.forEachIndexed { idx, group ->
@@ -1096,28 +1176,30 @@ internal object TemplateGalleryRenderer {
             canvas.translate(width - 96f * s, anchorYs[idx])
             canvas.rotate(-90f)
             group.forEachIndexed { lineIdx, (k, v) ->
-                val yOff = lineIdx * 52f * s
+                val yOff = lineIdx * 54f * s
                 val kPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = bodyBoldFont
-                    textSize = 21f * s
-                    color = Color.parseColor("#E5E7EB")
+                    textSize = 19f * s
+                    letterSpacing = 0.06f
+                    color = BRAND_ROSE
                     setShadowLayer(6f * s, 0f, 2f * s, SHADOW_DARK)
                 }
                 val vPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    typeface = bodyBoldFont
-                    textSize = 25f * s
-                    color = Color.WHITE
+                    typeface = displayFont
+                    textSize = 34f * s
+                    letterSpacing = 0.03f
+                    color = BRAND_CHAMPAGNE
                     setShadowLayer(6f * s, 0f, 2f * s, SHADOW_DARK)
                 }
                 canvas.drawText(k, 0f, yOff, kPaint)
-                canvas.drawText(v, 118f * s, yOff, vPaint)
+                canvas.drawText(v, 130f * s, yOff + 2f * s, vPaint)
             }
             canvas.restore()
         }
     }
 
     // -------------------------------------------------------------------------
-    // 11. ROUTE DOTTED RECEIPT (Screenshot 2 Top-Right)
+    // 12. ROUTE DOTTED RECEIPT
     // -------------------------------------------------------------------------
     private fun drawRouteDottedReceipt(
         canvas: Canvas,
@@ -1132,19 +1214,29 @@ internal object TemplateGalleryRenderer {
         s: Float
     ) {
         val pad = 74f * s
-        val routeRect = RectF(pad + 40f * s, 110f * s, width - pad - 40f * s, height * 0.61f)
-        drawRouteVectorOnly(canvas, routeRect, data, BRAND_ORANGE, 12f * s, shadow = true)
+        val routeRect = RectF(pad + 40f * s, 110f * s, width - pad - 40f * s, height * 0.60f)
+        drawRouteVectorOnly(canvas, routeRect, data, BRAND_CRIMSON, 12f * s, shadow = true)
 
-        val receiptTop = height * 0.65f
+        val receiptTop = height * 0.64f
         if (config.showPromoFooter) {
+            RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+                canvas = canvas,
+                cx = pad + 26f * s,
+                cy = receiptTop - 16f * s,
+                sizePx = 46f * s,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
+                handColor = Color.WHITE,
+                shadow = true
+            )
             drawAthletimerWordmark(
                 canvas = canvas,
                 text = "ATHLETIMER",
-                x = pad,
+                x = pad + 64f * s,
                 y = receiptTop,
                 font = displayFont,
-                sizePx = 56f * s,
-                color = Color.WHITE,
+                sizePx = 54f * s,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
@@ -1154,8 +1246,9 @@ internal object TemplateGalleryRenderer {
             left = pad,
             right = width - pad,
             startY = receiptTop + 56f * s,
-            rowGap = 42f * s,
+            rowGap = 44f * s,
             metrics = metrics,
+            displayFont = displayFont,
             bodyFont = bodyFont,
             bodyBoldFont = bodyBoldFont,
             s = s
@@ -1163,7 +1256,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 12. RECEIPT CLEAN (Screenshot 2 Bottom-Left)
+    // 13. RECEIPT CLEAN
     // -------------------------------------------------------------------------
     private fun drawReceiptClean(
         canvas: Canvas,
@@ -1177,16 +1270,26 @@ internal object TemplateGalleryRenderer {
         s: Float
     ) {
         val pad = 74f * s
-        val receiptTop = height * 0.64f
+        val receiptTop = height * 0.62f
         if (config.showPromoFooter) {
+            RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+                canvas = canvas,
+                cx = pad + 26f * s,
+                cy = receiptTop - 16f * s,
+                sizePx = 46f * s,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
+                handColor = Color.WHITE,
+                shadow = true
+            )
             drawAthletimerWordmark(
                 canvas = canvas,
                 text = "ATHLETIMER",
-                x = pad,
+                x = pad + 64f * s,
                 y = receiptTop,
                 font = displayFont,
-                sizePx = 56f * s,
-                color = Color.WHITE,
+                sizePx = 54f * s,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.LEFT,
                 shadow = true
             )
@@ -1196,8 +1299,9 @@ internal object TemplateGalleryRenderer {
             left = pad,
             right = width - pad,
             startY = receiptTop + 58f * s,
-            rowGap = 44f * s,
+            rowGap = 45f * s,
             metrics = metrics,
+            displayFont = displayFont,
             bodyFont = bodyFont,
             bodyBoldFont = bodyBoldFont,
             s = s
@@ -1205,7 +1309,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 13. CENTER STACK OVER ROUTE (Screenshot 2 Bottom-Right)
+    // 14. CENTER STACK OVER ROUTE
     // -------------------------------------------------------------------------
     private fun drawCenterStackOverRoute(
         canvas: Canvas,
@@ -1215,30 +1319,28 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         val routeRect = RectF(width * 0.14f, height * 0.13f, width * 0.86f, height * 0.88f)
-        drawRouteVectorOnly(canvas, routeRect, data, BRAND_ORANGE, 14f * s, shadow = true)
+        drawRouteVectorOnly(canvas, routeRect, data, BRAND_CRIMSON, 14f * s, shadow = true)
 
         drawVerticalMetricColumn(
             canvas = canvas,
             cx = width * 0.5f,
-            startY = height * 0.25f,
+            startY = height * 0.23f,
             metrics = metrics,
             showBrand = config.showPromoFooter,
             displayFont = displayFont,
-            bodyFont = bodyFont,
             bodyBoldFont = bodyBoldFont,
             s = s
         )
     }
 
     // -------------------------------------------------------------------------
-    // 14. ROUTE TRIO SHOE (Screenshot 4 Top-Left)
+    // 15. ROUTE TRIO WITH CHRONOGRAPH SEAL
     // -------------------------------------------------------------------------
-    private fun drawRouteTrioShoe(
+    private fun drawRouteTrioChronograph(
         canvas: Canvas,
         width: Int,
         height: Int,
@@ -1246,12 +1348,11 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
-        val routeRect = RectF(width * 0.16f, height * 0.14f, width * 0.84f, height * 0.54f)
-        drawRouteVectorOnly(canvas, routeRect, data, BRAND_ORANGE, 11f * s, shadow = true)
+        val routeRect = RectF(width * 0.16f, height * 0.14f, width * 0.84f, height * 0.53f)
+        drawRouteVectorOnly(canvas, routeRect, data, BRAND_CRIMSON, 11f * s, shadow = true)
 
         val cx = width * 0.5f
         if (config.showPromoFooter) {
@@ -1261,8 +1362,8 @@ internal object TemplateGalleryRenderer {
                 x = cx,
                 y = height * 0.61f,
                 font = displayFont,
-                sizePx = 48f * s,
-                color = Color.WHITE,
+                sizePx = 50f * s,
+                color = BRAND_CHAMPAGNE,
                 align = Paint.Align.CENTER,
                 shadow = true
             )
@@ -1270,9 +1371,9 @@ internal object TemplateGalleryRenderer {
 
         val pad = 74f * s
         val cols = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Time" to metrics.time
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "TIME" to metrics.time
         )
         val colSpan = (width - pad * 2f) / 3f
         cols.forEachIndexed { idx, (lbl, v) ->
@@ -1281,31 +1382,32 @@ internal object TemplateGalleryRenderer {
                 label = lbl,
                 value = v,
                 x = pad + colSpan * (idx + 0.5f),
-                y = height * 0.70f,
-                labelSize = 23f * s,
-                valueSize = 44f * s,
-                labelColor = Color.parseColor("#E5E7EB"),
-                valueColor = Color.WHITE,
-                bodyFont = bodyFont,
-                bodyBoldFont = bodyBoldFont,
+                y = height * 0.71f,
+                labelSize = 20f * s,
+                valueSize = 54f * s,
+                labelColor = BRAND_ROSE,
+                valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont,
+                valueFont = displayFont,
                 align = Paint.Align.CENTER,
                 shadow = true
             )
         }
 
-        drawRunningShoeIcon(
+        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
             canvas = canvas,
             cx = cx,
-            cy = height * 0.79f,
-            sizePx = 66f * s,
-            color = Color.WHITE,
-            filled = false,
+            cy = height * 0.80f,
+            sizePx = 68f * s,
+            accentColor = BRAND_ROSE,
+            secondaryColor = BRAND_CHAMPAGNE,
+            handColor = Color.WHITE,
             shadow = true
         )
     }
 
     // -------------------------------------------------------------------------
-    // 15. MINIMAL ROUTE MARK (Screenshot 4 Top-Right)
+    // 16. MINIMAL ROUTE MARK
     // -------------------------------------------------------------------------
     private fun drawMinimalRouteMark(
         canvas: Canvas,
@@ -1317,34 +1419,37 @@ internal object TemplateGalleryRenderer {
         bodyBoldFont: Typeface,
         s: Float
     ) {
-        val routeRect = RectF(width * 0.16f, height * 0.22f, width * 0.84f, height * 0.60f)
-        drawRouteVectorOnly(canvas, routeRect, data, BRAND_ORANGE, 12f * s, shadow = true)
+        val routeRect = RectF(width * 0.16f, height * 0.21f, width * 0.84f, height * 0.59f)
+        drawRouteVectorOnly(canvas, routeRect, data, BRAND_CRIMSON, 12f * s, shadow = true)
 
         if (config.showPromoFooter) {
-            drawAthletimerWordmark(
+            drawAthletimerLockup(
                 canvas = canvas,
-                text = "ATHLETIMER",
-                x = width * 0.5f,
-                y = height * 0.69f,
-                font = displayFont,
-                sizePx = 56f * s,
-                color = Color.WHITE,
-                align = Paint.Align.CENTER,
+                cx = width * 0.5f,
+                cy = height * 0.68f,
+                displayFont = displayFont,
+                markSizePx = 52f * s,
+                wordmarkSizePx = 56f * s,
+                primaryColor = BRAND_CHAMPAGNE,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
                 shadow = true
             )
         } else {
             val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = bodyBoldFont
-                textSize = 42f * s
+                textSize = 40f * s
+                letterSpacing = 0.08f
                 textAlign = Paint.Align.CENTER
-                color = Color.WHITE
+                color = BRAND_CHAMPAGNE
+                setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
             }
             canvas.drawText(data.modeBadgeLabel, width * 0.5f, height * 0.69f, valPaint)
         }
     }
 
     // -------------------------------------------------------------------------
-    // 16. VERTICAL STACK PURE (Screenshot 5 Top-Left)
+    // 17. VERTICAL STACK PURE
     // -------------------------------------------------------------------------
     private fun drawVerticalStackPure(
         canvas: Canvas,
@@ -1353,25 +1458,23 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         drawVerticalMetricColumn(
             canvas = canvas,
             cx = width * 0.5f,
-            startY = height * 0.20f,
+            startY = height * 0.19f,
             metrics = metrics,
             showBrand = config.showPromoFooter,
             displayFont = displayFont,
-            bodyFont = bodyFont,
             bodyBoldFont = bodyBoldFont,
             s = s
         )
     }
 
     // -------------------------------------------------------------------------
-    // 14. CAPSULE CLUSTER (Screenshot 4 Top-Right)
+    // 18. BURGUNDY CAPSULE CLUSTER
     // -------------------------------------------------------------------------
     private fun drawCapsuleCluster(
         canvas: Canvas,
@@ -1384,29 +1487,29 @@ internal object TemplateGalleryRenderer {
         s: Float
     ) {
         val cx = width * 0.5f
-        val startY = height * 0.36f
-        val rowGap = 76f * s
+        val startY = height * 0.35f
+        val rowGap = 78f * s
 
-        val pillH = 62f * s
-        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#6609090B") }
+        val pillH = 64f * s
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_BURGUNDY_GLASS }
         val pillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2.6f * s
-            color = Color.WHITE
+            color = BRAND_CHAMPAGNE
         }
         val pillTxtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyBoldFont
-            textSize = 27f * s
-            color = Color.WHITE
+            textSize = 26f * s
+            color = BRAND_CHAMPAGNE
         }
         val brandTxtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = displayFont
-            textSize = 36f * s
-            letterSpacing = 0.05f
-            color = Color.WHITE
+            textSize = 38f * s
+            letterSpacing = 0.07f
+            color = BRAND_CHAMPAGNE
         }
 
-        val shoeIconToken = "__SHOE_ICON__"
+        val markToken = "__CHRONO_MARK__"
         val boltIconToken = "__BOLT_ICON__"
         val brandToken = "__BRAND__"
 
@@ -1414,10 +1517,10 @@ internal object TemplateGalleryRenderer {
             buildList {
                 if (config.showPromoFooter) add(brandToken)
                 add(metrics.upperDate)
-                add(shoeIconToken)
+                add(markToken)
             },
             listOf("DISTANCE ${metrics.distance.uppercase(Locale.US)}", "PACE ${metrics.pace.uppercase(Locale.US)}"),
-            listOf("TIME ${metrics.time.uppercase(Locale.US)}", "ELEV GAIN ${metrics.elevGain.uppercase(Locale.US)}"),
+            listOf("TIME ${metrics.time.uppercase(Locale.US)}", "ELEV ${metrics.elevGain.uppercase(Locale.US)}"),
             listOf(
                 boltIconToken,
                 "CAL ${metrics.calories.uppercase(Locale.US)}",
@@ -1428,9 +1531,9 @@ internal object TemplateGalleryRenderer {
         rows.forEachIndexed { rIdx, items ->
             val widths = items.map { token ->
                 when (token) {
-                    shoeIconToken -> 74f * s
+                    markToken -> pillH
                     boltIconToken -> pillH
-                    brandToken -> brandTxtPaint.measureText("ATHLETIMER") + 46f * s
+                    brandToken -> brandTxtPaint.measureText("ATHLETIMER") + 50f * s
                     else -> pillTxtPaint.measureText(token) + 44f * s
                 }
             }
@@ -1442,17 +1545,26 @@ internal object TemplateGalleryRenderer {
                 val w = widths[iIdx]
                 val rect = RectF(x, y, x + w, y + pillH)
                 canvas.drawRoundRect(rect, pillH / 2f, pillH / 2f, pillBg)
-                canvas.drawRoundRect(rect, pillH / 2f, pillH / 2f, pillBorder)
+                canvas.drawRoundRect(
+                    rect,
+                    pillH / 2f,
+                    pillH / 2f,
+                    if (token == brandToken) {
+                        Paint(pillBorder).apply { color = BRAND_ROSE }
+                    } else {
+                        pillBorder
+                    }
+                )
                 when (token) {
-                    shoeIconToken -> {
-                        drawRunningShoeIcon(
+                    markToken -> {
+                        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
                             canvas = canvas,
                             cx = rect.centerX(),
                             cy = rect.centerY(),
-                            sizePx = 38f * s,
-                            color = Color.WHITE,
-                            filled = false,
-                            shadow = false
+                            sizePx = 42f * s,
+                            accentColor = BRAND_ROSE,
+                            secondaryColor = BRAND_CHAMPAGNE,
+                            handColor = Color.WHITE
                         )
                     }
                     boltIconToken -> {
@@ -1461,7 +1573,7 @@ internal object TemplateGalleryRenderer {
                             cx = rect.centerX(),
                             cy = rect.centerY(),
                             sizePx = 28f * s,
-                            color = Color.WHITE
+                            color = BRAND_ROSE
                         )
                     }
                     brandToken -> {
@@ -1481,7 +1593,7 @@ internal object TemplateGalleryRenderer {
     }
 
     // -------------------------------------------------------------------------
-    // 18. KM SPLITS BARS (Screenshot 5 Bottom-Left)
+    // 19. KM SPLITS BARS
     // -------------------------------------------------------------------------
     private fun drawKmSplitsBars(
         canvas: Canvas,
@@ -1490,36 +1602,42 @@ internal object TemplateGalleryRenderer {
         data: HighlightShareData,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         val pad = 80f * s
         val splitsList = rememberDerivedSplits(data)
-        val headerY = height * 0.41f
+        val headerY = height * 0.39f
 
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
-            textSize = 42f * s
-            color = Color.WHITE
+            typeface = displayFont
+            textSize = 52f * s
+            letterSpacing = 0.06f
+            color = BRAND_CHAMPAGNE
             setShadowLayer(8f * s, 0f, 2f * s, SHADOW_DARK)
         }
-        canvas.drawText(if (data.distance.isGpsTracked) "KM Splits" else "Lap Splits", pad, headerY, headerPaint)
+        canvas.drawText(if (data.distance.isGpsTracked) "KM SPLITS" else "LAP SPLITS", pad, headerY, headerPaint)
 
         val fastestPace = splitsList.minOfOrNull { it.second }?.coerceAtLeast(60) ?: 240
         val slowestPace = splitsList.maxOfOrNull { it.second }?.coerceAtLeast(fastestPace + 20) ?: 360
 
         val barLeft = pad + 56f * s
-        val barMaxRight = width - pad - 110f * s
-        val rowGap = 46f * s
+        val barMaxRight = width - pad - 120f * s
+        val rowGap = 48f * s
         val idxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyFont
-            textSize = 26f * s
-            color = Color.WHITE
+            typeface = bodyBoldFont
+            textSize = 25f * s
+            color = BRAND_ROSE
             setShadowLayer(6f * s, 0f, 1f * s, SHADOW_DARK)
         }
-        val paceRightPaint = Paint(idxPaint).apply { textAlign = Paint.Align.RIGHT }
-        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_ORANGE }
+        val paceRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = displayFont
+            textSize = 34f * s
+            letterSpacing = 0.04f
+            textAlign = Paint.Align.RIGHT
+            color = BRAND_CHAMPAGNE
+            setShadowLayer(6f * s, 0f, 1f * s, SHADOW_DARK)
+        }
 
         var lastRowY = headerY + 54f * s
         splitsList.take(5).forEachIndexed { idx, (labelNum, paceSec) ->
@@ -1533,27 +1651,32 @@ internal object TemplateGalleryRenderer {
             }
             val barW = (barMaxRight - barLeft) * speedNorm.coerceIn(0.35f, 1f)
             val barRect = RectF(barLeft, y - 10f * s, barLeft + barW, y + 10f * s)
+            val isFastest = paceSec == fastestPace
+            val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isFastest) BRAND_CHAMPAGNE else BRAND_CRIMSON
+            }
             canvas.drawRoundRect(barRect, 10f * s, 10f * s, barPaint)
-            canvas.drawText(TimeFormatter.formatPace(paceSec), width - pad, y + 8f * s, paceRightPaint)
+            canvas.drawText(TimeFormatter.formatPace(paceSec), width - pad, y + 10f * s, paceRightPaint)
         }
 
         if (config.showPromoFooter) {
-            drawAthletimerWordmark(
+            drawAthletimerLockup(
                 canvas = canvas,
-                text = "ATHLETIMER",
-                x = width * 0.5f,
-                y = lastRowY + 78f * s,
-                font = displayFont,
-                sizePx = 46f * s,
-                color = Color.WHITE,
-                align = Paint.Align.CENTER,
+                cx = width * 0.5f,
+                cy = lastRowY + 78f * s,
+                displayFont = displayFont,
+                markSizePx = 44f * s,
+                wordmarkSizePx = 46f * s,
+                primaryColor = BRAND_CHAMPAGNE,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
                 shadow = true
             )
         }
     }
 
     // -------------------------------------------------------------------------
-    // 19. HERO TRIO MINI ROUTE (Screenshot 5 Bottom-Right)
+    // 20. HERO TRIO + MINI ROUTE
     // -------------------------------------------------------------------------
     private fun drawHeroTrioMiniRoute(
         canvas: Canvas,
@@ -1563,16 +1686,15 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         config: HighlightShareConfig,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         val cx = width * 0.5f
         val startY = height * 0.26f
         val rows = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Time" to metrics.time
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "TIME" to metrics.time
         )
         rows.forEachIndexed { idx, (lbl, valStr) ->
             drawMetricPair(
@@ -1580,31 +1702,32 @@ internal object TemplateGalleryRenderer {
                 label = lbl,
                 value = valStr,
                 x = cx,
-                y = startY + idx * 142f * s,
-                labelSize = 27f * s,
-                valueSize = 68f * s,
-                labelColor = Color.parseColor("#E5E7EB"),
-                valueColor = Color.WHITE,
-                bodyFont = bodyFont,
-                bodyBoldFont = bodyBoldFont,
+                y = startY + idx * 144f * s,
+                labelSize = 23f * s,
+                valueSize = 80f * s,
+                labelColor = BRAND_ROSE,
+                valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont,
+                valueFont = displayFont,
                 align = Paint.Align.CENTER,
                 shadow = true
             )
         }
 
-        val miniRect = RectF(width * 0.28f, height * 0.59f, width * 0.72f, height * 0.80f)
-        drawRouteVectorOnly(canvas, miniRect, data, BRAND_ORANGE, 9f * s, shadow = true)
+        val miniRect = RectF(width * 0.28f, height * 0.59f, width * 0.72f, height * 0.79f)
+        drawRouteVectorOnly(canvas, miniRect, data, BRAND_CRIMSON, 9f * s, shadow = true)
 
         if (config.showPromoFooter) {
-            drawAthletimerWordmark(
+            drawAthletimerLockup(
                 canvas = canvas,
-                text = "ATHLETIMER",
-                x = cx,
-                y = height * 0.87f,
-                font = displayFont,
-                sizePx = 46f * s,
-                color = Color.WHITE,
-                align = Paint.Align.CENTER,
+                cx = cx,
+                cy = height * 0.87f,
+                displayFont = displayFont,
+                markSizePx = 44f * s,
+                wordmarkSizePx = 46f * s,
+                primaryColor = BRAND_CHAMPAGNE,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
                 shadow = true
             )
         }
@@ -1613,6 +1736,43 @@ internal object TemplateGalleryRenderer {
     // -------------------------------------------------------------------------
     // SHARED DRAWING PRIMITIVES
     // -------------------------------------------------------------------------
+    private fun drawAthletimerLockup(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        displayFont: Typeface,
+        markSizePx: Float,
+        wordmarkSizePx: Float,
+        primaryColor: Int,
+        accentColor: Int,
+        secondaryColor: Int,
+        shadow: Boolean
+    ) {
+        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = displayFont
+            textSize = wordmarkSizePx
+            letterSpacing = 0.09f
+            color = primaryColor
+            if (shadow) setShadowLayer(wordmarkSizePx * 0.20f, 0f, 3f, SHADOW_DARK)
+        }
+        val wordW = brandPaint.measureText("ATHLETIMER")
+        val gap = markSizePx * 0.28f
+        val totalW = markSizePx + gap + wordW
+        val startX = cx - totalW * 0.5f
+
+        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+            canvas = canvas,
+            cx = startX + markSizePx * 0.5f,
+            cy = cy - wordmarkSizePx * 0.34f,
+            sizePx = markSizePx,
+            accentColor = accentColor,
+            secondaryColor = secondaryColor,
+            handColor = primaryColor,
+            shadow = shadow
+        )
+        canvas.drawText("ATHLETIMER", startX + markSizePx + gap, cy, brandPaint)
+    }
+
     private fun drawVerticalMetricColumn(
         canvas: Canvas,
         cx: Float,
@@ -1620,32 +1780,32 @@ internal object TemplateGalleryRenderer {
         metrics: FormattedRunMetrics,
         showBrand: Boolean,
         displayFont: Typeface,
-        bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         var y = startY
         if (showBrand) {
-            drawAthletimerWordmark(
+            drawAthletimerLockup(
                 canvas = canvas,
-                text = "ATHLETIMER",
-                x = cx,
-                y = y,
-                font = displayFont,
-                sizePx = 48f * s,
-                color = Color.WHITE,
-                align = Paint.Align.CENTER,
+                cx = cx,
+                cy = y,
+                displayFont = displayFont,
+                markSizePx = 46f * s,
+                wordmarkSizePx = 48f * s,
+                primaryColor = BRAND_CHAMPAGNE,
+                accentColor = BRAND_ROSE,
+                secondaryColor = BRAND_CHAMPAGNE,
                 shadow = true
             )
-            y += 96f * s
+            y += 98f * s
         }
         val stack = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Time" to metrics.time,
-            "Elev Gain" to metrics.elevGain,
-            "Cal" to metrics.calories,
-            metrics.maxMetricLabel to metrics.maxMetricValue
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "TIME" to metrics.time,
+            "ELEV GAIN" to metrics.elevGain,
+            "CALORIES" to metrics.calories,
+            metrics.maxMetricLabel.uppercase(Locale.US) to metrics.maxMetricValue
         )
         stack.forEachIndexed { idx, (lbl, v) ->
             drawMetricPair(
@@ -1654,12 +1814,12 @@ internal object TemplateGalleryRenderer {
                 value = v,
                 x = cx,
                 y = y + idx * 144f * s,
-                labelSize = 24f * s,
-                valueSize = 58f * s,
-                labelColor = Color.parseColor("#E5E7EB"),
-                valueColor = Color.WHITE,
-                bodyFont = bodyFont,
-                bodyBoldFont = bodyBoldFont,
+                labelSize = 21f * s,
+                valueSize = 68f * s,
+                labelColor = BRAND_ROSE,
+                valueColor = BRAND_CHAMPAGNE,
+                labelFont = bodyBoldFont,
+                valueFont = displayFont,
                 align = Paint.Align.CENTER,
                 shadow = true
             )
@@ -1673,33 +1833,36 @@ internal object TemplateGalleryRenderer {
         startY: Float,
         rowGap: Float,
         metrics: FormattedRunMetrics,
+        displayFont: Typeface,
         bodyFont: Typeface,
         bodyBoldFont: Typeface,
         s: Float
     ) {
         val rows = listOf(
-            "Distance" to metrics.distance,
-            "Pace" to metrics.pace,
-            "Time" to metrics.time,
-            "Elev Gain" to metrics.elevGain,
-            "Cal" to metrics.calories,
-            metrics.maxMetricLabel to metrics.maxMetricValue
+            "DISTANCE" to metrics.distance,
+            "PACE" to metrics.pace,
+            "TIME" to metrics.time,
+            "ELEV GAIN" to metrics.elevGain,
+            "CALORIES" to metrics.calories,
+            metrics.maxMetricLabel.uppercase(Locale.US) to metrics.maxMetricValue
         )
         val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyFont
-            textSize = 27f * s
-            color = Color.WHITE
+            typeface = bodyBoldFont
+            textSize = 23f * s
+            letterSpacing = 0.06f
+            color = BRAND_ROSE
             setShadowLayer(6f * s, 0f, 1.5f * s, SHADOW_DARK)
         }
         val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
-            textSize = 27f * s
+            typeface = displayFont
+            textSize = 36f * s
+            letterSpacing = 0.04f
             textAlign = Paint.Align.RIGHT
-            color = Color.WHITE
+            color = BRAND_CHAMPAGNE
             setShadowLayer(6f * s, 0f, 1.5f * s, SHADOW_DARK)
         }
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#B5FFFFFF")
+            color = Color.parseColor("#A6E85C75")
             strokeWidth = 2.6f * s
             strokeCap = Paint.Cap.ROUND
             pathEffect = DashPathEffect(floatArrayOf(2.5f * s, 10f * s), 0f)
@@ -1709,7 +1872,7 @@ internal object TemplateGalleryRenderer {
             val kw = keyPaint.measureText(k)
             val vw = valPaint.measureText(v)
             canvas.drawText(k, left, y, keyPaint)
-            canvas.drawText(v, right, y, valPaint)
+            canvas.drawText(v, right, y + 3f * s, valPaint)
             val dStart = left + kw + 14f * s
             val dEnd = right - vw - 14f * s
             if (dEnd > dStart + 12f * s) {
@@ -1731,7 +1894,6 @@ internal object TemplateGalleryRenderer {
         canvas.save()
         canvas.clipRect(clipRect)
 
-        // Base color
         canvas.drawRect(
             clipRect,
             Paint().apply {
@@ -1769,7 +1931,6 @@ internal object TemplateGalleryRenderer {
             var tilesDrawn = 0
             val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 if (!isSatellite) {
-                    // Clean bright editorial map wash over tiles
                     val sat = ColorMatrix().apply { setSaturation(0.35f) }
                     val bright = ColorMatrix(
                         floatArrayOf(
@@ -1827,14 +1988,13 @@ internal object TemplateGalleryRenderer {
             } else {
                 drawCleanLightCartographicMap(canvas, clipRect, s)
             }
-            drawOlympicTrackPath(canvas, routeRect, BRAND_ORANGE, 12f * s)
+            drawOlympicTrackPath(canvas, routeRect, BRAND_CRIMSON, 12f * s)
         }
 
         canvas.restore()
     }
 
     private fun drawCleanLightCartographicMap(canvas: Canvas, rect: RectF, s: Float) {
-        // Soft green park areas matching Screenshot 1
         val parkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#DDEBD2") }
         val p1 = Path().apply {
             moveTo(rect.left + rect.width() * 0.04f, rect.top + rect.height() * 0.14f)
@@ -1863,7 +2023,6 @@ internal object TemplateGalleryRenderer {
         }
         canvas.drawPath(p3, parkPaint)
 
-        // Crisp white roads & fine city blocks
         val majorRoad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
@@ -1910,7 +2069,6 @@ internal object TemplateGalleryRenderer {
             )
         }
 
-        // Earth tone dirt road & canal trace
         val road = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#6D674C")
             style = Paint.Style.STROKE
@@ -1937,7 +2095,7 @@ internal object TemplateGalleryRenderer {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             strokeWidth = (if (isSatellite) 17f else 13f) * s
-            color = if (isSatellite) Color.parseColor("#D8180804") else Color.parseColor("#F5FFFFFF")
+            color = if (isSatellite) Color.parseColor("#D814070B") else Color.parseColor("#F5FFFFFF")
         }
         canvas.drawPath(path, casing)
 
@@ -1946,25 +2104,23 @@ internal object TemplateGalleryRenderer {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             strokeWidth = (if (isSatellite) 10f else 8f) * s
-            color = BRAND_ORANGE
+            color = BRAND_CRIMSON
         }
         canvas.drawPath(path, core)
 
         if (showPins) {
             val first = screenPts.first()
             val last = screenPts.last()
-            // Green start pin matching Screenshot 5
             canvas.drawCircle(first.first, first.second, 14f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
             canvas.drawCircle(first.first, first.second, 10f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_GREEN })
-            // Checkered 2x2 finish pin matching Screenshot 5
             val pinRadius = 15f * s
             val innerR = 11.5f * s
             canvas.drawCircle(last.first, last.second, pinRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
             canvas.save()
             val pinClip = Path().apply { addCircle(last.first, last.second, innerR, Path.Direction.CW) }
             canvas.clipPath(pinClip)
-            val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#18181B") }
-            val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_BURGUNDY_DARK }
+            val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_CHAMPAGNE }
             canvas.drawRect(last.first - innerR, last.second - innerR, last.first, last.second, darkPaint)
             canvas.drawRect(last.first, last.second - innerR, last.first + innerR, last.second, lightPaint)
             canvas.drawRect(last.first - innerR, last.second, last.first, last.second + innerR, lightPaint)
@@ -2013,7 +2169,7 @@ internal object TemplateGalleryRenderer {
             strokeJoin = Paint.Join.ROUND
             strokeWidth = strokeWidthPx
             this.color = color
-            if (shadow) setShadowLayer(strokeWidthPx * 0.7f, 0f, 3f, Color.parseColor("#66000000"))
+            if (shadow) setShadowLayer(strokeWidthPx * 0.7f, 0f, 3f, SHADOW_DARK)
         }
         canvas.drawPath(path, paint)
     }
@@ -2041,83 +2197,39 @@ internal object TemplateGalleryRenderer {
         canvas.drawRoundRect(trackRect, rad, rad, p)
     }
 
-    private fun drawRunningShoeIcon(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        sizePx: Float,
-        color: Int,
-        filled: Boolean,
-        shadow: Boolean
-    ) {
-        val w = sizePx
-        val h = sizePx * 0.56f
-        val left = cx - w * 0.5f
-        val top = cy - h * 0.5f
-
-        val path = Path().apply {
-            // Classic stylized athletic running shoe silhouette facing right
-            moveTo(left + w * 0.08f, top + h * 0.34f)
-            lineTo(left + w * 0.28f, top + h * 0.14f)
-            lineTo(left + w * 0.42f, top + h * 0.40f)
-            lineTo(left + w * 0.72f, top + h * 0.52f)
-            quadTo(left + w * 0.96f, top + h * 0.60f, left + w * 0.95f, top + h * 0.84f)
-            lineTo(left + w * 0.06f, top + h * 0.84f)
-            quadTo(left + w * 0.02f, top + h * 0.58f, left + w * 0.08f, top + h * 0.34f)
-            close()
-        }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            if (filled) {
-                style = Paint.Style.FILL
-            } else {
-                style = Paint.Style.STROKE
-                strokeWidth = (sizePx * 0.075f).coerceAtLeast(2.2f)
-                strokeJoin = Paint.Join.ROUND
-                strokeCap = Paint.Cap.ROUND
-            }
-            if (shadow) {
-                setShadowLayer(sizePx * 0.14f, 0f, 2f, SHADOW_DARK)
-            }
-        }
-        canvas.drawPath(path, paint)
-
-        // Crisp midsole accent line when outlined
-        if (!filled) {
-            canvas.drawLine(
-                left + w * 0.08f,
-                top + h * 0.72f,
-                left + w * 0.90f,
-                top + h * 0.72f,
-                paint
-            )
-        }
-    }
-
-    private fun drawReplayPlayBadge(
+    private fun drawChronographReplayEmblem(
         canvas: Canvas,
         cx: Float,
         cy: Float,
         s: Float
     ) {
-        val boxW = 74f * s
-        val boxH = 54f * s
-        val boxRect = RectF(cx - boxW * 0.5f, cy - boxH * 0.5f, cx + boxW * 0.5f, cy + boxH * 0.5f)
-        val boxFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#38000000") }
-        val boxStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val radius = 38f * s
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_BURGUNDY_GLASS }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 3f * s
-            color = Color.WHITE
+            strokeWidth = 3.2f * s
+            color = BRAND_ROSE
         }
-        canvas.drawRoundRect(boxRect, 12f * s, 12f * s, boxFill)
-        canvas.drawRoundRect(boxRect, 12f * s, 12f * s, boxStroke)
+        val arcRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+        canvas.drawCircle(cx, cy, radius, bgPaint)
+        canvas.drawCircle(cx, cy, radius, strokePaint)
+        canvas.drawArc(
+            arcRect,
+            -90f,
+            245f,
+            false,
+            Paint(strokePaint).apply {
+                color = BRAND_CHAMPAGNE
+                strokeCap = Paint.Cap.ROUND
+            }
+        )
         val tri = Path().apply {
-            moveTo(cx - 8f * s, cy - 12f * s)
-            lineTo(cx + 14f * s, cy)
-            lineTo(cx - 8f * s, cy + 12f * s)
+            moveTo(cx - 9f * s, cy - 13f * s)
+            lineTo(cx + 15f * s, cy)
+            lineTo(cx - 9f * s, cy + 13f * s)
             close()
         }
-        canvas.drawPath(tri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        canvas.drawPath(tri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND_CHAMPAGNE })
     }
 
     private fun drawLightningBoltIcon(
@@ -2172,26 +2284,28 @@ internal object TemplateGalleryRenderer {
         valueSize: Float,
         labelColor: Int,
         valueColor: Int,
-        bodyFont: Typeface,
-        bodyBoldFont: Typeface,
+        labelFont: Typeface,
+        valueFont: Typeface,
         align: Paint.Align,
         shadow: Boolean
     ) {
         val lblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyFont
+            typeface = labelFont
             textSize = labelSize
+            letterSpacing = 0.08f
             textAlign = align
             color = labelColor
             if (shadow) setShadowLayer(8f, 0f, 2f, SHADOW_DARK)
         }
         val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bodyBoldFont
+            typeface = valueFont
             textSize = valueSize
+            letterSpacing = 0.03f
             textAlign = align
             color = valueColor
             if (shadow) setShadowLayer(10f, 0f, 3f, SHADOW_DARK)
         }
-        canvas.drawText(label, x, y - valueSize * 0.88f, lblPaint)
+        canvas.drawText(label, x, y - valueSize * 0.86f, lblPaint)
         canvas.drawText(value, x, y, valPaint)
     }
 
@@ -2245,7 +2359,8 @@ internal object TemplateGalleryRenderer {
     private fun loadFontSafe(context: Context, fontRes: Int, fallback: Typeface): Typeface {
         return try {
             ResourcesCompat.getFont(context, fontRes) ?: fallback
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("TemplateGalleryRenderer", "Failed loading fontRes=$fontRes; using fallback", t)
             fallback
         }
     }

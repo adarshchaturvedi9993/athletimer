@@ -6,6 +6,7 @@ import com.luckydev.athletimer.domain.model.StopwatchStatus
 
 fun interface MonotonicClock {
     fun elapsedNanos(): Long
+    fun elapsedMillis(): Long = elapsedNanos() / 1_000_000L
 }
 
 object SystemMonotonicClock : MonotonicClock {

@@ -16,6 +16,7 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.FitnessDashboardUiModel
 import com.luckydev.athletimer.health.DailyFitnessBucket
 import com.luckydev.athletimer.health.StatsTimeframe
+import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.util.TimeFormatter
 import java.text.NumberFormat
 import java.util.Locale
@@ -805,17 +806,20 @@ object FitnessStatsHighlightRenderer {
         s: Float
     ) {
         val cy = (top + bottom) / 2f
-        val markSize = 44f * s
+        val markSize = 46f * s
         val markRect = RectF(left, cy - markSize / 2f, left + markSize, cy + markSize / 2f)
         val markBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent }
         canvas.drawRoundRect(markRect, 12f * s, 12f * s, markBg)
 
-        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 3.5f * s
-            color = palette.badgeTextOnAccent
-        }
-        canvas.drawCircle(markRect.centerX(), markRect.centerY() + 2f * s, markSize * 0.27f, ringPaint)
+        RunHighlightBitmapRenderer.drawAthletimerChronographMark(
+            canvas = canvas,
+            cx = markRect.centerX(),
+            cy = markRect.centerY(),
+            sizePx = markSize * 0.78f,
+            accentColor = palette.badgeTextOnAccent,
+            secondaryColor = adjustAlpha(palette.badgeTextOnAccent, 0.78f),
+            handColor = palette.badgeTextOnAccent
+        )
 
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = displayFont
@@ -873,7 +877,8 @@ object FitnessStatsHighlightRenderer {
     private fun loadFontSafe(context: Context, fontRes: Int, fallback: Typeface): Typeface {
         return try {
             ResourcesCompat.getFont(context, fontRes) ?: fallback
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("FitnessStatsRenderer", "Failed loading fontRes=$fontRes; using fallback", t)
             fallback
         }
     }

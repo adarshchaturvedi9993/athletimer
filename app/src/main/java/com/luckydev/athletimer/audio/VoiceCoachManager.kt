@@ -2,6 +2,7 @@ package com.luckydev.athletimer.audio
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import com.luckydev.athletimer.util.AthletimerLog
 import java.util.Locale
 
 interface VoiceCoach {
@@ -37,7 +38,8 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
                 if (released) {
                     try {
                         tts?.shutdown()
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        AthletimerLog.w("VoiceCoach", "Failed shutting down TTS after early release", t)
                     }
                     tts = null
                     return@TextToSpeech
@@ -56,14 +58,16 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
                             pendingCue = null
                             speakInternal(queued, flush = true, rate = 0.92f)
                         }
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        AthletimerLog.w("VoiceCoach", "Failed configuring TTS voice engine", t)
                         isReady = false
                     }
                 } else {
                     isReady = false
                 }
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("VoiceCoach", "Failed initializing TextToSpeech engine", t)
             tts = null
             isReady = false
         }
@@ -89,8 +93,8 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
             engine.setSpeechRate(rate)
             val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             engine.speak(text, mode, null, "athletimer_cue_${System.nanoTime()}")
-        } catch (_: Throwable) {
-            // Voice guidance must never disrupt workout flow or timing accuracy
+        } catch (t: Throwable) {
+            AthletimerLog.w("VoiceCoach", "Failed speaking TTS cue", t)
         }
     }
 
@@ -98,7 +102,8 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
         pendingCue = null
         try {
             tts?.stop()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("VoiceCoach", "Failed stopping TTS playback", t)
         }
     }
 
@@ -108,7 +113,8 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
         try {
             tts?.stop()
             tts?.shutdown()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("VoiceCoach", "Failed releasing TTS engine", t)
         } finally {
             tts = null
             isReady = false

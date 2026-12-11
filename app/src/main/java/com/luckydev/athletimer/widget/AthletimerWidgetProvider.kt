@@ -34,7 +34,7 @@ class AthletimerWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val app = context.applicationContext as? AthletimerApp ?: return
-        val coordinator = app.stopwatchCoordinator
+        val coordinator = app.container.stopwatchCoordinator
 
         when (intent.action) {
             ACTION_START_OR_RESUME -> {
@@ -89,7 +89,7 @@ class AthletimerWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val app = context.applicationContext as? AthletimerApp
-            val snapshot = app?.stopwatchEngine?.snapshot()
+            val snapshot = app?.container?.stopwatchEngine?.snapshot()
             val status = snapshot?.status ?: StopwatchStatus.READY
             val distanceCode = snapshot?.distance?.code ?: "100M"
             val elapsedMs = snapshot?.elapsedMs ?: 0L

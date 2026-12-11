@@ -75,7 +75,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,12 +85,52 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.RoutePoint
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.map.SatelliteTileMath
 import com.luckydev.athletimer.map.TileLookupResult
+import com.luckydev.athletimer.ui.theme.AthletimerAmberGold
+import com.luckydev.athletimer.ui.theme.AthletimerTrackAccent
+import com.luckydev.athletimer.ui.theme.AthletimerTrackGlow
+import com.luckydev.athletimer.ui.theme.AthletimerTrackGlowSoft
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.EmeraldSuccess
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.MapAerialCross
+import com.luckydev.athletimer.ui.theme.MapAerialMajor
+import com.luckydev.athletimer.ui.theme.MapAerialWave
+import com.luckydev.athletimer.ui.theme.MapBgAerial
+import com.luckydev.athletimer.ui.theme.MapBgNoir
+import com.luckydev.athletimer.ui.theme.MapBgTopo
+import com.luckydev.athletimer.ui.theme.MapHudBorder
+import com.luckydev.athletimer.ui.theme.MapHudChipHighlight
+import com.luckydev.athletimer.ui.theme.MapHudChipOnHighlight
+import com.luckydev.athletimer.ui.theme.MapHudGlassBorderSoft
+import com.luckydev.athletimer.ui.theme.MapHudGlassDarkStrong
+import com.luckydev.athletimer.ui.theme.MapHudOverlayDark
+import com.luckydev.athletimer.ui.theme.MapHudTextPrimary
+import com.luckydev.athletimer.ui.theme.MapNoirMajor
+import com.luckydev.athletimer.ui.theme.MapNoirWave
+import com.luckydev.athletimer.ui.theme.MapSkyEdge
+import com.luckydev.athletimer.ui.theme.MapSkyMidAerial
+import com.luckydev.athletimer.ui.theme.MapSkyMidNoir
+import com.luckydev.athletimer.ui.theme.MapSkyMidTopo
+import com.luckydev.athletimer.ui.theme.MapSkyMistNoir
+import com.luckydev.athletimer.ui.theme.MapSkyMistTop
+import com.luckydev.athletimer.ui.theme.MapSkyMistTopo
+import com.luckydev.athletimer.ui.theme.MapTerrainAerial
+import com.luckydev.athletimer.ui.theme.MapTerrainNoir
+import com.luckydev.athletimer.ui.theme.MapTerrainTopo
+import com.luckydev.athletimer.ui.theme.MapTopoCross
+import com.luckydev.athletimer.ui.theme.MapTopoFineGrid
+import com.luckydev.athletimer.ui.theme.MapTopoMajor
+import com.luckydev.athletimer.ui.theme.MapTopoMajorGrid
+import com.luckydev.athletimer.ui.theme.MapTopoWave
+import com.luckydev.athletimer.ui.theme.MapVignetteEdge
+import com.luckydev.athletimer.ui.theme.MapVignetteTop
+import com.luckydev.athletimer.ui.theme.MapWhiteGridFine
+import com.luckydev.athletimer.ui.theme.MapWhiteGridMajor
 import com.luckydev.athletimer.util.TimeFormatter
 import kotlin.math.PI
 import kotlin.math.abs
@@ -107,17 +149,17 @@ private const val MIN_MAP_ZOOM = 12.0f
 private const val MAX_MAP_ZOOM = 22.8f
 private const val DEFAULT_DRONE_PITCH = 42f
 
-private val RouteGlowOrange = Color(0x4DFC4C02)
-private val RouteCoreOrange = Color(0xFFFC4C02)
-private val RouteCoreCoral = Color(0xFFFF7A3D)
-private val RouteStartEmerald = Color(0xFF22C55E)
-private val HudGlassDark = Color(0xD10B0F17)
-private val HudGlassBorder = Color(0x30FFFFFF)
+private val RouteGlowAccent = AthletimerTrackGlowSoft
+private val RouteCoreAccent = AthletimerTrackAccent
+private val RouteCoreHighlight = AthletimerTrackGlow
+private val RouteStartEmerald = EmeraldSuccess
+private val HudGlassDark = MapHudGlassDarkStrong
+private val HudGlassBorder = MapHudGlassBorderSoft
 
-enum class MapVisualStyle(val shortLabel: String, val fullLabel: String) {
-    AERIAL("SAT", "Satellite"),
-    NOIR("DARK", "Slate Noir"),
-    TOPO("TOPO", "Topo Grid")
+enum class MapVisualStyle(@StringRes val shortLabelRes: Int, @StringRes val fullLabelRes: Int) {
+    AERIAL(R.string.map_style_sat_short, R.string.map_style_sat_full),
+    NOIR(R.string.map_style_dark_short, R.string.map_style_dark_full),
+    TOPO(R.string.map_style_topo_short, R.string.map_style_topo_full)
 }
 
 private fun shortestAngleDeltaDeg(fromDeg: Float, toDeg: Float): Float {
@@ -136,7 +178,7 @@ private fun tileParcelHash(x: Int, y: Int): Int {
  * Overhead Drone-View 3D Terrain Map:
  * - Vivid color aerial satellite grading + Slate Noir + Zero-Data Topo vector looks
  * - Continuous world-space topographic contours & metric street grid (zero repeating tile circles)
- * - Strava-grade sunset-orange route ribbon with white casing, directional chevrons & start pin
+ * - Athletimer crimson-rose track ribbon with white casing, directional chevrons & start pin
  * - Frosted glass HUD with rotating North compass, data-saver telemetry & accessibility touch targets
  */
 @Composable
@@ -171,15 +213,17 @@ fun Satellite3DMapView(
     var manualBearingDeg by remember { mutableFloatStateOf(0f) }
 
     // Lock directly onto live head coordinate first, then latest route point
+    val panLat = manualPanLat
+    val panLon = manualPanLon
     val targetCenterLat = when {
-        !followRunner && manualPanLat != null -> manualPanLat!!
+        !followRunner && panLat != null -> panLat
         currentLat != null -> currentLat
         points.isNotEmpty() -> points.last().latitude
         mapState.centerLatitude != null -> mapState.centerLatitude
         else -> 28.6139
     }
     val targetCenterLon = when {
-        !followRunner && manualPanLon != null -> manualPanLon!!
+        !followRunner && panLon != null -> panLon
         currentLon != null -> currentLon
         points.isNotEmpty() -> points.last().longitude
         mapState.centerLongitude != null -> mapState.centerLongitude
@@ -343,7 +387,7 @@ fun Satellite3DMapView(
     }
     val scaleTextPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color(0xFFF4F4F5).toArgb()
+            color = MapHudTextPrimary.toArgb()
             textSize = 26f
             isFakeBoldText = true
             setShadowLayer(4f, 0f, 1f, android.graphics.Color.argb(200, 0, 0, 0))
@@ -370,10 +414,19 @@ fun Satellite3DMapView(
 
     val tileRevision = mapState.tileRevision
     val bgColor = when (activeStyle) {
-        MapVisualStyle.AERIAL -> Color(0xFF0C1219)
-        MapVisualStyle.NOIR -> Color(0xFF0A0D12)
-        MapVisualStyle.TOPO -> Color(0xFF0B141D)
+        MapVisualStyle.AERIAL -> MapBgAerial
+        MapVisualStyle.NOIR -> MapBgNoir
+        MapVisualStyle.TOPO -> MapBgTopo
     }
+    val scaleLabel1km = stringResource(R.string.map_scale_1km)
+    val scaleLabel500m = stringResource(R.string.map_scale_500m)
+    val scaleLabel200m = stringResource(R.string.map_scale_200m)
+    val scaleLabel100m = stringResource(R.string.map_scale_100m)
+    val scaleLabel50m = stringResource(R.string.map_scale_50m)
+    val scaleLabel20m = stringResource(R.string.map_scale_20m)
+    val scaleLabel10m = stringResource(R.string.map_scale_10m)
+    val scaleLabel5m = stringResource(R.string.map_scale_5m)
+    val scaleLabel2m = stringResource(R.string.map_scale_2m)
 
     Box(
         modifier = modifier
@@ -419,7 +472,7 @@ fun Satellite3DMapView(
             )
             .testTag("satellite_3d_map_view")
     ) {
-        // Layer 1: 3D Drone Terrain + World-Space Contours + Strava Route Ribbon
+        // Layer 1: 3D Drone Terrain + World-Space Contours + Athletimer Route Ribbon
         Canvas(modifier = Modifier.fillMaxSize()) {
             @Suppress("UNUSED_EXPRESSION")
             tileRevision
@@ -466,28 +519,28 @@ fun Satellite3DMapView(
 
             when (activeStyle) {
                 MapVisualStyle.AERIAL -> {
-                    terrainBasePaint.color = android.graphics.Color.rgb(18, 25, 33)
-                    topoWavePaint.color = Color(0x2264748B).toArgb()
-                    topoMajorWavePaint.color = Color(0x3694A3B8).toArgb()
-                    fineMeterGridPaint.color = Color(0x14FFFFFF).toArgb()
-                    majorMeterGridPaint.color = Color(0x28FFFFFF).toArgb()
-                    crossTickPaint.color = Color(0x4538BDF8).toArgb()
+                    terrainBasePaint.color = MapTerrainAerial.toArgb()
+                    topoWavePaint.color = MapAerialWave.toArgb()
+                    topoMajorWavePaint.color = MapAerialMajor.toArgb()
+                    fineMeterGridPaint.color = MapWhiteGridFine.toArgb()
+                    majorMeterGridPaint.color = MapWhiteGridMajor.toArgb()
+                    crossTickPaint.color = MapAerialCross.toArgb()
                 }
                 MapVisualStyle.NOIR -> {
-                    terrainBasePaint.color = android.graphics.Color.rgb(14, 16, 22)
-                    topoWavePaint.color = Color(0x1E94A3B8).toArgb()
-                    topoMajorWavePaint.color = Color(0x32CBD5E1).toArgb()
-                    fineMeterGridPaint.color = Color(0x14FFFFFF).toArgb()
-                    majorMeterGridPaint.color = Color(0x28FFFFFF).toArgb()
-                    crossTickPaint.color = Color(0x40FC4C02).toArgb()
+                    terrainBasePaint.color = MapTerrainNoir.toArgb()
+                    topoWavePaint.color = MapNoirWave.toArgb()
+                    topoMajorWavePaint.color = MapNoirMajor.toArgb()
+                    fineMeterGridPaint.color = MapWhiteGridFine.toArgb()
+                    majorMeterGridPaint.color = MapWhiteGridMajor.toArgb()
+                    crossTickPaint.color = AthletimerTrackGlowSoft.toArgb()
                 }
                 MapVisualStyle.TOPO -> {
-                    terrainBasePaint.color = android.graphics.Color.rgb(13, 23, 33)
-                    topoWavePaint.color = Color(0x3238BDF8).toArgb()
-                    topoMajorWavePaint.color = Color(0x5222D3EE).toArgb()
-                    fineMeterGridPaint.color = Color(0x1A7DD3FC).toArgb()
-                    majorMeterGridPaint.color = Color(0x3638BDF8).toArgb()
-                    crossTickPaint.color = Color(0x7022D3EE).toArgb()
+                    terrainBasePaint.color = MapTerrainTopo.toArgb()
+                    topoWavePaint.color = MapTopoWave.toArgb()
+                    topoMajorWavePaint.color = MapTopoMajor.toArgb()
+                    fineMeterGridPaint.color = MapTopoFineGrid.toArgb()
+                    majorMeterGridPaint.color = MapTopoMajorGrid.toArgb()
+                    crossTickPaint.color = MapTopoCross.toArgb()
                 }
             }
 
@@ -691,18 +744,18 @@ fun Satellite3DMapView(
                 val horizonFraction = ((animatedPitch / 62f) * 0.28f).coerceAtLeast(0.11f)
                 val horizonBottomY = h * horizonFraction
                 val skyTop = when (activeStyle) {
-                    MapVisualStyle.TOPO -> Color(0xF0061018)
-                    MapVisualStyle.NOIR -> Color(0xF006070B)
-                    MapVisualStyle.AERIAL -> Color(0xEC070D17)
+                    MapVisualStyle.TOPO -> MapSkyMistTopo
+                    MapVisualStyle.NOIR -> MapSkyMistNoir
+                    MapVisualStyle.AERIAL -> MapSkyMistTop
                 }
                 val skyMid = when (activeStyle) {
-                    MapVisualStyle.TOPO -> Color(0x940D1E2E)
-                    MapVisualStyle.NOIR -> Color(0x9411131B)
-                    MapVisualStyle.AERIAL -> Color(0x8E101A28)
+                    MapVisualStyle.TOPO -> MapSkyMidTopo
+                    MapVisualStyle.NOIR -> MapSkyMidNoir
+                    MapVisualStyle.AERIAL -> MapSkyMidAerial
                 }
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(skyTop, skyMid, Color(0x2819212E), Color.Transparent),
+                        colors = listOf(skyTop, skyMid, MapSkyEdge, Color.Transparent),
                         startY = 0f,
                         endY = horizonBottomY
                     )
@@ -711,9 +764,9 @@ fun Satellite3DMapView(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color(0x45FC4C02),
-                            Color(0x55FFFFFF),
-                            Color(0x45FC4C02),
+                            RouteGlowAccent,
+                            Color.White.copy(alpha = 0.33f),
+                            RouteGlowAccent,
                             Color.Transparent
                         )
                     ),
@@ -726,7 +779,7 @@ fun Satellite3DMapView(
             // Subtle peripheral depth vignette so HUD controls pop over bright satellite imagery
             drawRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0x42000000), Color.Transparent, Color.Transparent, Color(0x4D000000))
+                    colors = listOf(MapVignetteTop, Color.Transparent, Color.Transparent, MapVignetteEdge)
                 )
             )
 
@@ -738,7 +791,7 @@ fun Satellite3DMapView(
                 return Offset(ptArray[0], ptArray[1])
             }
 
-            // Strava-Grade Orange Route Ribbon + White Casing + Directional Chevrons + Emerald Start Pin
+            // Athletimer Track Ribbon + White Casing + Directional Chevrons + Emerald Start Pin
             val lastRoutePt = points.lastOrNull()
             val appendLiveTip = lastRoutePt != null && currentLat != null && currentLon != null && run {
                 val dLatM = (currentLat - lastRoutePt.latitude) * 111_320.0
@@ -778,23 +831,23 @@ fun Satellite3DMapView(
                     color = Color.Black.copy(alpha = 0.65f),
                     style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
-                // Warm orange outer aura
+                // Warm crimson outer aura
                 drawPath(
                     path = routePath,
-                    color = RouteGlowOrange,
+                    color = RouteGlowAccent,
                     style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
-                // Crisp high-contrast outer white halo so orange pops over both green parks & dark slate
+                // Crisp high-contrast outer white halo so track pops over both green parks & dark slate
                 drawPath(
                     path = routePath,
                     color = Color.White.copy(alpha = 0.88f),
                     style = Stroke(width = 6.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
-                // Signature sunset-orange -> coral inner core
+                // Signature crimson -> rose inner core
                 drawPath(
                     path = routePath,
                     brush = Brush.linearGradient(
-                        colors = listOf(RouteCoreOrange, RouteCoreCoral, RouteCoreOrange)
+                        colors = listOf(RouteCoreAccent, RouteCoreHighlight, RouteCoreAccent)
                     ),
                     style = Stroke(width = 3.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
@@ -851,21 +904,21 @@ fun Satellite3DMapView(
 
             // Precision Ground Scale Bar Bottom-Left inside subtle glass backing
             val (scaleTargetMeters, scaleLabel) = when {
-                metersPerPx * 80 > 700 -> 1000 to "1km"
-                metersPerPx * 80 > 320 -> 500 to "500m"
-                metersPerPx * 80 > 140 -> 200 to "200m"
-                metersPerPx * 80 > 65 -> 100 to "100m"
-                metersPerPx * 80 > 30 -> 50 to "50m"
-                metersPerPx * 80 > 14 -> 20 to "20m"
-                metersPerPx * 80 > 7 -> 10 to "10m"
-                metersPerPx * 80 > 3.5 -> 5 to "5m"
-                else -> 2 to "2m"
+                metersPerPx * 80 > 700 -> 1000 to scaleLabel1km
+                metersPerPx * 80 > 320 -> 500 to scaleLabel500m
+                metersPerPx * 80 > 140 -> 200 to scaleLabel200m
+                metersPerPx * 80 > 65 -> 100 to scaleLabel100m
+                metersPerPx * 80 > 30 -> 50 to scaleLabel50m
+                metersPerPx * 80 > 14 -> 20 to scaleLabel20m
+                metersPerPx * 80 > 7 -> 10 to scaleLabel10m
+                metersPerPx * 80 > 3.5 -> 5 to scaleLabel5m
+                else -> 2 to scaleLabel2m
             }
             val barWidthPx = (scaleTargetMeters / metersPerPx).toFloat().coerceIn(28f, w * 0.3f)
             val barX = 14.dp.toPx()
             val barY = h - 12.dp.toPx()
             drawRoundRect(
-                color = Color(0x9E0B0F17),
+                color = MapHudOverlayDark,
                 topLeft = Offset(barX - 6.dp.toPx(), barY - 19.dp.toPx()),
                 size = Size(barWidthPx + 12.dp.toPx(), 24.dp.toPx()),
                 cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
@@ -955,7 +1008,7 @@ fun Satellite3DMapView(
                     )
                 }
 
-                // Forward Drone Camera FOV Spotlight Cone harmonized with Strava sunset-orange
+                // Forward Drone Camera FOV Spotlight Cone harmonized with Athletimer crimson accent
                 val coneLen = 60.dp.toPx()
                 val leftAngle = relBearingRad - 0.36
                 val rightAngle = relBearingRad + 0.36
@@ -973,7 +1026,7 @@ fun Satellite3DMapView(
                 drawPath(
                     path = conePath,
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x4DFC4C02), Color(0x18FF8A4C), Color.Transparent),
+                        colors = listOf(RouteGlowAccent, RouteCoreHighlight.copy(alpha = 0.10f), Color.Transparent),
                         center = runnerScreen,
                         radius = coneLen
                     )
@@ -989,7 +1042,7 @@ fun Satellite3DMapView(
                 // Pulsing drone tracking lock halo
                 val pulseRadius = (if (isActive && animationsEnabled) 18.dp + (pulse * 12f).dp else 16.dp).toPx()
                 drawCircle(
-                    color = RouteCoreOrange.copy(alpha = if (isActive && animationsEnabled) 0.32f * (1.22f - pulse) else 0.16f),
+                    color = RouteCoreAccent.copy(alpha = if (isActive && animationsEnabled) 0.32f * (1.22f - pulse) else 0.16f),
                     radius = pulseRadius,
                     center = runnerScreen
                 )
@@ -1035,7 +1088,7 @@ fun Satellite3DMapView(
                 drawLine(Color(0xFFF0C1A0), rightShoulder, rightHand, strokeWidth = 2.8.dp.toPx(), cap = StrokeCap.Round)
 
                 drawLine(Color(0xFF3E0A04), leftShoulder, rightShoulder, strokeWidth = 8.2.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(RouteCoreOrange, leftShoulder, rightShoulder, strokeWidth = 5.5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(RouteCoreAccent, leftShoulder, rightShoulder, strokeWidth = 5.5.dp.toPx(), cap = StrokeCap.Round)
 
                 val headCenter = bodyPt(forwardDp = 2.6f, rightDp = 0f)
                 drawCircle(color = Color(0xFFF0C1A0), radius = 4.6.dp.toPx(), center = headCenter)
@@ -1050,7 +1103,7 @@ fun Satellite3DMapView(
                 chevronPath.lineTo(leftArrowPt.x, leftArrowPt.y)
                 chevronPath.lineTo(rightArrowPt.x, rightArrowPt.y)
                 chevronPath.close()
-                drawPath(path = chevronPath, color = RouteCoreOrange)
+                drawPath(path = chevronPath, color = RouteCoreAccent)
                 drawPath(path = chevronPath, color = Color.White.copy(alpha = 0.8f), style = Stroke(width = 0.8.dp.toPx()))
             }
         }
@@ -1074,12 +1127,15 @@ fun Satellite3DMapView(
                     modifier = Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(if (hasRealGeoFix) RouteStartEmerald else Color(0xFFF59E0B))
+                        .background(if (hasRealGeoFix) RouteStartEmerald else AthletimerAmberGold)
+                )
+                val netModeLabel = stringResource(
+                    if (mapState.isDataSaverActive) R.string.map_hud_alt_saver else R.string.map_hud_alt_lite
                 )
                 Text(
-                    text = "ALT ${droneAltitudeM}m · ${if (mapState.isDataSaverActive) "SAVER" else "LITE"} ${mapState.sessionDataText}",
+                    text = stringResource(R.string.map_hud_alt_format, droneAltitudeM, netModeLabel, mapState.sessionDataText),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = Color(0xFFF4F4F5),
+                        color = MapHudTextPrimary,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1103,7 +1159,7 @@ fun Satellite3DMapView(
                 }
             )
             MapHudChip(
-                label = activeStyle.shortLabel,
+                label = stringResource(activeStyle.shortLabelRes),
                 highlighted = activeStyle == MapVisualStyle.TOPO,
                 onClick = {
                     val entries = MapVisualStyle.entries
@@ -1117,7 +1173,7 @@ fun Satellite3DMapView(
                 testTag = "map_style_toggle_button"
             )
             MapHudChip(
-                label = if (is3DMode) "3D" else "2D",
+                label = stringResource(if (is3DMode) R.string.map_hud_3d else R.string.map_hud_2d),
                 highlighted = is3DMode,
                 onClick = { is3DMode = !is3DMode },
                 testTag = "map_toggle_3d_button"
@@ -1138,13 +1194,13 @@ fun Satellite3DMapView(
                         .testTag("map_recenter_button")
                 ) {
                     Surface(
-                        color = if (followRunner) RouteCoreOrange else HudGlassDark,
+                        color = if (followRunner) RouteCoreAccent else HudGlassDark,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, if (followRunner) Color.White.copy(alpha = 0.7f) else HudGlassBorder)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.MyLocation,
-                            contentDescription = "Recenter drone view",
+                            contentDescription = stringResource(R.string.map_hud_recenter_desc),
                             tint = Color.White,
                             modifier = Modifier
                                 .padding(horizontal = 7.dp, vertical = 5.dp)
@@ -1169,7 +1225,7 @@ fun Satellite3DMapView(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Fullscreen,
-                            contentDescription = "Expand terrain map",
+                            contentDescription = stringResource(R.string.map_hud_expand_desc),
                             tint = Color.White,
                             modifier = Modifier
                                 .padding(horizontal = 7.dp, vertical = 5.dp)
@@ -1191,12 +1247,12 @@ fun Satellite3DMapView(
         ) {
             Text(
                 text = when {
-                    !followRunner -> "FREE PAN · ${animatedPitch.roundToInt()}°"
-                    is3DMode -> "DRONE · ${animatedPitch.roundToInt()}°"
-                    else -> "DRONE · 2D"
+                    !followRunner -> stringResource(R.string.map_hud_free_pan_format, animatedPitch.roundToInt())
+                    is3DMode -> stringResource(R.string.map_hud_drone_deg_format, animatedPitch.roundToInt())
+                    else -> stringResource(R.string.map_hud_drone_2d)
                 },
                 style = MaterialTheme.typography.labelSmall.copy(
-                    color = Color(0xFFF4F4F5),
+                    color = MapHudTextPrimary,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 ),
@@ -1236,7 +1292,7 @@ private fun CompassNorthBadge(
                         lineTo(c.x + 2.6.dp.toPx(), c.y + 0.5.dp.toPx())
                         close()
                     }
-                    drawPath(northPath, color = RouteCoreOrange)
+                    drawPath(northPath, color = RouteCoreAccent)
                     // White South needle tip
                     val southPath = Path().apply {
                         moveTo(c.x, c.y + r)
@@ -1268,14 +1324,14 @@ private fun MapHudChip(
             .testTag(testTag)
     ) {
         Surface(
-            color = if (highlighted) Color(0xF0FAFAFA) else HudGlassDark,
+            color = if (highlighted) MapHudChipHighlight else HudGlassDark,
             shape = RoundedCornerShape(10.dp),
             border = BorderStroke(1.dp, if (highlighted) Color.White else HudGlassBorder)
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    color = if (highlighted) Color(0xFF09090B) else Color.White,
+                    color = if (highlighted) MapHudChipOnHighlight else Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 ),
@@ -1335,12 +1391,12 @@ fun FullScreenSatelliteMapDialog(
                         Icon(
                             imageVector = Icons.Filled.Terrain,
                             contentDescription = null,
-                            tint = RouteCoreOrange,
+                            tint = RouteCoreAccent,
                             modifier = Modifier.size(22.dp)
                         )
                         Column {
                             Text(
-                                text = "DRONE CAM MAP",
+                                text = stringResource(R.string.map_hud_drone_title),
                                 style = TextStyle(
                                     fontFamily = BebasNeueFontFamily,
                                     fontSize = 22.sp,
@@ -1349,9 +1405,15 @@ fun FullScreenSatelliteMapDialog(
                                 )
                             )
                             Text(
-                                text = "${TimeFormatter.formatCentimeterDistance(exactDistanceCm)} · ${
-                                    TimeFormatter.formatPace(avgPaceSecPerKm)
-                                } /km · ${mapState.sessionDataText}",
+                                text = stringResource(
+                                    R.string.three_part_dot_format,
+                                    TimeFormatter.formatCentimeterDistance(exactDistanceCm),
+                                    stringResource(
+                                        R.string.pace_per_km_spaced_format,
+                                        TimeFormatter.formatPace(avgPaceSecPerKm)
+                                    ),
+                                    mapState.sessionDataText
+                                ),
                                 style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1365,7 +1427,7 @@ fun FullScreenSatelliteMapDialog(
                     ) {
                         if (onShareClick != null) {
                             Surface(
-                                color = RouteCoreOrange,
+                                color = RouteCoreAccent,
                                 shape = CircleShape,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
@@ -1375,7 +1437,7 @@ fun FullScreenSatelliteMapDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Share,
-                                    contentDescription = "Share map highlight",
+                                    contentDescription = stringResource(R.string.map_hud_share_desc),
                                     tint = Color.White,
                                     modifier = Modifier.padding(10.dp)
                                 )
@@ -1394,7 +1456,7 @@ fun FullScreenSatelliteMapDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Close map",
+                                contentDescription = stringResource(R.string.map_hud_close_desc),
                                 tint = colors.primaryText,
                                 modifier = Modifier.padding(10.dp)
                             )
@@ -1447,11 +1509,11 @@ fun FullScreenSatelliteMapDialog(
                             Icon(
                                 imageVector = Icons.Filled.Layers,
                                 contentDescription = null,
-                                tint = RouteCoreOrange,
+                                tint = RouteCoreAccent,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Map Look",
+                                text = stringResource(R.string.map_hud_look_label),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     color = colors.primaryText,
                                     fontWeight = FontWeight.Bold
@@ -1461,9 +1523,9 @@ fun FullScreenSatelliteMapDialog(
                             MapVisualStyle.entries.forEach { style ->
                                 val selected = selectedStyle == style
                                 Surface(
-                                    color = if (selected) RouteCoreOrange else colors.secondaryBackground,
+                                    color = if (selected) RouteCoreAccent else colors.secondaryBackground,
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, if (selected) RouteCoreOrange else colors.divider),
+                                    border = BorderStroke(1.dp, if (selected) RouteCoreAccent else colors.divider),
                                     modifier = Modifier
                                         .height(34.dp)
                                         .clip(RoundedCornerShape(10.dp))
@@ -1475,7 +1537,7 @@ fun FullScreenSatelliteMapDialog(
                                         modifier = Modifier.padding(horizontal = 10.dp)
                                     ) {
                                         Text(
-                                            text = style.fullLabel,
+                                            text = stringResource(style.fullLabelRes),
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 color = if (selected) Color.White else colors.primaryText,
                                                 fontWeight = FontWeight.Bold
@@ -1492,7 +1554,7 @@ fun FullScreenSatelliteMapDialog(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Tilt ${pitchSlider.roundToInt()}°",
+                                text = stringResource(R.string.map_hud_tilt_format, pitchSlider.roundToInt()),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     color = colors.primaryText,
                                     fontWeight = FontWeight.Bold
@@ -1504,8 +1566,8 @@ fun FullScreenSatelliteMapDialog(
                                 onValueChange = { pitchSlider = it },
                                 valueRange = 0f..62f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = RouteCoreOrange,
-                                    activeTrackColor = RouteCoreOrange
+                                    thumbColor = RouteCoreAccent,
+                                    activeTrackColor = RouteCoreAccent
                                 ),
                                 modifier = Modifier.weight(1f)
                             )

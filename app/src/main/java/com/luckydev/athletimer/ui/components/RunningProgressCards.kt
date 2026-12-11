@@ -58,15 +58,14 @@ import com.luckydev.athletimer.domain.model.RunningProgressSummary
 import com.luckydev.athletimer.domain.model.TrainingDayEntry
 import com.luckydev.athletimer.domain.model.WeeklyProgressPoint
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.ForestLogGreen
+import com.luckydev.athletimer.ui.theme.ForestLogGreenBright
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyCellBg
 import com.luckydev.athletimer.util.TimeFormatter
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
-
-private val StravaOrange = Color(0xFFFC4C02)
-private val TrainingLogGreen = Color(0xFF3E7B1E)
-private val TrainingLogGreenBright = Color(0xFF56A12A)
 
 @Composable
 fun RunningProgress12WeekCard(
@@ -109,8 +108,8 @@ fun RunningProgress12WeekCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = StravaOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(1.5.dp, StravaOrange)
+                    color = colors.brandAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.5.dp, colors.brandAccent)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
@@ -120,7 +119,7 @@ fun RunningProgress12WeekCard(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
                             contentDescription = null,
-                            tint = StravaOrange,
+                            tint = colors.brandAccent,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
@@ -143,7 +142,7 @@ fun RunningProgress12WeekCard(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Previous week",
+                            contentDescription = stringResource(R.string.progress_prev_week_desc),
                             tint = if (safeIdx > 0) colors.primaryText else colors.secondaryText.copy(alpha = 0.35f)
                         )
                     }
@@ -156,7 +155,7 @@ fun RunningProgress12WeekCard(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Next week",
+                            contentDescription = stringResource(R.string.progress_next_week_desc),
                             tint = if (safeIdx < weeks.lastIndex) colors.primaryText else colors.secondaryText.copy(alpha = 0.35f)
                         )
                     }
@@ -178,9 +177,12 @@ fun RunningProgress12WeekCard(
                     )
                     if (selectedWeek.weekIndex == weeks.lastIndex && progress.distanceDeltaPercent != null) {
                         val pct = progress.distanceDeltaPercent
-                        val deltaColor = if (pct >= 0) Color(0xFF22C55E) else Color(0xFFF59E0B)
+                        val deltaColor = if (pct >= 0) colors.success else colors.warning
                         Text(
-                            text = "${if (pct >= 0) "+" else ""}$pct% vs last wk",
+                            text = stringResource(
+                                if (pct >= 0) R.string.progress_delta_pos_format else R.string.progress_delta_neg_format,
+                                pct
+                            ),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = deltaColor,
                                 fontWeight = FontWeight.Bold
@@ -194,22 +196,22 @@ fun RunningProgress12WeekCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     WeeklyHeadlineStat(
-                        label = "Distance",
+                        label = stringResource(R.string.progress_metric_distance),
                         value = formatKmCompact(selectedWeek.distanceMeters),
                         modifier = Modifier.weight(1f)
                     )
                     WeeklyHeadlineStat(
-                        label = "Time",
+                        label = stringResource(R.string.progress_metric_time),
                         value = formatShortDuration(selectedWeek.durationMs),
                         modifier = Modifier.weight(1f)
                     )
                     WeeklyHeadlineStat(
-                        label = "Elev Gain",
-                        value = "${selectedWeek.elevationGainMeters} m",
+                        label = stringResource(R.string.progress_metric_elev),
+                        value = stringResource(R.string.progress_elev_meters_format, selectedWeek.elevationGainMeters),
                         modifier = Modifier.weight(1f)
                     )
                     WeeklyHeadlineStat(
-                        label = "Calories",
+                        label = stringResource(R.string.progress_metric_calories),
                         value = "${selectedWeek.caloriesKcal}",
                         modifier = Modifier.weight(0.9f)
                     )
@@ -224,7 +226,7 @@ fun RunningProgress12WeekCard(
                 )
             )
 
-            // Interactive 12-week line + orange dot chart matching screenshot
+            // Interactive 12-week line + track accent dot chart
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -244,6 +246,7 @@ fun RunningProgress12WeekCard(
                     val gridColor = colors.divider
                     val cursorColor = if (colors.isDark) Color.White else colors.primaryText
                     val cardBg = colors.cardBackground
+                    val seriesAccent = colors.brandAccent
                     Canvas(modifier = Modifier.matchParentSize()) {
                         val topPad = 10.dp.toPx()
                         val bottomPad = 14.dp.toPx()
@@ -296,14 +299,14 @@ fun RunningProgress12WeekCard(
                             drawPath(
                                 path = areaPath,
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(StravaOrange.copy(alpha = 0.24f), Color.Transparent),
+                                    colors = listOf(seriesAccent.copy(alpha = 0.24f), Color.Transparent),
                                     startY = topPad,
                                     endY = topPad + chartH
                                 )
                             )
                             drawPath(
                                 path = linePath,
-                                color = StravaOrange,
+                                color = seriesAccent,
                                 style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
                         }
@@ -313,7 +316,7 @@ fun RunningProgress12WeekCard(
                             val isSel = idx == safeIdx
                             if (isSel) {
                                 drawCircle(
-                                    color = StravaOrange,
+                                    color = seriesAccent,
                                     radius = 6.dp.toPx(),
                                     center = pt
                                 )
@@ -329,7 +332,7 @@ fun RunningProgress12WeekCard(
                                     center = pt
                                 )
                                 drawCircle(
-                                    color = StravaOrange,
+                                    color = seriesAccent,
                                     radius = 4.2.dp.toPx(),
                                     center = pt,
                                     style = Stroke(width = 2.dp.toPx())
@@ -348,21 +351,25 @@ fun RunningProgress12WeekCard(
                     horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = "${axisMaxKm.toInt()} km",
+                        text = stringResource(R.string.progress_axis_km_format, axisMaxKm.toInt()),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontSize = 10.sp
                         )
                     )
                     Text(
-                        text = if (axisMidKm % 1.0 == 0.0) "${axisMidKm.toInt()} km" else String.format(Locale.US, "%.1f km", axisMidKm),
+                        text = if (axisMidKm % 1.0 == 0.0) {
+                            stringResource(R.string.progress_axis_km_format, axisMidKm.toInt())
+                        } else {
+                            stringResource(R.string.widget_preview_km_format, axisMidKm)
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontSize = 10.sp
                         )
                     )
                     Text(
-                        text = "0 km",
+                        text = stringResource(R.string.progress_axis_zero_km),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontSize = 10.sp
@@ -461,7 +468,11 @@ fun WeeklyStreakCalendarCard(
                     )
                 )
                 Text(
-                    text = "${stringResource(R.string.stats_streak_this_month)} (${progress.monthLabel})",
+                    text = stringResource(
+                        R.string.progress_streak_month_format,
+                        stringResource(R.string.stats_streak_this_month),
+                        progress.monthLabel
+                    ),
                     style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
                 )
             }
@@ -480,13 +491,13 @@ fun WeeklyStreakCalendarCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.LocalFireDepartment,
-                            contentDescription = "Weekly streak flame",
-                            tint = if (hasStreak) StravaOrange else colors.secondaryText.copy(alpha = 0.55f),
+                            contentDescription = stringResource(R.string.progress_streak_flame_desc),
+                            tint = if (hasStreak) colors.brandAccent else colors.secondaryText.copy(alpha = 0.55f),
                             modifier = Modifier.size(62.dp)
                         )
                         Surface(
                             shape = CircleShape,
-                            color = if (hasStreak) Color(0xFF1F0C05) else colors.background,
+                            color = if (hasStreak) WidgetBurgundyCellBg else colors.background,
                             modifier = Modifier
                                 .padding(top = 12.dp)
                                 .size(26.dp)
@@ -504,7 +515,10 @@ fun WeeklyStreakCalendarCard(
                         }
                     }
                     Text(
-                        text = if (weeks == 1) "Week" else "Weeks",
+                        text = stringResource(
+                            if (weeks == 1) R.string.progress_streak_week_singular
+                            else R.string.progress_streak_week_plural
+                        ),
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = colors.primaryText,
                             fontWeight = FontWeight.Bold
@@ -512,7 +526,7 @@ fun WeeklyStreakCalendarCard(
                     )
                     if (progress.longestWeeklyStreak > 0) {
                         Text(
-                            text = "Best ${progress.longestWeeklyStreak}w",
+                            text = stringResource(R.string.progress_best_streak_format, progress.longestWeeklyStreak),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = colors.secondaryText,
                                 fontSize = 10.sp
@@ -543,7 +557,7 @@ fun WeeklyStreakCalendarCard(
                                     Spacer(modifier = Modifier.size(16.dp))
                                 } else {
                                     val dotFill = when {
-                                        dot.isActive -> StravaOrange
+                                        dot.isActive -> colors.brandAccent
                                         dot.isFuture -> colors.divider.copy(alpha = 0.25f)
                                         else -> colors.divider.copy(alpha = 0.5f)
                                     }
@@ -661,16 +675,24 @@ fun WeeklyTrainingLogCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${selectedDay.shortDateLabel} · ${selectedDay.runsCount} run${if (selectedDay.runsCount == 1) "" else "s"}",
+                        text = stringResource(
+                            if (selectedDay.runsCount == 1) R.string.progress_day_runs_singular_format
+                            else R.string.progress_day_runs_plural_format,
+                            selectedDay.shortDateLabel,
+                            selectedDay.runsCount
+                        ),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontWeight = FontWeight.SemiBold
                         )
                     )
                     Text(
-                        text = "${formatKmCompact(selectedDay.distanceMeters.toLong())} · ${
-                            TimeFormatter.formatDurationCompact(selectedDay.durationMs)
-                        } · ${selectedDay.caloriesKcal} kcal",
+                        text = stringResource(
+                            R.string.progress_day_summary_format,
+                            formatKmCompact(selectedDay.distanceMeters.toLong()),
+                            TimeFormatter.formatDurationCompact(selectedDay.durationMs),
+                            selectedDay.caloriesKcal
+                        ),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.accent,
                             fontWeight = FontWeight.Bold,
@@ -721,7 +743,7 @@ private fun TrainingDayBubbleColumn(
                         modifier = Modifier
                             .size(bubbleSize)
                             .clip(CircleShape)
-                            .background(if (isSelected) TrainingLogGreenBright else TrainingLogGreen)
+                            .background(if (isSelected) ForestLogGreenBright else ForestLogGreen)
                             .then(
                                 if (isSelected) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape)
                                 else Modifier
@@ -729,7 +751,7 @@ private fun TrainingDayBubbleColumn(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = String.format(Locale.US, "%.1f\nkm", entry.distanceMeters / 1000.0),
+                            text = stringResource(R.string.progress_dot_km_format, entry.distanceMeters / 1000.0),
                             textAlign = TextAlign.Center,
                             lineHeight = 10.sp,
                             style = MaterialTheme.typography.labelSmall.copy(
@@ -746,7 +768,7 @@ private fun TrainingDayBubbleColumn(
                         modifier = Modifier
                             .size(12.dp)
                             .clip(CircleShape)
-                            .background(TrainingLogGreenBright)
+                            .background(ForestLogGreenBright)
                     )
                 }
                 else -> {

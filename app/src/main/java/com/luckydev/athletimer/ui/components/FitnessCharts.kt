@@ -76,8 +76,8 @@ fun DailyActivityRingsHero(
 
     val stepsColor = colors.accent
     val distanceColor = colors.secondaryAccent
-    val caloriesColor = Color(0xFF22C55E)
-    val activeColor = Color(0xFFF59E0B)
+    val caloriesColor = colors.success
+    val activeColor = colors.warning
 
     val stepsAnim by animateFloatAsState(
         targetValue = dashboard.stepsGoalProgress,
@@ -205,7 +205,7 @@ fun DailyActivityRingsHero(
                             dashboard.caloriesGoalProgress +
                             dashboard.activeMinutesGoalProgress) * 25f).roundToInt()
                         Text(
-                            text = "$overallPct%",
+                            text = stringResource(R.string.percent_format, overallPct),
                             style = TextStyle(
                                 fontFamily = BebasNeueFontFamily,
                                 fontSize = 22.sp,
@@ -214,7 +214,7 @@ fun DailyActivityRingsHero(
                             )
                         )
                         Text(
-                            text = "GOAL",
+                            text = stringResource(R.string.chart_goal_label),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.sp,
                                 color = colors.secondaryText,
@@ -243,13 +243,13 @@ fun DailyActivityRingsHero(
                     RingLegendRow(
                         dotColor = caloriesColor,
                         label = stringResource(R.string.stats_metric_calories),
-                        value = "${numberFmt.format(dashboard.todayCaloriesKcal)} kcal",
+                        value = stringResource(R.string.stats_calories_kcal_format, numberFmt.format(dashboard.todayCaloriesKcal)),
                         goalText = "/ ${settings.dailyCaloriesGoalKcal}"
                     )
                     RingLegendRow(
                         dotColor = activeColor,
                         label = stringResource(R.string.stats_metric_active_min),
-                        value = "${dashboard.todayActiveMinutes} min",
+                        value = stringResource(R.string.stats_minutes_format, dashboard.todayActiveMinutes),
                         goalText = "/ ${settings.dailyActiveMinutesGoal}"
                     )
                 }
@@ -419,10 +419,19 @@ fun FitnessTrendChartCard(
 
             if (selectedBucket != null) {
                 val formattedVal = when (activeMetric) {
-                    FitnessChartMetric.STEPS -> "${numberFmt.format(selectedBucket.steps)} steps"
+                    FitnessChartMetric.STEPS -> stringResource(
+                        R.string.charts_steps_count_format,
+                        numberFmt.format(selectedBucket.steps)
+                    )
                     FitnessChartMetric.DISTANCE -> TimeFormatter.formatKilometers(selectedBucket.distanceMeters)
-                    FitnessChartMetric.CALORIES -> "${numberFmt.format(selectedBucket.totalCaloriesKcal)} kcal"
-                    FitnessChartMetric.ACTIVE_MINUTES -> "${selectedBucket.activeMinutes} min active"
+                    FitnessChartMetric.CALORIES -> stringResource(
+                        R.string.stats_calories_kcal_format,
+                        numberFmt.format(selectedBucket.totalCaloriesKcal)
+                    )
+                    FitnessChartMetric.ACTIVE_MINUTES -> stringResource(
+                        R.string.charts_min_active_format,
+                        selectedBucket.activeMinutes
+                    )
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -436,7 +445,11 @@ fun FitnessTrendChartCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${selectedBucket.fullLabel} (${selectedBucket.shortLabel})",
+                            text = stringResource(
+                                R.string.chart_bucket_header_format,
+                                selectedBucket.fullLabel,
+                                selectedBucket.shortLabel
+                            ),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 color = colors.secondaryText,
                                 fontWeight = FontWeight.SemiBold
@@ -458,8 +471,8 @@ fun FitnessTrendChartCard(
                 val barAccent = when (activeMetric) {
                     FitnessChartMetric.STEPS -> colors.accent
                     FitnessChartMetric.DISTANCE -> colors.secondaryAccent
-                    FitnessChartMetric.CALORIES -> Color(0xFF22C55E)
-                    FitnessChartMetric.ACTIVE_MINUTES -> Color(0xFFF59E0B)
+                    FitnessChartMetric.CALORIES -> colors.success
+                    FitnessChartMetric.ACTIVE_MINUTES -> colors.warning
                 }
                 val dividerColor = colors.divider
                 val mutedTrack = colors.secondaryBackground
@@ -594,7 +607,7 @@ fun CategoryBreakdownCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${cat.label} · ${cat.sessionCount}x",
+                            text = stringResource(R.string.chart_category_count_format, cat.label, cat.sessionCount),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge.copy(
@@ -603,7 +616,11 @@ fun CategoryBreakdownCard(
                             )
                         )
                         Text(
-                            text = "${TimeFormatter.formatKilometers(cat.totalMeters.toInt())} · ${TimeFormatter.formatDurationCompact(cat.totalDurationMs)}",
+                            text = stringResource(
+                                R.string.two_part_dot_format,
+                                TimeFormatter.formatKilometers(cat.totalMeters.toInt()),
+                                TimeFormatter.formatDurationCompact(cat.totalDurationMs)
+                            ),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = colors.secondaryText,
                                 fontFeatureSettings = "tnum"

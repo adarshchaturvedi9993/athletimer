@@ -21,6 +21,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.luckydev.athletimer.util.AthletimerLog
 
 class LocationTrackingClient(
     private val context: Context,
@@ -58,7 +59,8 @@ class LocationTrackingClient(
         val gmsAvailable = try {
             GoogleApiAvailability.getInstance()
                 .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AthletimerLog.w("LocationTrackingClient", "Failed checking Google Play Services availability", t)
             false
         }
 
@@ -68,8 +70,8 @@ class LocationTrackingClient(
                 usingFused = true
                 isStarted = true
                 return
-            } catch (_: Throwable) {
-                // Fall back to LocationManager if FusedLocationProviderClient is unavailable
+            } catch (t: Throwable) {
+                AthletimerLog.w("LocationTrackingClient", "Fused location updates failed; falling back to LocationManager", t)
             }
         }
 
@@ -85,7 +87,8 @@ class LocationTrackingClient(
         fusedCallback?.let { cb ->
             try {
                 fusedClient.removeLocationUpdates(cb)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("LocationTrackingClient", "Failed removing fused location updates", t)
             }
         }
         fusedCallback = null
@@ -93,7 +96,8 @@ class LocationTrackingClient(
         managerListener?.let { listener ->
             try {
                 locationManager?.removeUpdates(listener)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("LocationTrackingClient", "Failed removing LocationManager updates", t)
             }
         }
         managerListener = null
@@ -166,7 +170,8 @@ class LocationTrackingClient(
                         Looper.getMainLooper()
                     )
                 }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("LocationTrackingClient", "Failed registering LocationManager provider=$provider", t)
             }
         }
     }

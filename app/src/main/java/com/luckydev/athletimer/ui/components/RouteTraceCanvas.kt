@@ -22,14 +22,18 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.luckydev.athletimer.domain.model.RoutePoint
+import com.luckydev.athletimer.ui.theme.AthletimerTrackAccent
+import com.luckydev.athletimer.ui.theme.AthletimerTrackGlow
+import com.luckydev.athletimer.ui.theme.EmeraldSuccess
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.MapNoirWave
+import com.luckydev.athletimer.ui.theme.MapSlateDark
+import com.luckydev.athletimer.ui.theme.MapSlateLight
+import com.luckydev.athletimer.ui.theme.MapSlateMid
+import com.luckydev.athletimer.ui.theme.SkyHydration
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
-
-private val TraceOrangeCore = Color(0xFFFC4C02)
-private val TraceCoralTip = Color(0xFFFF7A3D)
-private val TraceStartEmerald = Color(0xFF22C55E)
 
 @Composable
 fun RouteTraceCanvas(
@@ -70,9 +74,9 @@ fun RouteTraceCanvas(
     val backdropBrush = if (colors.isDark) {
         Brush.linearGradient(
             colors = listOf(
-                Color(0xFF0B121B),
-                Color(0xFF121C29),
-                Color(0xFF0E1621)
+                MapSlateDark,
+                MapSlateMid,
+                MapSlateLight
             )
         )
     } else {
@@ -92,8 +96,8 @@ fun RouteTraceCanvas(
 
             // Subtle architectural coordinate grid + crosshairs + smooth contour curve
             val gridSteps = if (compact) 4 else 6
-            val gridColor = if (colors.isDark) Color(0x1E94A3B8) else colors.divider.copy(alpha = 0.45f)
-            val tickColor = if (colors.isDark) Color(0x3838BDF8) else colors.accent.copy(alpha = 0.25f)
+            val gridColor = if (colors.isDark) MapNoirWave else colors.divider.copy(alpha = 0.45f)
+            val tickColor = if (colors.isDark) SkyHydration.copy(alpha = 0.22f) else colors.accent.copy(alpha = 0.25f)
             val tickArm = if (compact) 2.5.dp.toPx() else 4.dp.toPx()
 
             for (i in 1 until gridSteps) {
@@ -112,7 +116,7 @@ fun RouteTraceCanvas(
             }
 
             if (!compact) {
-                val contourColor = if (colors.isDark) Color(0x1638BDF8) else colors.divider.copy(alpha = 0.35f)
+                val contourColor = if (colors.isDark) SkyHydration.copy(alpha = 0.09f) else colors.divider.copy(alpha = 0.35f)
                 for (band in 1..3) {
                     val baseY = h * (band * 0.26f)
                     val contour = Path().apply {
@@ -166,10 +170,10 @@ fun RouteTraceCanvas(
                         lineTo(mapped[i].x, mapped[i].y)
                     }
                 }
-                // Warm Strava orange glow + crisp white halo + vibrant orange core
+                // Athletimer crimson track glow + crisp white halo + vibrant rose core
                 drawPath(
                     path = path,
-                    color = TraceOrangeCore.copy(alpha = 0.28f),
+                    color = AthletimerTrackAccent.copy(alpha = 0.28f),
                     style = Stroke(
                         width = if (compact) 6.dp.toPx() else 10.dp.toPx(),
                         cap = StrokeCap.Round,
@@ -187,7 +191,7 @@ fun RouteTraceCanvas(
                 )
                 drawPath(
                     path = path,
-                    brush = Brush.linearGradient(colors = listOf(TraceOrangeCore, TraceCoralTip)),
+                    brush = Brush.linearGradient(colors = listOf(AthletimerTrackAccent, AthletimerTrackGlow)),
                     style = Stroke(
                         width = if (compact) 2.4.dp.toPx() else 3.6.dp.toPx(),
                         cap = StrokeCap.Round,
@@ -206,7 +210,7 @@ fun RouteTraceCanvas(
                 center = start
             )
             drawCircle(
-                color = TraceStartEmerald,
+                color = EmeraldSuccess,
                 radius = if (compact) 2.8.dp.toPx() else 3.8.dp.toPx(),
                 center = start
             )
@@ -214,7 +218,7 @@ fun RouteTraceCanvas(
             // Current / End dot with live pulse when active
             if (isActive && animationsEnabled) {
                 drawCircle(
-                    color = TraceOrangeCore.copy(alpha = pulseAlpha),
+                    color = AthletimerTrackAccent.copy(alpha = pulseAlpha),
                     radius = (if (compact) 5.dp.toPx() else 7.dp.toPx()) * pulseScale,
                     center = end
                 )
@@ -225,7 +229,7 @@ fun RouteTraceCanvas(
                 center = end
             )
             drawCircle(
-                color = TraceOrangeCore,
+                color = AthletimerTrackAccent,
                 radius = if (compact) 2.7.dp.toPx() else 4.dp.toPx(),
                 center = end
             )

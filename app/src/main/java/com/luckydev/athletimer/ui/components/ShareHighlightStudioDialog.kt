@@ -104,8 +104,16 @@ import com.luckydev.athletimer.share.RunHighlightBitmapRenderer
 import com.luckydev.athletimer.share.ShareDispatchResult
 import com.luckydev.athletimer.share.SocialShareDispatcher
 import com.luckydev.athletimer.share.buildPromoShareCaption
+import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.InstagramStudioGrad1
+import com.luckydev.athletimer.ui.theme.InstagramStudioGrad2
+import com.luckydev.athletimer.ui.theme.InstagramStudioGrad3
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.StudioCheckerDarkDarkTheme
+import com.luckydev.athletimer.ui.theme.StudioCheckerLightDarkTheme
+import com.luckydev.athletimer.ui.theme.WhatsAppGradStart
+import com.luckydev.athletimer.ui.theme.WhatsAppStudioEnd
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -113,12 +121,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
-
-private val StudioObsidianBg = Color(0xFF0A0A0C)
-private val StudioDockBg = Color(0xFF121215)
-private val StudioActionCircleBg = Color(0xFF242428)
-private val StudioDividerColor = Color(0xFF26262B)
-private val StudioBrandOrange = Color(0xFFFC4C02)
 
 @Composable
 fun ShareHighlightStudioDialog(
@@ -326,7 +328,8 @@ fun ShareHighlightStudioDialog(
                             }
                         }
                     }
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AthletimerLog.w("ShareHighlightStudioDialog", "Failed exporting highlight share image target=$target", t)
                     Toast.makeText(context, noAppMsg, Toast.LENGTH_SHORT).show()
                 } finally {
                     isExporting = false
@@ -348,20 +351,23 @@ fun ShareHighlightStudioDialog(
         }
     }
 
+    val colors = LocalAthletimerColors.current
+    val onBrandContent = Color.White
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = StudioObsidianBg
+            color = colors.background
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
             ) {
-                // Minimal Strava-Style Top App Bar: X  SHARE ACTIVITY   [Customize]
+                // Athletimer Share Studio Top App Bar: X  [AthletimerMark] SHARE ACTIVITY  [Customize]
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -386,17 +392,22 @@ fun ShareHighlightStudioDialog(
                             Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = stringResource(R.string.action_close),
-                                tint = Color.White,
+                                tint = colors.primaryText,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
+                        AthletimerMark(
+                            accentColor = colors.brandAccent,
+                            secondaryColor = colors.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
                         Text(
                             text = stringResource(R.string.share_templates_title),
                             style = TextStyle(
                                 fontFamily = BebasNeueFontFamily,
                                 fontSize = 23.sp,
                                 letterSpacing = 1.4.sp,
-                                color = Color.White
+                                color = colors.primaryText
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -405,10 +416,10 @@ fun ShareHighlightStudioDialog(
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (showCustomizePanel) StudioBrandOrange.copy(alpha = 0.2f) else StudioActionCircleBg,
+                        color = if (showCustomizePanel) colors.brandAccent.copy(alpha = 0.16f) else colors.cardBackground,
                         border = BorderStroke(
                             1.dp,
-                            if (showCustomizePanel) StudioBrandOrange else StudioDividerColor
+                            if (showCustomizePanel) colors.brandAccent else colors.divider
                         ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -424,13 +435,13 @@ fun ShareHighlightStudioDialog(
                             Icon(
                                 imageVector = Icons.Filled.Tune,
                                 contentDescription = stringResource(R.string.share_customize_cta),
-                                tint = if (showCustomizePanel) StudioBrandOrange else Color.White,
+                                tint = if (showCustomizePanel) colors.brandAccent else colors.primaryText,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = stringResource(R.string.share_customize_cta),
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    color = if (showCustomizePanel) StudioBrandOrange else Color.White,
+                                    color = if (showCustomizePanel) colors.brandAccent else colors.primaryText,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             )
@@ -526,21 +537,21 @@ fun ShareHighlightStudioDialog(
 
                 if (isExporting) {
                     LinearProgressIndicator(
-                        color = StudioBrandOrange,
-                        trackColor = StudioDividerColor,
+                        color = colors.brandAccent,
+                        trackColor = colors.divider,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
                     )
                 } else {
-                    HorizontalDivider(color = StudioDividerColor, thickness = 1.dp)
+                    HorizontalDivider(color = colors.divider, thickness = 1.dp)
                 }
 
                 // Bottom Action Area
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(StudioDockBg)
+                        .background(colors.secondaryBackground)
                         .padding(top = 10.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -553,7 +564,7 @@ fun ShareHighlightStudioDialog(
                         )
                     }
 
-                    StravaTemplateBottomDock(
+                    AthletimerTemplateBottomDock(
                         isExporting = isExporting,
                         onAction = dispatchExport
                     )
@@ -572,6 +583,7 @@ private fun TemplateGalleryTile(
     isLocked: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = LocalAthletimerColors.current
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = Modifier
@@ -580,7 +592,7 @@ private fun TemplateGalleryTile(
             .clip(shape)
             .border(
                 width = if (isSelected) 2.5.dp else 1.dp,
-                color = if (isSelected) Color.White else StudioDividerColor,
+                color = if (isSelected) colors.brandAccent else colors.divider,
                 shape = shape
             )
             .clickable(onClick = onClick)
@@ -592,7 +604,7 @@ private fun TemplateGalleryTile(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF141418))
+                    .background(colors.cardBackground)
             )
         }
 
@@ -613,7 +625,7 @@ private fun TemplateGalleryTile(
                 Text(
                     text = style.displayName,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = Color.White.copy(alpha = 0.55f),
+                        color = if (style.isTransparent) Color.White.copy(alpha = 0.68f) else colors.secondaryText,
                         fontWeight = FontWeight.SemiBold
                     ),
                     textAlign = TextAlign.Center
@@ -621,11 +633,11 @@ private fun TemplateGalleryTile(
             }
         }
 
-        // Top-Left Badges ("NEW" pill or small Lock indicator matching reference screenshots)
+        // Top-Left Badges ("NEW" pill or small Lock indicator)
         if (style.isFeaturedNew) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = StudioBrandOrange,
+                color = colors.brandAccent,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
@@ -660,7 +672,7 @@ private fun TemplateGalleryTile(
             }
         }
 
-        // Top-Right Crisp White Selection Check Circle
+        // Top-Right Selection Check Circle
         if (isSelected) {
             Box(
                 modifier = Modifier
@@ -668,13 +680,13 @@ private fun TemplateGalleryTile(
                     .padding(10.dp)
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(colors.brandAccent),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = style.displayName,
-                    tint = Color.Black,
+                    tint = Color.White,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -692,10 +704,11 @@ private fun CustomizeTemplateDrawer(
     onRatioSelect: (HighlightAspectRatio) -> Unit,
     onTogglePromoFooter: () -> Unit
 ) {
+    val colors = LocalAthletimerColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(StudioDockBg)
+            .background(colors.secondaryBackground)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -712,8 +725,8 @@ private fun CustomizeTemplateDrawer(
                 val active = selectedRatio == ratio
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (active) StudioBrandOrange.copy(alpha = 0.22f) else StudioActionCircleBg,
-                    border = BorderStroke(1.dp, if (active) StudioBrandOrange else StudioDividerColor),
+                    color = if (active) colors.brandAccent.copy(alpha = 0.16f) else colors.cardBackground,
+                    border = BorderStroke(1.dp, if (active) colors.brandAccent else colors.divider),
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
@@ -728,7 +741,7 @@ private fun CustomizeTemplateDrawer(
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (active) Color.White else Color.White.copy(alpha = 0.72f),
+                                color = if (active) colors.brandAccent else colors.secondaryText,
                                 fontWeight = FontWeight.Bold
                             ),
                             maxLines = 1,
@@ -751,12 +764,12 @@ private fun CustomizeTemplateDrawer(
                 placeholder = { Text(stringResource(R.string.share_headline_placeholder)) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = StudioBrandOrange,
-                    unfocusedBorderColor = StudioDividerColor,
-                    focusedLabelColor = StudioBrandOrange,
-                    unfocusedLabelColor = Color.White.copy(alpha = 0.65f),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
+                    focusedBorderColor = colors.brandAccent,
+                    unfocusedBorderColor = colors.divider,
+                    focusedLabelColor = colors.brandAccent,
+                    unfocusedLabelColor = colors.secondaryText,
+                    focusedTextColor = colors.primaryText,
+                    unfocusedTextColor = colors.primaryText
                 ),
                 modifier = Modifier
                     .weight(1f)
@@ -765,8 +778,8 @@ private fun CustomizeTemplateDrawer(
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (showPromoFooter) StudioBrandOrange.copy(alpha = 0.2f) else StudioActionCircleBg,
-                border = BorderStroke(1.dp, if (showPromoFooter) StudioBrandOrange else StudioDividerColor),
+                color = if (showPromoFooter) colors.brandAccent.copy(alpha = 0.16f) else colors.cardBackground,
+                border = BorderStroke(1.dp, if (showPromoFooter) colors.brandAccent else colors.divider),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(12.dp))
@@ -781,14 +794,14 @@ private fun CustomizeTemplateDrawer(
                         Icon(
                             imageVector = Icons.Filled.Check,
                             contentDescription = null,
-                            tint = StudioBrandOrange,
+                            tint = colors.brandAccent,
                             modifier = Modifier.size(14.dp)
                         )
                     }
                     Text(
                         text = stringResource(R.string.share_toggle_brand),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color.White,
+                            color = colors.primaryText,
                             fontWeight = FontWeight.SemiBold
                         ),
                         maxLines = 1
@@ -797,18 +810,33 @@ private fun CustomizeTemplateDrawer(
             }
         }
 
-        val presets = remember(data.hasGpsRoute, data.isPersonalBest) {
+        val morningRunPreset = stringResource(R.string.share_preset_morning_run)
+        val tempoPushPreset = stringResource(R.string.share_preset_tempo_push)
+        val eveningMilesPreset = stringResource(R.string.share_preset_evening_miles)
+        val raceReadyPreset = stringResource(R.string.share_preset_race_ready)
+        val trackSessionPreset = stringResource(R.string.share_preset_track_session)
+        val speedWorkPreset = stringResource(R.string.share_preset_speed_work)
+        val presets = remember(
+            data.hasGpsRoute,
+            data.isPersonalBest,
+            morningRunPreset,
+            tempoPushPreset,
+            eveningMilesPreset,
+            raceReadyPreset,
+            trackSessionPreset,
+            speedWorkPreset
+        ) {
             buildList {
                 add(data.defaultHeadline())
                 if (data.hasGpsRoute) {
-                    add("Morning Run")
-                    add("Tempo Push")
-                    add("Recovery Miles")
-                    add("Race Day")
+                    add(morningRunPreset)
+                    add(tempoPushPreset)
+                    add(eveningMilesPreset)
+                    add(raceReadyPreset)
                 } else {
-                    add("Track Session")
-                    add("Speed Work")
-                    add("New PR Chase")
+                    add(trackSessionPreset)
+                    add(speedWorkPreset)
+                    add(raceReadyPreset)
                 }
             }.distinct()
         }
@@ -822,8 +850,8 @@ private fun CustomizeTemplateDrawer(
                 val isActive = headlineInput.equals(preset, ignoreCase = true)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isActive) StudioBrandOrange.copy(alpha = 0.2f) else StudioActionCircleBg,
-                    border = BorderStroke(1.dp, if (isActive) StudioBrandOrange else StudioDividerColor),
+                    color = if (isActive) colors.brandAccent.copy(alpha = 0.16f) else colors.cardBackground,
+                    border = BorderStroke(1.dp, if (isActive) colors.brandAccent else colors.divider),
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onHeadlineChange(preset) }
@@ -831,7 +859,7 @@ private fun CustomizeTemplateDrawer(
                     Text(
                         text = preset,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (isActive) StudioBrandOrange else Color.White.copy(alpha = 0.78f),
+                            color = if (isActive) colors.brandAccent else colors.secondaryText,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp
                         ),
@@ -850,6 +878,7 @@ private fun RewardUnlockInlineBar(
     isNetworkConnected: Boolean,
     onWatchAdClick: () -> Unit
 ) {
+    val colors = LocalAthletimerColors.current
     val unlockLabel = when {
         !isNetworkConnected -> stringResource(R.string.ad_status_offline)
         rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
@@ -862,8 +891,8 @@ private fun RewardUnlockInlineBar(
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF1C1C20))
-            .border(1.dp, StudioBrandOrange.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .background(colors.cardBackground)
+            .border(1.dp, colors.brandAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -871,13 +900,13 @@ private fun RewardUnlockInlineBar(
         Icon(
             imageVector = Icons.Filled.Lock,
             contentDescription = null,
-            tint = StudioBrandOrange,
+            tint = colors.brandAccent,
             modifier = Modifier.size(16.dp)
         )
         Text(
             text = stringResource(R.string.share_reward_gate_banner),
             style = MaterialTheme.typography.labelSmall.copy(
-                color = Color.White.copy(alpha = 0.88f),
+                color = colors.primaryText,
                 fontSize = 11.sp
             ),
             maxLines = 2,
@@ -888,7 +917,7 @@ private fun RewardUnlockInlineBar(
             onClick = onWatchAdClick,
             enabled = !isExporting,
             colors = ButtonDefaults.buttonColors(
-                containerColor = StudioBrandOrange,
+                containerColor = colors.brandAccent,
                 contentColor = Color.White
             ),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -921,7 +950,7 @@ private fun RewardUnlockInlineBar(
 }
 
 @Composable
-private fun StravaTemplateBottomDock(
+private fun AthletimerTemplateBottomDock(
     isExporting: Boolean,
     onAction: (String) -> Unit
 ) {
@@ -958,7 +987,7 @@ private fun StravaTemplateBottomDock(
             label = stringResource(R.string.share_dock_stories),
             drawableRes = R.drawable.ic_instagram_logo,
             bgBrush = Brush.linearGradient(
-                listOf(Color(0xFFC13584), Color(0xFFE1306C), Color(0xFFF77737))
+                listOf(InstagramStudioGrad1, InstagramStudioGrad2, InstagramStudioGrad3)
             ),
             enabled = !isExporting,
             testTag = "share_ig_story_button",
@@ -967,7 +996,7 @@ private fun StravaTemplateBottomDock(
         DockCircleDrawableButton(
             label = stringResource(R.string.share_dock_whatsapp),
             drawableRes = R.drawable.ic_whatsapp_logo,
-            bgBrush = Brush.linearGradient(listOf(Color(0xFF25D366), Color(0xFF1E9E52))),
+            bgBrush = Brush.linearGradient(listOf(WhatsAppGradStart, WhatsAppStudioEnd)),
             enabled = !isExporting,
             testTag = "share_whatsapp_button",
             onClick = { onAction("whatsapp") }
@@ -990,6 +1019,7 @@ private fun DockCircleVectorButton(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val colors = LocalAthletimerColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1005,20 +1035,21 @@ private fun DockCircleVectorButton(
                 .minimumInteractiveComponentSize()
                 .size(54.dp)
                 .clip(CircleShape)
-                .background(StudioActionCircleBg),
+                .background(colors.cardBackground)
+                .border(1.dp, colors.divider, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label.replace("\n", " "),
-                tint = Color.White,
+                tint = colors.primaryText,
                 modifier = Modifier.size(23.dp)
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                color = Color.White.copy(alpha = 0.88f),
+                color = colors.primaryText.copy(alpha = 0.88f),
                 fontSize = 11.sp,
                 lineHeight = 13.sp,
                 fontWeight = FontWeight.Medium
@@ -1039,6 +1070,7 @@ private fun DockCircleDrawableButton(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val colors = LocalAthletimerColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1067,7 +1099,7 @@ private fun DockCircleDrawableButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                color = Color.White.copy(alpha = 0.88f),
+                color = colors.primaryText.copy(alpha = 0.88f),
                 fontSize = 11.sp,
                 lineHeight = 13.sp,
                 fontWeight = FontWeight.Medium
@@ -1094,7 +1126,8 @@ private suspend fun resolveLocationLabels(
                     geocoder.getFromLocation(lat, lon, 1) { addresses ->
                         if (cont.isActive) cont.resume(addresses.firstOrNull())
                     }
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AthletimerLog.w("ShareHighlightStudioDialog", "Async Geocoder lookup failed", t)
                     if (cont.isActive) cont.resume(null)
                 }
             }
@@ -1117,7 +1150,8 @@ private suspend fun resolveLocationLabels(
         } else {
             null
         }
-    } catch (_: Throwable) {
+    } catch (t: Throwable) {
+        AthletimerLog.w("ShareHighlightStudioDialog", "Failed resolving route location labels", t)
         null
     }
 }
@@ -1224,7 +1258,7 @@ internal fun HighlightShareActionDock(
                         .clip(RoundedCornerShape(13.dp))
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(Color(0xFFC13584), Color(0xFFE1306C), Color(0xFFF77737))
+                                colors = listOf(InstagramStudioGrad1, InstagramStudioGrad2, InstagramStudioGrad3)
                             ),
                             alpha = if (isShareUnlocked) 1f else 0.72f
                         )
@@ -1266,7 +1300,7 @@ internal fun HighlightShareActionDock(
                         .weight(1f)
                         .height(48.dp)
                         .clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xFF1E9E52).copy(alpha = if (isShareUnlocked) 1f else 0.72f))
+                        .background(WhatsAppStudioEnd.copy(alpha = if (isShareUnlocked) 1f else 0.72f))
                         .clickable(enabled = !isExporting) { onExportTarget("whatsapp") }
                         .testTag("share_whatsapp_button"),
                     contentAlignment = Alignment.Center
@@ -1377,8 +1411,8 @@ internal fun CheckerboardBackdrop(modifier: Modifier = Modifier) {
         val cell = 13.dp.toPx().coerceAtLeast(12f)
         val cols = (size.width / cell).toInt() + 1
         val rows = (size.height / cell).toInt() + 1
-        val light = Color(0xFF28282B)
-        val dark = Color(0xFF1A1A1D)
+        val light = StudioCheckerLightDarkTheme
+        val dark = StudioCheckerDarkDarkTheme
         for (r in 0..rows) {
             for (c in 0..cols) {
                 drawRect(

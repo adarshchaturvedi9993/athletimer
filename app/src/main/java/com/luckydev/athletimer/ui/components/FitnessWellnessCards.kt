@@ -69,7 +69,7 @@ fun BodyAndWellnessCard(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
-    val waterAccent = Color(0xFF38BDF8)
+    val waterAccent = colors.waterAccent
     val hrAccent = colors.danger
     val sleepAccent = colors.secondaryAccent
 
@@ -128,14 +128,22 @@ fun BodyAndWellnessCard(
                     icon = Icons.Filled.Favorite,
                     iconTint = hrAccent,
                     label = stringResource(R.string.stats_heart_rate_label),
-                    value = if (healthState.todayAvgHeartRateBpm > 0) "${healthState.todayAvgHeartRateBpm} bpm" else "—",
+                    value = if (healthState.todayAvgHeartRateBpm > 0) {
+                        stringResource(R.string.vitals_bpm_format, healthState.todayAvgHeartRateBpm)
+                    } else {
+                        stringResource(R.string.dash_placeholder)
+                    },
                     subValue = when {
                         healthState.todayMinHeartRateBpm > 0 && healthState.todayMaxHeartRateBpm > 0 ->
-                            "${healthState.todayMinHeartRateBpm}–${healthState.todayMaxHeartRateBpm} bpm"
+                            stringResource(
+                                R.string.vitals_bpm_range_format,
+                                healthState.todayMinHeartRateBpm,
+                                healthState.todayMaxHeartRateBpm
+                            )
                         healthState.latestRestingHeartRateBpm > 0 ->
-                            "RHR ${healthState.latestRestingHeartRateBpm} bpm"
-                        healthState.canReadHeartRate -> "No HR today"
-                        else -> "Sync HC"
+                            stringResource(R.string.vitals_rhr_short_format, healthState.latestRestingHeartRateBpm)
+                        healthState.canReadHeartRate -> stringResource(R.string.vitals_no_hr_today)
+                        else -> stringResource(R.string.vitals_sync_hc)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -146,13 +154,15 @@ fun BodyAndWellnessCard(
                     value = if (healthState.lastNightSleepMinutes > 0) {
                         val h = healthState.lastNightSleepMinutes / 60
                         val m = healthState.lastNightSleepMinutes % 60
-                        "${h}h ${m}m"
-                    } else "—",
+                        stringResource(R.string.vitals_sleep_duration_format, h, m)
+                    } else {
+                        stringResource(R.string.dash_placeholder)
+                    },
                     subValue = when {
                         healthState.latestRestingHeartRateBpm > 0 ->
-                            "Rest HR ${healthState.latestRestingHeartRateBpm} bpm"
-                        healthState.canReadSleep -> "Last 30h sleep"
-                        else -> "Sync HC"
+                            stringResource(R.string.vitals_rest_hr_format, healthState.latestRestingHeartRateBpm)
+                        healthState.canReadSleep -> stringResource(R.string.vitals_last_30h_sleep)
+                        else -> stringResource(R.string.vitals_sync_hc)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -193,7 +203,11 @@ fun BodyAndWellnessCard(
                             )
                         }
                         Text(
-                            text = "${dashboard.todayHydrationMl} / ${settings.dailyHydrationGoalMl} ml",
+                            text = stringResource(
+                                R.string.hydration_progress_format,
+                                dashboard.todayHydrationMl,
+                                settings.dailyHydrationGoalMl
+                            ),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 color = waterAccent,
                                 fontWeight = FontWeight.Bold,
@@ -235,7 +249,10 @@ fun BodyAndWellnessCard(
                                 .testTag("stats_add_water_250")
                         ) {
                             Text(
-                                text = if (healthState.canWriteHydration) "+250 ml" else stringResource(R.string.stats_connect_water),
+                                text = stringResource(
+                                    if (healthState.canWriteHydration) R.string.hydration_plus_250
+                                    else R.string.stats_connect_water
+                                ),
                                 color = colors.primaryText,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -255,7 +272,10 @@ fun BodyAndWellnessCard(
                                 .testTag("stats_add_water_500")
                         ) {
                             Text(
-                                text = if (healthState.canWriteHydration) "+500 ml" else stringResource(R.string.stats_sync_hc_short),
+                                text = stringResource(
+                                    if (healthState.canWriteHydration) R.string.hydration_plus_500
+                                    else R.string.stats_sync_hc_short
+                                ),
                                 color = colors.primaryText,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -302,7 +322,7 @@ fun BodyAndWellnessCard(
                             Text(
                                 text = if (healthState.latestWeightKg > 0f) {
                                     val datePart = healthState.latestWeightDateLabel?.let { " · $it" } ?: ""
-                                    String.format(Locale.US, "%.1f kg%s", healthState.latestWeightKg, datePart)
+                                    stringResource(R.string.weight_kg_format, healthState.latestWeightKg, datePart)
                                 } else {
                                     stringResource(R.string.stats_weight_empty)
                                 },
@@ -537,7 +557,7 @@ fun SyncedWorkoutsFeedCard(
                                     Icons.Filled.DirectionsRun
                                 },
                                 contentDescription = null,
-                                tint = if (item.isFromHealthConnectExternal) Color(0xFF22C55E) else colors.accent,
+                                tint = if (item.isFromHealthConnectExternal) colors.success else colors.accent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Column {
@@ -551,7 +571,11 @@ fun SyncedWorkoutsFeedCard(
                                     )
                                 )
                                 Text(
-                                    text = "${item.subtitle} · ${TimeFormatter.formatDateUpper(item.timestampMs)}",
+                                    text = stringResource(
+                                        R.string.two_part_dot_format,
+                                        item.subtitle,
+                                        TimeFormatter.formatDateUpper(item.timestampMs)
+                                    ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelSmall.copy(

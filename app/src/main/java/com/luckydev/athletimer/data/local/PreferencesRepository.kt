@@ -26,7 +26,58 @@ data class InterruptedSessionSnapshot(
     val wasRunning: Boolean
 )
 
-class PreferencesRepository(private val context: Context) {
+interface UserPreferencesRepository {
+    val settingsFlow: Flow<AppSettings>
+    val hasPromptedInitialPermissionsFlow: Flow<Boolean>
+    val hasPromptedHealthActivityFlow: Flow<Boolean>
+    val unlockedProWidgetsFlow: Flow<Set<String>>
+    val todayLocalHydrationFlow: Flow<Pair<String, Int>>
+
+    suspend fun getInitialSettings(): AppSettings
+    suspend fun unlockProWidget(widgetId: String)
+    suspend fun getUnlockedProWidgets(): Set<String>
+    suspend fun readTodayLocalHydrationMl(todayIso: String): Int
+    suspend fun addTodayLocalHydrationMl(amountMl: Int, todayIso: String): Int
+    suspend fun markInitialPermissionsPrompted()
+    suspend fun markHealthActivityPrompted()
+    suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setTickSoundEnabled(enabled: Boolean)
+    suspend fun setTickVolume(volume: TickVolume)
+    suspend fun setDefaultDistance(distance: SprintDistance)
+    suspend fun setVolumeControlsEnabled(enabled: Boolean)
+    suspend fun setStopConfirmation(enabled: Boolean)
+    suspend fun setKeepScreenAwake(enabled: Boolean)
+    suspend fun setShowCentiseconds(enabled: Boolean)
+    suspend fun setAnimationsEnabled(enabled: Boolean)
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean)
+    suspend fun setCustomRunConfig(targetMeters: Int, gpsEnabled: Boolean, targetTimeSeconds: Int = 0)
+    suspend fun setAutoPauseEnabled(enabled: Boolean)
+    suspend fun setWarmUpGuideEnabled(enabled: Boolean)
+    suspend fun setCoolDownGuideEnabled(enabled: Boolean)
+    suspend fun setVoiceCoachEnabled(enabled: Boolean)
+    suspend fun setAutoDownloadOfflineMap(enabled: Boolean)
+    suspend fun setDailyFitnessGoals(
+        stepsGoal: Int,
+        distanceGoalMeters: Int,
+        caloriesGoalKcal: Int,
+        activeMinutesGoal: Int,
+        hydrationGoalMl: Int,
+        weeklyRunsGoal: Int? = null,
+        weeklyDistanceGoalMeters: Int? = null
+    )
+    suspend fun resetSettings()
+    suspend fun clearAll()
+    suspend fun saveActiveSessionCheckpoint(
+        distance: SprintDistance,
+        accumulatedMs: Long,
+        startedElapsedRealtimeMs: Long,
+        isRunning: Boolean
+    )
+    suspend fun clearActiveSessionCheckpoint()
+    suspend fun readInterruptedSession(currentElapsedRealtimeMs: Long): InterruptedSessionSnapshot?
+}
+
+class PreferencesRepository(private val context: Context) : UserPreferencesRepository {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -72,7 +123,7 @@ class PreferencesRepository(private val context: Context) {
         val TODAY_HYDRATION_ML = intPreferencesKey("today_hydration_ml")
     }
 
-    val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+    override val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
             themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
             tickSoundEnabled = prefs[Keys.TICK_SOUND_ENABLED] ?: true,
@@ -102,36 +153,36 @@ class PreferencesRepository(private val context: Context) {
         )
     }
 
-    val hasPromptedInitialPermissionsFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    override val hasPromptedInitialPermissionsFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] ?: false
     }
 
-    val hasPromptedHealthActivityFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    override val hasPromptedHealthActivityFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] ?: false
     }
 
-    val unlockedProWidgetsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+    override val unlockedProWidgetsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
         prefs[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
     }
 
-    val todayLocalHydrationFlow: Flow<Pair<String, Int>> = context.dataStore.data.map { prefs ->
+    override val todayLocalHydrationFlow: Flow<Pair<String, Int>> = context.dataStore.data.map { prefs ->
         (prefs[Keys.TODAY_HYDRATION_DATE] ?: "") to (prefs[Keys.TODAY_HYDRATION_ML] ?: 0)
     }
 
-    suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
+    override suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
 
-    suspend fun unlockProWidget(widgetId: String) {
+    override suspend fun unlockProWidget(widgetId: String) {
         context.dataStore.edit { prefs ->
             val current = prefs[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
             prefs[Keys.UNLOCKED_PRO_WIDGETS] = current + widgetId
         }
     }
 
-    suspend fun getUnlockedProWidgets(): Set<String> {
+    override suspend fun getUnlockedProWidgets(): Set<String> {
         return context.dataStore.data.first()[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
     }
 
-    suspend fun readTodayLocalHydrationMl(todayIso: String): Int {
+    override suspend fun readTodayLocalHydrationMl(todayIso: String): Int {
         val prefs = context.dataStore.data.first()
         return if (prefs[Keys.TODAY_HYDRATION_DATE] == todayIso) {
             (prefs[Keys.TODAY_HYDRATION_ML] ?: 0).coerceAtLeast(0)
@@ -140,7 +191,7 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun addTodayLocalHydrationMl(amountMl: Int, todayIso: String): Int {
+    override suspend fun addTodayLocalHydrationMl(amountMl: Int, todayIso: String): Int {
         var updatedTotal = 0
         context.dataStore.edit { prefs ->
             val existing = if (prefs[Keys.TODAY_HYDRATION_DATE] == todayIso) {
@@ -155,62 +206,62 @@ class PreferencesRepository(private val context: Context) {
         return updatedTotal
     }
 
-    suspend fun markInitialPermissionsPrompted() {
+    override suspend fun markInitialPermissionsPrompted() {
         context.dataStore.edit {
             it[Keys.HAS_PROMPTED_INITIAL_PERMISSIONS] = true
         }
     }
 
-    suspend fun markHealthActivityPrompted() {
+    override suspend fun markHealthActivityPrompted() {
         context.dataStore.edit {
             it[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] = true
         }
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) {
+    override suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.key }
     }
 
-    suspend fun setTickSoundEnabled(enabled: Boolean) {
+    override suspend fun setTickSoundEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.TICK_SOUND_ENABLED] = enabled }
     }
 
-    suspend fun setTickVolume(volume: TickVolume) {
+    override suspend fun setTickVolume(volume: TickVolume) {
         context.dataStore.edit { it[Keys.TICK_VOLUME] = volume.key }
     }
 
-    suspend fun setDefaultDistance(distance: SprintDistance) {
+    override suspend fun setDefaultDistance(distance: SprintDistance) {
         context.dataStore.edit { it[Keys.DEFAULT_DISTANCE] = distance.code }
     }
 
-    suspend fun setVolumeControlsEnabled(enabled: Boolean) {
+    override suspend fun setVolumeControlsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.VOLUME_CONTROLS_ENABLED] = enabled }
     }
 
-    suspend fun setStopConfirmation(enabled: Boolean) {
+    override suspend fun setStopConfirmation(enabled: Boolean) {
         context.dataStore.edit { it[Keys.STOP_CONFIRMATION] = enabled }
     }
 
-    suspend fun setKeepScreenAwake(enabled: Boolean) {
+    override suspend fun setKeepScreenAwake(enabled: Boolean) {
         context.dataStore.edit { it[Keys.KEEP_SCREEN_AWAKE] = enabled }
     }
 
-    suspend fun setShowCentiseconds(enabled: Boolean) {
+    override suspend fun setShowCentiseconds(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_CENTISECONDS] = enabled }
     }
 
-    suspend fun setAnimationsEnabled(enabled: Boolean) {
+    override suspend fun setAnimationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.ANIMATIONS_ENABLED] = enabled }
     }
 
-    suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+    override suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.HAPTIC_FEEDBACK_ENABLED] = enabled }
     }
 
-    suspend fun setCustomRunConfig(
+    override suspend fun setCustomRunConfig(
         targetMeters: Int,
         gpsEnabled: Boolean,
-        targetTimeSeconds: Int = 0
+        targetTimeSeconds: Int
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.CUSTOM_TARGET_METERS] = targetMeters.coerceIn(1, 100_000)
@@ -219,34 +270,34 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun setAutoPauseEnabled(enabled: Boolean) {
+    override suspend fun setAutoPauseEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_PAUSE_ENABLED] = enabled }
     }
 
-    suspend fun setWarmUpGuideEnabled(enabled: Boolean) {
+    override suspend fun setWarmUpGuideEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.WARM_UP_GUIDE_ENABLED] = enabled }
     }
 
-    suspend fun setCoolDownGuideEnabled(enabled: Boolean) {
+    override suspend fun setCoolDownGuideEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.COOL_DOWN_GUIDE_ENABLED] = enabled }
     }
 
-    suspend fun setVoiceCoachEnabled(enabled: Boolean) {
+    override suspend fun setVoiceCoachEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.VOICE_COACH_ENABLED] = enabled }
     }
 
-    suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {
+    override suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = enabled }
     }
 
-    suspend fun setDailyFitnessGoals(
+    override suspend fun setDailyFitnessGoals(
         stepsGoal: Int,
         distanceGoalMeters: Int,
         caloriesGoalKcal: Int,
         activeMinutesGoal: Int,
         hydrationGoalMl: Int,
-        weeklyRunsGoal: Int? = null,
-        weeklyDistanceGoalMeters: Int? = null
+        weeklyRunsGoal: Int?,
+        weeklyDistanceGoalMeters: Int?
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.DAILY_STEPS_GOAL] = stepsGoal.coerceIn(1_000, 100_000)
@@ -263,7 +314,7 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun resetSettings() {
+    override suspend fun resetSettings() {
         context.dataStore.edit { prefs ->
             prefs.remove(Keys.THEME_MODE)
             prefs.remove(Keys.TICK_SOUND_ENABLED)
@@ -293,13 +344,13 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun clearAll() {
+    override suspend fun clearAll() {
         context.dataStore.edit { prefs ->
             prefs.clear()
         }
     }
 
-    suspend fun saveActiveSessionCheckpoint(
+    override suspend fun saveActiveSessionCheckpoint(
         distance: SprintDistance,
         accumulatedMs: Long,
         startedElapsedRealtimeMs: Long,
@@ -314,7 +365,7 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun clearActiveSessionCheckpoint() {
+    override suspend fun clearActiveSessionCheckpoint() {
         context.dataStore.edit { prefs ->
             prefs[Keys.HAS_ACTIVE_SESSION] = false
             prefs.remove(Keys.ACTIVE_DISTANCE)
@@ -324,7 +375,7 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun readInterruptedSession(currentElapsedRealtimeMs: Long): InterruptedSessionSnapshot? {
+    override suspend fun readInterruptedSession(currentElapsedRealtimeMs: Long): InterruptedSessionSnapshot? {
         val prefs = context.dataStore.data.first()
         if (prefs[Keys.HAS_ACTIVE_SESSION] != true) return null
         val distance = SprintDistance.fromCode(prefs[Keys.ACTIVE_DISTANCE])

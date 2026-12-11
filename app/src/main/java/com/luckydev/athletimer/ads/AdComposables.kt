@@ -45,6 +45,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.util.AthletimerLog
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
@@ -90,7 +91,8 @@ fun AthletimerBannerAd(
         val adaptiveSize = remember(adWidthDp) {
             try {
                 AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, adWidthDp)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("AdComposables", "Adaptive banner size lookup failed; falling back to BANNER", t)
                 AdSize.BANNER
             }
         }
@@ -144,7 +146,8 @@ fun AthletimerBannerAd(
             adState = InlineAdState.LOADING
             try {
                 adView.loadAd(AdRequest.Builder().build())
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                AthletimerLog.w("AdComposables", "Banner loadAd failed", t)
                 adState = InlineAdState.FAILED
                 loadTrigger += 1
             }
@@ -163,14 +166,16 @@ fun AthletimerBannerAd(
                                 adState = InlineAdState.LOADING
                                 adView.loadAd(AdRequest.Builder().build())
                             }
-                        } catch (_: Throwable) {
+                        } catch (t: Throwable) {
+                            AthletimerLog.w("AdComposables", "Banner resume/load failed", t)
                             adState = InlineAdState.FAILED
                         }
                     }
                     Lifecycle.Event.ON_PAUSE -> {
                         try {
                             adView.pause()
-                        } catch (_: Throwable) {
+                        } catch (t: Throwable) {
+                            AthletimerLog.w("AdComposables", "Banner pause failed", t)
                         }
                     }
                     else -> Unit
@@ -181,7 +186,8 @@ fun AthletimerBannerAd(
                 lifecycleOwner.lifecycle.removeObserver(observer)
                 try {
                     adView.destroy()
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AthletimerLog.w("AdComposables", "Banner destroy failed", t)
                 }
             }
         }
@@ -272,7 +278,8 @@ fun AthletimerNativeAdCard(
                         )
                         .build()
                     adLoader.loadAd(AdRequest.Builder().build())
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AthletimerLog.w("AdComposables", "Native ad loadAd failed", t)
                     standaloneFailed = true
                 }
             }

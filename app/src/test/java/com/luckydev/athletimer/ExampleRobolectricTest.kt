@@ -393,71 +393,75 @@ class ExampleRobolectricTest {
         assertNull(tooEarly)
 
         // Running right on pace (252 s/km, delta = +2 <= 6) -> PACE_ON_TARGET (2 quick taps)
-        val onPace = com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
-            targetMeters = 800,
-            targetTimeSeconds = 200,
-            elapsedRunMs = 12_000L,
-            exactMeters = 45,
-            currentPaceSecPerKm = 252,
-            avgPaceSecPerKm = 252,
-            previousStatus = com.luckydev.athletimer.ui.TargetPaceStatus.NONE,
-            lastOnPaceAlertAtMs = 0L,
-            lastSlowerAlertAtMs = 0L,
-            nowRealtimeMs = 20_000L
+        val onPace = requireNotNull(
+            com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
+                targetMeters = 800,
+                targetTimeSeconds = 200,
+                elapsedRunMs = 12_000L,
+                exactMeters = 45,
+                currentPaceSecPerKm = 252,
+                avgPaceSecPerKm = 252,
+                previousStatus = com.luckydev.athletimer.ui.TargetPaceStatus.NONE,
+                lastOnPaceAlertAtMs = 0L,
+                lastSlowerAlertAtMs = 0L,
+                nowRealtimeMs = 20_000L
+            )
         )
-        org.junit.Assert.assertNotNull(onPace)
-        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.ON_PACE, onPace!!.status)
+        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.ON_PACE, onPace.status)
         assertEquals(com.luckydev.athletimer.ui.HapticPattern.PACE_ON_TARGET, onPace.hapticToEmit)
 
         // Running slower (280 s/km, delta = +30 > 6) -> PACE_SLOWER_ALERT (3 heavy buzzes)
-        val slower = com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
-            targetMeters = 800,
-            targetTimeSeconds = 200,
-            elapsedRunMs = 22_000L,
-            exactMeters = 75,
-            currentPaceSecPerKm = 280,
-            avgPaceSecPerKm = 270,
-            previousStatus = onPace.status,
-            lastOnPaceAlertAtMs = onPace.updatedOnPaceAlertAtMs,
-            lastSlowerAlertAtMs = 0L,
-            nowRealtimeMs = 24_000L
+        val slower = requireNotNull(
+            com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
+                targetMeters = 800,
+                targetTimeSeconds = 200,
+                elapsedRunMs = 22_000L,
+                exactMeters = 75,
+                currentPaceSecPerKm = 280,
+                avgPaceSecPerKm = 270,
+                previousStatus = onPace.status,
+                lastOnPaceAlertAtMs = onPace.updatedOnPaceAlertAtMs,
+                lastSlowerAlertAtMs = 0L,
+                nowRealtimeMs = 24_000L
+            )
         )
-        org.junit.Assert.assertNotNull(slower)
-        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.SLOWER, slower!!.status)
+        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.SLOWER, slower.status)
         assertEquals(com.luckydev.athletimer.ui.HapticPattern.PACE_SLOWER_ALERT, slower.hapticToEmit)
 
         // Speeding back up into AHEAD well-timed zone (235 s/km, delta = -15 < -6) -> PACE_ON_TARGET immediately
-        val recoveredAhead = com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
-            targetMeters = 800,
-            targetTimeSeconds = 200,
-            elapsedRunMs = 30_000L,
-            exactMeters = 115,
-            currentPaceSecPerKm = 235,
-            avgPaceSecPerKm = 255,
-            previousStatus = slower.status,
-            lastOnPaceAlertAtMs = slower.updatedOnPaceAlertAtMs,
-            lastSlowerAlertAtMs = slower.updatedSlowerAlertAtMs,
-            nowRealtimeMs = 32_000L
+        val recoveredAhead = requireNotNull(
+            com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
+                targetMeters = 800,
+                targetTimeSeconds = 200,
+                elapsedRunMs = 30_000L,
+                exactMeters = 115,
+                currentPaceSecPerKm = 235,
+                avgPaceSecPerKm = 255,
+                previousStatus = slower.status,
+                lastOnPaceAlertAtMs = slower.updatedOnPaceAlertAtMs,
+                lastSlowerAlertAtMs = slower.updatedSlowerAlertAtMs,
+                nowRealtimeMs = 32_000L
+            )
         )
-        org.junit.Assert.assertNotNull(recoveredAhead)
-        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.AHEAD, recoveredAhead!!.status)
+        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.AHEAD, recoveredAhead.status)
         assertEquals(com.luckydev.athletimer.ui.HapticPattern.PACE_ON_TARGET, recoveredAhead.hapticToEmit)
 
         // Fallback computed pace works when GPS currentPace and avgPace temporarily read 0
-        val fallbackEval = com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
-            targetMeters = 1000,
-            targetTimeSeconds = 300, // 300 s/km target pace
-            elapsedRunMs = 18_000L,  // 18s for 50m -> 360 s/km computed fallback (slower!)
-            exactMeters = 50,
-            currentPaceSecPerKm = 0,
-            avgPaceSecPerKm = 0,
-            previousStatus = com.luckydev.athletimer.ui.TargetPaceStatus.NONE,
-            lastOnPaceAlertAtMs = 0L,
-            lastSlowerAlertAtMs = 0L,
-            nowRealtimeMs = 40_000L
+        val fallbackEval = requireNotNull(
+            com.luckydev.athletimer.engine.TargetPaceEvaluator.evaluate(
+                targetMeters = 1000,
+                targetTimeSeconds = 300, // 300 s/km target pace
+                elapsedRunMs = 18_000L,  // 18s for 50m -> 360 s/km computed fallback (slower!)
+                exactMeters = 50,
+                currentPaceSecPerKm = 0,
+                avgPaceSecPerKm = 0,
+                previousStatus = com.luckydev.athletimer.ui.TargetPaceStatus.NONE,
+                lastOnPaceAlertAtMs = 0L,
+                lastSlowerAlertAtMs = 0L,
+                nowRealtimeMs = 40_000L
+            )
         )
-        org.junit.Assert.assertNotNull(fallbackEval)
-        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.SLOWER, fallbackEval!!.status)
+        assertEquals(com.luckydev.athletimer.ui.TargetPaceStatus.SLOWER, fallbackEval.status)
         assertEquals(com.luckydev.athletimer.ui.HapticPattern.PACE_SLOWER_ALERT, fallbackEval.hapticToEmit)
     }
 
@@ -527,16 +531,17 @@ class ExampleRobolectricTest {
             )
         }
         val afterMotion = tracker.snapshot()
-        org.junit.Assert.assertNotNull(afterMotion.currentLongitude)
+        val motionLon = requireNotNull(afterMotion.currentLongitude)
+        val motionLat = requireNotNull(afterMotion.currentLatitude)
         org.junit.Assert.assertTrue(
-            "Expected runner marker to glide East smoothly during step, was ${afterMotion.currentLongitude} vs $anchorLon",
-            afterMotion.currentLongitude!! > anchorLon
+            "Expected runner marker to glide East smoothly during step, was $motionLon vs $anchorLon",
+            motionLon > anchorLon
         )
         val visualOffsetM = com.luckydev.athletimer.location.GpsRunTracker.haversineMeters(
             anchorLat,
             anchorLon,
-            afterMotion.currentLatitude!!,
-            afterMotion.currentLongitude
+            motionLat,
+            motionLon
         )
         org.junit.Assert.assertTrue("Visual dead-reckoning must remain bounded <= 3.5m, got $visualOffsetM", visualOffsetM <= 3.55)
 
@@ -1079,9 +1084,11 @@ class ExampleRobolectricTest {
         assertEquals(750, lockedSnapshot.todayHydrationMl)
 
         // Free #4 (weekly_goal) renders live wide layout even when unlockedProWidgetIds is empty
-        val weeklyGoalSpec = com.luckydev.athletimer.widget.AthletimerWidgetCatalog.findById(
-            com.luckydev.athletimer.widget.AthletimerWidgetCatalog.ID_WEEKLY_GOAL
-        )!!
+        val weeklyGoalSpec = requireNotNull(
+            com.luckydev.athletimer.widget.AthletimerWidgetCatalog.findById(
+                com.luckydev.athletimer.widget.AthletimerWidgetCatalog.ID_WEEKLY_GOAL
+            )
+        )
         val weeklyGoalViews = com.luckydev.athletimer.widget.BaseDataWidgetProvider.buildRemoteViews(
             context,
             weeklyGoalSpec,
@@ -1090,9 +1097,11 @@ class ExampleRobolectricTest {
         assertEquals(R.layout.widget_pro_progress_wide, weeklyGoalViews.layoutId)
 
         // Locked Pro widget (daily_steps) renders locked gate layout
-        val stepsSpec = com.luckydev.athletimer.widget.AthletimerWidgetCatalog.findById(
-            com.luckydev.athletimer.widget.AthletimerWidgetCatalog.ID_DAILY_STEPS
-        )!!
+        val stepsSpec = requireNotNull(
+            com.luckydev.athletimer.widget.AthletimerWidgetCatalog.findById(
+                com.luckydev.athletimer.widget.AthletimerWidgetCatalog.ID_DAILY_STEPS
+            )
+        )
         val lockedStepsViews = com.luckydev.athletimer.widget.BaseDataWidgetProvider.buildRemoteViews(
             context,
             stepsSpec,
@@ -1111,9 +1120,11 @@ class ExampleRobolectricTest {
         )
         assertEquals(R.layout.widget_pro_compact, unlockedStepsViews.layoutId)
 
-        val raceSpec = com.luckydev.athletimer.widget.AthletimerWidgetCatalog.findById(
-            com.luckydev.athletimer.widget.AthletimerWidgetCatalog.ID_RACE_PREDICTOR
-        )!!
+        val raceSpec = requireNotNull(
+            com.luckydev.athletimer.widget.AthletimerWidgetCatalog.findById(
+                com.luckydev.athletimer.widget.AthletimerWidgetCatalog.ID_RACE_PREDICTOR
+            )
+        )
         val unlockedRaceViews = com.luckydev.athletimer.widget.BaseDataWidgetProvider.buildRemoteViews(
             context,
             raceSpec,
@@ -1215,7 +1226,7 @@ class ExampleRobolectricTest {
     @Test
     fun `privacy policy url constant and strings accurately describe local storage and google admob`() {
         org.junit.Assert.assertTrue(
-            com.luckydev.athletimer.ui.screens.PRIVACY_POLICY_URL.startsWith("https://")
+            com.luckydev.athletimer.ui.screens.settings.PRIVACY_POLICY_URL.startsWith("https://")
         )
         val aboutPrivacy = context.getString(R.string.about_privacy_statement)
         org.junit.Assert.assertTrue(aboutPrivacy.contains("Google AdMob"))

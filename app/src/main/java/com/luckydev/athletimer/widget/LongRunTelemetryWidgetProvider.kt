@@ -35,7 +35,7 @@ class LongRunTelemetryWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val app = context.applicationContext as? AthletimerApp ?: return
-        val coordinator = app.stopwatchCoordinator
+        val coordinator = app.container.stopwatchCoordinator
 
         when (intent.action) {
             ACTION_START_LONG_RUN -> {
@@ -89,8 +89,8 @@ class LongRunTelemetryWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val app = context.applicationContext as? AthletimerApp
-            val snapshot = app?.stopwatchEngine?.snapshot()
-            val telemetry = app?.gpsRunTracker?.snapshot()
+            val snapshot = app?.container?.stopwatchEngine?.snapshot()
+            val telemetry = app?.container?.gpsRunTracker?.snapshot()
 
             val status = snapshot?.status ?: StopwatchStatus.READY
             val elapsedMs = snapshot?.elapsedMs ?: 0L

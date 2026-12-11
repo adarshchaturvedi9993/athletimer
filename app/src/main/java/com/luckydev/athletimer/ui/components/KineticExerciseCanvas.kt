@@ -262,10 +262,10 @@ fun KineticExerciseCanvas(
                             strokeWidth = 6.5.dp.toPx(),
                             cap = StrokeCap.Round
                         )
-                        if (pEnd != null) {
+                        if (pStart != null && pEnd != null) {
                             drawLine(
                                 color = guideColor.copy(alpha = 0.85f),
-                                start = Offset((pStart!!.x + pEnd.x) * 0.5f, pEnd.y * 0.65f + pStart.y * 0.35f),
+                                start = Offset((pStart.x + pEnd.x) * 0.5f, pEnd.y * 0.65f + pStart.y * 0.35f),
                                 end = Offset((p2Start.x + p2End.x) * 0.5f, p2End.y * 0.65f + p2Start.y * 0.35f),
                                 strokeWidth = 5.5.dp.toPx(),
                                 cap = StrokeCap.Round

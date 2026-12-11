@@ -75,6 +75,11 @@ import com.luckydev.athletimer.share.SocialShareDispatcher
 import com.luckydev.athletimer.share.buildFitnessStatsShareCaption
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.ShareSwatchDrone
+import com.luckydev.athletimer.ui.theme.ShareSwatchEditorial
+import com.luckydev.athletimer.ui.theme.ShareSwatchSatellite
+import com.luckydev.athletimer.ui.theme.ShareSwatchSticker
+import com.luckydev.athletimer.util.AthletimerLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -224,7 +229,8 @@ fun ShareStatsStudioDialog(
                             Toast.makeText(context, noAppMsg, Toast.LENGTH_SHORT).show()
                         ShareDispatchResult.OPENED_DIRECT -> Unit
                     }
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AthletimerLog.w("ShareStatsStudioDialog", "Failed exporting fitness stats share image target=$target", t)
                     Toast.makeText(context, noAppMsg, Toast.LENGTH_SHORT).show()
                 } finally {
                     isExporting = false
@@ -351,10 +357,10 @@ fun ShareStatsStudioDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val themeItems = listOf(
-                            Triple(HighlightCardTheme.SATELLITE_CRIMSON, stringResource(R.string.share_theme_satellite), Color(0xFF9F1239)),
-                            Triple(HighlightCardTheme.DRONE_MONO, stringResource(R.string.share_theme_drone), Color(0xFF18181B)),
-                            Triple(HighlightCardTheme.EDITORIAL_CREAM, stringResource(R.string.share_theme_editorial), Color(0xFFF3ECE1)),
-                            Triple(HighlightCardTheme.TRANSPARENT_STICKER, stringResource(R.string.share_theme_sticker), Color(0xFFFB7185))
+                            Triple(HighlightCardTheme.SATELLITE_CRIMSON, stringResource(R.string.share_theme_satellite), ShareSwatchSatellite),
+                            Triple(HighlightCardTheme.DRONE_MONO, stringResource(R.string.share_theme_drone), ShareSwatchDrone),
+                            Triple(HighlightCardTheme.EDITORIAL_CREAM, stringResource(R.string.share_theme_editorial), ShareSwatchEditorial),
+                            Triple(HighlightCardTheme.TRANSPARENT_STICKER, stringResource(R.string.share_theme_sticker), ShareSwatchSticker)
                         )
                         themeItems.forEach { (theme, label, dotColor) ->
                             val isSelected = selectedTheme == theme
@@ -458,13 +464,23 @@ fun ShareStatsStudioDialog(
                             .testTag("share_stats_headline_input")
                     )
 
-                    val presets = remember(data.timeframe) {
+                    val presetWeeklyGrit = stringResource(R.string.share_stats_preset_weekly_grit)
+                    val presetStreakMode = stringResource(R.string.share_stats_preset_streak_mode)
+                    val presetAthleteForm = stringResource(R.string.share_stats_preset_athlete_form)
+                    val presetMileagePush = stringResource(R.string.share_stats_preset_mileage_push)
+                    val presets = remember(
+                        data.timeframe,
+                        presetWeeklyGrit,
+                        presetStreakMode,
+                        presetAthleteForm,
+                        presetMileagePush
+                    ) {
                         listOf(
                             data.defaultHeadline(),
-                            "DAILY SUMMARY",
-                            "WEEKLY GRIND",
-                            "STREAK MODE",
-                            "FITNESS CHECK-IN"
+                            presetWeeklyGrit,
+                            presetStreakMode,
+                            presetAthleteForm,
+                            presetMileagePush
                         ).distinct()
                     }
                     Row(

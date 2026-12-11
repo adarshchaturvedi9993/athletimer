@@ -236,11 +236,12 @@ object AthletimerWidgetCatalog {
     suspend fun loadTelemetrySnapshot(app: AthletimerApp): WidgetTelemetrySnapshot {
         val nowMs = System.currentTimeMillis()
         val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
-        val sessions = app.historyRepository.allSessions.first()
-        val settings = app.preferencesRepository.settingsFlow.first()
-        val unlockedIds = app.preferencesRepository.getUnlockedProWidgets()
-        val localHydrationMl = app.preferencesRepository.readTodayLocalHydrationMl(todayIso)
-        val healthState = app.healthConnectManager.uiState.value
+        val container = app.container
+        val sessions = container.historyRepository.allSessions.first()
+        val settings = container.preferencesRepository.settingsFlow.first()
+        val unlockedIds = container.preferencesRepository.getUnlockedProWidgets()
+        val localHydrationMl = container.preferencesRepository.readTodayLocalHydrationMl(todayIso)
+        val healthState = container.healthConnectManager.uiState.value
 
         return buildTelemetrySnapshot(
             sessions = sessions,

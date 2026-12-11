@@ -45,7 +45,41 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.ads.AdsUiState
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.CreamDivider
+import com.luckydev.athletimer.ui.theme.CreamPrimaryText
+import com.luckydev.athletimer.ui.theme.EmeraldBadge
+import com.luckydev.athletimer.ui.theme.EmeraldBadgeDarkText
+import com.luckydev.athletimer.ui.theme.EmeraldMintText
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.MaroonAccent
+import com.luckydev.athletimer.ui.theme.MaroonPrimary
+import com.luckydev.athletimer.ui.theme.MaroonPrimaryText
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyActionStroke
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyBgBottom
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyBgMid
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyBgTop
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyBorder
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyCellBg
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyCellBorder
+import com.luckydev.athletimer.ui.theme.WidgetBurgundyTrackBg
+import com.luckydev.athletimer.ui.theme.WidgetChampagneText
+import com.luckydev.athletimer.ui.theme.WidgetCreamCardBottom
+import com.luckydev.athletimer.ui.theme.WidgetCreamCardMid
+import com.luckydev.athletimer.ui.theme.WidgetCreamCardTop
+import com.luckydev.athletimer.ui.theme.WidgetCreamDayIdleBg
+import com.luckydev.athletimer.ui.theme.WidgetCreamHeroGradBottom
+import com.luckydev.athletimer.ui.theme.WidgetCreamHeroGradTop
+import com.luckydev.athletimer.ui.theme.WidgetCreamPillBg
+import com.luckydev.athletimer.ui.theme.WidgetCreamPillBorder
+import com.luckydev.athletimer.ui.theme.WidgetCreamSecondaryText
+import com.luckydev.athletimer.ui.theme.WidgetCreamTrackBg
+import com.luckydev.athletimer.ui.theme.WidgetCrimsonGradientBottom
+import com.luckydev.athletimer.ui.theme.WidgetCrimsonGradientMid
+import com.luckydev.athletimer.ui.theme.WidgetCrimsonGradientTop
+import com.luckydev.athletimer.ui.theme.WidgetRoseAccentBar
+import com.luckydev.athletimer.ui.theme.WidgetRoseLabel
+import com.luckydev.athletimer.ui.theme.WidgetRoseMuted
+import com.luckydev.athletimer.ui.theme.WidgetRoseSubtle
 import com.luckydev.athletimer.util.TimeFormatter
 import com.luckydev.athletimer.widget.AthletimerWidgetCatalog
 import com.luckydev.athletimer.widget.AthletimerWidgetSpec
@@ -127,13 +161,13 @@ fun WeeklyGoalFreeWidgetItem(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         WideCreamWidgetMiniPreview(
-            title = "WEEKLY GOAL",
-            subtitle = "$runsDone/$runsGoal RUNS THIS WEEK",
-            heroValue = String.format(Locale.US, "%.1f km", kmDone),
-            heroTarget = String.format(Locale.US, "/ %.1f km target", kmGoal),
-            badge = "$pctInt%",
+            title = stringResource(R.string.widget_preview_weekly_goal),
+            subtitle = stringResource(R.string.widget_preview_runs_week_format, runsDone, runsGoal),
+            heroValue = stringResource(R.string.widget_preview_km_format, kmDone),
+            heroTarget = stringResource(R.string.widget_preview_km_target_format, kmGoal),
+            badge = stringResource(R.string.percent_format, pctInt),
             progressFraction = pctFloat,
-            actionText = "RUN",
+            actionText = stringResource(R.string.widget_preview_action_run),
             showDays = true,
             activeDays = activeDays
         )
@@ -235,16 +269,16 @@ private fun WidgetCatalogFooterRow(
 ) {
     val colors = LocalAthletimerColors.current
     val badgeBg = when {
-        isFree -> Color(0xFF1E9E63).copy(alpha = 0.14f)
-        isTierUnlocked -> Color(0xFF1E9E63).copy(alpha = 0.16f)
+        isFree -> EmeraldBadge.copy(alpha = 0.14f)
+        isTierUnlocked -> EmeraldBadge.copy(alpha = 0.16f)
         else -> accentColor.copy(alpha = 0.14f)
     }
     val badgeStroke = when {
-        isFree || isTierUnlocked -> Color(0xFF1E9E63).copy(alpha = 0.42f)
+        isFree || isTierUnlocked -> EmeraldBadge.copy(alpha = 0.42f)
         else -> accentColor.copy(alpha = 0.38f)
     }
     val badgeTextColor = when {
-        isFree || isTierUnlocked -> if (colors.isDark) Color(0xFF5FE3A1) else Color(0xFF157F4D)
+        isFree || isTierUnlocked -> if (colors.isDark) EmeraldMintText else EmeraldBadgeDarkText
         else -> if (colors.isDark) accentColor else colors.primaryText
     }
 
@@ -391,13 +425,13 @@ private fun ProWidgetMiniPreview(
             val prog = (dashboard?.stepsGoalProgress ?: 0f).coerceIn(0f, 1f)
             val pct = (prog * 100f).roundToInt().coerceIn(0, 100)
             CompactTelemetryMiniPreview(
-                title = "DAILY STEPS",
-                badge = "$pct%",
-                eyebrow = "TODAY STEPS",
+                title = stringResource(R.string.widget_preview_daily_steps),
+                badge = stringResource(R.string.percent_format, pct),
+                eyebrow = stringResource(R.string.widget_preview_today_steps),
                 value = nf.format(steps),
-                subtitle = "of ${nf.format(goal)} goal",
+                subtitle = stringResource(R.string.widget_preview_of_goal_format, nf.format(goal)),
                 progress = prog,
-                footer = "7D TOTAL: ${nf.format(dashboard?.periodSteps ?: 0L)}"
+                footer = stringResource(R.string.widget_preview_7d_total_format, nf.format(dashboard?.periodSteps ?: 0L))
             )
         }
         AthletimerWidgetCatalog.ID_CALORIES_BURN -> {
@@ -406,13 +440,17 @@ private fun ProWidgetMiniPreview(
             val prog = (dashboard?.caloriesGoalProgress ?: 0f).coerceIn(0f, 1f)
             val pct = (prog * 100f).roundToInt().coerceIn(0, 100)
             CompactTelemetryMiniPreview(
-                title = "CALORIES BURN",
-                badge = "$pct%",
-                eyebrow = "TODAY KCAL",
-                value = "$kcal",
-                subtitle = "of $goal kcal goal",
+                title = stringResource(R.string.widget_preview_calories_burn),
+                badge = stringResource(R.string.percent_format, pct),
+                eyebrow = stringResource(R.string.widget_preview_today_kcal),
+                value = kcal.toString(),
+                subtitle = stringResource(R.string.widget_preview_of_kcal_goal_format, goal),
                 progress = prog,
-                footer = "${dashboard?.todayActiveMinutes ?: 0} MIN ACTIVE · 7D ${dashboard?.periodCaloriesKcal ?: 0}"
+                footer = stringResource(
+                    R.string.widget_preview_active_7d_format,
+                    dashboard?.todayActiveMinutes ?: 0,
+                    dashboard?.periodCaloriesKcal ?: 0
+                )
             )
         }
         AthletimerWidgetCatalog.ID_RELATIVE_EFFORT -> {
@@ -420,19 +458,23 @@ private fun ProWidgetMiniPreview(
             val prev = rp?.previousWeekEffort ?: 0
             val delta = rp?.effortDeltaPercent
             val deltaStr = when {
-                delta == null -> "WEEKLY LOAD"
-                delta >= 0 -> "+$delta% vs last wk"
-                else -> "$delta% vs last wk"
+                delta == null -> stringResource(R.string.widget_preview_weekly_load)
+                delta >= 0 -> stringResource(R.string.widget_preview_delta_pos_wk_format, delta)
+                else -> stringResource(R.string.widget_preview_delta_neg_wk_format, delta)
             }
             val prog = (effort / 200f).coerceIn(0f, 1f)
             CompactTelemetryMiniPreview(
-                title = "RELATIVE EFFORT",
-                badge = if (delta != null) "${if (delta >= 0) "+" else ""}$delta%" else "SCORE",
-                eyebrow = "THIS WEEK",
-                value = "$effort",
+                title = stringResource(R.string.widget_preview_relative_effort),
+                badge = when {
+                    delta == null -> stringResource(R.string.widget_preview_effort_score_badge)
+                    delta >= 0 -> stringResource(R.string.widget_preview_pct_signed_format, delta)
+                    else -> stringResource(R.string.percent_format, delta)
+                },
+                eyebrow = stringResource(R.string.widget_preview_this_week),
+                value = effort.toString(),
                 subtitle = deltaStr,
                 progress = prog,
-                footer = "PREV WEEK: $prev EFFORT"
+                footer = stringResource(R.string.widget_preview_prev_week_effort_format, prev)
             )
         }
         AthletimerWidgetCatalog.ID_ELEVATION_CLIMB -> {
@@ -440,13 +482,13 @@ private fun ProWidgetMiniPreview(
             val todayElev = dashboard?.todayElevationGainMeters ?: 0
             val prog = (weekElev / 500f).coerceIn(0f, 1f)
             CompactTelemetryMiniPreview(
-                title = "ELEVATION CLIMB",
-                badge = "+$todayElev m",
-                eyebrow = "7-DAY GAIN",
-                value = "+$weekElev m",
-                subtitle = "Today +$todayElev m climbed",
+                title = stringResource(R.string.widget_preview_elevation_climb),
+                badge = stringResource(R.string.widget_preview_elev_plus_m_format, todayElev),
+                eyebrow = stringResource(R.string.widget_preview_7d_gain),
+                value = stringResource(R.string.widget_preview_elev_plus_m_format, weekElev),
+                subtitle = stringResource(R.string.widget_preview_today_climbed_format, todayElev),
                 progress = prog,
-                footer = "${dashboard?.periodWorkoutsCount ?: 0} WORKOUTS IN 7D"
+                footer = stringResource(R.string.widget_preview_7d_workouts_format, dashboard?.periodWorkoutsCount ?: 0)
             )
         }
         AthletimerWidgetCatalog.ID_ACHIEVEMENTS -> {
@@ -456,13 +498,13 @@ private fun ProWidgetMiniPreview(
             val pct = (prog * 100f).roundToInt().coerceIn(0, 100)
             val nextBadge = rp?.achievements?.firstOrNull { !it.isUnlocked } ?: rp?.achievements?.lastOrNull()
             CompactTelemetryMiniPreview(
-                title = "ACHIEVEMENTS",
-                badge = "$pct%",
-                eyebrow = "UNLOCKED BADGES",
-                value = "$unlocked / $total",
-                subtitle = nextBadge?.title ?: "Track Milestones",
+                title = stringResource(R.string.widget_preview_achievements),
+                badge = stringResource(R.string.percent_format, pct),
+                eyebrow = stringResource(R.string.widget_preview_unlocked_badges),
+                value = stringResource(R.string.widget_preview_ratio_format, unlocked, total),
+                subtitle = nextBadge?.title ?: stringResource(R.string.widget_preview_track_milestones),
                 progress = prog,
-                footer = nextBadge?.currentText ?: "All badges tracked locally"
+                footer = nextBadge?.currentText ?: stringResource(R.string.widget_preview_badges_local_note)
             )
         }
         AthletimerWidgetCatalog.ID_WEEKLY_STREAK -> {
@@ -475,14 +517,19 @@ private fun ProWidgetMiniPreview(
                 val entry = days.getOrNull(i)
                 (entry?.runsCount ?: 0) > 0 || (entry?.distanceMeters ?: 0) > 0
             }
+            val monthText = (rp?.monthLabel ?: stringResource(R.string.widget_preview_month_fallback)).uppercase()
             WideCreamWidgetMiniPreview(
-                title = "WEEKLY STREAK",
-                subtitle = "${(rp?.monthLabel ?: "MONTH").uppercase()} · $activeMonthDays ACTIVE DAYS",
-                heroValue = "$streakWks WK${if (streakWks == 1) "" else "S"}",
-                heroTarget = "Best streak: $bestWks wks",
-                badge = "$activeMonthDays DAYS",
+                title = stringResource(R.string.widget_preview_weekly_streak),
+                subtitle = stringResource(R.string.widget_preview_active_days_header_format, monthText, activeMonthDays),
+                heroValue = if (streakWks == 1) {
+                    stringResource(R.string.widget_preview_wk_singular_format, streakWks)
+                } else {
+                    stringResource(R.string.widget_preview_wk_plural_format, streakWks)
+                },
+                heroTarget = stringResource(R.string.widget_preview_best_streak_wks_format, bestWks),
+                badge = stringResource(R.string.widget_preview_days_badge_format, activeMonthDays),
                 progressFraction = prog,
-                actionText = "STATS",
+                actionText = stringResource(R.string.widget_preview_action_stats),
                 showDays = true,
                 activeDays = activeDays
             )
@@ -494,101 +541,137 @@ private fun ProWidgetMiniPreview(
             val pct = (prog * 100f).roundToInt().coerceIn(0, 100)
             val remaining = (goal - logged).coerceAtLeast(0)
             WideCreamWidgetMiniPreview(
-                title = "HYDRATION",
-                subtitle = "TODAY FLUID INTAKE",
-                heroValue = "${nf.format(logged)} ml",
-                heroTarget = "/ ${nf.format(goal)} ml goal",
-                badge = "$pct%",
+                title = stringResource(R.string.widget_preview_hydration),
+                subtitle = stringResource(R.string.widget_preview_today_fluid_intake),
+                heroValue = stringResource(R.string.widget_preview_ml_value_format, nf.format(logged)),
+                heroTarget = stringResource(R.string.widget_preview_ml_goal_format, nf.format(goal)),
+                badge = stringResource(R.string.percent_format, pct),
                 progressFraction = prog,
-                actionText = "+500 ML",
-                secondaryActionText = "+250 ML",
+                actionText = stringResource(R.string.widget_preview_plus_500_upper),
+                secondaryActionText = stringResource(R.string.widget_preview_plus_250_upper),
                 showDays = false,
-                footerText = if (remaining == 0) "Daily hydration goal reached!" else "${nf.format(remaining)} ml remaining today"
+                footerText = if (remaining == 0) {
+                    stringResource(R.string.widget_preview_hydration_goal_reached)
+                } else {
+                    stringResource(R.string.widget_preview_hydration_remaining_format, nf.format(remaining))
+                }
             )
         }
         AthletimerWidgetCatalog.ID_RACE_PREDICTOR -> {
             val pred5k = rp?.racePredictions5k10k?.firstOrNull { it.distanceLabel == "5K" }
             val pred10k = rp?.racePredictions5k10k?.firstOrNull { it.distanceLabel == "10K" }
             val analytics = dashboard?.analyticsSummary
+            val emptyPace = stringResource(R.string.empty_pace_placeholder)
+            val need200 = stringResource(R.string.widget_preview_need_200m)
+            val doubleDash = stringResource(R.string.double_dash_placeholder)
             FourCellMaroonMiniPreview(
-                title = "5K & 10K PREDICTOR",
-                subtitle = "BASED ON ${analytics?.totalSessions ?: 0} RECORDED RUNS",
-                ctaText = "OPEN",
+                title = stringResource(R.string.widget_preview_race_predictor),
+                subtitle = stringResource(R.string.widget_preview_based_on_runs_format, analytics?.totalSessions ?: 0),
+                ctaText = stringResource(R.string.widget_preview_action_open),
                 cells = listOf(
                     Triple(
-                        "5K EST",
-                        pred5k?.let { TimeFormatter.formatDurationCompact(it.predictedMs) } ?: "--:--",
-                        pred5k?.let { "${TimeFormatter.formatPace(it.paceSecPerKm)}/km" } ?: "Need 200m+"
+                        stringResource(R.string.widget_preview_5k_est),
+                        pred5k?.let { TimeFormatter.formatDurationCompact(it.predictedMs) } ?: emptyPace,
+                        pred5k?.let { stringResource(R.string.pace_per_km_format, TimeFormatter.formatPace(it.paceSecPerKm)) } ?: need200
                     ),
                     Triple(
-                        "10K EST",
-                        pred10k?.let { TimeFormatter.formatDurationCompact(it.predictedMs) } ?: "--:--",
-                        pred10k?.let { "${TimeFormatter.formatPace(it.paceSecPerKm)}/km" } ?: "Need 200m+"
+                        stringResource(R.string.widget_preview_10k_est),
+                        pred10k?.let { TimeFormatter.formatDurationCompact(it.predictedMs) } ?: emptyPace,
+                        pred10k?.let { stringResource(R.string.pace_per_km_format, TimeFormatter.formatPace(it.paceSecPerKm)) } ?: need200
                     ),
                     Triple(
-                        "VO2MAX",
-                        if ((analytics?.estimatedVo2Max ?: 0) > 0) "${analytics?.estimatedVo2Max}" else "--",
-                        "ml/kg/min"
+                        stringResource(R.string.widget_preview_vo2max),
+                        if ((analytics?.estimatedVo2Max ?: 0) > 0) "${analytics?.estimatedVo2Max}" else doubleDash,
+                        stringResource(R.string.widget_preview_vo2max_unit)
                     ),
                     Triple(
-                        "FORM",
+                        stringResource(R.string.widget_preview_form),
                         "${analytics?.consistencyScore ?: 0}",
-                        "/100 score"
+                        stringResource(R.string.widget_preview_form_unit)
                     )
                 )
             )
         }
-        AthletimerWidgetCatalog.ID_ROAD_PRS -> FourCellMaroonMiniPreview(
-            title = "ROAD & DISTANCE PRS",
-            subtitle = "${snapshot?.sessions?.size ?: 0} TOTAL SESSIONS RECORDED",
-            ctaText = "HISTORY",
-            cells = listOf(
-                Triple("1K PR", snapshot?.best1kText ?: "--:--", "prorated"),
-                Triple("5K PR", snapshot?.best5kText ?: "--:--", "best effort"),
-                Triple("10K PR", snapshot?.best10kText ?: "--:--", "best effort"),
-                Triple("LONGEST", snapshot?.longestRunText ?: "0 m", "max distance")
-            )
-        )
-        AthletimerWidgetCatalog.ID_CADENCE_SPEED -> {
-            val paceStr = if ((dashboard?.avgPaceSecPerKm ?: 0) > 0) {
-                TimeFormatter.formatPace(dashboard!!.avgPaceSecPerKm)
-            } else "--:--"
-            val peakStr = if ((dashboard?.peakSpeedKmh ?: 0f) > 0.1f) {
-                String.format(Locale.US, "%.1f", dashboard!!.peakSpeedKmh)
-            } else "0.0"
-            val cadStr = if ((dashboard?.avgCadenceSpm ?: 0) > 0) {
-                "${dashboard!!.avgCadenceSpm}"
-            } else "--"
+        AthletimerWidgetCatalog.ID_ROAD_PRS -> {
+            val emptyPace = stringResource(R.string.empty_pace_placeholder)
+            val bestEffortLabel = stringResource(R.string.widget_preview_best_effort)
             FourCellMaroonMiniPreview(
-                title = "CADENCE & SPEED",
-                subtitle = "7-DAY ATHLETE BIOMECHANICS",
-                ctaText = "RUN",
+                title = stringResource(R.string.widget_preview_road_prs),
+                subtitle = stringResource(R.string.widget_preview_total_sessions_format, snapshot?.sessions?.size ?: 0),
+                ctaText = stringResource(R.string.widget_preview_action_history),
                 cells = listOf(
-                    Triple("AVG PACE", paceStr, "/km"),
-                    Triple("TOP SPEED", peakStr, "km/h"),
-                    Triple("CADENCE", cadStr, "spm"),
-                    Triple("7D RUNS", "${dashboard?.periodWorkoutsCount ?: 0}", "${dashboard?.activeStreakDays ?: 0}d streak")
+                    Triple(stringResource(R.string.widget_preview_1k_pr), snapshot?.best1kText ?: emptyPace, stringResource(R.string.widget_preview_prorated)),
+                    Triple(stringResource(R.string.widget_preview_5k_pr), snapshot?.best5kText ?: emptyPace, bestEffortLabel),
+                    Triple(stringResource(R.string.widget_preview_10k_pr), snapshot?.best10kText ?: emptyPace, bestEffortLabel),
+                    Triple(stringResource(R.string.widget_preview_longest), snapshot?.longestRunText ?: stringResource(R.string.widget_preview_0_m), stringResource(R.string.widget_preview_max_distance))
+                )
+            )
+        }
+        AthletimerWidgetCatalog.ID_CADENCE_SPEED -> {
+            val avgPaceSecPerKm = dashboard?.avgPaceSecPerKm ?: 0
+            val paceStr = if (avgPaceSecPerKm > 0) {
+                TimeFormatter.formatPace(avgPaceSecPerKm)
+            } else {
+                stringResource(R.string.empty_pace_placeholder)
+            }
+            val peakSpeedKmh = dashboard?.peakSpeedKmh ?: 0f
+            val peakStr = if (peakSpeedKmh > 0.1f) {
+                String.format(Locale.US, "%.1f", peakSpeedKmh)
+            } else {
+                stringResource(R.string.widget_preview_0_0_kmh)
+            }
+            val avgCadenceSpm = dashboard?.avgCadenceSpm ?: 0
+            val cadStr = if (avgCadenceSpm > 0) {
+                "$avgCadenceSpm"
+            } else {
+                stringResource(R.string.double_dash_placeholder)
+            }
+            FourCellMaroonMiniPreview(
+                title = stringResource(R.string.widget_preview_cadence_speed),
+                subtitle = stringResource(R.string.widget_preview_biomechanics_sub),
+                ctaText = stringResource(R.string.widget_preview_action_run),
+                cells = listOf(
+                    Triple(stringResource(R.string.widget_preview_avg_pace), paceStr, stringResource(R.string.widget_preview_per_km_unit)),
+                    Triple(stringResource(R.string.widget_preview_top_speed), peakStr, stringResource(R.string.widget_preview_kmh_unit)),
+                    Triple(stringResource(R.string.widget_preview_cadence), cadStr, stringResource(R.string.unit_spm_short)),
+                    Triple(
+                        stringResource(R.string.widget_preview_7d_runs),
+                        "${dashboard?.periodWorkoutsCount ?: 0}",
+                        stringResource(R.string.widget_preview_d_streak_format, dashboard?.activeStreakDays ?: 0)
+                    )
                 )
             )
         }
         AthletimerWidgetCatalog.ID_RECOVERY_VITALS -> {
             val hc = snapshot?.healthState
-            val rhr = if ((hc?.latestRestingHeartRateBpm ?: 0) > 0) "${hc!!.latestRestingHeartRateBpm}" else "--"
+            val doubleDash = stringResource(R.string.double_dash_placeholder)
+            val rhrBpm = hc?.latestRestingHeartRateBpm ?: 0
+            val rhr = if (rhrBpm > 0) "$rhrBpm" else doubleDash
             val sleepMin = hc?.lastNightSleepMinutes ?: 0
-            val sleepStr = if (sleepMin > 0) "${sleepMin / 60}h${sleepMin % 60}m" else "--"
-            val avgHr = if ((hc?.todayAvgHeartRateBpm ?: 0) > 0) "${hc!!.todayAvgHeartRateBpm}" else "--"
-            val weightStr = if ((hc?.latestWeightKg ?: 0f) > 1f) {
-                String.format(Locale.US, "%.1f", hc!!.latestWeightKg)
-            } else "--"
+            val sleepStr = if (sleepMin > 0) {
+                stringResource(R.string.widget_preview_sleep_duration_format, sleepMin / 60, sleepMin % 60)
+            } else {
+                doubleDash
+            }
+            val avgHrBpm = hc?.todayAvgHeartRateBpm ?: 0
+            val avgHr = if (avgHrBpm > 0) "$avgHrBpm" else doubleDash
+            val latestWeightKg = hc?.latestWeightKg ?: 0f
+            val weightStr = if (latestWeightKg > 1f) {
+                String.format(Locale.US, "%.1f", latestWeightKg)
+            } else {
+                doubleDash
+            }
             FourCellMaroonMiniPreview(
-                title = "RECOVERY & VITALS",
-                subtitle = if (hc?.hasAnyReadPermission == true) "HEALTH CONNECT LIVE" else "TAP TO CONNECT HEALTH",
-                ctaText = "STATS",
+                title = stringResource(R.string.widget_preview_recovery_vitals),
+                subtitle = stringResource(
+                    if (hc?.hasAnyReadPermission == true) R.string.widget_preview_hc_live else R.string.widget_preview_hc_tap
+                ),
+                ctaText = stringResource(R.string.widget_preview_action_stats),
                 cells = listOf(
-                    Triple("REST HR", rhr, "bpm"),
-                    Triple("SLEEP", sleepStr, "last night"),
-                    Triple("AVG HR", avgHr, "today bpm"),
-                    Triple("WEIGHT", weightStr, "kg")
+                    Triple(stringResource(R.string.widget_preview_rest_hr), rhr, stringResource(R.string.unit_bpm_short)),
+                    Triple(stringResource(R.string.widget_preview_sleep), sleepStr, stringResource(R.string.widget_preview_last_night)),
+                    Triple(stringResource(R.string.widget_preview_avg_hr), avgHr, stringResource(R.string.widget_preview_today_bpm)),
+                    Triple(stringResource(R.string.widget_preview_weight), weightStr, stringResource(R.string.unit_kg_short))
                 )
             )
         }
@@ -596,32 +679,48 @@ private fun ProWidgetMiniPreview(
             val s = snapshot?.lastSession
             if (s == null) {
                 FourCellMaroonMiniPreview(
-                    title = "LATEST RUN",
-                    subtitle = "NO RUNS RECORDED YET",
-                    ctaText = "START",
+                    title = stringResource(R.string.widget_preview_latest_run),
+                    subtitle = stringResource(R.string.widget_preview_no_runs_yet),
+                    ctaText = stringResource(R.string.widget_preview_action_start),
                     cells = listOf(
-                        Triple("DISTANCE", "0 m", "ready"),
-                        Triple("TIME", "00:00", "elapsed"),
-                        Triple("PACE", "--:--", "/km"),
-                        Triple("BURN", "0", "kcal")
+                        Triple(stringResource(R.string.widget_preview_distance), stringResource(R.string.widget_preview_0_m), stringResource(R.string.widget_preview_ready)),
+                        Triple(stringResource(R.string.widget_preview_time), stringResource(R.string.widget_preview_00_00), stringResource(R.string.widget_preview_elapsed)),
+                        Triple(stringResource(R.string.widget_preview_pace), stringResource(R.string.empty_pace_placeholder), stringResource(R.string.widget_preview_per_km_unit)),
+                        Triple(stringResource(R.string.widget_preview_burn), "0", stringResource(R.string.unit_kcal_short))
                     )
                 )
             } else {
                 val meters = AthletimerWidgetCatalog.effectiveMeters(s)
-                val distStr = if (meters >= 1000) String.format(Locale.US, "%.2f km", meters / 1000.0) else "$meters m"
+                val distStr = if (meters >= 1000) {
+                    stringResource(R.string.widget_preview_compact_km_format, meters / 1000.0)
+                } else {
+                    stringResource(R.string.widget_preview_compact_m_format, meters)
+                }
                 val timeStr = TimeFormatter.formatDurationCompact(s.elapsedTimeMs)
-                val paceStr = if (s.avgPaceSecPerKm > 0) TimeFormatter.formatPace(s.avgPaceSecPerKm) else "--:--"
+                val paceStr = if (s.avgPaceSecPerKm > 0) {
+                    TimeFormatter.formatPace(s.avgPaceSecPerKm)
+                } else {
+                    stringResource(R.string.empty_pace_placeholder)
+                }
                 val cal = s.caloriesKcal.coerceAtLeast(((meters / 1000.0) * 65).roundToInt())
                 val dateStr = SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()).format(Date(s.sessionTimestamp))
                 FourCellMaroonMiniPreview(
-                    title = "LATEST · ${s.distance.code}",
+                    title = stringResource(R.string.widget_preview_latest_code_format, s.distance.code),
                     subtitle = dateStr.uppercase(),
-                    ctaText = "OPEN",
+                    ctaText = stringResource(R.string.widget_preview_action_open),
                     cells = listOf(
-                        Triple("DISTANCE", distStr, if (snapshot.lastSessionIsPersonalBest) "PR!" else "recorded"),
-                        Triple("DURATION", timeStr, "elapsed"),
-                        Triple("AVG PACE", paceStr, "/km"),
-                        Triple("ENERGY", "$cal", "+${s.elevationGainMeters}m")
+                        Triple(
+                            stringResource(R.string.widget_preview_distance),
+                            distStr,
+                            stringResource(if (snapshot.lastSessionIsPersonalBest) R.string.widget_preview_pr_bang else R.string.widget_preview_recorded)
+                        ),
+                        Triple(stringResource(R.string.widget_preview_duration), timeStr, stringResource(R.string.widget_preview_elapsed)),
+                        Triple(stringResource(R.string.widget_preview_avg_pace), paceStr, stringResource(R.string.widget_preview_per_km_unit)),
+                        Triple(
+                            stringResource(R.string.widget_preview_energy),
+                            "$cal",
+                            stringResource(R.string.widget_preview_elev_plus_compact_format, s.elevationGainMeters)
+                        )
                     )
                 )
             }
@@ -642,7 +741,7 @@ private fun CompactTelemetryMiniPreview(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, Color(0xFF5E2334)),
+        border = BorderStroke(1.dp, WidgetBurgundyBorder),
         color = Color.Transparent
     ) {
         Column(
@@ -650,7 +749,7 @@ private fun CompactTelemetryMiniPreview(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFF2C0C16), Color(0xFF1C080E), Color(0xFF110408))
+                        colors = listOf(WidgetBurgundyBgTop, WidgetBurgundyBgMid, WidgetBurgundyBgBottom)
                     )
                 )
                 .padding(12.dp),
@@ -663,19 +762,19 @@ private fun CompactTelemetryMiniPreview(
             ) {
                 Text(
                     text = title,
-                    color = Color(0xFFFBF7F0),
+                    color = CreamPrimaryText,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = Color(0xFF7D1628),
-                    border = BorderStroke(1.dp, Color(0xFFBA3B52))
+                    color = MaroonPrimary,
+                    border = BorderStroke(1.dp, WidgetBurgundyActionStroke)
                 ) {
                     Text(
                         text = badge,
-                        color = Color(0xFFF8ECD9),
+                        color = WidgetChampagneText,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -686,8 +785,8 @@ private fun CompactTelemetryMiniPreview(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF280C15),
-                border = BorderStroke(1.dp, Color(0xFF612536))
+                color = WidgetBurgundyCellBg,
+                border = BorderStroke(1.dp, WidgetBurgundyCellBorder)
             ) {
                 Row(
                     modifier = Modifier
@@ -699,14 +798,14 @@ private fun CompactTelemetryMiniPreview(
                     Column {
                         Text(
                             text = eyebrow,
-                            color = Color(0xFFE8899B),
+                            color = WidgetRoseLabel,
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.1.sp
                         )
                         Text(
                             text = subtitle,
-                            color = Color(0xFFC9AAB1),
+                            color = WidgetRoseMuted,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -717,7 +816,7 @@ private fun CompactTelemetryMiniPreview(
                             fontFamily = BebasNeueFontFamily,
                             fontSize = 26.sp,
                             letterSpacing = 1.2.sp,
-                            color = Color(0xFFF8ECD9)
+                            color = WidgetChampagneText
                         )
                     )
                 }
@@ -728,20 +827,20 @@ private fun CompactTelemetryMiniPreview(
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF3E1823))
+                    .background(WidgetBurgundyTrackBg)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress.coerceIn(0f, 1f))
                         .height(5.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0xFFE85C75))
+                        .background(WidgetRoseAccentBar)
                 )
             }
 
             Text(
                 text = footer,
-                color = Color(0xFFD8BDC3),
+                color = WidgetRoseSubtle,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.6.sp
@@ -767,7 +866,7 @@ private fun WideCreamWidgetMiniPreview(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.5.dp, Color(0xFF6E0F1F)),
+        border = BorderStroke(1.5.dp, MaroonAccent),
         color = Color.Transparent
     ) {
         Column(
@@ -775,7 +874,7 @@ private fun WideCreamWidgetMiniPreview(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFFFFFDF9), Color(0xFFF8F0E3), Color(0xFFEDE0CC))
+                        colors = listOf(WidgetCreamCardTop, WidgetCreamCardMid, WidgetCreamCardBottom)
                     )
                 )
                 .padding(12.dp),
@@ -789,14 +888,14 @@ private fun WideCreamWidgetMiniPreview(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        color = Color(0xFF6E0F1F),
+                        color = MaroonAccent,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.1.sp
                     )
                     Text(
                         text = subtitle,
-                        color = Color(0xFF6E474F),
+                        color = WidgetCreamSecondaryText,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -805,12 +904,12 @@ private fun WideCreamWidgetMiniPreview(
                     if (secondaryActionText != null) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFEEDFCC),
-                            border = BorderStroke(1.dp, Color(0xFFD5BFA3))
+                            color = WidgetCreamPillBg,
+                            border = BorderStroke(1.dp, WidgetCreamPillBorder)
                         ) {
                             Text(
                                 text = secondaryActionText,
-                                color = Color(0xFF6E0F1F),
+                                color = MaroonAccent,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -819,11 +918,11 @@ private fun WideCreamWidgetMiniPreview(
                     }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF6E0F1F)
+                        color = MaroonAccent
                     ) {
                         Text(
                             text = actionText,
-                            color = Color(0xFFFBF7F0),
+                            color = CreamPrimaryText,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -838,25 +937,25 @@ private fun WideCreamWidgetMiniPreview(
             ) {
                 Text(
                     text = heroValue,
-                    color = Color(0xFF24090E),
+                    color = MaroonPrimaryText,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = heroTarget,
-                    color = Color(0xFF6E474F),
+                    color = WidgetCreamSecondaryText,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = Color(0xFF7D1628)
+                    color = MaroonPrimary
                 ) {
                     Text(
                         text = badge,
-                        color = Color(0xFFFBF7F0),
+                        color = CreamPrimaryText,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -869,19 +968,27 @@ private fun WideCreamWidgetMiniPreview(
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFFE2D1BA))
+                    .background(WidgetCreamTrackBg)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
                         .height(5.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF7D1628))
+                        .background(MaroonPrimary)
                 )
             }
 
             if (showDays) {
-                val letters = listOf("M", "T", "W", "T", "F", "S", "S")
+                val letters = listOf(
+                    stringResource(R.string.widget_preview_day_label_0),
+                    stringResource(R.string.widget_preview_day_label_1),
+                    stringResource(R.string.widget_preview_day_label_2),
+                    stringResource(R.string.widget_preview_day_label_3),
+                    stringResource(R.string.widget_preview_day_label_4),
+                    stringResource(R.string.widget_preview_day_label_5),
+                    stringResource(R.string.widget_preview_day_label_6)
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -893,12 +1000,12 @@ private fun WideCreamWidgetMiniPreview(
                                 .weight(1f)
                                 .height(20.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(if (active) Color(0xFF7D1628) else Color(0xFFE9DAC6)),
+                                .background(if (active) MaroonPrimary else WidgetCreamDayIdleBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = letter,
-                                color = if (active) Color(0xFFFBF7F0) else Color(0xFF6E474F),
+                                color = if (active) CreamPrimaryText else WidgetCreamSecondaryText,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -908,7 +1015,7 @@ private fun WideCreamWidgetMiniPreview(
             } else if (footerText != null) {
                 Text(
                     text = footerText,
-                    color = Color(0xFF6E474F),
+                    color = WidgetCreamSecondaryText,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -927,7 +1034,7 @@ private fun FourCellMaroonMiniPreview(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, Color(0xFFE3CEAE)),
+        border = BorderStroke(1.dp, CreamDivider),
         color = Color.Transparent
     ) {
         Column(
@@ -935,7 +1042,7 @@ private fun FourCellMaroonMiniPreview(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFF7C1325), Color(0xFF490B17), Color(0xFF1D060C))
+                        colors = listOf(WidgetCrimsonGradientTop, WidgetCrimsonGradientMid, WidgetCrimsonGradientBottom)
                     )
                 )
                 .padding(12.dp),
@@ -949,14 +1056,14 @@ private fun FourCellMaroonMiniPreview(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        color = Color(0xFFF8ECD9),
+                        color = WidgetChampagneText,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.1.sp
                     )
                     Text(
                         text = subtitle,
-                        color = Color(0xFFD8BDC3),
+                        color = WidgetRoseSubtle,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
@@ -966,13 +1073,13 @@ private fun FourCellMaroonMiniPreview(
                     modifier = Modifier
                         .height(26.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFFFDF5E8), Color(0xFFEAD3B3))))
+                        .background(Brush.verticalGradient(listOf(WidgetCreamHeroGradTop, WidgetCreamHeroGradBottom)))
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = ctaText,
-                        color = Color(0xFF24090E),
+                        color = MaroonPrimaryText,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp
@@ -988,8 +1095,8 @@ private fun FourCellMaroonMiniPreview(
                     Surface(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(11.dp),
-                        color = Color(0xFF280C15),
-                        border = BorderStroke(1.dp, Color(0xFF612536))
+                        color = WidgetBurgundyCellBg,
+                        border = BorderStroke(1.dp, WidgetBurgundyCellBorder)
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
@@ -1001,25 +1108,25 @@ private fun FourCellMaroonMiniPreview(
                                     .width(14.dp)
                                     .height(2.dp)
                                     .clip(RoundedCornerShape(1.dp))
-                                    .background(Color(0xFFE85C75))
+                                    .background(WidgetRoseAccentBar)
                             )
                             Text(
                                 text = label,
-                                color = if (idx == cells.lastIndex) Color(0xFFF8ECD9) else Color(0xFFE8899B),
+                                color = if (idx == cells.lastIndex) WidgetChampagneText else WidgetRoseLabel,
                                 fontSize = 7.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
                             Text(
                                 text = value,
-                                color = if (idx == cells.lastIndex) Color(0xFFF8ECD9) else Color(0xFFFBF7F0),
+                                color = if (idx == cells.lastIndex) WidgetChampagneText else CreamPrimaryText,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
                             Text(
                                 text = sub,
-                                color = Color(0xFFC9AAB1),
+                                color = WidgetRoseMuted,
                                 fontSize = 7.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
