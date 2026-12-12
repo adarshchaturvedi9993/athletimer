@@ -1,5 +1,8 @@
 package com.luckydev.athletimer.health
 
+import android.content.Context
+import com.luckydev.athletimer.R
+
 enum class HealthConnectAvailability {
     AVAILABLE,
     PROVIDER_UPDATE_REQUIRED,
@@ -9,7 +12,13 @@ enum class HealthConnectAvailability {
 enum class StatsTimeframe(val label: String, val daysCount: Int) {
     TODAY("TODAY", 1),
     WEEK_7D("7 DAYS", 7),
-    MONTH_30D("30 DAYS", 30)
+    MONTH_30D("30 DAYS", 30);
+
+    fun localizedLabel(context: Context): String = when (this) {
+        TODAY -> context.getString(R.string.share_img_timeframe_today)
+        WEEK_7D -> context.getString(R.string.share_img_timeframe_7d)
+        MONTH_30D -> context.getString(R.string.share_img_timeframe_30d)
+    }
 }
 
 data class DailyFitnessBucket(

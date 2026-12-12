@@ -3,7 +3,6 @@ package com.luckydev.athletimer.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.luckydev.athletimer.data.local.InterruptedSessionSnapshot
 import com.luckydev.athletimer.data.local.UserPreferencesRepository
 import com.luckydev.athletimer.data.repository.SessionHistoryRepository
 import com.luckydev.athletimer.domain.model.AppSettings
@@ -31,88 +30,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-enum class HistoryFilter(val label: String, val distance: SprintDistance?) {
-    ALL("ALL", null),
-    D100M("100M", SprintDistance.D100M),
-    D200M("200M", SprintDistance.D200M),
-    D400M("400M", SprintDistance.D400M),
-    CUSTOM("TARGET", SprintDistance.CUSTOM),
-    LONG("LONG", SprintDistance.LONG_RUN)
-}
-
-enum class VolumeBannerType {
-    STARTED,
-    PAUSED,
-    RESUMED,
-    STOPPED,
-    AUTO_PAUSED,
-    AUTO_RESUMED,
-    TARGET_REACHED
-}
-
-data class VolumeBannerMessage(
-    val id: Long,
-    val type: VolumeBannerType
-)
-
-enum class TargetPaceStatus {
-    NONE,
-    AHEAD,
-    ON_PACE,
-    SLOWER
-}
-
-data class StopwatchUiState(
-    val status: StopwatchStatus = StopwatchStatus.READY,
-    val selectedDistance: SprintDistance = SprintDistance.D100M,
-    val elapsedMs: Long = 0L,
-    val customTargetMeters: Int = 800,
-    val customTargetTimeSeconds: Int = 0,
-    val customGpsEnabled: Boolean = true,
-    val targetPaceStatus: TargetPaceStatus = TargetPaceStatus.NONE,
-    val paceDeltaSecPerKm: Int = 0,
-    val targetReached: Boolean = false,
-    val autoPausedByInactivity: Boolean = false,
-    val lastCompletedIsPersonalBest: Boolean = false,
-    val volumeBanner: VolumeBannerMessage? = null,
-    val pendingStopConfirmation: Boolean = false,
-    val pendingDiscardConfirmation: Boolean = false,
-    val interruptedSession: InterruptedSessionSnapshot? = null
-) {
-    val isGpsActiveForCurrentRun: Boolean
-        get() = selectedDistance == SprintDistance.LONG_RUN ||
-            (selectedDistance == SprintDistance.CUSTOM && customGpsEnabled)
-
-    val targetPaceSecPerKm: Int
-        get() = if (customTargetTimeSeconds > 0 && customTargetMeters > 0) {
-            ((customTargetTimeSeconds * 1000.0) / customTargetMeters).toInt().coerceIn(60, 3599)
-        } else {
-            0
-        }
-}
-
-enum class HapticPattern {
-    TAP,
-    START_DOUBLE,
-    PAUSE_SINGLE,
-    COUNTDOWN_TICK,
-    SWITCH_TRIPLE,
-    FINISH_CELEBRATE,
-    PACE_ON_TARGET,
-    PACE_SLOWER_ALERT
-}
-
-sealed interface UiFeedbackEvent {
-    data class Haptic(val pattern: HapticPattern) : UiFeedbackEvent
-    data class ShowMessage(val message: String) : UiFeedbackEvent
-}
-
-sealed interface HistoryUiState {
-    data object Loading : HistoryUiState
-    data class Empty(val hasAnySessions: Boolean) : HistoryUiState
-    data class Content(val sessions: List<StopwatchSession>) : HistoryUiState
-}
 
 class AthletimerViewModel(
     private val coordinator: StopwatchCoordinator,

@@ -27,7 +27,7 @@ import com.google.android.gms.ads.nativead.NativeAd
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.ads.AthletimerNativeAdCard
-import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.map.OfflineMapUiState
@@ -83,6 +83,7 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
+    val featureFlags = LocalFeatureFlagsProvider.current
     var selectedSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var pendingDeleteSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var shareTargetData by remember { mutableStateOf<HighlightShareData?>(null) }
@@ -199,7 +200,7 @@ fun HistoryScreen(
                                     .animateItem()
                                     .testTag("history_record_${session.id}")
                             )
-                            if (FeatureFlags.enableNativeAds && contentSessions.size >= 2 && index == 1) {
+                            if (featureFlags.enableNativeAds && contentSessions.size >= 2 && index == 1) {
                                 AthletimerNativeAdCard(
                                     isFocusModeActive = isFocusModeActive,
                                     isNetworkConnected = isNetworkConnected,
@@ -211,7 +212,7 @@ fun HistoryScreen(
                         }
                     }
 
-                    if (FeatureFlags.enableNativeAds && contentSessions.size == 1) {
+                    if (featureFlags.enableNativeAds && contentSessions.size == 1) {
                         item(key = "native_ad_single_post") {
                             AthletimerNativeAdCard(
                                 isFocusModeActive = isFocusModeActive,

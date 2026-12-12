@@ -41,8 +41,13 @@
    git clone https://github.com/adarshchaturvedi9993/athletimer.git
    cd athletimer
    ```
-3. **Configure Secrets (Optional)**:
-   Create a `.env` file in the project root if overriding build-time properties (see [Required `.env` Keys](#required-env-keys)).
+3. **Configure Build Properties (Required for Release)**:
+   - Debug builds use a local placeholder if `PRIVACY_POLICY_URL` is unset.
+   - Release builds **require** a hosted `PRIVACY_POLICY_URL` (containing no `example.com` placeholder) configured either in `local.properties`:
+     ```properties
+     PRIVACY_POLICY_URL=https://your-domain.com/athletimer/privacy-policy
+     ```
+     or via the `PRIVACY_POLICY_URL` environment variable (see `.env.example`).
 4. **Build Debug APK**:
    ```bash
    ./gradlew assembleDebug
@@ -50,17 +55,18 @@
    Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 5. **Build Release APK**:
    ```bash
-   ./gradlew assembleRelease
+   PRIVACY_POLICY_URL=https://your-domain.com/athletimer/privacy-policy ./gradlew assembleRelease
    ```
-   Release signing reads `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` environment variables (defaulting to `${rootDir}/my-upload-key.jks` with alias `upload`).
+   Release signing reads `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` environment variables (defaulting to `${rootDir}/my-upload-key.jks` with alias `upload`), and fails if `PRIVACY_POLICY_URL` is missing or contains `example.com`.
 
 ## Required `.env` Keys
 
-This project configures the Secrets Gradle Plugin (`secrets { propertiesFileName = ".env"; defaultPropertiesFileName = ".env.example" }`), so an empty `.env` (or `.env.example`) is sufficient for local debug builds—**no third-party API keys are required to build or run the app**.
+This project configures the Secrets Gradle Plugin (`secrets { propertiesFileName = ".env"; defaultPropertiesFileName = ".env.example" }`) and reads `PRIVACY_POLICY_URL` from `local.properties`, the `PRIVACY_POLICY_URL` environment variable, or `.env`. No third-party API keys are required for local debug builds, while release builds require a hosted `PRIVACY_POLICY_URL`.
 
-For CI/CD release signing in `.github/workflows/build-release-apk.yml`, configure the following GitHub Actions repository secrets if using persistent upload signing:
+For CI/CD release builds in `.github/workflows/build-release-apk.yml`, configure the following GitHub Actions repository secrets:
 
-- `RELEASE_KEYSTORE_BASE64` — Base64-encoded `.jks` release keystore
+- `PRIVACY_POLICY_URL` — Hosted HTTPS URL for the app's Privacy Policy (must not contain `example.com`)
+- `RELEASE_KEYSTORE_BASE64` — Base64-encoded `.jks` release keystore (if using persistent upload signing)
 - `STORE_PASSWORD` — Keystore password
 - `KEY_PASSWORD` — Upload key password (`upload` alias)
 

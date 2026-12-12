@@ -2,6 +2,36 @@ package com.luckydev.athletimer.ui.components
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.luckydev.athletimer.ui.theme.AnatomyBadgeDarkText
+import com.luckydev.athletimer.ui.theme.AnatomyEyeIris
+import com.luckydev.athletimer.ui.theme.AnatomyHairBase
+import com.luckydev.athletimer.ui.theme.AnatomyHairMid
+import com.luckydev.athletimer.ui.theme.AnatomyHairShadow
+import com.luckydev.athletimer.ui.theme.AnatomyHairSheen
+import com.luckydev.athletimer.ui.theme.AnatomyLipLower
+import com.luckydev.athletimer.ui.theme.AnatomyLipUpper
+import com.luckydev.athletimer.ui.theme.AnatomyPupilBlack
+import com.luckydev.athletimer.ui.theme.AnatomyScleraWhite
+import com.luckydev.athletimer.ui.theme.AnatomyShoeMidsoleLight
+import com.luckydev.athletimer.ui.theme.AnatomyShoeMidsoleShade
+import com.luckydev.athletimer.ui.theme.AnatomyShoeOutsoleDark
+import com.luckydev.athletimer.ui.theme.AnatomyShortsHighlight
+import com.luckydev.athletimer.ui.theme.AnatomyShortsMid
+import com.luckydev.athletimer.ui.theme.AnatomyShortsShadow
+import com.luckydev.athletimer.ui.theme.AnatomySingletHighlight
+import com.luckydev.athletimer.ui.theme.AnatomySingletMid
+import com.luckydev.athletimer.ui.theme.AnatomySingletShadow
+import com.luckydev.athletimer.ui.theme.AnatomySkinDeepShadow
+import com.luckydev.athletimer.ui.theme.AnatomySkinHighlight
+import com.luckydev.athletimer.ui.theme.AnatomySkinLight
+import com.luckydev.athletimer.ui.theme.AnatomySkinMid
+import com.luckydev.athletimer.ui.theme.AnatomySkinShadow
+import com.luckydev.athletimer.ui.theme.AnatomySkinWarm
+import com.luckydev.athletimer.ui.theme.AnatomySockShadow
+import com.luckydev.athletimer.ui.theme.AnatomySockWhite
+import com.luckydev.athletimer.ui.theme.AnatomyWatchBandDark
+import com.luckydev.athletimer.ui.theme.AnatomyWatchBezelDark
+import com.luckydev.athletimer.ui.theme.AnatomyWatchFaceDark
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -30,28 +60,38 @@ internal data class LimbSkinPalette(
  * for the 3D human figure, kept strictly free of Canvas / DrawScope drawing calls.
  */
 internal object HumanAnatomyPalette {
-    val SkinHighlight = Color(0xFFFCE3CE)
-    val SkinLight = Color(0xFFF0C1A0)
-    val SkinMid = Color(0xFFD69570)
-    val SkinWarm = Color(0xFFC47F60)
-    val SkinShadow = Color(0xFF985B41)
-    val SkinDeepShadow = Color(0xFF6B3C2B)
+    val SkinHighlight = AnatomySkinHighlight
+    val SkinLight = AnatomySkinLight
+    val SkinMid = AnatomySkinMid
+    val SkinWarm = AnatomySkinWarm
+    val SkinShadow = AnatomySkinShadow
+    val SkinDeepShadow = AnatomySkinDeepShadow
 
-    val HairBase = Color(0xFF1E1515)
-    val HairMid = Color(0xFF2D2120)
-    val HairSheen = Color(0xFF4A3936)
-    val EyeIris = Color(0xFF4B3022)
-    val LipUpper = Color(0xFFA75D53)
-    val LipLower = Color(0xFFC4796D)
+    val HairBase = AnatomyHairBase
+    val HairMid = AnatomyHairMid
+    val HairSheen = AnatomyHairSheen
+    val HairShadow = AnatomyHairShadow
+    val EyeIris = AnatomyEyeIris
+    val ScleraWhite = AnatomyScleraWhite
+    val PupilBlack = AnatomyPupilBlack
+    val LipUpper = AnatomyLipUpper
+    val LipLower = AnatomyLipLower
 
-    val SingletHighlight = Color(0xFFAF253E)
-    val SingletMid = Color(0xFF7B1225)
-    val SingletShadow = Color(0xFF410712)
-    val ShortsHighlight = Color(0xFF392D36)
-    val ShortsMid = Color(0xFF221A20)
-    val ShortsShadow = Color(0xFF120D11)
-    val SockWhite = Color(0xFFF3ECE2)
-    val SockShadow = Color(0xFFC2B7AB)
+    val SingletHighlight = AnatomySingletHighlight
+    val SingletMid = AnatomySingletMid
+    val SingletShadow = AnatomySingletShadow
+    val ShortsHighlight = AnatomyShortsHighlight
+    val ShortsMid = AnatomyShortsMid
+    val ShortsShadow = AnatomyShortsShadow
+    val SockWhite = AnatomySockWhite
+    val SockShadow = AnatomySockShadow
+    val BadgeDarkText = AnatomyBadgeDarkText
+    val WatchBandDark = AnatomyWatchBandDark
+    val WatchBezelDark = AnatomyWatchBezelDark
+    val WatchFaceDark = AnatomyWatchFaceDark
+    val ShoeMidsoleLight = AnatomyShoeMidsoleLight
+    val ShoeMidsoleShade = AnatomyShoeMidsoleShade
+    val ShoeOutsoleDark = AnatomyShoeOutsoleDark
 }
 
 internal object HumanAnatomyGeometry {

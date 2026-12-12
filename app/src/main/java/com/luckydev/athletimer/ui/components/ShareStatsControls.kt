@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -220,11 +221,13 @@ internal fun ShareStatsCustomizationControls(
             .testTag("share_stats_headline_input")
     )
 
+    val context = LocalContext.current
     val presetWeeklyGrit = stringResource(R.string.share_stats_preset_weekly_grit)
     val presetStreakMode = stringResource(R.string.share_stats_preset_streak_mode)
     val presetAthleteForm = stringResource(R.string.share_stats_preset_athlete_form)
     val presetMileagePush = stringResource(R.string.share_stats_preset_mileage_push)
     val presets = remember(
+        context,
         state.data.timeframe,
         presetWeeklyGrit,
         presetStreakMode,
@@ -232,7 +235,7 @@ internal fun ShareStatsCustomizationControls(
         presetMileagePush
     ) {
         listOf(
-            state.data.defaultHeadline(),
+            state.data.defaultHeadline(context),
             presetWeeklyGrit,
             presetStreakMode,
             presetAthleteForm,

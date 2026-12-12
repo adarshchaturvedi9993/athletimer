@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdsUiState
+import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchSession
@@ -73,6 +74,7 @@ internal fun SettingsWidgetsSection(
     onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit
 ) {
     val colors = LocalAthletimerColors.current
+    val featureFlags = LocalFeatureFlagsProvider.current
     val context = LocalContext.current
     val widgetRequestedMsg = stringResource(R.string.widget_pin_requested)
     val widgetManualMsg = stringResource(R.string.widget_pin_manual)
@@ -192,7 +194,7 @@ internal fun SettingsWidgetsSection(
             }
         )
 
-        if (AthletimerWidgetCatalog.enabledProWidgets.isNotEmpty()) {
+        if (AthletimerWidgetCatalog.enabledProWidgets(featureFlags).isNotEmpty()) {
             HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 16.dp))
 
             ProWidgetsCatalogList(

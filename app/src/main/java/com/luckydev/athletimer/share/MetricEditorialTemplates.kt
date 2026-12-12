@@ -1,16 +1,19 @@
 package com.luckydev.athletimer.share
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import com.luckydev.athletimer.R
 import com.luckydev.athletimer.util.TimeFormatter
 import java.util.Locale
 
 internal object MetricEditorialTemplates {
 
     fun drawVerticalStackPure(
+        context: Context,
         canvas: Canvas,
         width: Int,
         height: Int,
@@ -21,6 +24,7 @@ internal object MetricEditorialTemplates {
         s: Float
     ) {
         TemplateDrawingUtils.drawVerticalMetricColumn(
+            context = context,
             canvas = canvas,
             cx = width * 0.5f,
             startY = height * 0.19f,
@@ -33,6 +37,7 @@ internal object MetricEditorialTemplates {
     }
 
     fun drawCapsuleCluster(
+        context: Context,
         canvas: Canvas,
         width: Int,
         height: Int,
@@ -42,27 +47,28 @@ internal object MetricEditorialTemplates {
         bodyBoldFont: Typeface,
         s: Float
     ) {
+        val locale = Locale.getDefault()
         val cx = width * 0.5f
         val startY = height * 0.35f
         val rowGap = 78f * s
 
         val pillH = 64f * s
-        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TemplateBrandColors.BRAND_BURGUNDY_GLASS }
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareImagePalette.BrandBurgundyGlass }
         val pillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2.6f * s
-            color = TemplateBrandColors.BRAND_CHAMPAGNE
+            color = ShareImagePalette.BrandChampagne
         }
         val pillTxtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyBoldFont
             textSize = 26f * s
-            color = TemplateBrandColors.BRAND_CHAMPAGNE
+            color = ShareImagePalette.BrandChampagne
         }
         val brandTxtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = displayFont
             textSize = 38f * s
             letterSpacing = 0.07f
-            color = TemplateBrandColors.BRAND_CHAMPAGNE
+            color = ShareImagePalette.BrandChampagne
         }
 
         val markToken = "__CHRONO_MARK__"
@@ -75,12 +81,22 @@ internal object MetricEditorialTemplates {
                 add(metrics.upperDate)
                 add(markToken)
             },
-            listOf("DISTANCE ${metrics.distance.uppercase(Locale.US)}", "PACE ${metrics.pace.uppercase(Locale.US)}"),
-            listOf("TIME ${metrics.time.uppercase(Locale.US)}", "ELEV ${metrics.elevGain.uppercase(Locale.US)}"),
+            listOf(
+                context.getString(R.string.share_img_capsule_distance_format, metrics.distance.uppercase(locale)),
+                context.getString(R.string.share_img_capsule_pace_format, metrics.pace.uppercase(locale))
+            ),
+            listOf(
+                context.getString(R.string.share_img_capsule_time_format, metrics.time.uppercase(locale)),
+                context.getString(R.string.share_img_capsule_elev_format, metrics.elevGain.uppercase(locale))
+            ),
             listOf(
                 boltIconToken,
-                "CAL ${metrics.calories.uppercase(Locale.US)}",
-                "${metrics.maxMetricLabel.uppercase(Locale.US)} ${metrics.maxMetricValue.uppercase(Locale.US)}"
+                context.getString(R.string.share_img_capsule_cal_format, metrics.calories.uppercase(locale)),
+                context.getString(
+                    R.string.share_img_capsule_pair_format,
+                    metrics.maxMetricLabel.uppercase(locale),
+                    metrics.maxMetricValue.uppercase(locale)
+                )
             )
         )
 
@@ -106,7 +122,7 @@ internal object MetricEditorialTemplates {
                     pillH / 2f,
                     pillH / 2f,
                     if (token == brandToken) {
-                        Paint(pillBorder).apply { color = TemplateBrandColors.BRAND_ROSE }
+                        Paint(pillBorder).apply { color = ShareImagePalette.BrandRose }
                     } else {
                         pillBorder
                     }
@@ -118,8 +134,8 @@ internal object MetricEditorialTemplates {
                             cx = rect.centerX(),
                             cy = rect.centerY(),
                             sizePx = 42f * s,
-                            accentColor = TemplateBrandColors.BRAND_ROSE,
-                            secondaryColor = TemplateBrandColors.BRAND_CHAMPAGNE,
+                            accentColor = ShareImagePalette.BrandRose,
+                            secondaryColor = ShareImagePalette.BrandChampagne,
                             handColor = Color.WHITE
                         )
                     }
@@ -129,7 +145,7 @@ internal object MetricEditorialTemplates {
                             cx = rect.centerX(),
                             cy = rect.centerY(),
                             sizePx = 28f * s,
-                            color = TemplateBrandColors.BRAND_ROSE
+                            color = ShareImagePalette.BrandRose
                         )
                     }
                     brandToken -> {
@@ -149,6 +165,7 @@ internal object MetricEditorialTemplates {
     }
 
     fun drawKmSplitsBars(
+        context: Context,
         canvas: Canvas,
         width: Int,
         height: Int,
@@ -166,10 +183,15 @@ internal object MetricEditorialTemplates {
             typeface = displayFont
             textSize = 52f * s
             letterSpacing = 0.06f
-            color = TemplateBrandColors.BRAND_CHAMPAGNE
-            setShadowLayer(8f * s, 0f, 2f * s, TemplateBrandColors.SHADOW_DARK)
+            color = ShareImagePalette.BrandChampagne
+            setShadowLayer(8f * s, 0f, 2f * s, ShareImagePalette.ShadowDark)
         }
-        canvas.drawText(if (data.distance.isGpsTracked) "KM SPLITS" else "LAP SPLITS", pad, headerY, headerPaint)
+        val headerText = if (data.distance.isGpsTracked) {
+            context.getString(R.string.share_img_km_splits)
+        } else {
+            context.getString(R.string.share_img_lap_splits)
+        }
+        canvas.drawText(headerText, pad, headerY, headerPaint)
 
         val fastestPace = splitsList.minOfOrNull { it.second }?.coerceAtLeast(60) ?: 240
         val slowestPace = splitsList.maxOfOrNull { it.second }?.coerceAtLeast(fastestPace + 20) ?: 360
@@ -180,16 +202,16 @@ internal object MetricEditorialTemplates {
         val idxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyBoldFont
             textSize = 25f * s
-            color = TemplateBrandColors.BRAND_ROSE
-            setShadowLayer(6f * s, 0f, 1f * s, TemplateBrandColors.SHADOW_DARK)
+            color = ShareImagePalette.BrandRose
+            setShadowLayer(6f * s, 0f, 1f * s, ShareImagePalette.ShadowDark)
         }
         val paceRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = displayFont
             textSize = 34f * s
             letterSpacing = 0.04f
             textAlign = Paint.Align.RIGHT
-            color = TemplateBrandColors.BRAND_CHAMPAGNE
-            setShadowLayer(6f * s, 0f, 1f * s, TemplateBrandColors.SHADOW_DARK)
+            color = ShareImagePalette.BrandChampagne
+            setShadowLayer(6f * s, 0f, 1f * s, ShareImagePalette.ShadowDark)
         }
 
         var lastRowY = headerY + 54f * s
@@ -206,7 +228,7 @@ internal object MetricEditorialTemplates {
             val barRect = RectF(barLeft, y - 10f * s, barLeft + barW, y + 10f * s)
             val isFastest = paceSec == fastestPace
             val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (isFastest) TemplateBrandColors.BRAND_CHAMPAGNE else TemplateBrandColors.BRAND_CRIMSON
+                color = if (isFastest) ShareImagePalette.BrandChampagne else ShareImagePalette.BrandCrimson
             }
             canvas.drawRoundRect(barRect, 10f * s, 10f * s, barPaint)
             canvas.drawText(TimeFormatter.formatPace(paceSec), width - pad, y + 10f * s, paceRightPaint)
@@ -220,15 +242,16 @@ internal object MetricEditorialTemplates {
                 displayFont = displayFont,
                 markSizePx = 44f * s,
                 wordmarkSizePx = 46f * s,
-                primaryColor = TemplateBrandColors.BRAND_CHAMPAGNE,
-                accentColor = TemplateBrandColors.BRAND_ROSE,
-                secondaryColor = TemplateBrandColors.BRAND_CHAMPAGNE,
+                primaryColor = ShareImagePalette.BrandChampagne,
+                accentColor = ShareImagePalette.BrandRose,
+                secondaryColor = ShareImagePalette.BrandChampagne,
                 shadow = true
             )
         }
     }
 
     fun drawHeroTrioMiniRoute(
+        context: Context,
         canvas: Canvas,
         width: Int,
         height: Int,
@@ -242,9 +265,9 @@ internal object MetricEditorialTemplates {
         val cx = width * 0.5f
         val startY = height * 0.26f
         val rows = listOf(
-            "DISTANCE" to metrics.distance,
-            "PACE" to metrics.pace,
-            "TIME" to metrics.time
+            context.getString(R.string.share_img_label_distance) to metrics.distance,
+            context.getString(R.string.share_img_label_pace) to metrics.pace,
+            context.getString(R.string.share_img_label_time) to metrics.time
         )
         rows.forEachIndexed { idx, (lbl, valStr) ->
             TemplateDrawingUtils.drawMetricPair(
@@ -255,8 +278,8 @@ internal object MetricEditorialTemplates {
                 y = startY + idx * 144f * s,
                 labelSize = 23f * s,
                 valueSize = 80f * s,
-                labelColor = TemplateBrandColors.BRAND_ROSE,
-                valueColor = TemplateBrandColors.BRAND_CHAMPAGNE,
+                labelColor = ShareImagePalette.BrandRose,
+                valueColor = ShareImagePalette.BrandChampagne,
                 labelFont = bodyBoldFont,
                 valueFont = displayFont,
                 align = Paint.Align.CENTER,
@@ -266,7 +289,7 @@ internal object MetricEditorialTemplates {
 
         val miniRect = RectF(width * 0.28f, height * 0.59f, width * 0.72f, height * 0.79f)
         TemplateMapDrawingUtils.drawRouteVectorOnly(
-            canvas, miniRect, data, TemplateBrandColors.BRAND_CRIMSON, 9f * s, shadow = true
+            canvas, miniRect, data, ShareImagePalette.BrandCrimson, 9f * s, shadow = true
         )
 
         if (config.showPromoFooter) {
@@ -277,9 +300,9 @@ internal object MetricEditorialTemplates {
                 displayFont = displayFont,
                 markSizePx = 44f * s,
                 wordmarkSizePx = 46f * s,
-                primaryColor = TemplateBrandColors.BRAND_CHAMPAGNE,
-                accentColor = TemplateBrandColors.BRAND_ROSE,
-                secondaryColor = TemplateBrandColors.BRAND_CHAMPAGNE,
+                primaryColor = ShareImagePalette.BrandChampagne,
+                accentColor = ShareImagePalette.BrandRose,
+                secondaryColor = ShareImagePalette.BrandChampagne,
                 shadow = true
             )
         }

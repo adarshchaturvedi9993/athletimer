@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -8,6 +9,40 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+fun readPrivacyPolicyUrl(): String? {
+  val localPropsFile = rootProject.layout.projectDirectory.file("local.properties").asFile
+  if (localPropsFile.isFile) {
+    val props = Properties()
+    localPropsFile.inputStream().use { props.load(it) }
+    props.getProperty("PRIVACY_POLICY_URL")
+      ?.trim()
+      ?.takeIf { it.isNotEmpty() }
+      ?.let { return it }
+  }
+  val envValue = providers.environmentVariable("PRIVACY_POLICY_URL").orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+  if (envValue != null) {
+    return envValue
+  }
+  val dotEnvFile = rootProject.layout.projectDirectory.file(".env").asFile
+  if (dotEnvFile.isFile) {
+    val props = Properties()
+    dotEnvFile.inputStream().use { props.load(it) }
+    props.getProperty("PRIVACY_POLICY_URL")
+      ?.trim()
+      ?.takeIf { it.isNotEmpty() }
+      ?.let { return it }
+  }
+  return null
+}
+
+fun escapeBuildConfigString(value: String): String {
+  return value.replace("\\", "\\\\").replace("\"", "\\\"")
+}
+
+val configuredPrivacyPolicyUrl = readPrivacyPolicyUrl()
+
 android {
   namespace = "com.luckydev.athletimer"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -16,8 +51,8 @@ android {
     applicationId = "com.luckydev.stopwatch"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "2.0.3"
+    versionCode = 6
+    versionName = "2.1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -46,11 +81,24 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      val releasePrivacyUrl = configuredPrivacyPolicyUrl ?: ""
+      buildConfigField(
+        "String",
+        "PRIVACY_POLICY_URL",
+        "\"${escapeBuildConfigString(releasePrivacyUrl)}\""
+      )
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      val debugPrivacyUrl =
+        configuredPrivacyPolicyUrl ?: "https://example.com/athletimer/privacy-policy"
+      buildConfigField(
+        "String",
+        "PRIVACY_POLICY_URL",
+        "\"${escapeBuildConfigString(debugPrivacyUrl)}\""
+      )
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -91,6 +139,28 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("PRIVACY_POLICY_URL")
+}
+
+tasks.matching {
+  it.name == "preReleaseBuild" ||
+    it.name == "generateReleaseBuildConfig" ||
+    it.name == "assembleRelease" ||
+    it.name == "bundleRelease"
+}.configureEach {
+  val urlToValidate = configuredPrivacyPolicyUrl
+  doFirst {
+    if (urlToValidate.isNullOrBlank()) {
+      throw GradleException(
+        "Release builds require PRIVACY_POLICY_URL to be set in local.properties or the PRIVACY_POLICY_URL environment variable."
+      )
+    }
+    if (urlToValidate.contains("example.com", ignoreCase = true)) {
+      throw GradleException(
+        "Release builds cannot use a placeholder PRIVACY_POLICY_URL containing 'example.com': $urlToValidate"
+      )
+    }
+  }
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -107,6 +177,7 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.core.splashscreen)
   implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.lifecycle.process)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)

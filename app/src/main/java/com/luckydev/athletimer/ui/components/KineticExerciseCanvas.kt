@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -42,6 +42,7 @@ fun KineticExerciseCanvas(
         }
     }
     val sortedLayers = remember { ArrayList<Pair<AvatarRenderLayer, Float>>(7) }
+    val anatomyRendererEnabled = LocalFeatureFlagsProvider.current.enableHumanAnatomyRenderer
 
     Canvas(modifier = modifier) {
         val cx = size.width * 0.50f
@@ -50,7 +51,7 @@ fun KineticExerciseCanvas(
         val activeGlow = if (isCoolDown) secondaryColor else accentColor
         val partnerGlow = if (isCoolDown) accentColor else secondaryColor
 
-        if (!FeatureFlags.enableHumanAnatomyRenderer) {
+        if (!anatomyRendererEnabled) {
             val cy = size.height * 0.50f
             val pulseR = size.minDimension * (0.20f + 0.08f * ((sin(phase) + 1f) * 0.5f))
             drawCircle(

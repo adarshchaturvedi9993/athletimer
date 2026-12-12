@@ -313,7 +313,7 @@ internal fun DrawScope.drawLimbCalloutBadge(
     )
 
     paint.color = if (surfaceColor == Color.White || badgeBg.luminanceApprox() > 0.62f) {
-        Color(0xFF1A070C).toArgb()
+        HumanAnatomyPalette.BadgeDarkText.toArgb()
     } else {
         Color.White.toArgb()
     }

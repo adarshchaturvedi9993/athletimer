@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -273,6 +274,7 @@ internal fun CustomizeTemplateDrawer(
             }
         }
 
+        val context = LocalContext.current
         val morningRunPreset = stringResource(R.string.share_preset_morning_run)
         val tempoPushPreset = stringResource(R.string.share_preset_tempo_push)
         val eveningMilesPreset = stringResource(R.string.share_preset_evening_miles)
@@ -280,6 +282,7 @@ internal fun CustomizeTemplateDrawer(
         val trackSessionPreset = stringResource(R.string.share_preset_track_session)
         val speedWorkPreset = stringResource(R.string.share_preset_speed_work)
         val presets = remember(
+            context,
             data.hasGpsRoute,
             data.isPersonalBest,
             morningRunPreset,
@@ -290,7 +293,7 @@ internal fun CustomizeTemplateDrawer(
             speedWorkPreset
         ) {
             buildList {
-                add(data.defaultHeadline())
+                add(data.defaultHeadline(context))
                 if (data.hasGpsRoute) {
                     add(morningRunPreset)
                     add(tempoPushPreset)

@@ -244,12 +244,12 @@ internal fun DrawScope.drawPhotorealHead(
             path.quadraticTo(eyeC.x, eyeC.y - eyeRy * 1.45f, eyeC.x + eyeRx, eyeC.y)
             path.quadraticTo(eyeC.x, eyeC.y + eyeRy * 1.35f, eyeC.x - eyeRx, eyeC.y)
             path.close()
-            drawPath(path = path, color = Color(0xFFF6EFEA))
+            drawPath(path = path, color = HumanAnatomyPalette.ScleraWhite)
 
             val irisC = Offset(eyeC.x + forwardX * eyeRx * 0.16f, eyeC.y)
             val irisR = (eyeRx * 0.50f).coerceAtMost(eyeRy * 1.08f)
             drawCircle(color = HumanAnatomyPalette.EyeIris, radius = irisR, center = irisC)
-            drawCircle(color = Color(0xFF140D0B), radius = irisR * 0.50f, center = irisC)
+            drawCircle(color = HumanAnatomyPalette.PupilBlack, radius = irisR * 0.50f, center = irisC)
             drawCircle(
                 color = Color.White.copy(alpha = 0.88f),
                 radius = irisR * 0.22f,
@@ -442,7 +442,7 @@ private fun DrawScope.drawBackViewHead(
                 HumanAnatomyPalette.HairSheen,
                 HumanAnatomyPalette.HairMid,
                 HumanAnatomyPalette.HairBase,
-                Color(0xFF140D0E)
+                HumanAnatomyPalette.HairShadow
             ),
             center = headPt(0f, -0.36f),
             radius = headR * 1.25f

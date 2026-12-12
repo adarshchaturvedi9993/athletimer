@@ -27,14 +27,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.luckydev.athletimer.BuildConfig
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.ads.AdsUiState
-import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
-
-// TODO: Replace with your hosted Privacy Policy URL before publishing
-const val PRIVACY_POLICY_URL = "https://example.com/athletimer/privacy-policy"
 
 @Composable
 internal fun SettingsAdsRewardsSection(
@@ -65,7 +63,7 @@ internal fun SettingsAdsRewardsSection(
             }
         }
 
-        if (FeatureFlags.enableRewardedInterstitialAds) {
+        if (LocalFeatureFlagsProvider.current.enableRewardedInterstitialAds) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -206,7 +204,7 @@ internal fun SettingsPrivacyControls(
             .clickable {
                 openExternalLink(
                     context = context,
-                    url = PRIVACY_POLICY_URL,
+                    url = BuildConfig.PRIVACY_POLICY_URL,
                     fallbackError = openErrorMessage
                 )
             }

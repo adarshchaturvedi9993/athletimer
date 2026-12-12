@@ -13,7 +13,6 @@ import com.luckydev.athletimer.map.MapNetworkState
 import com.luckydev.athletimer.map.OfflineMapRepository
 import com.luckydev.athletimer.share.SocialShareDispatcher
 import com.luckydev.athletimer.ui.HistoryUiState
-import com.luckydev.athletimer.ui.screens.settings.PRIVACY_POLICY_URL
 import com.luckydev.athletimer.widget.AthletimerWidgetCatalog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -50,11 +49,11 @@ class AppPrivacyAndWipeTest {
     }
 
     @Test
-    fun `app identity matches Athletimer com luckydev stopwatch and version 2_0_3`() {
+    fun `app identity matches Athletimer com luckydev stopwatch and version 2_1_0`() {
         assertEquals("Athletimer", context.getString(R.string.app_name))
         assertEquals("com.luckydev.stopwatch", BuildConfig.APPLICATION_ID)
-        assertEquals(5, BuildConfig.VERSION_CODE)
-        assertEquals("2.0.3", BuildConfig.VERSION_NAME)
+        assertEquals(6, BuildConfig.VERSION_CODE)
+        assertEquals("2.1.0", BuildConfig.VERSION_NAME)
 
         val loadingState: HistoryUiState = HistoryUiState.Loading
         val emptyState: HistoryUiState = HistoryUiState.Empty(hasAnySessions = false)
@@ -63,8 +62,8 @@ class AppPrivacyAndWipeTest {
     }
 
     @Test
-    fun `privacy policy url constant and strings accurately describe local storage and google admob`() {
-        assertTrue(PRIVACY_POLICY_URL.startsWith("https://"))
+    fun `privacy policy url build config and strings accurately describe local storage and google admob`() {
+        assertTrue(BuildConfig.PRIVACY_POLICY_URL.startsWith("https://"))
         val aboutPrivacy = context.getString(R.string.about_privacy_statement)
         assertTrue(aboutPrivacy.contains("Google AdMob"))
         assertTrue(aboutPrivacy.contains("device"))

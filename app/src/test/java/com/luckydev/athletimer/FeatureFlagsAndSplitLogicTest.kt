@@ -2,7 +2,9 @@ package com.luckydev.athletimer
 
 import androidx.compose.ui.geometry.Offset
 import com.luckydev.athletimer.ads.AdShowRules
+import com.luckydev.athletimer.config.DefaultFeatureFlagsProvider
 import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.config.FeatureFlagsProvider
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchSession
@@ -14,12 +16,10 @@ import com.luckydev.athletimer.ui.components.ExerciseAnimType
 import com.luckydev.athletimer.ui.components.HumanAnatomyGeometry
 import com.luckydev.athletimer.ui.components.computeHumanPose
 import com.luckydev.athletimer.widget.AthletimerWidgetCatalog
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,14 +29,52 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class FeatureFlagsAndSplitLogicTest {
 
-    @Before
-    fun setup() {
-        FeatureFlags.resetToDefaults()
-    }
-
-    @After
-    fun tearDown() {
-        FeatureFlags.resetToDefaults()
+    private class FakeFeatureFlagsProvider(
+        override var enableHumanAnatomyRenderer: Boolean = DefaultFeatureFlagsProvider.enableHumanAnatomyRenderer,
+        override var enable3DMapView: Boolean = DefaultFeatureFlagsProvider.enable3DMapView,
+        override var enableBannerAds: Boolean = DefaultFeatureFlagsProvider.enableBannerAds,
+        override var enablePostRunInterstitialAds: Boolean = DefaultFeatureFlagsProvider.enablePostRunInterstitialAds,
+        override var enableRewardedAds: Boolean = DefaultFeatureFlagsProvider.enableRewardedAds,
+        override var enableAppOpenAds: Boolean = DefaultFeatureFlagsProvider.enableAppOpenAds,
+        override var enableRewardedInterstitialAds: Boolean = DefaultFeatureFlagsProvider.enableRewardedInterstitialAds,
+        override var enableNativeAds: Boolean = DefaultFeatureFlagsProvider.enableNativeAds,
+        override var preferRewardedOnRunCompleted: Boolean = DefaultFeatureFlagsProvider.preferRewardedOnRunCompleted,
+        override var enableWidgetDailySteps: Boolean = DefaultFeatureFlagsProvider.enableWidgetDailySteps,
+        override var enableWidgetCaloriesBurn: Boolean = DefaultFeatureFlagsProvider.enableWidgetCaloriesBurn,
+        override var enableWidgetRelativeEffort: Boolean = DefaultFeatureFlagsProvider.enableWidgetRelativeEffort,
+        override var enableWidgetElevationClimb: Boolean = DefaultFeatureFlagsProvider.enableWidgetElevationClimb,
+        override var enableWidgetAchievements: Boolean = DefaultFeatureFlagsProvider.enableWidgetAchievements,
+        override var enableWidgetRacePredictor: Boolean = DefaultFeatureFlagsProvider.enableWidgetRacePredictor,
+        override var enableWidgetWeeklyStreak: Boolean = DefaultFeatureFlagsProvider.enableWidgetWeeklyStreak,
+        override var enableWidgetRoadPrs: Boolean = DefaultFeatureFlagsProvider.enableWidgetRoadPrs,
+        override var enableWidgetCadenceSpeed: Boolean = DefaultFeatureFlagsProvider.enableWidgetCadenceSpeed,
+        override var enableWidgetHydration: Boolean = DefaultFeatureFlagsProvider.enableWidgetHydration,
+        override var enableWidgetRecoveryVitals: Boolean = DefaultFeatureFlagsProvider.enableWidgetRecoveryVitals,
+        override var enableWidgetLastRun: Boolean = DefaultFeatureFlagsProvider.enableWidgetLastRun
+    ) : FeatureFlagsProvider {
+        fun enableAll() {
+            enableHumanAnatomyRenderer = true
+            enable3DMapView = true
+            enableBannerAds = true
+            enablePostRunInterstitialAds = true
+            enableRewardedAds = true
+            enableAppOpenAds = true
+            enableRewardedInterstitialAds = true
+            enableNativeAds = true
+            preferRewardedOnRunCompleted = true
+            enableWidgetDailySteps = true
+            enableWidgetCaloriesBurn = true
+            enableWidgetRelativeEffort = true
+            enableWidgetElevationClimb = true
+            enableWidgetAchievements = true
+            enableWidgetRacePredictor = true
+            enableWidgetWeeklyStreak = true
+            enableWidgetRoadPrs = true
+            enableWidgetCadenceSpeed = true
+            enableWidgetHydration = true
+            enableWidgetRecoveryVitals = true
+            enableWidgetLastRun = true
+        }
     }
 
     @Test
@@ -53,48 +91,53 @@ class FeatureFlagsAndSplitLogicTest {
         assertFalse(FeatureFlags.enableNativeAds)
         assertFalse(FeatureFlags.preferRewardedOnRunCompleted)
 
-        FeatureFlags.enableAll()
-        assertTrue(FeatureFlags.enableAppOpenAds)
-        assertTrue(FeatureFlags.enableRewardedInterstitialAds)
-        assertTrue(FeatureFlags.enableNativeAds)
-        assertTrue(FeatureFlags.preferRewardedOnRunCompleted)
+        val defaultProvider: FeatureFlagsProvider = DefaultFeatureFlagsProvider
+        assertEquals(FeatureFlags.enableBannerAds, defaultProvider.enableBannerAds)
+        assertEquals(FeatureFlags.enableAppOpenAds, defaultProvider.enableAppOpenAds)
+
+        val fakeFlags = FakeFeatureFlagsProvider().apply { enableAll() }
+        assertTrue(fakeFlags.enableAppOpenAds)
+        assertTrue(fakeFlags.enableRewardedInterstitialAds)
+        assertTrue(fakeFlags.enableNativeAds)
+        assertTrue(fakeFlags.preferRewardedOnRunCompleted)
     }
 
     @Test
     fun `feature flags toggle each of the 12 pro widgets individually without removing catalog entries`() {
+        val fakeFlags = FakeFeatureFlagsProvider()
         assertEquals(16, AthletimerWidgetCatalog.allWidgets.size)
         assertEquals(12, AthletimerWidgetCatalog.proWidgets.size)
-        assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets.size)
+        assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
 
         val toggles: List<Pair<String, (Boolean) -> Unit>> = listOf(
-            AthletimerWidgetCatalog.ID_DAILY_STEPS to { FeatureFlags.enableWidgetDailySteps = it },
-            AthletimerWidgetCatalog.ID_CALORIES_BURN to { FeatureFlags.enableWidgetCaloriesBurn = it },
-            AthletimerWidgetCatalog.ID_RELATIVE_EFFORT to { FeatureFlags.enableWidgetRelativeEffort = it },
-            AthletimerWidgetCatalog.ID_ELEVATION_CLIMB to { FeatureFlags.enableWidgetElevationClimb = it },
-            AthletimerWidgetCatalog.ID_ACHIEVEMENTS to { FeatureFlags.enableWidgetAchievements = it },
-            AthletimerWidgetCatalog.ID_RACE_PREDICTOR to { FeatureFlags.enableWidgetRacePredictor = it },
-            AthletimerWidgetCatalog.ID_WEEKLY_STREAK to { FeatureFlags.enableWidgetWeeklyStreak = it },
-            AthletimerWidgetCatalog.ID_ROAD_PRS to { FeatureFlags.enableWidgetRoadPrs = it },
-            AthletimerWidgetCatalog.ID_CADENCE_SPEED to { FeatureFlags.enableWidgetCadenceSpeed = it },
-            AthletimerWidgetCatalog.ID_HYDRATION to { FeatureFlags.enableWidgetHydration = it },
-            AthletimerWidgetCatalog.ID_RECOVERY_VITALS to { FeatureFlags.enableWidgetRecoveryVitals = it },
-            AthletimerWidgetCatalog.ID_LAST_RUN to { FeatureFlags.enableWidgetLastRun = it }
+            AthletimerWidgetCatalog.ID_DAILY_STEPS to { fakeFlags.enableWidgetDailySteps = it },
+            AthletimerWidgetCatalog.ID_CALORIES_BURN to { fakeFlags.enableWidgetCaloriesBurn = it },
+            AthletimerWidgetCatalog.ID_RELATIVE_EFFORT to { fakeFlags.enableWidgetRelativeEffort = it },
+            AthletimerWidgetCatalog.ID_ELEVATION_CLIMB to { fakeFlags.enableWidgetElevationClimb = it },
+            AthletimerWidgetCatalog.ID_ACHIEVEMENTS to { fakeFlags.enableWidgetAchievements = it },
+            AthletimerWidgetCatalog.ID_RACE_PREDICTOR to { fakeFlags.enableWidgetRacePredictor = it },
+            AthletimerWidgetCatalog.ID_WEEKLY_STREAK to { fakeFlags.enableWidgetWeeklyStreak = it },
+            AthletimerWidgetCatalog.ID_ROAD_PRS to { fakeFlags.enableWidgetRoadPrs = it },
+            AthletimerWidgetCatalog.ID_CADENCE_SPEED to { fakeFlags.enableWidgetCadenceSpeed = it },
+            AthletimerWidgetCatalog.ID_HYDRATION to { fakeFlags.enableWidgetHydration = it },
+            AthletimerWidgetCatalog.ID_RECOVERY_VITALS to { fakeFlags.enableWidgetRecoveryVitals = it },
+            AthletimerWidgetCatalog.ID_LAST_RUN to { fakeFlags.enableWidgetLastRun = it }
         )
 
         toggles.forEach { (id, setter) ->
             setter(false)
-            assertFalse(FeatureFlags.isWidgetEnabled(id))
-            assertEquals(11, AthletimerWidgetCatalog.enabledProWidgets.size)
-            assertTrue(AthletimerWidgetCatalog.enabledProWidgets.none { it.id == id })
+            assertFalse(fakeFlags.isWidgetEnabled(id))
+            assertEquals(11, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
+            assertTrue(AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).none { it.id == id })
 
             setter(true)
-            assertTrue(FeatureFlags.isWidgetEnabled(id))
-            assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets.size)
+            assertTrue(fakeFlags.isWidgetEnabled(id))
+            assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
         }
 
         // Free widgets always remain enabled
         AthletimerWidgetCatalog.freeWidgets.forEach { freeSpec ->
-            assertTrue(FeatureFlags.isWidgetEnabled(freeSpec.id))
+            assertTrue(fakeFlags.isWidgetEnabled(freeSpec.id))
         }
         assertEquals(16, AthletimerWidgetCatalog.allWidgets.size)
         assertEquals(12, AthletimerWidgetCatalog.proWidgets.size)
@@ -102,8 +145,12 @@ class FeatureFlagsAndSplitLogicTest {
 
     @Test
     fun `ad show rules enforce defaults cooldowns focus mode and no-ads-during-a-run`() {
+        val fakeFlags = FakeFeatureFlagsProvider()
         var runActive = false
-        val rules = AdShowRules(shouldBlockInterruptiveAd = { runActive })
+        val rules = AdShowRules(
+            featureFlags = fakeFlags,
+            shouldBlockInterruptiveAd = { runActive }
+        )
 
         val now = 1_000_000L
 
@@ -124,7 +171,7 @@ class FeatureFlagsAndSplitLogicTest {
         runActive = false
 
         // Turn on all flags -> AppOpen and RewardedInterstitial become eligible
-        FeatureFlags.enableAll()
+        fakeFlags.enableAll()
         assertTrue(rules.canShowAppOpen(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
         assertTrue(rules.canShowRewardedInterstitial(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
 

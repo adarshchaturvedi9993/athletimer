@@ -255,7 +255,7 @@ internal object MapSnapshotHelper {
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyFont
             textSize = 15f * s
-            color = Color.parseColor("#F5FFFFFF")
+            color = ShareImagePalette.AttributionText
         }
         val horizontalPad = 12f * s
         val maxTextW = (maxWidthPx - horizontalPad * 2f).coerceAtLeast(60f * s)
@@ -270,7 +270,7 @@ internal object MapSnapshotHelper {
         val pillRect = RectF(pillRight - pillW, pillTop, pillRight, pillTop + pillH)
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#B50D0A0C")
+            color = ShareImagePalette.AttributionPillBg
         }
         canvas.drawRoundRect(pillRect, pillH * 0.5f, pillH * 0.5f, bgPaint)
 

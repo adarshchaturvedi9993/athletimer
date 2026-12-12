@@ -1,0 +1,385 @@
+package com.luckydev.athletimer.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.luckydev.athletimer.R
+import com.luckydev.athletimer.ui.theme.AthletimerGoldPeak
+import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.util.TimeFormatter
+
+@Composable
+internal fun LockedTeaserTile(
+    icon: ImageVector,
+    label: String,
+    maskedValue: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = colors.background,
+        border = BorderStroke(1.dp, colors.divider)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(10.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = colors.secondaryText,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = stringResource(R.string.pro_locked_masked_format, maskedValue).take(7),
+                style = TextStyle(
+                    fontFamily = BebasNeueFontFamily,
+                    fontSize = 18.sp,
+                    color = colors.primaryText.copy(alpha = 0.48f),
+                    letterSpacing = 0.8.sp
+                ),
+                maxLines = 1
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.secondaryAccent.copy(alpha = 0.65f),
+                modifier = Modifier.size(13.dp)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
+    val colors = LocalAthletimerColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_label_consistency),
+                value = stringResource(R.string.percent_format, summary.consistencyScore),
+                accent = true,
+                modifier = Modifier.weight(1f)
+            )
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_label_peak_speed),
+                value = TimeFormatter.formatSpeedKmh(summary.peakSpeedKmh),
+                accent = false,
+                modifier = Modifier.weight(1f)
+            )
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_label_vo2max),
+                value = if (summary.estimatedVo2Max > 0) {
+                    summary.estimatedVo2Max.toString()
+                } else {
+                    stringResource(R.string.dash_placeholder)
+                },
+                accent = false,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (summary.trendBars.isNotEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = colors.background,
+                border = BorderStroke(1.dp, colors.divider)
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.pro_speed_form_title),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryAccent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.5.sp
+                            )
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.pro_7d_volume_format,
+                                TimeFormatter.formatKilometers(summary.weeklyDistanceMeters.toInt())
+                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryText,
+                                fontSize = 9.5.sp
+                            )
+                        )
+                    }
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(74.dp)
+                    ) {
+                        val bars = summary.trendBars
+                        val count = bars.size.coerceAtLeast(1)
+                        val slotW = size.width / count
+                        val barW = (slotW * 0.46f).coerceAtMost(28.dp.toPx())
+                        val maxBarH = size.height - 14.dp.toPx()
+
+                        val linePath = Path()
+                        bars.forEachIndexed { i, bar ->
+                            val cx = slotW * i + slotW * 0.5f
+                            val barH = (maxBarH * bar.normalized).coerceAtLeast(6.dp.toPx())
+                            val top = size.height - barH - 4.dp.toPx()
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(colors.accent, colors.maroonSurface)
+                                ),
+                                topLeft = Offset(cx - barW * 0.5f, top),
+                                size = Size(barW, barH),
+                                cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                            )
+                            val dotPt = Offset(cx, top)
+                            if (i == 0) linePath.moveTo(dotPt.x, dotPt.y) else linePath.lineTo(dotPt.x, dotPt.y)
+                        }
+
+                        if (bars.size >= 2) {
+                            drawPath(
+                                path = linePath,
+                                color = AthletimerGoldPeak,
+                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        summary.trendBars.forEach { bar ->
+                            Text(
+                                text = bar.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    fontSize = 8.5.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AnalyticsPredictorTab(summary: AthleteAnalyticsSummary) {
+    val colors = LocalAthletimerColors.current
+    if (summary.racePredictions.isEmpty()) {
+        Text(
+            text = stringResource(R.string.pro_predictor_empty),
+            style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+        )
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        summary.racePredictions.chunked(3).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { pred ->
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.background,
+                        border = BorderStroke(1.dp, colors.divider)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = pred.distanceLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp
+                                )
+                            )
+                            Text(
+                                text = TimeFormatter.formatDurationCompact(pred.predictedMs),
+                                style = TextStyle(
+                                    fontFamily = BebasNeueFontFamily,
+                                    fontSize = 19.sp,
+                                    color = colors.primaryText
+                                )
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.pace_per_km_format,
+                                    TimeFormatter.formatPace(pred.paceSecPerKm)
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    fontSize = 9.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AnalyticsSplitsTab(summary: AthleteAnalyticsSummary) {
+    val colors = LocalAthletimerColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_split_100m_pace),
+                value = summary.speed100Mps?.let {
+                    stringResource(R.string.pro_speed_mps_format, it)
+                } ?: stringResource(R.string.dash_placeholder),
+                accent = summary.speed100Mps != null,
+                modifier = Modifier.weight(1f)
+            )
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_split_200m_per_100m),
+                value = summary.split200Per100Sec?.let {
+                    stringResource(R.string.pro_split_sec_format, it)
+                } ?: stringResource(R.string.dash_placeholder),
+                accent = false,
+                modifier = Modifier.weight(1f)
+            )
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_split_400m_per_100m),
+                value = summary.split400Per100Sec?.let {
+                    stringResource(R.string.pro_split_sec_format, it)
+                } ?: stringResource(R.string.dash_placeholder),
+                accent = false,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        HorizontalDivider(color = colors.divider)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.pro_lifetime_format,
+                    TimeFormatter.formatKilometers(summary.totalDistanceMeters.toInt()),
+                    summary.totalCaloriesKcal
+                ),
+                style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
+            )
+            Text(
+                text = stringResource(R.string.pro_recovery_format, summary.recoveryHoursRecommended),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AnalyticsStatPill(
+    label: String,
+    value: String,
+    accent: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = colors.background,
+        border = BorderStroke(1.dp, if (accent) colors.accent.copy(alpha = 0.5f) else colors.divider)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = colors.secondaryText,
+                    fontSize = 9.sp
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                style = TextStyle(
+                    fontFamily = BebasNeueFontFamily,
+                    fontSize = 18.sp,
+                    letterSpacing = 0.8.sp,
+                    color = if (accent && colors.isDark) colors.accent else colors.primaryText
+                ),
+                maxLines = 1
+            )
+        }
+    }
+}

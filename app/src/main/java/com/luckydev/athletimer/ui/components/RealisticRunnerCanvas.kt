@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
-import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -290,13 +290,15 @@ fun RealisticRunnerCanvas(
         }
     }
 
+    val anatomyRendererEnabled = LocalFeatureFlagsProvider.current.enableHumanAnatomyRenderer
+
     Canvas(modifier = modifier) {
         val cx = size.width * 0.50f
         val groundY = size.height * 0.89f
         val unit = size.minDimension * 0.34f
         val activeRun = isRunning && !isAutoPaused
 
-        if (!FeatureFlags.enableHumanAnatomyRenderer) {
+        if (!anatomyRendererEnabled) {
             val cy = size.height * 0.50f
             val pulse = (sin(stridePhase) + 1f) * 0.5f
             val outerR = size.minDimension * (0.24f + if (activeRun) pulse * 0.12f else 0.03f)

@@ -117,6 +117,8 @@ jobs:
           fi
 
       - name: Build release APK
+        env:
+          PRIVACY_POLICY_URL: ${{ secrets.PRIVACY_POLICY_URL }}
         shell: bash
         run: ./gradlew :app:assembleRelease --stacktrace --no-daemon
 

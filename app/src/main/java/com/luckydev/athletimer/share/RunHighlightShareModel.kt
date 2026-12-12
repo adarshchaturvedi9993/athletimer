@@ -1,5 +1,7 @@
 package com.luckydev.athletimer.share
 
+import android.content.Context
+import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.RoutePoint
 import com.luckydev.athletimer.domain.model.RunSplit
@@ -99,6 +101,18 @@ data class HighlightShareData(
             else -> distance.title
         }
 
+    fun modeBadgeLabel(context: Context): String = when (distance) {
+        SprintDistance.D100M -> context.getString(R.string.distance_100m_title)
+        SprintDistance.D200M -> context.getString(R.string.distance_200m_title)
+        SprintDistance.D400M -> context.getString(R.string.distance_400m_title)
+        SprintDistance.CUSTOM -> if (targetMeters > 0) {
+            context.getString(R.string.distance_target_upper_format, targetMeters)
+        } else {
+            context.getString(R.string.distance_custom)
+        }
+        SprintDistance.LONG_RUN -> context.getString(R.string.distance_long_run_title)
+    }
+
     fun defaultHeadline(): String = when {
         isPersonalBest -> "NEW PERSONAL BEST"
         distance == SprintDistance.LONG_RUN && effectiveDistanceCm >= 1_000_000L -> "10K+ ENDURANCE PUSH"
@@ -106,6 +120,19 @@ data class HighlightShareData(
         distance == SprintDistance.LONG_RUN -> "OUTDOOR GPS RUN"
         distance == SprintDistance.CUSTOM -> "TARGET ${targetMeters.coerceAtLeast(1)}M PUSH"
         else -> "${distance.code} TRACK SPRINT"
+    }
+
+    fun defaultHeadline(context: Context): String = when {
+        isPersonalBest -> context.getString(R.string.share_img_headline_new_pb)
+        distance == SprintDistance.LONG_RUN && effectiveDistanceCm >= 1_000_000L ->
+            context.getString(R.string.share_img_headline_10k_push)
+        distance == SprintDistance.LONG_RUN && effectiveDistanceCm >= 500_000L ->
+            context.getString(R.string.share_img_headline_5k_session)
+        distance == SprintDistance.LONG_RUN ->
+            context.getString(R.string.share_img_headline_outdoor_gps)
+        distance == SprintDistance.CUSTOM ->
+            context.getString(R.string.share_img_headline_target_push_format, targetMeters.coerceAtLeast(1))
+        else -> context.getString(R.string.share_img_headline_track_sprint_upper_format, distance.code)
     }
 
     companion object {

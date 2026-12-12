@@ -31,7 +31,7 @@ internal object TemplateMapDrawingUtils {
         canvas.drawRect(
             clipRect,
             Paint().apply {
-                color = if (isDarkMap) Color.parseColor("#131A24") else Color.parseColor("#EFECE6")
+                color = if (isDarkMap) ShareImagePalette.MapDarkBg else ShareImagePalette.MapLightBg
             }
         )
 
@@ -69,7 +69,7 @@ internal object TemplateMapDrawingUtils {
             } else {
                 drawCleanLightCartographicMap(canvas, clipRect, s)
             }
-            drawOlympicTrackPath(canvas, routeRect, TemplateBrandColors.BRAND_CRIMSON, 12f * s)
+            drawOlympicTrackPath(canvas, routeRect, ShareImagePalette.BrandCrimson, 12f * s)
         }
 
         // OpenMapTiles / OpenStreetMap attribution on every map-backed image
@@ -86,7 +86,7 @@ internal object TemplateMapDrawingUtils {
     }
 
     fun drawCleanLightCartographicMap(canvas: Canvas, rect: RectF, s: Float) {
-        val parkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#DDEBD2") }
+        val parkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareImagePalette.MapLightPark }
         val p1 = Path().apply {
             moveTo(rect.left + rect.width() * 0.04f, rect.top + rect.height() * 0.14f)
             lineTo(rect.left + rect.width() * 0.36f, rect.top + rect.height() * 0.08f)
@@ -121,7 +121,7 @@ internal object TemplateMapDrawingUtils {
             strokeCap = Paint.Cap.ROUND
         }
         val minorRoad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F9F7F3")
+            color = ShareImagePalette.MapLightMinorRoad
             style = Paint.Style.STROKE
             strokeWidth = 10f * s
             strokeCap = Paint.Cap.ROUND
@@ -142,16 +142,16 @@ internal object TemplateMapDrawingUtils {
         val base = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 rect.left, rect.top, rect.right, rect.bottom,
-                Color.parseColor("#131A24"), Color.parseColor("#1A2332"),
+                ShareImagePalette.MapDarkBg, ShareImagePalette.MapDarkBgEnd,
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(rect, base)
 
-        val blockColors = listOf("#1B2D2A", "#192230", "#161E2B", "#1E2838")
+        val blockColors = ShareImagePalette.MapDarkBlockColors
         val blockPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0..8) {
-            blockPaint.color = Color.parseColor(blockColors[i % blockColors.size])
+            blockPaint.color = blockColors[i % blockColors.size]
             val l = rect.left + ((i * 197) % 80) / 100f * rect.width()
             val t = rect.top + ((i * 251) % 85) / 100f * rect.height()
             canvas.drawRoundRect(
@@ -161,13 +161,13 @@ internal object TemplateMapDrawingUtils {
         }
 
         val minorRoad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#253142")
+            color = ShareImagePalette.MapDarkMinorRoad
             style = Paint.Style.STROKE
             strokeWidth = 9f * s
             strokeCap = Paint.Cap.ROUND
         }
         val majorRoad = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#35455C")
+            color = ShareImagePalette.MapDarkMajorRoad
             style = Paint.Style.STROKE
             strokeWidth = 18f * s
             strokeCap = Paint.Cap.ROUND
@@ -197,7 +197,7 @@ internal object TemplateMapDrawingUtils {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             strokeWidth = (if (isDarkMap) 17f else 13f) * s
-            color = if (isDarkMap) Color.parseColor("#D814070B") else Color.parseColor("#F5FFFFFF")
+            color = if (isDarkMap) ShareImagePalette.MapRouteCasingDark else ShareImagePalette.MapRouteCasingLight
         }
         canvas.drawPath(path, casing)
 
@@ -206,7 +206,7 @@ internal object TemplateMapDrawingUtils {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             strokeWidth = (if (isDarkMap) 10f else 8f) * s
-            color = TemplateBrandColors.BRAND_CRIMSON
+            color = ShareImagePalette.BrandCrimson
         }
         canvas.drawPath(path, core)
 
@@ -214,15 +214,15 @@ internal object TemplateMapDrawingUtils {
             val first = screenPts.first()
             val last = screenPts.last()
             canvas.drawCircle(first.first, first.second, 14f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-            canvas.drawCircle(first.first, first.second, 10f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TemplateBrandColors.BRAND_GREEN })
+            canvas.drawCircle(first.first, first.second, 10f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareImagePalette.BrandGreen })
             val pinRadius = 15f * s
             val innerR = 11.5f * s
             canvas.drawCircle(last.first, last.second, pinRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
             canvas.save()
             val pinClip = Path().apply { addCircle(last.first, last.second, innerR, Path.Direction.CW) }
             canvas.clipPath(pinClip)
-            val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TemplateBrandColors.BRAND_BURGUNDY_DARK }
-            val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TemplateBrandColors.BRAND_CHAMPAGNE }
+            val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareImagePalette.BrandBurgundyDark }
+            val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareImagePalette.BrandChampagne }
             canvas.drawRect(last.first - innerR, last.second - innerR, last.first, last.second, darkPaint)
             canvas.drawRect(last.first, last.second - innerR, last.first + innerR, last.second, lightPaint)
             canvas.drawRect(last.first - innerR, last.second, last.first, last.second + innerR, lightPaint)
@@ -271,7 +271,7 @@ internal object TemplateMapDrawingUtils {
             strokeJoin = Paint.Join.ROUND
             strokeWidth = strokeWidthPx
             this.color = color
-            if (shadow) setShadowLayer(strokeWidthPx * 0.7f, 0f, 3f, TemplateBrandColors.SHADOW_DARK)
+            if (shadow) setShadowLayer(strokeWidthPx * 0.7f, 0f, 3f, ShareImagePalette.ShadowDark)
         }
         canvas.drawPath(path, paint)
     }

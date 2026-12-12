@@ -66,7 +66,7 @@ internal class ShareHighlightStudioState(
         }
     )
     var selectedRatio by mutableStateOf(HighlightAspectRatio.STORY_9_16)
-    var headlineInput by mutableStateOf(data.defaultHeadline())
+    var headlineInput by mutableStateOf(data.defaultHeadline(context))
     var showPromoFooter by mutableStateOf(true)
     var showCustomizePanel by mutableStateOf(false)
     var resolvedLocationTitle by mutableStateOf("")
@@ -370,7 +370,8 @@ private suspend fun resolveLocationLabels(
             val region = listOfNotNull(
                 address.adminArea,
                 address.countryName
-            ).firstOrNull { it.isNotBlank() }?.uppercase(Locale.getDefault()) ?: "OUTDOOR ROUTE"
+            ).firstOrNull { it.isNotBlank() }?.uppercase(Locale.getDefault())
+                ?: context.getString(R.string.share_img_outdoor_route)
             city to region
         } else {
             null

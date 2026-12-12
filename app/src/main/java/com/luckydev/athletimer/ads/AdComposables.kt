@@ -44,7 +44,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.luckydev.athletimer.R
-import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.util.AthletimerLog
 import com.google.android.gms.ads.AdListener
@@ -75,7 +75,8 @@ fun AthletimerBannerAd(
     isDialogOpen: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    if (!FeatureFlags.enableBannerAds || isFocusModeActive || isDialogOpen) return
+    val featureFlags = LocalFeatureFlagsProvider.current
+    if (!featureFlags.enableBannerAds || isFocusModeActive || isDialogOpen) return
 
     val colors = LocalAthletimerColors.current
     val context = LocalContext.current
@@ -229,7 +230,8 @@ fun AthletimerNativeAdCard(
     onRequestNativeLoad: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    if (!FeatureFlags.enableNativeAds || isFocusModeActive) return
+    val featureFlags = LocalFeatureFlagsProvider.current
+    if (!featureFlags.enableNativeAds || isFocusModeActive) return
 
     val context = LocalContext.current
     val colors = LocalAthletimerColors.current

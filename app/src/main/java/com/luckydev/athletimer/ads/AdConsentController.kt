@@ -10,19 +10,139 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+internal data class ConsentStatusSnapshot(
+    val canRequestAds: Boolean,
+    val isPrivacyOptionsRequired: Boolean
+)
+
+internal interface ConsentGateway {
+    fun getSnapshot(): ConsentStatusSnapshot?
+    fun requestConsentInfoAndForm(
+        activity: Activity,
+        onUpdateSucceeded: (ConsentStatusSnapshot?) -> Unit,
+        onCompleted: (
+            updateSucceeded: Boolean,
+            errorMessage: String?,
+            snapshot: ConsentStatusSnapshot?
+        ) -> Unit
+    )
+    fun showPrivacyOptionsForm(
+        activity: Activity,
+        onDismissed: (errorMessage: String?, snapshot: ConsentStatusSnapshot?) -> Unit
+    )
+}
+
+internal class GoogleUmpConsentGateway(
+    private val application: Application
+) : ConsentGateway {
+
+    private var consentInformation: ConsentInformation? = null
+
+    private fun ensureConsentInfo(): ConsentInformation? {
+        return consentInformation ?: try {
+            UserMessagingPlatform.getConsentInformation(application).also {
+                consentInformation = it
+            }
+        } catch (t: Throwable) {
+            AthletimerLog.w(TAG, "Failed to get ConsentInformation", t)
+            null
+        }
+    }
+
+    override fun getSnapshot(): ConsentStatusSnapshot? {
+        val info = ensureConsentInfo() ?: return null
+        return readSnapshot(info)
+    }
+
+    override fun requestConsentInfoAndForm(
+        activity: Activity,
+        onUpdateSucceeded: (ConsentStatusSnapshot?) -> Unit,
+        onCompleted: (Boolean, String?, ConsentStatusSnapshot?) -> Unit
+    ) {
+        val info = ensureConsentInfo()
+        if (info == null) {
+            onCompleted(false, null, null)
+            return
+        }
+        try {
+            val params = ConsentRequestParameters.Builder().build()
+            info.requestConsentInfoUpdate(
+                activity,
+                params,
+                {
+                    onUpdateSucceeded(readSnapshot(info))
+                    if (activity.isFinishing || activity.isDestroyed) {
+                        onCompleted(true, null, readSnapshot(info))
+                        return@requestConsentInfoUpdate
+                    }
+                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                        val msg = formError?.let { "Consent(${it.errorCode}): ${it.message}" }
+                        onCompleted(true, msg, readSnapshot(info))
+                    }
+                },
+                { requestConsentError ->
+                    val msg = "ConsentUpdate(${requestConsentError.errorCode}): ${requestConsentError.message}"
+                    onCompleted(false, msg, readSnapshot(info))
+                }
+            )
+        } catch (t: Throwable) {
+            AthletimerLog.w(TAG, "Consent info update threw", t)
+            onCompleted(false, t.message, readSnapshot(info))
+        }
+    }
+
+    override fun showPrivacyOptionsForm(
+        activity: Activity,
+        onDismissed: (String?, ConsentStatusSnapshot?) -> Unit
+    ) {
+        val info = ensureConsentInfo()
+        try {
+            UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+                onDismissed(formError?.message, info?.let(::readSnapshot))
+            }
+        } catch (t: Throwable) {
+            AthletimerLog.w(TAG, "showPrivacyOptionsForm threw", t)
+            onDismissed(t.message, info?.let(::readSnapshot))
+        }
+    }
+
+    private fun readSnapshot(info: ConsentInformation): ConsentStatusSnapshot {
+        val allowed = try {
+            info.canRequestAds()
+        } catch (t: Throwable) {
+            AthletimerLog.w(TAG, "Failed reading canRequestAds()", t)
+            false
+        }
+        val privacyRequired = try {
+            info.privacyOptionsRequirementStatus ==
+                ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        } catch (t: Throwable) {
+            AthletimerLog.w(TAG, "Failed reading privacyOptionsRequirementStatus", t)
+            false
+        }
+        return ConsentStatusSnapshot(
+            canRequestAds = allowed,
+            isPrivacyOptionsRequired = privacyRequired
+        )
+    }
+
+    companion object {
+        private const val TAG = "GoogleUmpConsentGateway"
+    }
+}
+
 /**
  * Handles Google User Messaging Platform (UMP) consent updates, consent forms,
  * and EEA/UK privacy options form state.
  */
 internal class AdConsentController(
-    private val application: Application,
+    application: Application,
     private val onError: (String?) -> Unit,
     private val onActivitySeen: (Activity) -> Unit,
     private val onConsentGranted: (shouldPreloadIfReady: Boolean) -> Unit,
-    private val onConsentRevoked: () -> Unit
+    private val onConsentRevoked: () -> Unit,
+    private val consentGateway: ConsentGateway = GoogleUmpConsentGateway(application)
 ) {
-    private var consentInformation: ConsentInformation? = null
-
     @Volatile
     private var canRequestAds = false
 
@@ -45,20 +165,8 @@ internal class AdConsentController(
     val isPrivacyOptionsRequired: StateFlow<Boolean> = _isPrivacyOptionsRequired.asStateFlow()
 
     fun initializeConsentInfo() {
-        consentInformation = try {
-            UserMessagingPlatform.getConsentInformation(application)
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Failed to get ConsentInformation on init", t)
-            null
-        }
-        consentInformation?.let { info ->
-            try {
-                _isPrivacyOptionsRequired.value =
-                    info.privacyOptionsRequirementStatus ==
-                        ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-            } catch (t: Throwable) {
-                AthletimerLog.w(TAG, "Failed to read privacyOptionsRequirementStatus on init", t)
-            }
+        consentGateway.getSnapshot()?.let { snapshot ->
+            _isPrivacyOptionsRequired.value = snapshot.isPrivacyOptionsRequired
         }
     }
 
@@ -67,15 +175,8 @@ internal class AdConsentController(
         if (isConsentFlowInProgress) return
 
         onActivitySeen(activity)
-        val info = consentInformation ?: try {
-            UserMessagingPlatform.getConsentInformation(application).also {
-                consentInformation = it
-            }
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Failed to get ConsentInformation before consent update", t)
-            null
-        }
-        if (info == null) {
+        val initialSnapshot = consentGateway.getSnapshot()
+        if (initialSnapshot == null) {
             hasCompletedConsentCheck = true
             canRequestAds = false
             _canRequestAdsFlow.value = false
@@ -84,62 +185,27 @@ internal class AdConsentController(
         }
 
         isConsentFlowInProgress = true
-        try {
-            val params = ConsentRequestParameters.Builder().build()
-            info.requestConsentInfoUpdate(
-                activity,
-                params,
-                {
-                    lastConsentUpdateSucceeded = true
-                    syncConsentStatesFromInfo(info)
-                    if (activity.isFinishing || activity.isDestroyed) {
-                        isConsentFlowInProgress = false
-                        hasCompletedConsentCheck = true
-                        if (canRequestAdsNow()) {
-                            onConsentGranted(false)
-                        }
-                        return@requestConsentInfoUpdate
-                    }
-                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
-                        isConsentFlowInProgress = false
-                        hasCompletedConsentCheck = true
-                        if (formError != null) {
-                            onError("Consent(${formError.errorCode}): ${formError.message}")
-                        }
-                        val allowed = syncConsentStatesFromInfo(info)
-                        if (allowed) {
-                            onConsentGranted(false)
-                        } else {
-                            onConsentRevoked()
-                        }
-                    }
-                },
-                { requestConsentError ->
-                    lastConsentUpdateSucceeded = false
-                    isConsentFlowInProgress = false
-                    hasCompletedConsentCheck = true
-                    onError("ConsentUpdate(${requestConsentError.errorCode}): ${requestConsentError.message}")
-                    val allowed = syncConsentStatesFromInfo(info)
-                    if (allowed) {
-                        onConsentGranted(false)
-                    } else {
-                        onConsentRevoked()
-                    }
+        consentGateway.requestConsentInfoAndForm(
+            activity = activity,
+            onUpdateSucceeded = { snapshot ->
+                lastConsentUpdateSucceeded = true
+                syncConsentStatesFromSnapshot(snapshot)
+            },
+            onCompleted = { updateSucceeded, errorMessage, snapshot ->
+                lastConsentUpdateSucceeded = updateSucceeded
+                isConsentFlowInProgress = false
+                hasCompletedConsentCheck = true
+                if (errorMessage != null) {
+                    onError(errorMessage)
                 }
-            )
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Consent info update threw", t)
-            lastConsentUpdateSucceeded = false
-            isConsentFlowInProgress = false
-            hasCompletedConsentCheck = true
-            onError(t.message)
-            val allowed = syncConsentStatesFromInfo(info)
-            if (allowed) {
-                onConsentGranted(false)
-            } else {
-                onConsentRevoked()
+                val allowed = syncConsentStatesFromSnapshot(snapshot)
+                if (allowed) {
+                    onConsentGranted(false)
+                } else {
+                    onConsentRevoked()
+                }
             }
-        }
+        )
     }
 
     fun showPrivacyOptionsForm(
@@ -150,42 +216,24 @@ internal class AdConsentController(
             onComplete(null)
             return
         }
-        val info = consentInformation ?: try {
-            UserMessagingPlatform.getConsentInformation(application).also {
-                consentInformation = it
-            }
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Failed to get ConsentInformation for privacy form", t)
-            null
-        }
+        consentGateway.getSnapshot()
         isConsentFlowInProgress = true
-        try {
-            UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
-                isConsentFlowInProgress = false
-                hasCompletedConsentCheck = true
-                val allowed = if (info != null) syncConsentStatesFromInfo(info) else false
-                if (allowed) {
-                    onConsentGranted(true)
-                } else {
-                    onConsentRevoked()
-                }
-                onComplete(formError?.message)
-            }
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "showPrivacyOptionsForm threw", t)
+        consentGateway.showPrivacyOptionsForm(activity) { errorMessage, snapshot ->
             isConsentFlowInProgress = false
-            onComplete(t.message)
+            hasCompletedConsentCheck = true
+            val allowed = syncConsentStatesFromSnapshot(snapshot)
+            if (allowed) {
+                onConsentGranted(true)
+            } else {
+                onConsentRevoked()
+            }
+            onComplete(errorMessage)
         }
     }
 
     fun canRequestAdsNow(): Boolean {
         if (!hasCompletedConsentCheck || isConsentFlowInProgress) return false
-        val infoAllowed = try {
-            consentInformation?.canRequestAds() ?: false
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Failed checking consentInformation.canRequestAds()", t)
-            false
-        }
+        val infoAllowed = consentGateway.getSnapshot()?.canRequestAds ?: false
         if (canRequestAds != infoAllowed) {
             canRequestAds = infoAllowed
             _canRequestAdsFlow.value = infoAllowed
@@ -193,27 +241,12 @@ internal class AdConsentController(
         return infoAllowed
     }
 
-    private fun syncConsentStatesFromInfo(info: ConsentInformation): Boolean {
-        val allowed = try {
-            info.canRequestAds()
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Failed reading canRequestAds()", t)
-            false
-        }
-        val privacyRequired = try {
-            info.privacyOptionsRequirementStatus ==
-                ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Failed reading privacyOptionsRequirementStatus", t)
-            false
-        }
+    private fun syncConsentStatesFromSnapshot(snapshot: ConsentStatusSnapshot?): Boolean {
+        val allowed = snapshot?.canRequestAds ?: false
+        val privacyRequired = snapshot?.isPrivacyOptionsRequired ?: false
         canRequestAds = allowed
         _canRequestAdsFlow.value = allowed
         _isPrivacyOptionsRequired.value = privacyRequired
         return allowed
-    }
-
-    companion object {
-        private const val TAG = "AdConsentController"
     }
 }

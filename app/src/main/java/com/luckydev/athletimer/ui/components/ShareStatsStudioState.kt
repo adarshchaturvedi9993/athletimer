@@ -46,7 +46,7 @@ internal class ShareStatsStudioState(
 ) {
     var selectedTheme by mutableStateOf(HighlightCardTheme.SATELLITE_CRIMSON)
     var selectedRatio by mutableStateOf(HighlightAspectRatio.STORY_9_16)
-    var headlineInput by mutableStateOf(data.defaultHeadline())
+    var headlineInput by mutableStateOf(data.defaultHeadline(context))
     var showVisualStage by mutableStateOf(true)
     var showSecondaryMetrics by mutableStateOf(true)
     var showPromoFooter by mutableStateOf(true)

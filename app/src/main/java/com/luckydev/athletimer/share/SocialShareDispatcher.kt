@@ -177,8 +177,8 @@ object SocialShareDispatcher {
                     if (isTransparentSticker) {
                         type = "image/png"
                         putExtra("interactive_asset_uri", imageUri)
-                        putExtra("top_background_color", "#15070B")
-                        putExtra("bottom_background_color", "#2C0B16")
+                        putExtra("top_background_color", ShareImagePalette.IG_STORY_TOP_BG_HEX)
+                        putExtra("bottom_background_color", ShareImagePalette.IG_STORY_BOTTOM_BG_HEX)
                     } else {
                         setDataAndType(imageUri, "image/png")
                     }

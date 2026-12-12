@@ -7,10 +7,18 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.nativead.NativeAd
+import com.luckydev.athletimer.config.DefaultFeatureFlagsProvider
+import com.luckydev.athletimer.config.FeatureFlagsProvider
 import com.luckydev.athletimer.util.AthletimerLog
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,16 +113,54 @@ interface AdManager {
     fun loadNativeAd(forceRetry: Boolean = false)
 }
 
-class AthletimerAdManager(
+class AthletimerAdManager internal constructor(
     private val application: Application,
-    shouldBlockInterruptiveAd: () -> Boolean
+    shouldBlockInterruptiveAd: () -> Boolean,
+    private val processLifecycleOwner: LifecycleOwner,
+    consentGateway: ConsentGateway,
+    adSdkGateway: AdSdkGateway,
+    private val networkChecker: () -> Boolean,
+    private val clockMs: () -> Long,
+    mainDispatcher: CoroutineDispatcher,
+    private val featureFlags: FeatureFlagsProvider = DefaultFeatureFlagsProvider
 ) : AdManager, Application.ActivityLifecycleCallbacks {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    constructor(
+        application: Application,
+        shouldBlockInterruptiveAd: () -> Boolean
+    ) : this(
+        application = application,
+        featureFlags = DefaultFeatureFlagsProvider,
+        shouldBlockInterruptiveAd = shouldBlockInterruptiveAd
+    )
+
+    constructor(
+        application: Application,
+        featureFlags: FeatureFlagsProvider,
+        shouldBlockInterruptiveAd: () -> Boolean
+    ) : this(
+        application = application,
+        shouldBlockInterruptiveAd = shouldBlockInterruptiveAd,
+        processLifecycleOwner = ProcessLifecycleOwner.get(),
+        consentGateway = GoogleUmpConsentGateway(application),
+        adSdkGateway = MobileAdsSdkGateway(application),
+        networkChecker = { isDefaultNetworkConnected(application) },
+        clockMs = { System.currentTimeMillis() },
+        mainDispatcher = Dispatchers.Main.immediate,
+        featureFlags = featureFlags
+    )
+
+    private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
 
     private var currentActivityRef: WeakReference<Activity>? = null
     private var startedActivityCount = 0
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    @Volatile
+    private var isAppInForeground = false
+    private var focusExpirationJob: Job? = null
+
+    internal var registeredNetworkCallback: ConnectivityManager.NetworkCallback? = null
+        private set
 
     private val _isNetworkConnected = MutableStateFlow(true)
     override val isNetworkConnected: StateFlow<Boolean> = _isNetworkConnected.asStateFlow()
@@ -125,10 +171,12 @@ class AthletimerAdManager(
     private val _shareAndExportUnlocked = MutableStateFlow(false)
     override val shareAndExportUnlocked: StateFlow<Boolean> = _shareAndExportUnlocked.asStateFlow()
 
-    private val showRules = AdShowRules(shouldBlockInterruptiveAd)
-
-    private lateinit var loader: AdLoaderController
-    private lateinit var presenter: FullScreenAdPresenter
+    private val showRules = AdShowRules(
+        shouldBlockInterruptiveAd = shouldBlockInterruptiveAd,
+        clockMs = clockMs,
+        onFocusWindowUpdated = ::scheduleFocusExpiration,
+        featureFlags = featureFlags
+    )
 
     private val consent = AdConsentController(
         application = application,
@@ -141,31 +189,53 @@ class AthletimerAdManager(
                 loader.preloadUnloadedAds()
             }
         },
-        onConsentRevoked = { loader.clearAdsAfterConsentRevoked() }
+        onConsentRevoked = { loader.clearAdsAfterConsentRevoked() },
+        consentGateway = consentGateway
     )
 
-    init {
-        loader = AdLoaderController(
-            application = application,
-            scope = scope,
-            consent = consent,
-            checkNetworkConnected = ::checkNetworkConnected,
-            onNetworkConnectedUpdated = { connected -> _isNetworkConnected.value = connected },
-            onAppOpenLoaded = { presenter.onAppOpenAdReady { currentActivityRef?.get() } }
-        )
-        presenter = FullScreenAdPresenter(
-            scope = scope,
-            consent = consent,
-            loader = loader,
-            rules = showRules,
-            checkNetworkConnected = ::checkNetworkConnected,
-            onNetworkConnectedUpdated = { connected -> _isNetworkConnected.value = connected },
-            onUnlockProAndShare = {
-                _proInsightsUnlocked.value = true
-                _shareAndExportUnlocked.value = true
-            },
-            onUnlockProOnly = { _proInsightsUnlocked.value = true }
-        )
+    private val loader: AdLoaderController = AdLoaderController(
+        application = application,
+        scope = scope,
+        consent = consent,
+        checkNetworkConnected = ::checkNetworkConnected,
+        onNetworkConnectedUpdated = { connected -> _isNetworkConnected.value = connected },
+        onAppOpenLoaded = { presenter.onAppOpenAdReady { currentActivityRef?.get() } },
+        isAppInForeground = { isAppInForeground },
+        clockMs = clockMs,
+        adSdkGateway = adSdkGateway,
+        featureFlags = featureFlags
+    )
+
+    private val presenter: FullScreenAdPresenter = FullScreenAdPresenter(
+        scope = scope,
+        consent = consent,
+        loader = loader,
+        rules = showRules,
+        checkNetworkConnected = ::checkNetworkConnected,
+        onNetworkConnectedUpdated = { connected -> _isNetworkConnected.value = connected },
+        onUnlockProAndShare = {
+            _proInsightsUnlocked.value = true
+            _shareAndExportUnlocked.value = true
+        },
+        onUnlockProOnly = { _proInsightsUnlocked.value = true },
+        featureFlags = featureFlags
+    )
+
+    private val processLifecycleObserver = object : DefaultLifecycleObserver {
+        override fun onStart(owner: LifecycleOwner) {
+            isAppInForeground = true
+            showRules.isAdFreeFocusActive(clockMs())
+            val connected = checkNetworkConnected()
+            _isNetworkConnected.value = connected
+            if (connected) {
+                onForegroundOrNetworkEvent(resetRetriesIfOffline = false)
+            }
+        }
+
+        override fun onStop(owner: LifecycleOwner) {
+            isAppInForeground = false
+            loader.cancelPendingRetries()
+        }
     }
 
     override val canRequestAdsFlow: StateFlow<Boolean> = consent.canRequestAdsFlow
@@ -208,7 +278,7 @@ class AthletimerAdManager(
         loader.lastAdError
     ) { focusActive, focusUntil, proUnlocked, shareUnlocked, lastError ->
         val remainingMins = if (focusActive) {
-            val diff = focusUntil - System.currentTimeMillis()
+            val diff = focusUntil - clockMs()
             if (diff <= 0L) 0 else ((diff + 59_999L) / 60_000L).toInt()
         } else {
             0
@@ -256,39 +326,22 @@ class AthletimerAdManager(
 
     override fun initialize() {
         application.registerActivityLifecycleCallbacks(this)
-        registerNetworkMonitor()
         _isNetworkConnected.value = checkNetworkConnected()
         consent.initializeConsentInfo()
-
-        scope.launch {
-            var tick = 0
-            while (true) {
-                showRules.isAdFreeFocusActive()
-                tick++
-                if (tick % 9 == 0 && startedActivityCount > 0) {
-                    val connected = checkNetworkConnected()
-                    _isNetworkConnected.value = connected
-                    if (connected) {
-                        if ((!consent.hasCompletedConsentCheck || !consent.lastConsentUpdateSucceeded) &&
-                            !consent.isConsentFlowInProgress
-                        ) {
-                            currentActivityRef?.get()?.let { requestConsentAndInitializeAds(it) }
-                        } else if (consent.hasCompletedConsentCheck && consent.canRequestAdsNow()) {
-                            if (!loader.isMobileAdsInitialized && !loader.isMobileAdsInitializing) {
-                                loader.initializeMobileAdsSdk()
-                            } else if (loader.isMobileAdsInitialized && loader.hasUnloadedAds()) {
-                                loader.preloadUnloadedAds()
-                            }
-                        }
-                    }
-                }
-                delay(5_000L)
-            }
-        }
+        registerNetworkMonitor()
+        isAppInForeground = processLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        processLifecycleOwner.lifecycle.addObserver(processLifecycleObserver)
     }
 
     override fun release() {
+        focusExpirationJob?.cancel()
+        focusExpirationJob = null
         loader.release()
+        try {
+            processLifecycleOwner.lifecycle.removeObserver(processLifecycleObserver)
+        } catch (t: Throwable) {
+            AthletimerLog.w(TAG, "Failed removing ProcessLifecycleOwner observer", t)
+        }
         try {
             application.unregisterActivityLifecycleCallbacks(this)
         } catch (t: Throwable) {
@@ -296,11 +349,57 @@ class AthletimerAdManager(
         }
         try {
             val cm = application.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            networkCallback?.let { cb -> cm?.unregisterNetworkCallback(cb) }
+            registeredNetworkCallback?.let { cb -> cm?.unregisterNetworkCallback(cb) }
         } catch (t: Throwable) {
             AthletimerLog.w(TAG, "Failed unregistering NetworkCallback", t)
         }
-        networkCallback = null
+        registeredNetworkCallback = null
+    }
+
+    private fun scheduleFocusExpiration(untilMs: Long) {
+        focusExpirationJob?.cancel()
+        focusExpirationJob = null
+        if (untilMs <= 0L) {
+            showRules.isAdFreeFocusActive(clockMs())
+            return
+        }
+        val remainingMs = untilMs - clockMs()
+        if (remainingMs <= 0L) {
+            showRules.isAdFreeFocusActive(clockMs())
+            return
+        }
+        focusExpirationJob = scope.launch {
+            delay(remainingMs)
+            showRules.isAdFreeFocusActive(clockMs())
+        }
+    }
+
+    private fun onForegroundOrNetworkEvent(resetRetriesIfOffline: Boolean) {
+        if (!isAppInForeground) return
+        if (!_isNetworkConnected.value) return
+
+        if ((!consent.hasCompletedConsentCheck || !consent.lastConsentUpdateSucceeded) &&
+            !consent.isConsentFlowInProgress
+        ) {
+            currentActivityRef?.get()?.let { requestConsentAndInitializeAds(it) }
+        } else if (consent.hasCompletedConsentCheck && consent.canRequestAdsNow()) {
+            if (!loader.isMobileAdsInitialized) {
+                if (!loader.isMobileAdsInitializing) {
+                    loader.initializeMobileAdsSdk()
+                }
+            } else if (loader.hasUnloadedAds()) {
+                if (resetRetriesIfOffline) {
+                    loader.resetRetryCounters()
+                }
+                loader.preloadUnloadedAds()
+            }
+        }
+    }
+
+    internal fun hasPendingRetries(): Boolean = loader.hasPendingRetries()
+
+    internal fun grantAdFreeFocusWindow(minutes: Int = FOCUS_WINDOW_MINUTES) {
+        showRules.grantFocusWindow(minutes = minutes, nowMs = clockMs())
     }
 
     override fun requestConsentAndInitializeAds(activity: Activity) =
@@ -340,12 +439,12 @@ class AthletimerAdManager(
     override fun enableForegroundAppOpenOnly() =
         presenter.enableForegroundAppOpenOnly()
 
-    override fun isAdFreeFocusActive(): Boolean = showRules.isAdFreeFocusActive()
+    override fun isAdFreeFocusActive(): Boolean = showRules.isAdFreeFocusActive(clockMs())
 
     override fun canShowAutoRunAd(runElapsedMs: Long, nowMs: Long): Boolean =
         showRules.canShowAutoRunAd(runElapsedMs, nowMs, consent.isConsentFlowInProgress)
 
-    override fun remainingFocusMinutes(): Int = showRules.remainingFocusMinutes()
+    override fun remainingFocusMinutes(): Int = showRules.remainingFocusMinutes(clockMs())
 
     override fun loadAppOpenAd() = loader.loadAppOpenAd()
 
@@ -393,18 +492,7 @@ class AthletimerAdManager(
                     scope.launch {
                         val wasOffline = !_isNetworkConnected.value
                         _isNetworkConnected.value = true
-                        if ((!consent.hasCompletedConsentCheck || !consent.lastConsentUpdateSucceeded) &&
-                            !consent.isConsentFlowInProgress
-                        ) {
-                            currentActivityRef?.get()?.let { requestConsentAndInitializeAds(it) }
-                        } else if (consent.canRequestAdsNow()) {
-                            if (!loader.isMobileAdsInitialized) {
-                                loader.initializeMobileAdsSdk()
-                            } else if (wasOffline || loader.hasUnloadedAds()) {
-                                loader.resetRetryCounters()
-                                loader.preloadAll()
-                            }
-                        }
+                        onForegroundOrNetworkEvent(resetRetriesIfOffline = wasOffline)
                     }
                 }
 
@@ -415,26 +503,19 @@ class AthletimerAdManager(
                 }
             }
             cm.registerDefaultNetworkCallback(callback)
-            networkCallback = callback
+            registeredNetworkCallback = callback
         } catch (t: Throwable) {
             AthletimerLog.w(TAG, "NetworkCallback registration unavailable", t)
         }
     }
 
-    private fun checkNetworkConnected(): Boolean {
-        return try {
-            val cm = application.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                ?: return true
-            val active = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(active) ?: return false
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        } catch (t: Throwable) {
-            AthletimerLog.w(TAG, "Failed checking network connectivity", t)
-            true
+    private fun checkNetworkConnected(): Boolean = networkChecker()
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        if (!presenter.isShowingFullScreenAd) {
+            currentActivityRef = WeakReference(activity)
         }
     }
-
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
 
     override fun onActivityStarted(activity: Activity) {
         val wasInBackground = startedActivityCount == 0
@@ -485,5 +566,18 @@ class AthletimerAdManager(
     companion object {
         private const val TAG = "AthletimerAdManager"
         const val FOCUS_WINDOW_MINUTES = AdShowRules.FOCUS_WINDOW_MINUTES
+
+        private fun isDefaultNetworkConnected(application: Application): Boolean {
+            return try {
+                val cm = application.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return true
+                val active = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(active) ?: return false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            } catch (t: Throwable) {
+                AthletimerLog.w(TAG, "Failed checking network connectivity", t)
+                true
+            }
+        }
     }
 }

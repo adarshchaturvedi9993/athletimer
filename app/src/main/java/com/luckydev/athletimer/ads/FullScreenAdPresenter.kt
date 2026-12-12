@@ -5,7 +5,8 @@ import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAd
-import com.luckydev.athletimer.config.FeatureFlags
+import com.luckydev.athletimer.config.DefaultFeatureFlagsProvider
+import com.luckydev.athletimer.config.FeatureFlagsProvider
 import com.luckydev.athletimer.util.AthletimerLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -13,7 +14,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Coordinates full-screen ad presentation (App Open, Interstitial, Rewarded, Rewarded Interstitial)
- * strictly enforcing [AdShowRules] and [FeatureFlags].
+ * strictly enforcing [AdShowRules] and [FeatureFlagsProvider].
  */
 internal class FullScreenAdPresenter(
     private val scope: CoroutineScope,
@@ -23,7 +24,8 @@ internal class FullScreenAdPresenter(
     private val checkNetworkConnected: () -> Boolean,
     private val onNetworkConnectedUpdated: (Boolean) -> Unit,
     private val onUnlockProAndShare: () -> Unit,
-    private val onUnlockProOnly: () -> Unit
+    private val onUnlockProOnly: () -> Unit,
+    private val featureFlags: FeatureFlagsProvider = DefaultFeatureFlagsProvider
 ) {
     var isShowingFullScreenAd = false
         private set
@@ -35,7 +37,7 @@ internal class FullScreenAdPresenter(
 
     fun onAppOpenAdReady(activeActivityProvider: () -> Activity?) {
         val now = System.currentTimeMillis()
-        if (FeatureFlags.enableAppOpenAds &&
+        if (featureFlags.enableAppOpenAds &&
             !hasShownColdStartAppOpen &&
             hasCompletedColdStart &&
             now <= pendingColdStartShowUntilMs
@@ -55,7 +57,7 @@ internal class FullScreenAdPresenter(
     fun markColdStartSplashFinished(activity: Activity) {
         val isFirstColdStartCompletion = !hasCompletedColdStart
         hasCompletedColdStart = true
-        if (!FeatureFlags.enableAppOpenAds || !consent.canRequestAdsNow() || !loader.isMobileAdsInitialized) {
+        if (!featureFlags.enableAppOpenAds || !consent.canRequestAdsNow() || !loader.isMobileAdsInitialized) {
             return
         }
         if (loader.isAppOpenAdAvailable() && !hasShownColdStartAppOpen) {
@@ -72,7 +74,7 @@ internal class FullScreenAdPresenter(
         hasCompletedColdStart = true
         hasShownColdStartAppOpen = true
         pendingColdStartShowUntilMs = 0L
-        if (FeatureFlags.enableAppOpenAds && consent.canRequestAdsNow() && loader.isMobileAdsInitialized) {
+        if (featureFlags.enableAppOpenAds && consent.canRequestAdsNow() && loader.isMobileAdsInitialized) {
             loader.loadAppOpenAd()
         }
     }
@@ -298,21 +300,21 @@ internal class FullScreenAdPresenter(
         }
 
         // Default setup: show post-run Interstitial directly after a completed run
-        if (!FeatureFlags.preferRewardedOnRunCompleted) {
+        if (!featureFlags.preferRewardedOnRunCompleted) {
             showInterstitialAfterRun(activity, onComplete)
             return
         }
 
         // Full legacy waterfall when preferRewardedOnRunCompleted = true
         val rAd = loader.rewardedAd
-        if (FeatureFlags.enableRewardedAds && rAd != null) {
+        if (featureFlags.enableRewardedAds && rAd != null) {
             showAutoCompletedRewarded(rAd, activity, onComplete)
             return
         }
         loader.loadRewardedAd()
 
         val riAd = loader.rewardedInterstitialAd
-        if (FeatureFlags.enableRewardedInterstitialAds && riAd != null) {
+        if (featureFlags.enableRewardedInterstitialAds && riAd != null) {
             showAutoCompletedRewardedInterstitial(riAd, activity, onComplete)
             return
         }

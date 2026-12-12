@@ -8,6 +8,8 @@ import com.luckydev.athletimer.audio.SoundPoolTickPlayer
 import com.luckydev.athletimer.audio.TickSoundPlayer
 import com.luckydev.athletimer.audio.VoiceCoach
 import com.luckydev.athletimer.audio.VoiceCoachManager
+import com.luckydev.athletimer.config.DefaultFeatureFlagsProvider
+import com.luckydev.athletimer.config.FeatureFlagsProvider
 import com.luckydev.athletimer.data.local.AthletimerDatabase
 import com.luckydev.athletimer.data.local.PreferencesRepository
 import com.luckydev.athletimer.data.local.UserPreferencesRepository
@@ -27,6 +29,8 @@ import com.luckydev.athletimer.ui.SettingsViewModel
 class AppContainer(application: Application) {
 
     val monotonicClock: MonotonicClock = SystemMonotonicClock
+
+    val featureFlagsProvider: FeatureFlagsProvider = DefaultFeatureFlagsProvider
 
     val database: AthletimerDatabase = AthletimerDatabase.getInstance(application)
 
@@ -61,6 +65,7 @@ class AppContainer(application: Application) {
 
     val adManager: AdManager = AthletimerAdManager(
         application = application,
+        featureFlags = featureFlagsProvider,
         shouldBlockInterruptiveAd = {
             val state = stopwatchCoordinator.state.value
             state.status == StopwatchStatus.RUNNING ||

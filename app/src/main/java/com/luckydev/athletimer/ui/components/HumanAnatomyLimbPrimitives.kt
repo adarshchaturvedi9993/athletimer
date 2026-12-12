@@ -153,14 +153,14 @@ internal fun DrawScope.drawPhotorealSneaker(
             cornerRadius = CornerRadius(halfW * 0.72f, halfW * 0.72f)
         )
         drawLine(
-            color = Color(0xFFFCF8F2),
+            color = HumanAnatomyPalette.ShoeMidsoleLight,
             start = Offset(shoeBottom.x - halfW * 0.92f, shoeBottom.y + unit * 0.008f),
             end = Offset(shoeBottom.x + halfW * 0.92f, shoeBottom.y + unit * 0.008f),
             strokeWidth = 3.2.dp.toPx(),
             cap = StrokeCap.Round
         )
         drawLine(
-            color = Color(0xFF191517),
+            color = HumanAnatomyPalette.ShoeOutsoleDark,
             start = Offset(shoeBottom.x - halfW * 0.92f, shoeBottom.y + unit * 0.024f),
             end = Offset(shoeBottom.x + halfW * 0.92f, shoeBottom.y + unit * 0.024f),
             strokeWidth = 1.5.dp.toPx(),
@@ -246,7 +246,7 @@ internal fun DrawScope.drawPhotorealSneaker(
     drawPath(
         path = path,
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFFCF8F2), Color(0xFFE7DFD5)),
+            colors = listOf(HumanAnatomyPalette.ShoeMidsoleLight, HumanAnatomyPalette.ShoeMidsoleShade),
             start = midTopHeel,
             end = soleToe
         )
@@ -258,7 +258,7 @@ internal fun DrawScope.drawPhotorealSneaker(
     path.quadraticTo(soleMid.x, soleMid.y, soleToe.x, soleToe.y)
     drawPath(
         path = path,
-        color = Color(0xFF191517),
+        color = HumanAnatomyPalette.ShoeOutsoleDark,
         style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round)
     )
 

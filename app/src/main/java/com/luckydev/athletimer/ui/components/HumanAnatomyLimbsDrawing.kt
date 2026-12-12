@@ -387,19 +387,19 @@ internal fun DrawScope.drawPhotorealArm(
         val fNy = fDx / fLen
         val watchCenter = Offset(hand.x - (fDx / fLen) * u * 0.055f, hand.y - (fDy / fLen) * u * 0.055f)
         drawLine(
-            color = Color(0xFF1A181B),
+            color = HumanAnatomyPalette.WatchBandDark,
             start = Offset(watchCenter.x - fNx * u * 0.056f, watchCenter.y - fNy * u * 0.056f),
             end = Offset(watchCenter.x + fNx * u * 0.056f, watchCenter.y + fNy * u * 0.056f),
             strokeWidth = 3.2.dp.toPx(),
             cap = StrokeCap.Round
         )
         drawCircle(
-            color = Color(0xFF2D2B30),
+            color = HumanAnatomyPalette.WatchBezelDark,
             radius = u * 0.036f,
             center = watchCenter
         )
         drawCircle(
-            color = Color(0xFF14181D),
+            color = HumanAnatomyPalette.WatchFaceDark,
             radius = u * 0.025f,
             center = watchCenter
         )
