@@ -259,11 +259,17 @@ object SocialShareDispatcher {
         return try {
             val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is android.app.Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             }
             context.startActivity(chooser)
             true
         } catch (e: ActivityNotFoundException) {
             AthletimerLog.w("SocialShareDispatcher", "No activity available for system share chooser", e)
+            false
+        } catch (t: Throwable) {
+            AthletimerLog.w("SocialShareDispatcher", "Unable to launch system share chooser", t)
             false
         }
     }

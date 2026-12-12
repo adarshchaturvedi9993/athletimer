@@ -175,16 +175,20 @@ private fun TemplateGridTileItem(
                 templateStyle = style
             )
             val rendered = withContext(Dispatchers.Default) {
-                RunHighlightBitmapRenderer.render(
-                    context = context,
-                    data = data,
-                    config = styleConfig,
-                    mapSnapshots = state.routeMapSnapshots,
-                    scaleFactor = 0.28f
-                )
+                runCatching {
+                    RunHighlightBitmapRenderer.render(
+                        context = context,
+                        data = data,
+                        config = styleConfig,
+                        mapSnapshots = state.routeMapSnapshots,
+                        scaleFactor = 0.28f
+                    )
+                }.getOrNull()
             }
-            state.thumbnailCache[cacheKey] = rendered
-            thumbBitmap = rendered
+            if (rendered != null) {
+                state.thumbnailCache[cacheKey] = rendered
+                thumbBitmap = rendered
+            }
         }
     }
 

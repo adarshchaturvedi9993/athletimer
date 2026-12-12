@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Live Run Notification Palette (Dark Notification Shade) -->
+    <color name="notif_primary_text">#FFF9F5F2</color>
+    <color name="notif_secondary_text">#FFC4B5BA</color>
+    <color name="notif_tile_bg">#FF232026</color>
+    <color name="notif_tile_stroke">#FF3A3540</color>
+    <color name="notif_pill_bg">#FF3D161E</color>
+    <color name="notif_track_bg">#FF3A3540</color>
+    <color name="notif_accent">#FFFF5A6A</color>
+    <color name="notif_live_green">#FF4ADE80</color>
+    <color name="notif_pause_amber">#FFFBBF24</color>
+</resources>

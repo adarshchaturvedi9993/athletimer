@@ -19,6 +19,9 @@ import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.location.isMandatoryRunSetupComplete
+import com.luckydev.athletimer.map.MapHeatmapOption
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.legal.LegalConfig
@@ -463,6 +466,31 @@ class AthletimerViewModel(
     fun setMapVisualStyle(style: MapVisualStyle) {
         emitHaptic(strong = false)
         viewModelScope.launch { preferencesRepository.setMapVisualStyle(style) }
+    }
+
+    fun setMapType(type: MapTypeOption) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setMapType(type) }
+    }
+
+    fun setMapHeatmap(heatmap: MapHeatmapOption) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setMapHeatmap(heatmap) }
+    }
+
+    fun setShowPointsOfInterest(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setShowPointsOfInterest(enabled) }
+    }
+
+    fun setShowBikeLanes(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setShowBikeLanes(enabled) }
+    }
+
+    fun setMapTerrain(terrain: MapTerrainOption) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setMapTerrain(terrain) }
     }
 
     fun setStopConfirmation(enabled: Boolean) {

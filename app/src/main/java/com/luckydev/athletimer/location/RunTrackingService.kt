@@ -13,11 +13,13 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.luckydev.athletimer.AthletimerApp
 import com.luckydev.athletimer.MainActivity
 import com.luckydev.athletimer.R
+import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.util.TimeFormatter
@@ -29,12 +31,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class RunTrackingService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var tickerJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var isForegroundStarted: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -51,6 +55,7 @@ class RunTrackingService : Service() {
 
         when (intent?.action) {
             ACTION_STOP_SERVICE -> {
+                ensureForegroundStartedBeforeStop(app)
                 tickerJob?.cancel()
                 releaseWakeLock()
                 stopForegroundCompat()
@@ -64,6 +69,7 @@ class RunTrackingService : Service() {
                 app.container.stopwatchCoordinator.startOrResume(fromVolume = false)
             }
             ACTION_FINISH_RUN -> {
+                ensureForegroundStartedBeforeStop(app)
                 app.container.stopwatchCoordinator.requestStop(fromVolume = false, respectConfirmation = false)
                 tickerJob?.cancel()
                 releaseWakeLock()
@@ -74,24 +80,15 @@ class RunTrackingService : Service() {
         }
 
         if (!hasLocationPermission()) {
+            ensureForegroundStartedBeforeStop(app)
             releaseWakeLock()
+            stopForegroundCompat()
             stopSelf()
             return START_NOT_STICKY
         }
 
         val notification = buildNotification(app)
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
-        } catch (t: Throwable) {
-            AthletimerLog.w("RunTrackingService", "Failed entering foreground location mode", t)
+        if (!enterForegroundSafely(notification)) {
             releaseWakeLock()
             stopSelf()
             return START_NOT_STICKY
@@ -113,8 +110,49 @@ class RunTrackingService : Service() {
     override fun onDestroy() {
         tickerJob?.cancel()
         releaseWakeLock()
+        isForegroundStarted = false
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun enterForegroundSafely(notification: Notification): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && hasLocationPermission()) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            isForegroundStarted = true
+            true
+        } catch (t: Throwable) {
+            AthletimerLog.w("RunTrackingService", "Failed entering foreground tracking mode", t)
+            false
+        }
+    }
+
+    /**
+     * Prevents Android 8+ ForegroundServiceDidNotStartInTimeException when a stop/permission-denied
+     * path executes right after startForegroundService() was dispatched.
+     */
+    private fun ensureForegroundStartedBeforeStop(app: AthletimerApp) {
+        if (isForegroundStarted) return
+        val minimal = runCatching { buildFallbackNotification(app) }.getOrNull() ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && hasLocationPermission()) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    minimal,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, minimal)
+            }
+            isForegroundStarted = true
+        }
     }
 
     private fun acquireWakeLock() {
@@ -159,17 +197,211 @@ class RunTrackingService : Service() {
                     stopSelf()
                     break
                 }
-                manager?.notify(NOTIFICATION_ID, buildNotification(app))
+                if (canPostNotification()) {
+                    runCatching {
+                        manager?.notify(NOTIFICATION_ID, buildNotification(app))
+                    }.onFailure { err ->
+                        AthletimerLog.w("RunTrackingService", "Failed refreshing live notification", err)
+                    }
+                }
                 delay(1000L)
             }
         }
     }
 
-    private fun buildNotification(app: AthletimerApp): Notification {
+    internal fun buildNotification(app: AthletimerApp): Notification {
+        return try {
+            buildPremiumCustomNotification(app)
+        } catch (t: Throwable) {
+            AthletimerLog.w("RunTrackingService", "Falling back to standard live notification", t)
+            buildFallbackNotification(app)
+        }
+    }
+
+    private fun buildPremiumCustomNotification(app: AthletimerApp): Notification {
         val snap = app.container.stopwatchEngine.snapshot()
         val telemetry = app.container.gpsRunTracker.snapshot()
+        val coordState = app.container.stopwatchCoordinator.state.value
         val isPaused = snap.status == StopwatchStatus.PAUSED
+        val isAutoPaused = isPaused && coordState.autoPausedByInactivity
 
+        val modeLabel = when (coordState.selectedDistance) {
+            SprintDistance.CUSTOM -> getString(R.string.distance_custom_title, coordState.customTargetMeters)
+            else -> coordState.selectedDistance.title
+        }
+        val statusBadge = when {
+            isAutoPaused -> getString(R.string.notification_badge_auto_paused)
+            isPaused -> getString(R.string.notification_badge_paused)
+            else -> getString(R.string.notification_badge_live)
+        }
+        val dotDrawable = if (isPaused) R.drawable.notif_dot_paused else R.drawable.notif_dot_live
+        val badgeColor = ContextCompat.getColor(
+            this,
+            if (isPaused) R.color.notif_pause_amber else R.color.notif_accent
+        )
+
+        val duration = TimeFormatter.formatDurationCompact(snap.elapsedMs)
+        val distanceText = if (telemetry.exactMeters >= 1000) {
+            String.format(java.util.Locale.US, "%.2f km", telemetry.exactDistanceCm / 100_000.0)
+        } else {
+            TimeFormatter.formatCentimeterDistance(telemetry.exactDistanceCm)
+        }
+        val livePace = if (telemetry.currentPaceSecPerKm > 0) {
+            "${TimeFormatter.formatPace(telemetry.currentPaceSecPerKm)} /km"
+        } else {
+            "--:-- /km"
+        }
+        val avgPaceRaw = if (telemetry.avgPaceSecPerKm > 0) {
+            TimeFormatter.formatPace(telemetry.avgPaceSecPerKm)
+        } else {
+            "--:--"
+        }
+        val avgPace = "$avgPaceRaw /km"
+        val speedText = TimeFormatter.formatSpeedKmh(telemetry.currentSpeedMps * 3.6f)
+
+        val targetMeters = if (coordState.selectedDistance == SprintDistance.CUSTOM) {
+            coordState.customTargetMeters.coerceAtLeast(1)
+        } else {
+            0
+        }
+        val progressPercent: Int
+        val progressLabel: String
+        if (targetMeters > 0) {
+            val targetCm = targetMeters.toLong() * 100L
+            progressPercent = ((telemetry.exactDistanceCm.toDouble() / targetCm.toDouble()) * 100.0)
+                .roundToInt()
+                .coerceIn(0, 100)
+            progressLabel = getString(R.string.notification_progress_target_format, targetMeters, progressPercent)
+        } else {
+            val splitRemainderM = (telemetry.exactMeters % 500).coerceIn(0, 499)
+            progressPercent = ((splitRemainderM / 500.0) * 100.0).roundToInt().coerceIn(0, 100)
+            progressLabel = getString(R.string.notification_progress_split_format, progressPercent)
+        }
+
+        val compactView = RemoteViews(packageName, R.layout.notification_live_run_compact).apply {
+            setImageViewResource(R.id.notif_status_dot, dotDrawable)
+            setTextViewText(R.id.notif_status_badge, statusBadge)
+            setTextColor(R.id.notif_status_badge, badgeColor)
+            setTextViewText(R.id.notif_mode_chip, modeLabel)
+            setTextViewText(R.id.notif_timer_text, duration)
+            setTextViewText(R.id.notif_compact_distance, distanceText)
+            setTextViewText(
+                R.id.notif_compact_secondary,
+                getString(R.string.notification_compact_secondary_format, avgPaceRaw, speedText)
+            )
+        }
+
+        val expandedView = RemoteViews(packageName, R.layout.notification_live_run_expanded).apply {
+            setImageViewResource(R.id.notif_status_dot, dotDrawable)
+            setTextViewText(R.id.notif_status_badge, statusBadge)
+            setTextColor(R.id.notif_status_badge, badgeColor)
+            setTextViewText(R.id.notif_mode_chip, modeLabel)
+            setTextViewText(R.id.notif_timer_text, duration)
+            setTextViewText(R.id.notif_distance_value, distanceText)
+            setTextViewText(R.id.notif_live_pace_value, livePace)
+            setTextViewText(R.id.notif_avg_pace_value, avgPace)
+            setProgressBar(R.id.notif_progress_bar, 100, progressPercent, false)
+            setTextViewText(R.id.notif_progress_label, progressLabel)
+            setTextViewText(
+                R.id.notif_biomechanics_footer,
+                getString(
+                    R.string.notification_biomechanics_format,
+                    speedText,
+                    telemetry.cadenceSpm,
+                    telemetry.caloriesKcal,
+                    telemetry.stepsCount
+                )
+            )
+        }
+
+        val title = getString(
+            when {
+                isAutoPaused -> R.string.notification_tracking_auto_paused
+                isPaused -> R.string.notification_tracking_paused
+                else -> R.string.notification_tracking_title
+            }
+        )
+
+        return baseNotificationBuilder(
+            title = title,
+            compactText = "$duration · $distanceText · $avgPace",
+            subText = modeLabel,
+            isPaused = isPaused,
+            elapsedMs = snap.elapsedMs
+        )
+            .setCustomContentView(compactView)
+            .setCustomBigContentView(expandedView)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .build()
+    }
+
+    private fun buildFallbackNotification(app: AthletimerApp): Notification {
+        val snap = app.container.stopwatchEngine.snapshot()
+        val telemetry = app.container.gpsRunTracker.snapshot()
+        val coordState = app.container.stopwatchCoordinator.state.value
+        val isPaused = snap.status == StopwatchStatus.PAUSED
+        val isAutoPaused = isPaused && coordState.autoPausedByInactivity
+
+        val modeLabel = when (coordState.selectedDistance) {
+            SprintDistance.CUSTOM -> getString(R.string.distance_custom_title, coordState.customTargetMeters)
+            else -> coordState.selectedDistance.title
+        }
+        val title = getString(
+            when {
+                isAutoPaused -> R.string.notification_tracking_auto_paused
+                isPaused -> R.string.notification_tracking_paused
+                else -> R.string.notification_tracking_title
+            }
+        )
+        val duration = TimeFormatter.formatDurationCompact(snap.elapsedMs)
+        val distance = TimeFormatter.formatCentimeterDistance(telemetry.exactDistanceCm)
+        val livePace = if (telemetry.currentPaceSecPerKm > 0) {
+            TimeFormatter.formatPace(telemetry.currentPaceSecPerKm)
+        } else {
+            "--:--"
+        }
+        val avgPace = if (telemetry.avgPaceSecPerKm > 0) {
+            TimeFormatter.formatPace(telemetry.avgPaceSecPerKm)
+        } else {
+            "--:--"
+        }
+        val speedText = TimeFormatter.formatSpeedKmh(telemetry.currentSpeedMps * 3.6f)
+        val compactBody = "$duration  ·  $distance  ·  $avgPace /km"
+        val detailedBody = getString(
+            R.string.notification_tracking_detail_format,
+            modeLabel,
+            duration,
+            distance,
+            livePace,
+            avgPace,
+            speedText,
+            telemetry.caloriesKcal,
+            telemetry.stepsCount
+        )
+
+        return baseNotificationBuilder(
+            title = title,
+            compactText = compactBody,
+            subText = modeLabel,
+            isPaused = isPaused,
+            elapsedMs = snap.elapsedMs
+        )
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .setSummaryText(modeLabel)
+                    .bigText(detailedBody)
+            )
+            .build()
+    }
+
+    private fun baseNotificationBuilder(
+        title: String,
+        compactText: String,
+        subText: String,
+        isPaused: Boolean,
+        elapsedMs: Long
+    ): NotificationCompat.Builder {
         val openAppIntent = PendingIntent.getActivity(
             this,
             200,
@@ -197,63 +429,18 @@ class RunTrackingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val coordState = app.container.stopwatchCoordinator.state.value
-        val modeLabel = when (coordState.selectedDistance) {
-            com.luckydev.athletimer.domain.model.SprintDistance.CUSTOM ->
-                getString(R.string.distance_custom_title, coordState.customTargetMeters)
-            else -> coordState.selectedDistance.title
-        }
-        val isAutoPaused = isPaused && coordState.autoPausedByInactivity
-        val title = getString(
-            when {
-                isAutoPaused -> R.string.notification_tracking_auto_paused
-                isPaused -> R.string.notification_tracking_paused
-                else -> R.string.notification_tracking_title
-            }
-        )
-        val duration = TimeFormatter.formatDurationCompact(snap.elapsedMs)
-        val distance = TimeFormatter.formatCentimeterDistance(telemetry.exactDistanceCm)
-        val livePace = if (telemetry.currentPaceSecPerKm > 0) {
-            TimeFormatter.formatPace(telemetry.currentPaceSecPerKm)
-        } else {
-            "--:--"
-        }
-        val avgPace = if (telemetry.avgPaceSecPerKm > 0) {
-            TimeFormatter.formatPace(telemetry.avgPaceSecPerKm)
-        } else {
-            "--:--"
-        }
-        val paceSummary = "$avgPace /km"
-        val speedText = TimeFormatter.formatSpeedKmh(telemetry.currentSpeedMps * 3.6f)
-        val compactBody = "$duration  ·  $distance  ·  $paceSummary"
-        val detailedBody = getString(
-            R.string.notification_tracking_detail_format,
-            modeLabel,
-            duration,
-            distance,
-            livePace,
-            avgPace,
-            speedText,
-            telemetry.caloriesKcal,
-            telemetry.stepsCount
-        )
-
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_runner)
             .setColor(NOTIFICATION_ACCENT_COLOR)
             .setContentTitle(title)
-            .setContentText(compactBody)
-            .setSubText(modeLabel)
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .setBigContentTitle(title)
-                    .setSummaryText(modeLabel)
-                    .bigText(detailedBody)
-            )
+            .setContentText(compactText)
+            .setSubText(subText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openAppIntent)
             .addAction(
                 0,
@@ -266,14 +453,13 @@ class RunTrackingService : Service() {
             builder
                 .setUsesChronometer(true)
                 .setShowWhen(true)
-                .setWhen(System.currentTimeMillis() - snap.elapsedMs.coerceAtLeast(0L))
+                .setWhen(System.currentTimeMillis() - elapsedMs.coerceAtLeast(0L))
         } else {
             builder
                 .setUsesChronometer(false)
                 .setShowWhen(false)
         }
-
-        return builder.build()
+        return builder
     }
 
     private fun createNotificationChannel() {
@@ -284,10 +470,24 @@ class RunTrackingService : Service() {
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            manager?.createNotificationChannel(channel)
+            runCatching { manager?.createNotificationChannel(channel) }
         }
+    }
+
+    private fun canPostNotification(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return false
+        }
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        return manager?.areNotificationsEnabled() != false
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -304,11 +504,14 @@ class RunTrackingService : Service() {
 
     @Suppress("DEPRECATION")
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            stopForeground(true)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                stopForeground(true)
+            }
         }
+        isForegroundStarted = false
     }
 
     companion object {
@@ -324,6 +527,16 @@ class RunTrackingService : Service() {
         const val ACTION_FINISH_RUN = "com.luckydev.stopwatch.location.FINISH"
 
         fun startOrUpdate(context: Context) {
+            val fine = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!fine && !coarse) return
+
             val intent = Intent(context, RunTrackingService::class.java).apply {
                 action = ACTION_START_OR_UPDATE
             }
@@ -335,11 +548,8 @@ class RunTrackingService : Service() {
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context, RunTrackingService::class.java).apply {
-                action = ACTION_STOP_SERVICE
-            }
             try {
-                context.startService(intent)
+                context.stopService(Intent(context, RunTrackingService::class.java))
             } catch (t: Throwable) {
                 AthletimerLog.w("RunTrackingService", "Unable to stop tracking service", t)
             }

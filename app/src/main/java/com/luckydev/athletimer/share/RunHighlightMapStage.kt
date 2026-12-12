@@ -171,6 +171,7 @@ internal object RunHighlightMapStage {
             routeRect = routeStageRect,
             fillRatio = 0.72f
         )
+        if (screenPts.size < 2) return
 
         val routePath = Path()
         screenPts.forEachIndexed { idx, (x, y) ->

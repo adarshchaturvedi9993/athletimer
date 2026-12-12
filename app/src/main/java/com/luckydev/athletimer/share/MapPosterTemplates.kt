@@ -36,7 +36,7 @@ internal object MapPosterTemplates {
             data = data,
             mapSnapshots = mapSnapshots,
             isDarkMap = false,
-            showPins = false,
+            showPins = true,
             attributionFont = bodyBoldFont,
             s = s
         )
@@ -187,7 +187,7 @@ internal object MapPosterTemplates {
             data = data,
             mapSnapshots = mapSnapshots,
             isDarkMap = false,
-            showPins = false,
+            showPins = true,
             attributionFont = bodyBoldFont,
             s = s * 0.85f
         )
@@ -422,7 +422,7 @@ internal object MapPosterTemplates {
             data = data,
             mapSnapshots = mapSnapshots,
             isDarkMap = false,
-            showPins = false,
+            showPins = true,
             attributionFont = bodyBoldFont,
             s = s
         )

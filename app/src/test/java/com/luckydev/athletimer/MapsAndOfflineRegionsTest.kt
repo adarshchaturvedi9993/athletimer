@@ -2,17 +2,24 @@ package com.luckydev.athletimer
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.luckydev.athletimer.data.local.PreferencesRepository
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.RoutePoint
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.location.BackgroundReadinessStatus
 import com.luckydev.athletimer.map.MapDownloadStatus
+import com.luckydev.athletimer.map.MapHeatmapOption
 import com.luckydev.athletimer.map.MapNetworkState
 import com.luckydev.athletimer.map.MapRegionGeometry
 import com.luckydev.athletimer.map.MapStyleProvider
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapRepository
 import com.luckydev.athletimer.map.OfflineMapUiState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -190,5 +197,66 @@ class MapsAndOfflineRegionsTest {
         )
         assertEquals(BackgroundReadinessStatus.UNLIMITED_READY, unlimited.status)
         assertEquals(true, unlimited.isFullyUnrestricted)
+    }
+
+    @Test
+    fun `map options build valid style json and persist cleanly in preferences repository`() = runTest {
+        assertEquals(MapTypeOption.STANDARD, MapTypeOption.fromKey("unknown"))
+        assertEquals(MapTypeOption.SATELLITE, MapTypeOption.fromKey("satellite"))
+        assertEquals(MapTypeOption.HYBRID, MapTypeOption.fromKey("hybrid"))
+        assertEquals(MapTypeOption.WINTER, MapTypeOption.fromKey("winter"))
+
+        assertEquals(MapHeatmapOption.NONE, MapHeatmapOption.fromKey(null))
+        assertEquals(MapHeatmapOption.GLOBAL, MapHeatmapOption.fromKey("global"))
+        assertEquals(MapHeatmapOption.WEEKLY, MapHeatmapOption.fromKey("weekly"))
+        assertEquals(MapHeatmapOption.NIGHT, MapHeatmapOption.fromKey("night"))
+        assertEquals(MapHeatmapOption.PERSONAL, MapHeatmapOption.fromKey("personal"))
+
+        assertEquals(MapTerrainOption.NONE, MapTerrainOption.fromKey(null))
+        assertEquals(MapTerrainOption.ASPECT, MapTerrainOption.fromKey("aspect"))
+        assertEquals(MapTerrainOption.AVALANCHE_GRADIENT, MapTerrainOption.fromKey("avalanche_gradient"))
+        assertEquals(MapTerrainOption.GRADIENT, MapTerrainOption.fromKey("gradient"))
+
+        val satJson = JSONObject(MapStyleProvider.satelliteStyleJson())
+        assertEquals(8, satJson.getInt("version"))
+        assertTrue(satJson.getJSONObject("sources").has("satellite-imagery"))
+
+        val hybridJson = JSONObject(MapStyleProvider.hybridStyleJson())
+        assertTrue(hybridJson.getJSONObject("sources").has("satellite-imagery"))
+        assertTrue(hybridJson.getJSONObject("sources").has("openmaptiles"))
+
+        assertEquals("satellite", MapStyleProvider.styleCacheKey(MapTypeOption.SATELLITE, MapVisualStyle.AUTO, false))
+        assertEquals("hybrid", MapStyleProvider.styleCacheKey(MapTypeOption.HYBRID, MapVisualStyle.DARK, true))
+        assertEquals("winter", MapStyleProvider.styleCacheKey(MapTypeOption.WINTER, MapVisualStyle.DARK, true))
+
+        val prefs = PreferencesRepository(context)
+        prefs.resetSettings()
+        val initial = prefs.settingsFlow.first()
+        assertEquals(MapTypeOption.STANDARD, initial.mapType)
+        assertEquals(MapHeatmapOption.NONE, initial.mapHeatmap)
+        assertTrue(initial.showPointsOfInterest)
+        assertFalse(initial.showBikeLanes)
+        assertEquals(MapTerrainOption.NONE, initial.mapTerrain)
+
+        prefs.setMapType(MapTypeOption.HYBRID)
+        prefs.setMapHeatmap(MapHeatmapOption.NIGHT)
+        prefs.setShowPointsOfInterest(false)
+        prefs.setShowBikeLanes(true)
+        prefs.setMapTerrain(MapTerrainOption.AVALANCHE_GRADIENT)
+
+        val updated = prefs.settingsFlow.first()
+        assertEquals(MapTypeOption.HYBRID, updated.mapType)
+        assertEquals(MapHeatmapOption.NIGHT, updated.mapHeatmap)
+        assertFalse(updated.showPointsOfInterest)
+        assertTrue(updated.showBikeLanes)
+        assertEquals(MapTerrainOption.AVALANCHE_GRADIENT, updated.mapTerrain)
+
+        prefs.resetSettings()
+        val reset = prefs.settingsFlow.first()
+        assertEquals(MapTypeOption.STANDARD, reset.mapType)
+        assertEquals(MapHeatmapOption.NONE, reset.mapHeatmap)
+        assertTrue(reset.showPointsOfInterest)
+        assertFalse(reset.showBikeLanes)
+        assertEquals(MapTerrainOption.NONE, reset.mapTerrain)
     }
 }

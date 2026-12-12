@@ -295,11 +295,6 @@ internal fun rememberShareHighlightStudioState(
         )
     }
 
-    DisposableEffect(data.sessionId, state.selectedRatio) {
-        onDispose {
-            state.routeMapSnapshots.recycle()
-        }
-    }
     LaunchedEffect(data.sessionId, state.selectedRatio) {
         if (data.hasGpsRoute) {
             val captured = MapSnapshotHelper.captureRouteSnapshots(
@@ -327,9 +322,6 @@ internal fun rememberShareHighlightStudioState(
 
     DisposableEffect(state) {
         onDispose {
-            state.thumbnailCache.values.forEach { bmp ->
-                if (!bmp.isRecycled) bmp.recycle()
-            }
             state.thumbnailCache.clear()
         }
     }

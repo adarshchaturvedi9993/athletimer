@@ -14,6 +14,9 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.ThemeMode
 import com.luckydev.athletimer.domain.model.TickVolume
+import com.luckydev.athletimer.map.MapHeatmapOption
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -65,6 +68,11 @@ interface UserPreferencesRepository {
     suspend fun setCoolDownGuideEnabled(enabled: Boolean)
     suspend fun setVoiceCoachEnabled(enabled: Boolean)
     suspend fun setMapVisualStyle(style: MapVisualStyle)
+    suspend fun setMapType(type: MapTypeOption)
+    suspend fun setMapHeatmap(heatmap: MapHeatmapOption)
+    suspend fun setShowPointsOfInterest(enabled: Boolean)
+    suspend fun setShowBikeLanes(enabled: Boolean)
+    suspend fun setMapTerrain(terrain: MapTerrainOption)
     suspend fun setAutoDownloadOfflineMap(enabled: Boolean)
     suspend fun setOfflineMapRadiusKm(radiusKm: Int)
     suspend fun setOfflineMapWifiOnly(wifiOnly: Boolean)
@@ -111,6 +119,11 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         val COOL_DOWN_GUIDE_ENABLED = booleanPreferencesKey("cool_down_guide_enabled")
         val VOICE_COACH_ENABLED = booleanPreferencesKey("voice_coach_enabled")
         val MAP_VISUAL_STYLE = stringPreferencesKey("map_visual_style")
+        val MAP_TYPE = stringPreferencesKey("map_type")
+        val MAP_HEATMAP = stringPreferencesKey("map_heatmap")
+        val SHOW_POINTS_OF_INTEREST = booleanPreferencesKey("map_show_poi")
+        val SHOW_BIKE_LANES = booleanPreferencesKey("map_show_bike_lanes")
+        val MAP_TERRAIN = stringPreferencesKey("map_terrain")
         val AUTO_DOWNLOAD_OFFLINE_MAP = booleanPreferencesKey("auto_download_offline_map")
         val OFFLINE_MAP_RADIUS_KM = intPreferencesKey("offline_map_radius_km")
         val OFFLINE_MAP_WIFI_ONLY = booleanPreferencesKey("offline_map_wifi_only")
@@ -167,6 +180,11 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
             voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true,
             mapVisualStyle = MapVisualStyle.fromKey(prefs[Keys.MAP_VISUAL_STYLE]),
+            mapType = MapTypeOption.fromKey(prefs[Keys.MAP_TYPE]),
+            mapHeatmap = MapHeatmapOption.fromKey(prefs[Keys.MAP_HEATMAP]),
+            showPointsOfInterest = prefs[Keys.SHOW_POINTS_OF_INTEREST] ?: true,
+            showBikeLanes = prefs[Keys.SHOW_BIKE_LANES] ?: false,
+            mapTerrain = MapTerrainOption.fromKey(prefs[Keys.MAP_TERRAIN]),
             autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: false,
             offlineMapRadiusKm = (prefs[Keys.OFFLINE_MAP_RADIUS_KM] ?: 3).coerceIn(1, 25),
             offlineMapWifiOnly = prefs[Keys.OFFLINE_MAP_WIFI_ONLY] ?: true,
@@ -356,6 +374,26 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         context.dataStore.edit { it[Keys.MAP_VISUAL_STYLE] = style.key }
     }
 
+    override suspend fun setMapType(type: MapTypeOption) {
+        context.dataStore.edit { it[Keys.MAP_TYPE] = type.key }
+    }
+
+    override suspend fun setMapHeatmap(heatmap: MapHeatmapOption) {
+        context.dataStore.edit { it[Keys.MAP_HEATMAP] = heatmap.key }
+    }
+
+    override suspend fun setShowPointsOfInterest(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_POINTS_OF_INTEREST] = enabled }
+    }
+
+    override suspend fun setShowBikeLanes(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_BIKE_LANES] = enabled }
+    }
+
+    override suspend fun setMapTerrain(terrain: MapTerrainOption) {
+        context.dataStore.edit { it[Keys.MAP_TERRAIN] = terrain.key }
+    }
+
     override suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = enabled }
     }
@@ -413,6 +451,11 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs.remove(Keys.COOL_DOWN_GUIDE_ENABLED)
             prefs.remove(Keys.VOICE_COACH_ENABLED)
             prefs.remove(Keys.MAP_VISUAL_STYLE)
+            prefs.remove(Keys.MAP_TYPE)
+            prefs.remove(Keys.MAP_HEATMAP)
+            prefs.remove(Keys.SHOW_POINTS_OF_INTEREST)
+            prefs.remove(Keys.SHOW_BIKE_LANES)
+            prefs.remove(Keys.MAP_TERRAIN)
             prefs.remove(Keys.AUTO_DOWNLOAD_OFFLINE_MAP)
             prefs.remove(Keys.OFFLINE_MAP_RADIUS_KM)
             prefs.remove(Keys.OFFLINE_MAP_WIFI_ONLY)

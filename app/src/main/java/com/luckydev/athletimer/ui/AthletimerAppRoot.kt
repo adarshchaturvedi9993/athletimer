@@ -437,7 +437,13 @@ fun AthletimerAppRoot(
                             longestRunSession = longestRunSession,
                             backgroundReadiness = backgroundReadiness,
                             offlineMapState = offlineMapState,
+                            allSessions = allSessions,
                             onSelectMapStyle = viewModel::setMapVisualStyle,
+                            onSelectMapType = viewModel::setMapType,
+                            onSelectMapHeatmap = viewModel::setMapHeatmap,
+                            onTogglePointsOfInterest = viewModel::setShowPointsOfInterest,
+                            onToggleBikeLanes = viewModel::setShowBikeLanes,
+                            onSelectMapTerrain = viewModel::setMapTerrain,
                             onOpenSettings = {
                                 bypassFullScreenWorkspace = true
                                 requestedTabRoute = ROUTE_SETTINGS
@@ -487,7 +493,13 @@ fun AthletimerAppRoot(
                             gpsTelemetry = gpsTelemetry,
                             settings = settings,
                             offlineMapState = offlineMapState,
+                            allSessions = allSessions,
                             onSelectMapStyle = viewModel::setMapVisualStyle,
+                            onSelectMapType = viewModel::setMapType,
+                            onSelectMapHeatmap = viewModel::setMapHeatmap,
+                            onTogglePointsOfInterest = viewModel::setShowPointsOfInterest,
+                            onToggleBikeLanes = viewModel::setShowBikeLanes,
+                            onSelectMapTerrain = viewModel::setMapTerrain,
                             onOpenSettings = {
                                 bypassFullScreenWorkspace = true
                                 requestedTabRoute = ROUTE_SETTINGS

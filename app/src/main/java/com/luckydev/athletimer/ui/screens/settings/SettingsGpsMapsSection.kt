@@ -49,21 +49,29 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.map.MapDownloadStatus
 import com.luckydev.athletimer.map.MapNetworkState
 import com.luckydev.athletimer.map.MapStyleProvider
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.components.shortLabelRes
 import com.luckydev.athletimer.ui.components.swatchColor
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.ui.theme.MapOptionActiveOrange
 import java.util.Locale
 
 @Composable
 internal fun SettingsGpsMapsSection(
     offlineMapState: OfflineMapUiState,
     mapVisualStyle: MapVisualStyle,
+    mapType: MapTypeOption = MapTypeOption.STANDARD,
+    showPointsOfInterest: Boolean = true,
+    showBikeLanes: Boolean = false,
     autoDownloadOfflineMap: Boolean,
     offlineMapRadiusKm: Int,
     offlineMapWifiOnly: Boolean,
     onSetMapVisualStyle: (MapVisualStyle) -> Unit,
+    onSetMapType: (MapTypeOption) -> Unit = {},
+    onSetShowPointsOfInterest: (Boolean) -> Unit = {},
+    onSetShowBikeLanes: (Boolean) -> Unit = {},
     onSetAutoDownloadOfflineMap: (Boolean) -> Unit,
     onSetOfflineMapRadiusKm: (Int) -> Unit,
     onSetOfflineMapWifiOnly: (Boolean) -> Unit,
@@ -75,6 +83,69 @@ internal fun SettingsGpsMapsSection(
     val colors = LocalAthletimerColors.current
     SettingsSection(title = stringResource(R.string.map_section_title)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.map_options_types_title),
+                style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MapTypeOption.entries.forEach { option ->
+                    val selected = option == mapType
+                    val labelRes = when (option) {
+                        MapTypeOption.STANDARD -> R.string.map_type_standard
+                        MapTypeOption.SATELLITE -> R.string.map_type_satellite
+                        MapTypeOption.HYBRID -> R.string.map_type_hybrid
+                        MapTypeOption.WINTER -> R.string.map_type_winter
+                    }
+                    Surface(
+                        color = if (selected) MapOptionActiveOrange.copy(alpha = 0.16f) else colors.secondaryBackground,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) MapOptionActiveOrange else colors.divider
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSetMapType(option) }
+                            .testTag("settings_map_type_${option.key}")
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = if (selected) MapOptionActiveOrange else colors.primaryText,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            SettingsToggleRow(
+                title = stringResource(R.string.map_layer_poi_single),
+                subtitle = stringResource(R.string.map_options_info_layers_body),
+                checked = showPointsOfInterest,
+                onCheckedChange = onSetShowPointsOfInterest,
+                testTag = "switch_map_poi"
+            )
+            SettingsToggleRow(
+                title = stringResource(R.string.map_layer_bike_lanes),
+                subtitle = stringResource(R.string.map_options_layers_title),
+                checked = showBikeLanes,
+                onCheckedChange = onSetShowBikeLanes,
+                testTag = "switch_map_bike_lanes"
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
             Text(
                 text = stringResource(R.string.settings_map_theme_label),
                 style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)

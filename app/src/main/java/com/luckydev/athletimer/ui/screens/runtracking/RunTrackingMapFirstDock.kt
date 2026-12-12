@@ -74,6 +74,9 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.map.MapHeatmapOption
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.ui.components.MapVisualStyle
 import com.luckydev.athletimer.ui.components.RealisticRunnerCanvas
 import com.luckydev.athletimer.ui.components.swatchColor
@@ -83,6 +86,7 @@ import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.EmeraldSuccess
 import com.luckydev.athletimer.ui.theme.MapHudBorder
 import com.luckydev.athletimer.ui.theme.MapHudGlassDarkStrong
+import com.luckydev.athletimer.ui.theme.MapOptionActiveOrange
 import com.luckydev.athletimer.ui.theme.RunHudButtonBorder
 import com.luckydev.athletimer.ui.theme.RunHudButtonDark
 import com.luckydev.athletimer.ui.theme.RunHudGpsOffBg
@@ -226,6 +230,10 @@ internal fun RunTrackingFloatingTopBar(
 internal fun RunTrackingRightMapControls(
     tagPrefix: String,
     activeMapStyle: MapVisualStyle,
+    activeMapType: MapTypeOption = MapTypeOption.STANDARD,
+    activeHeatmap: MapHeatmapOption = MapHeatmapOption.NONE,
+    showBikeLanes: Boolean = false,
+    activeTerrain: MapTerrainOption = MapTerrainOption.NONE,
     enable3DMapView: Boolean,
     is3DMode: Boolean,
     followRunner: Boolean,
@@ -234,6 +242,13 @@ internal fun RunTrackingRightMapControls(
     onToggle3D: () -> Unit,
     onRecenterOrResetNorth: () -> Unit
 ) {
+    val activeOverlayCount = buildList {
+        if (activeMapType != MapTypeOption.STANDARD) add(1)
+        if (activeHeatmap != MapHeatmapOption.NONE) add(1)
+        if (showBikeLanes) add(1)
+        if (activeTerrain != MapTerrainOption.NONE) add(1)
+    }.size
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -242,8 +257,11 @@ internal fun RunTrackingRightMapControls(
             Surface(
                 onClick = onOpenLayers,
                 shape = CircleShape,
-                color = MapHudGlassDarkStrong,
-                border = BorderStroke(1.dp, MapHudBorder),
+                color = if (activeOverlayCount > 0) MapOptionActiveOrange.copy(alpha = 0.22f) else MapHudGlassDarkStrong,
+                border = BorderStroke(
+                    width = 1.2.dp,
+                    color = if (activeOverlayCount > 0) MapOptionActiveOrange else MapHudBorder
+                ),
                 modifier = Modifier
                     .size(48.dp)
                     .testTag("${tagPrefix}_map_layers_button")
@@ -259,7 +277,7 @@ internal fun RunTrackingRightMapControls(
             }
 
             Surface(
-                color = activeMapStyle.swatchColor,
+                color = if (activeOverlayCount > 0) MapOptionActiveOrange else activeMapStyle.swatchColor,
                 shape = CircleShape,
                 border = BorderStroke(1.dp, Color.White),
                 modifier = Modifier
@@ -269,9 +287,15 @@ internal fun RunTrackingRightMapControls(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = stringResource(R.string.map_layers_badge_count),
+                        text = if (activeOverlayCount > 0) {
+                            activeOverlayCount.toString()
+                        } else {
+                            stringResource(R.string.map_layers_badge_count)
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (activeMapStyle == MapVisualStyle.BRIGHT || activeMapStyle == MapVisualStyle.MINIMAL) {
+                            color = if (activeOverlayCount == 0 &&
+                                (activeMapStyle == MapVisualStyle.BRIGHT || activeMapStyle == MapVisualStyle.MINIMAL)
+                            ) {
                                 Color.Black
                             } else {
                                 Color.White
@@ -288,7 +312,7 @@ internal fun RunTrackingRightMapControls(
             Surface(
                 onClick = onToggle3D,
                 shape = CircleShape,
-                color = if (is3DMode) AthletimerTrackAccent else MapHudGlassDarkStrong,
+                color = if (is3DMode) MapOptionActiveOrange else MapHudGlassDarkStrong,
                 border = BorderStroke(1.dp, if (is3DMode) Color.White.copy(alpha = 0.7f) else MapHudBorder),
                 modifier = Modifier
                     .size(48.dp)
@@ -310,21 +334,43 @@ internal fun RunTrackingRightMapControls(
         Surface(
             onClick = onRecenterOrResetNorth,
             shape = CircleShape,
-            color = if (!followRunner) AthletimerTrackAccent else MapHudGlassDarkStrong,
+            color = if (!followRunner) MapOptionActiveOrange else MapHudGlassDarkStrong,
             border = BorderStroke(1.dp, MapHudBorder),
             modifier = Modifier
                 .size(48.dp)
                 .testTag("map_recenter_button")
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (!followRunner) Icons.Filled.MyLocation else Icons.Filled.Explore,
-                    contentDescription = stringResource(R.string.map_hud_recenter_desc),
-                    tint = Color.White,
-                    modifier = Modifier
-                        .size(21.dp)
-                        .rotate(if (followRunner) -cameraBearingDeg else 0f)
-                )
+            if (!followRunner) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.MyLocation,
+                        contentDescription = stringResource(R.string.map_hud_recenter_desc),
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.rotate(-cameraBearingDeg)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 6.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(MapOptionActiveOrange)
+                    )
+                    Text(
+                        text = stringResource(R.string.map_hud_compass_north),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp
+                        )
+                    )
+                }
             }
         }
     }

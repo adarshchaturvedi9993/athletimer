@@ -1191,4 +1191,48 @@
     <string name="widget_preview_today_cal">TODAY CAL</string>
     <string name="widget_preview_runs_today_format">%1$d RUNS TODAY · %2$d MIN</string>
     <string name="widget_preview_kcal_today_footer_format">%1$s kcal · %2$s</string>
+
+    <!-- Premium Live Running Notification -->
+    <string name="notification_badge_live">LIVE GPS</string>
+    <string name="notification_badge_paused">PAUSED</string>
+    <string name="notification_badge_auto_paused">AUTO-PAUSED</string>
+    <string name="notification_metric_distance">DISTANCE</string>
+    <string name="notification_metric_curr_pace">CURR PACE</string>
+    <string name="notification_metric_avg_pace">AVG PACE</string>
+    <string name="notification_compact_secondary_format">Avg %1$s/km · %2$s</string>
+    <string name="notification_progress_target_format">Target %1$dm · %2$d%%</string>
+    <string name="notification_progress_split_format">Next 500m · %1$d%%</string>
+    <string name="notification_biomechanics_format">%1$s · %2$d spm · %3$d kcal · %4$d steps</string>
+
+    <!-- Map Options Bottom Sheet (Types, Heatmaps, Layers, Terrain) -->
+    <string name="map_options_types_title">Map Types</string>
+    <string name="map_type_standard">Standard</string>
+    <string name="map_type_satellite">Satellite</string>
+    <string name="map_type_hybrid">Hybrid</string>
+    <string name="map_type_winter">Winter</string>
+    <string name="map_options_heatmaps_title">Heatmaps</string>
+    <string name="map_heatmap_global">Global</string>
+    <string name="map_heatmap_global_sub">Run</string>
+    <string name="map_heatmap_weekly">Weekly</string>
+    <string name="map_heatmap_night">Night</string>
+    <string name="map_heatmap_personal">Personal</string>
+    <string name="map_options_layers_title">Layers</string>
+    <string name="map_layer_poi">Points of\nInterest</string>
+    <string name="map_layer_poi_single">Points of Interest</string>
+    <string name="map_layer_bike_lanes">Bike Lanes</string>
+    <string name="map_options_terrain_title">Terrain</string>
+    <string name="map_terrain_aspect">Aspect</string>
+    <string name="map_terrain_avalanche">Avalanche\nGradient</string>
+    <string name="map_terrain_avalanche_single">Avalanche Gradient</string>
+    <string name="map_terrain_gradient">Gradient</string>
+    <string name="map_options_info_heatmaps_title">Running Heatmaps</string>
+    <string name="map_options_info_heatmaps_body">Visualizes your recorded running trails on the live map. Choose Global or Personal to see all saved runs, Weekly for the last 7 days, or Night for high-contrast twilight glow.</string>
+    <string name="map_options_info_layers_title">Map Layers</string>
+    <string name="map_options_info_layers_body">Toggle Points of Interest labels and landmarks or highlight cycling and multi-use bike paths directly on your live route map.</string>
+    <string name="map_options_info_terrain_title">Terrain Analysis</string>
+    <string name="map_options_info_terrain_body">Applies slope, aspect, and gradient overlays with elevated 3D perspective to help evaluate hills and trail incline before you run.</string>
+    <string name="map_options_info_desc">About %1$s</string>
+    <string name="map_options_got_it">Got it</string>
+    <string name="map_hud_compass_desc">Compass · Reset north</string>
+    <string name="map_hud_compass_north">N</string>
 </resources>

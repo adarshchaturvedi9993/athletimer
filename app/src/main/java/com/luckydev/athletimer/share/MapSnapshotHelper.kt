@@ -12,6 +12,8 @@ import com.luckydev.athletimer.map.MapLibreInitializer
 import com.luckydev.athletimer.map.MapStyleProvider
 import com.luckydev.athletimer.util.AthletimerLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -52,36 +54,40 @@ data class RouteMapSnapshots(
 internal object MapSnapshotHelper {
 
     private const val TAG = "MapSnapshotHelper"
-    private const val SNAPSHOT_TIMEOUT_MS = 4_500L
+    private const val SNAPSHOT_TIMEOUT_MS = 3_500L
 
     suspend fun captureRouteSnapshots(
         context: Context,
         routePoints: List<RoutePoint>,
         aspectRatio: HighlightAspectRatio
-    ): RouteMapSnapshots {
-        if (routePoints.size < 2) return RouteMapSnapshots()
-        if (!MapLibreInitializer.ensureInitialized(context)) return RouteMapSnapshots()
+    ): RouteMapSnapshots = coroutineScope {
+        if (routePoints.size < 2) return@coroutineScope RouteMapSnapshots()
+        if (!MapLibreInitializer.ensureInitialized(context)) return@coroutineScope RouteMapSnapshots()
 
         val targetWidth = 720
         val targetHeight = kotlin.math.round(targetWidth / aspectRatio.ratio).toInt().coerceIn(480, 1280)
 
-        val light = captureSingleSnapshot(
-            context = context,
-            routePoints = routePoints,
-            styleUrl = MapStyleProvider.LIBERTY_STYLE_URL,
-            widthPx = targetWidth,
-            heightPx = targetHeight
-        )
-        val dark = captureSingleSnapshot(
-            context = context,
-            routePoints = routePoints,
-            styleUrl = MapStyleProvider.DARK_STYLE_URL,
-            widthPx = targetWidth,
-            heightPx = targetHeight
-        )
-        return RouteMapSnapshots(
-            lightSnapshot = light,
-            darkSnapshot = dark
+        val lightDeferred = async {
+            captureSingleSnapshot(
+                context = context,
+                routePoints = routePoints,
+                styleUrl = MapStyleProvider.LIBERTY_STYLE_URL,
+                widthPx = targetWidth,
+                heightPx = targetHeight
+            )
+        }
+        val darkDeferred = async {
+            captureSingleSnapshot(
+                context = context,
+                routePoints = routePoints,
+                styleUrl = MapStyleProvider.DARK_STYLE_URL,
+                widthPx = targetWidth,
+                heightPx = targetHeight
+            )
+        }
+        RouteMapSnapshots(
+            lightSnapshot = lightDeferred.await(),
+            darkSnapshot = darkDeferred.await()
         )
     }
 

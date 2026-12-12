@@ -15,6 +15,10 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.map.MapHeatmapOption
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.share.HighlightTemplateStyle
@@ -30,7 +34,13 @@ fun CustomRunFullScreen(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    allSessions: List<StopwatchSession> = emptyList(),
     onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    onSelectMapType: (MapTypeOption) -> Unit = {},
+    onSelectMapHeatmap: (MapHeatmapOption) -> Unit = {},
+    onTogglePointsOfInterest: (Boolean) -> Unit = {},
+    onToggleBikeLanes: (Boolean) -> Unit = {},
+    onSelectMapTerrain: (MapTerrainOption) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
@@ -111,7 +121,13 @@ fun CustomRunFullScreen(
         gpsTelemetry = gpsTelemetry,
         settings = settings,
         offlineMapState = offlineMapState,
+        historicalSessions = allSessions,
         onSelectMapStyle = onSelectMapStyle,
+        onSelectMapType = onSelectMapType,
+        onSelectMapHeatmap = onSelectMapHeatmap,
+        onTogglePointsOfInterest = onTogglePointsOfInterest,
+        onToggleBikeLanes = onToggleBikeLanes,
+        onSelectMapTerrain = onSelectMapTerrain,
         onOpenSettings = onOpenSettings,
         onDownloadMap = onDownloadMap,
         onCancelMapDownload = onCancelMapDownload,

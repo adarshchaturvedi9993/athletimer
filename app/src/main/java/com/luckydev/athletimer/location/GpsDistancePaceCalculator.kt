@@ -151,6 +151,38 @@ class GpsDistancePaceCalculator {
         }
     }
 
+    fun finalizeEndRoutePoint(
+        latitude: Double,
+        longitude: Double,
+        altitudeMeters: Double
+    ) {
+        val lastPoint = lastRecordedRoutePoint
+        if (lastPoint == null) {
+            seedInitialAltitudeAndRoutePoint(latitude, longitude, altitudeMeters)
+            return
+        }
+        val distFromLast = haversineMeters(
+            lastPoint.latitude,
+            lastPoint.longitude,
+            latitude,
+            longitude
+        )
+        val minEndDelta = if (routePoints.size == 1) 0.1 else 0.35
+        if (distFromLast >= minEndDelta) {
+            val endPoint = RoutePoint(
+                latitude = latitude,
+                longitude = longitude,
+                altitudeMeters = altitudeMeters,
+                cumulativeMeters = fusedHighWaterMeters
+            )
+            routePoints.add(endPoint)
+            lastRecordedRoutePoint = endPoint
+            if (routePoints.size > MAX_ROUTE_POINTS) {
+                downsampleRoutePointsLocked()
+            }
+        }
+    }
+
     fun captureSplits(elapsedRunMs: Long) {
         while (fusedHighWaterMeters >= nextSplitTargetMeters) {
             val splitElapsed = (elapsedRunMs - lastSplitElapsedMs).coerceAtLeast(1000L)

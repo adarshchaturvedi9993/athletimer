@@ -99,6 +99,20 @@ class GpsRunTracker {
         }
     }
 
+    fun finalizeSessionRoute() {
+        synchronized(lock) {
+            val endLat = fusionFilter.currentLat ?: fusionFilter.smoothedLat ?: lastAcceptedSample?.latitude
+            val endLon = fusionFilter.currentLon ?: fusionFilter.smoothedLon ?: lastAcceptedSample?.longitude
+            if (endLat != null && endLon != null) {
+                val endAlt = lastAcceptedSample?.altitudeMeters ?: 0.0
+                distanceCalculator.finalizeEndRoutePoint(endLat, endLon, endAlt)
+                _telemetry.value = _telemetry.value.copy(
+                    routePoints = distanceCalculator.routePointsSnapshot()
+                )
+            }
+        }
+    }
+
     fun reset() {
         synchronized(lock) {
             isTrackingActive = false

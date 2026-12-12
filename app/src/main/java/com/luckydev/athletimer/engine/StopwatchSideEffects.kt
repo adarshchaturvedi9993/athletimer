@@ -139,6 +139,7 @@ internal class StopwatchSideEffects(
         motionSensorClient.stop()
         return if (useGps) {
             RunTrackingService.stop(appContext)
+            gpsRunTracker.finalizeSessionRoute()
             gpsRunTracker.pauseSession()
             gpsRunTracker.snapshot()
         } else {

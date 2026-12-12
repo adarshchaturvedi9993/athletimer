@@ -7,4 +7,15 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Live Run Notification Palette (Light Notification Shade) -->
+    <color name="notif_primary_text">#FF14070B</color>
+    <color name="notif_secondary_text">#FF6B4F55</color>
+    <color name="notif_tile_bg">#FFF4EFE9</color>
+    <color name="notif_tile_stroke">#FFE2D6CC</color>
+    <color name="notif_pill_bg">#FFFBE7E9</color>
+    <color name="notif_track_bg">#FFE3D9D2</color>
+    <color name="notif_accent">#FFD93848</color>
+    <color name="notif_live_green">#FF16A34A</color>
+    <color name="notif_pause_amber">#FFD97706</color>
 </resources>

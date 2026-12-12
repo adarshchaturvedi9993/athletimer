@@ -6,7 +6,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.RoutePoint
+import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.map.MapHeatmapOption
 import com.luckydev.athletimer.map.MapStyleProvider
+import com.luckydev.athletimer.map.MapTerrainOption
 import com.luckydev.athletimer.ui.theme.MapSwatchAuto
 import com.luckydev.athletimer.ui.theme.MapSwatchBright
 import com.luckydev.athletimer.ui.theme.MapSwatchDark
@@ -14,26 +17,39 @@ import com.luckydev.athletimer.ui.theme.MapSwatchFiord
 import com.luckydev.athletimer.ui.theme.MapSwatchLiberty
 import com.luckydev.athletimer.ui.theme.MapSwatchMinimal
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.any
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.fillOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineBlur
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+
+private const val HEATMAP_SOURCE_ID = "athletimer-heatmap-source"
+private const val HEATMAP_HALO_LAYER_ID = "athletimer-heatmap-halo-layer"
+private const val HEATMAP_CORE_LAYER_ID = "athletimer-heatmap-core-layer"
+
+private const val BIKE_LANES_LAYER_ID = "athletimer-bike-lanes-layer"
+private const val TERRAIN_TINT_LAYER_ID = "athletimer-terrain-tint-layer"
 
 private const val ROUTE_SOURCE_ID = "athletimer-route-source"
 private const val ROUTE_GLOW_LAYER_ID = "athletimer-route-glow-layer"
@@ -98,27 +114,48 @@ fun MapVisualStyle.isDarkLook(isDarkTheme: Boolean): Boolean = when (this) {
 @Composable
 internal fun RunMapStyleSwitcherEffect(
     bridge: MapViewLifecycleBridge,
-    styleUrl: String,
+    styleKey: String,
+    styleBuilderProvider: () -> Style.Builder,
     useDarkCasing: Boolean,
     points: List<RoutePoint>,
+    historicalSessions: List<StopwatchSession>,
     currentLat: Double?,
     currentLon: Double?,
+    mapHeatmap: MapHeatmapOption,
+    showPointsOfInterest: Boolean,
+    showBikeLanes: Boolean,
+    mapTerrain: MapTerrainOption,
     mapReadyTick: Int
 ) {
-    LaunchedEffect(styleUrl, mapReadyTick) {
+    LaunchedEffect(styleKey, mapReadyTick) {
         val map = bridge.mapLibreMap ?: return@LaunchedEffect
-        if (bridge.loadedStyleUri == styleUrl && bridge.styleReady) return@LaunchedEffect
-        bridge.loadedStyleUri = styleUrl
+        if (bridge.isDestroyed) return@LaunchedEffect
+        if (bridge.loadedStyleUri == styleKey && bridge.styleReady) return@LaunchedEffect
+        bridge.loadedStyleUri = styleKey
         bridge.styleReady = false
-        map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
-            bridge.styleReady = true
-            ensureRouteAndMarkerLayers(style, useDarkCasing)
-            updateRouteAndMarkerData(
-                style = style,
-                points = points,
-                currentLat = currentLat,
-                currentLon = currentLon
-            )
+        runCatching {
+            map.setStyle(styleBuilderProvider()) { style ->
+                if (bridge.isDestroyed || !style.isFullyLoaded) return@setStyle
+                runCatching {
+                    bridge.styleReady = true
+                    ensureRouteAndMarkerLayers(style, useDarkCasing)
+                    applyMapOverlayOptions(
+                        style = style,
+                        heatmap = mapHeatmap,
+                        showPointsOfInterest = showPointsOfInterest,
+                        showBikeLanes = showBikeLanes,
+                        terrain = mapTerrain,
+                        currentPoints = points,
+                        historicalSessions = historicalSessions
+                    )
+                    updateRouteAndMarkerData(
+                        style = style,
+                        points = points,
+                        currentLat = currentLat,
+                        currentLon = currentLon
+                    )
+                }
+            }
         }
     }
 }
@@ -127,22 +164,210 @@ internal fun RunMapStyleSwitcherEffect(
 internal fun RunMapRouteLayersEffect(
     bridge: MapViewLifecycleBridge,
     points: List<RoutePoint>,
+    historicalSessions: List<StopwatchSession>,
     currentLat: Double?,
     currentLon: Double?,
     useDarkCasing: Boolean,
+    mapHeatmap: MapHeatmapOption,
+    showPointsOfInterest: Boolean,
+    showBikeLanes: Boolean,
+    mapTerrain: MapTerrainOption,
     mapReadyTick: Int
 ) {
-    LaunchedEffect(points, currentLat, currentLon, useDarkCasing, mapReadyTick) {
+    LaunchedEffect(
+        points,
+        historicalSessions,
+        currentLat,
+        currentLon,
+        useDarkCasing,
+        mapHeatmap,
+        showPointsOfInterest,
+        showBikeLanes,
+        mapTerrain,
+        mapReadyTick
+    ) {
+        if (bridge.isDestroyed) return@LaunchedEffect
         val map = bridge.mapLibreMap ?: return@LaunchedEffect
         val style = map.style
         if (style != null && style.isFullyLoaded) {
-            ensureRouteAndMarkerLayers(style, useDarkCasing)
-            updateRouteAndMarkerData(
-                style = style,
-                points = points,
-                currentLat = currentLat,
-                currentLon = currentLon
+            runCatching {
+                ensureRouteAndMarkerLayers(style, useDarkCasing)
+                applyMapOverlayOptions(
+                    style = style,
+                    heatmap = mapHeatmap,
+                    showPointsOfInterest = showPointsOfInterest,
+                    showBikeLanes = showBikeLanes,
+                    terrain = mapTerrain,
+                    currentPoints = points,
+                    historicalSessions = historicalSessions
+                )
+                updateRouteAndMarkerData(
+                    style = style,
+                    points = points,
+                    currentLat = currentLat,
+                    currentLon = currentLon
+                )
+            }
+        }
+    }
+}
+
+internal fun applyMapOverlayOptions(
+    style: Style,
+    heatmap: MapHeatmapOption,
+    showPointsOfInterest: Boolean,
+    showBikeLanes: Boolean,
+    terrain: MapTerrainOption,
+    currentPoints: List<RoutePoint>,
+    historicalSessions: List<StopwatchSession>
+) {
+    // 1. Toggle built-in POI symbol layers smoothly
+    val poiVisibility = if (showPointsOfInterest) Property.VISIBLE else Property.NONE
+    style.layers.forEach { layer ->
+        val idLower = layer.id.lowercase()
+        if (idLower.contains("poi")) {
+            layer.setProperties(visibility(poiVisibility))
+        }
+    }
+
+    // 2. Highlight cycling & multi-use paths when OpenMapTiles vector source is active
+    val hasVectorSource = style.getSource("openmaptiles") != null
+    if (hasVectorSource) {
+        val existingBikeLayer = style.getLayerAs<LineLayer>(BIKE_LANES_LAYER_ID)
+        val bikeVisibility = if (showBikeLanes) Property.VISIBLE else Property.NONE
+        if (existingBikeLayer == null) {
+            val bikeLayer = LineLayer(BIKE_LANES_LAYER_ID, "openmaptiles")
+                .withSourceLayer("transportation")
+                .withFilter(
+                    any(
+                        eq(get("class"), literal("cycleway")),
+                        eq(get("class"), literal("path")),
+                        eq(get("class"), literal("track"))
+                    )
+                )
+                .withProperties(
+                    lineColor("#22C55E"),
+                    lineWidth(3.0f),
+                    lineOpacity(0.92f),
+                    lineCap(Property.LINE_CAP_ROUND),
+                    lineJoin(Property.LINE_JOIN_ROUND),
+                    visibility(bikeVisibility)
+                )
+            if (style.getLayer(ROUTE_GLOW_LAYER_ID) != null) {
+                style.addLayerBelow(bikeLayer, ROUTE_GLOW_LAYER_ID)
+            } else {
+                style.addLayer(bikeLayer)
+            }
+        } else {
+            existingBikeLayer.setProperties(visibility(bikeVisibility))
+        }
+
+        // 3. Terrain slope/aspect tint overlay over landcover when vector source is loaded
+        val existingTerrainLayer = style.getLayerAs<FillLayer>(TERRAIN_TINT_LAYER_ID)
+        val terrainVisible = terrain != MapTerrainOption.NONE
+        val terrainHex = when (terrain) {
+            MapTerrainOption.ASPECT -> "#FB923C"
+            MapTerrainOption.AVALANCHE_GRADIENT -> "#EF4444"
+            MapTerrainOption.GRADIENT -> "#84CC16"
+            MapTerrainOption.NONE -> "#000000"
+        }
+        val terrainVis = if (terrainVisible) Property.VISIBLE else Property.NONE
+        if (existingTerrainLayer == null) {
+            val terrainLayer = FillLayer(TERRAIN_TINT_LAYER_ID, "openmaptiles")
+                .withSourceLayer("landcover")
+                .withProperties(
+                    fillColor(terrainHex),
+                    fillOpacity(0.24f),
+                    visibility(terrainVis)
+                )
+            if (style.getLayer(ROUTE_GLOW_LAYER_ID) != null) {
+                style.addLayerBelow(terrainLayer, ROUTE_GLOW_LAYER_ID)
+            } else {
+                style.addLayer(terrainLayer)
+            }
+        } else {
+            existingTerrainLayer.setProperties(
+                fillColor(terrainHex),
+                visibility(terrainVis)
             )
+        }
+    }
+
+    // 4. Heatmap layers for historical & active trails
+    if (style.getSource(HEATMAP_SOURCE_ID) == null) {
+        style.addSource(GeoJsonSource(HEATMAP_SOURCE_ID, FeatureCollection.fromFeatures(emptyArray())))
+    }
+    val (haloHex, coreHex, heatVisible) = when (heatmap) {
+        MapHeatmapOption.NONE -> Triple("#38BDF8", "#E0F2FE", false)
+        MapHeatmapOption.GLOBAL -> Triple("#38BDF8", "#E0F2FE", true)
+        MapHeatmapOption.WEEKLY -> Triple("#EF4444", "#FBBF24", true)
+        MapHeatmapOption.NIGHT -> Triple("#F59E0B", "#FDE68A", true)
+        MapHeatmapOption.PERSONAL -> Triple("#A855F7", "#F3E8FF", true)
+    }
+    val heatVis = if (heatVisible) Property.VISIBLE else Property.NONE
+
+    val existingHalo = style.getLayerAs<LineLayer>(HEATMAP_HALO_LAYER_ID)
+    if (existingHalo == null) {
+        val haloLayer = LineLayer(HEATMAP_HALO_LAYER_ID, HEATMAP_SOURCE_ID).withProperties(
+            lineColor(haloHex),
+            lineWidth(16f),
+            lineBlur(9f),
+            lineOpacity(0.42f),
+            lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND),
+            visibility(heatVis)
+        )
+        if (style.getLayer(ROUTE_GLOW_LAYER_ID) != null) {
+            style.addLayerBelow(haloLayer, ROUTE_GLOW_LAYER_ID)
+        } else {
+            style.addLayer(haloLayer)
+        }
+    } else {
+        existingHalo.setProperties(lineColor(haloHex), visibility(heatVis))
+    }
+
+    val existingHeatCore = style.getLayerAs<LineLayer>(HEATMAP_CORE_LAYER_ID)
+    if (existingHeatCore == null) {
+        val coreLayer = LineLayer(HEATMAP_CORE_LAYER_ID, HEATMAP_SOURCE_ID).withProperties(
+            lineColor(coreHex),
+            lineWidth(4.2f),
+            lineOpacity(0.85f),
+            lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND),
+            visibility(heatVis)
+        )
+        if (style.getLayer(ROUTE_GLOW_LAYER_ID) != null) {
+            style.addLayerBelow(coreLayer, ROUTE_GLOW_LAYER_ID)
+        } else {
+            style.addLayer(coreLayer)
+        }
+    } else {
+        existingHeatCore.setProperties(lineColor(coreHex), visibility(heatVis))
+    }
+
+    val heatmapSource = style.getSourceAs<GeoJsonSource>(HEATMAP_SOURCE_ID)
+    if (heatmapSource != null) {
+        if (!heatVisible) {
+            heatmapSource.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+        } else {
+            val sevenDaysAgoMs = System.currentTimeMillis() - 7L * 86_400_000L
+            val candidateRoutes = buildList {
+                historicalSessions
+                    .filter { it.routePoints.size >= 2 }
+                    .filter { session ->
+                        heatmap != MapHeatmapOption.WEEKLY || session.sessionTimestamp >= sevenDaysAgoMs
+                    }
+                    .forEach { add(it.routePoints) }
+                if (currentPoints.size >= 2) {
+                    add(currentPoints)
+                }
+            }
+            val features = candidateRoutes.map { route ->
+                Feature.fromGeometry(
+                    LineString.fromLngLats(route.map { Point.fromLngLat(it.longitude, it.latitude) })
+                )
+            }
+            heatmapSource.setGeoJson(FeatureCollection.fromFeatures(features))
         }
     }
 }
@@ -185,7 +410,7 @@ internal fun ensureRouteAndMarkerLayers(style: Style, isDarkStyle: Boolean) {
     if (style.getLayer(ROUTE_CORE_LAYER_ID) == null) {
         style.addLayer(
             LineLayer(ROUTE_CORE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
-                lineColor("#D93848"),
+                lineColor("#FC4C02"),
                 lineWidth(4.5f),
                 lineCap(Property.LINE_CAP_ROUND),
                 lineJoin(Property.LINE_JOIN_ROUND)
@@ -212,7 +437,7 @@ internal fun ensureRouteAndMarkerLayers(style: Style, isDarkStyle: Boolean) {
                 .withFilter(eq(get("kind"), literal("runner")))
                 .withProperties(
                     circleRadius(8f),
-                    circleColor("#D93848"),
+                    circleColor("#FC4C02"),
                     circleStrokeWidth(3f),
                     circleStrokeColor("#FFFFFF")
                 )
@@ -260,3 +485,4 @@ internal fun updateRouteAndMarkerData(
         markersSource.setGeoJson(FeatureCollection.fromFeatures(markerFeatures))
     }
 }
+

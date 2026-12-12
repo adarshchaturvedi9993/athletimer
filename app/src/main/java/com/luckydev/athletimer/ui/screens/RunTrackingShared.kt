@@ -43,12 +43,16 @@ import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.map.MapHeatmapOption
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.StopwatchUiState
-import com.luckydev.athletimer.ui.components.MapThemePickerSheet
+import com.luckydev.athletimer.ui.components.MapOptionsBottomSheet
 import com.luckydev.athletimer.ui.components.RunMapView
 import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingDialogs
 import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingDockedTelemetryPanel
@@ -69,7 +73,13 @@ fun UnifiedGpsRunScreen(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState,
+    historicalSessions: List<StopwatchSession> = emptyList(),
     onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    onSelectMapType: (MapTypeOption) -> Unit = {},
+    onSelectMapHeatmap: (MapHeatmapOption) -> Unit = {},
+    onTogglePointsOfInterest: (Boolean) -> Unit = {},
+    onToggleBikeLanes: (Boolean) -> Unit = {},
+    onSelectMapTerrain: (MapTerrainOption) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
@@ -186,12 +196,18 @@ fun UnifiedGpsRunScreen(
             onCancelDownload = onCancelMapDownload,
             interactiveGestures = true,
             showBuiltInHud = false,
-            is3DModeOverride = is3DMode,
+            is3DModeOverride = is3DMode || settings.mapTerrain != MapTerrainOption.NONE,
             recenterRequestTick = recenterTick,
             resetNorthRequestTick = resetNorthTick,
             onFollowRunnerChanged = { followRunner = it },
             onBearingChanged = { cameraBearingDeg = it },
             visualStyleOverride = settings.mapVisualStyle,
+            mapType = settings.mapType,
+            mapHeatmap = settings.mapHeatmap,
+            showPointsOfInterest = settings.showPointsOfInterest,
+            showBikeLanes = settings.showBikeLanes,
+            mapTerrain = settings.mapTerrain,
+            historicalSessions = historicalSessions,
             onVisualStyleChange = onSelectMapStyle,
             modifier = Modifier.fillMaxSize()
         )
@@ -245,8 +261,12 @@ fun UnifiedGpsRunScreen(
                 RunTrackingRightMapControls(
                     tagPrefix = tagPrefix,
                     activeMapStyle = settings.mapVisualStyle,
+                    activeMapType = settings.mapType,
+                    activeHeatmap = settings.mapHeatmap,
+                    showBikeLanes = settings.showBikeLanes,
+                    activeTerrain = settings.mapTerrain,
                     enable3DMapView = featureFlags.enable3DMapView,
-                    is3DMode = is3DMode,
+                    is3DMode = is3DMode || settings.mapTerrain != MapTerrainOption.NONE,
                     followRunner = followRunner,
                     cameraBearingDeg = cameraBearingDeg,
                     onOpenLayers = { showMapThemeSheet = true },
@@ -317,9 +337,17 @@ fun UnifiedGpsRunScreen(
     }
 
     if (showMapThemeSheet) {
-        MapThemePickerSheet(
-            selectedStyle = settings.mapVisualStyle,
-            onSelectStyle = onSelectMapStyle,
+        MapOptionsBottomSheet(
+            selectedMapType = settings.mapType,
+            selectedHeatmap = settings.mapHeatmap,
+            showPointsOfInterest = settings.showPointsOfInterest,
+            showBikeLanes = settings.showBikeLanes,
+            selectedTerrain = settings.mapTerrain,
+            onSelectMapType = onSelectMapType,
+            onSelectHeatmap = onSelectMapHeatmap,
+            onTogglePointsOfInterest = onTogglePointsOfInterest,
+            onToggleBikeLanes = onToggleBikeLanes,
+            onSelectTerrain = onSelectMapTerrain,
             onDismiss = { showMapThemeSheet = false }
         )
     }

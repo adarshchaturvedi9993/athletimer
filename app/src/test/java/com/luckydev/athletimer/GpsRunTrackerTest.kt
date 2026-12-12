@@ -377,5 +377,41 @@ class GpsRunTrackerTest {
         assertTrue(afterMove.shouldAutoResume)
         assertEquals(0, afterMove.exactMeters)
     }
+
+    @Test
+    fun `finalizeSessionRoute appends terminal coordinate even when stop happens within 3m of last recorded point`() {
+        val tracker = GpsRunTracker()
+        tracker.setPermissionState(true)
+        tracker.startNewSession()
+
+        tracker.onActiveSample(
+            GpsSample(28.61390, 77.20900, 200.0, 4f, 3.0f, 1_000_000_000L, 1_000L),
+            elapsedRunMs = 1_000L
+        )
+        // Move ~111m north and let the coordinate filter settle at 28.61490
+        var elapsedNanos = 20_000_000_000L
+        var elapsedMs = 20_000L
+        repeat(6) {
+            elapsedNanos += 2_000_000_000L
+            elapsedMs += 2_000L
+            tracker.onActiveSample(
+                GpsSample(28.61490, 77.20900, 202.0, 4f, 3.2f, elapsedNanos, elapsedMs),
+                elapsedRunMs = elapsedMs
+            )
+        }
+        // Final ~2.2m step where runner finishes (passes deadband, < 3m waypoint spacing)
+        tracker.onActiveSample(
+            GpsSample(28.614925, 77.20900, 202.0, 3f, 2.2f, elapsedNanos + 1_000_000_000L, elapsedMs + 1_000L),
+            elapsedRunMs = elapsedMs + 1_000L
+        )
+        val countBeforeStop = tracker.snapshot().routePoints.size
+        val lastTrackedLat = tracker.snapshot().currentLatitude!!
+
+        tracker.finalizeSessionRoute()
+        val finalized = tracker.snapshot()
+        assertEquals(countBeforeStop + 1, finalized.routePoints.size)
+        assertEquals(lastTrackedLat, finalized.routePoints.last().latitude, 0.000001)
+        assertEquals(77.20900, finalized.routePoints.last().longitude, 0.000001)
+    }
 }
 

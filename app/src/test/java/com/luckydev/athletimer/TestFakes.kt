@@ -13,6 +13,9 @@ import com.luckydev.athletimer.domain.model.ThemeMode
 import com.luckydev.athletimer.domain.model.TickVolume
 import com.luckydev.athletimer.engine.MonotonicClock
 import com.luckydev.athletimer.map.GeoBoundingBox
+import com.luckydev.athletimer.map.MapHeatmapOption
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapBackend
 import com.luckydev.athletimer.map.OfflineRegionSummary
@@ -183,6 +186,26 @@ class FakePreferencesRepository(
 
     override suspend fun setMapVisualStyle(style: MapVisualStyle) {
         _settings.value = _settings.value.copy(mapVisualStyle = style)
+    }
+
+    override suspend fun setMapType(type: MapTypeOption) {
+        _settings.value = _settings.value.copy(mapType = type)
+    }
+
+    override suspend fun setMapHeatmap(heatmap: MapHeatmapOption) {
+        _settings.value = _settings.value.copy(mapHeatmap = heatmap)
+    }
+
+    override suspend fun setShowPointsOfInterest(enabled: Boolean) {
+        _settings.value = _settings.value.copy(showPointsOfInterest = enabled)
+    }
+
+    override suspend fun setShowBikeLanes(enabled: Boolean) {
+        _settings.value = _settings.value.copy(showBikeLanes = enabled)
+    }
+
+    override suspend fun setMapTerrain(terrain: MapTerrainOption) {
+        _settings.value = _settings.value.copy(mapTerrain = terrain)
     }
 
     override suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {

@@ -192,11 +192,37 @@ internal object TemplateMapDrawingUtils {
         screenPts.forEachIndexed { idx, (x, y) ->
             if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
+        val first = screenPts.first()
+        val last = screenPts.last()
+        val minX = screenPts.minOf { it.first }
+        val maxX = screenPts.maxOf { it.first }
+        val minY = screenPts.minOf { it.second }
+        val maxY = screenPts.maxOf { it.second }
+        val gradEndX = if (kotlin.math.abs(last.first - first.first) < 8f && kotlin.math.abs(last.second - first.second) < 8f) {
+            maxX.coerceAtLeast(first.first + 32f)
+        } else {
+            last.first
+        }
+        val gradEndY = if (kotlin.math.abs(last.first - first.first) < 8f && kotlin.math.abs(last.second - first.second) < 8f) {
+            maxY.coerceAtLeast(first.second + 32f)
+        } else {
+            last.second
+        }
+
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = (if (isDarkMap) 24f else 20f) * s
+            color = if (isDarkMap) ShareImagePalette.SatCrimsonRouteGlow else ShareImagePalette.EditorialRouteGlow
+        }
+        canvas.drawPath(path, glow)
+
         val casing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
-            strokeWidth = (if (isDarkMap) 17f else 13f) * s
+            strokeWidth = (if (isDarkMap) 16f else 13f) * s
             color = if (isDarkMap) ShareImagePalette.MapRouteCasingDark else ShareImagePalette.MapRouteCasingLight
         }
         canvas.drawPath(path, casing)
@@ -205,17 +231,31 @@ internal object TemplateMapDrawingUtils {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
-            strokeWidth = (if (isDarkMap) 10f else 8f) * s
-            color = ShareImagePalette.BrandCrimson
+            strokeWidth = (if (isDarkMap) 9.5f else 8f) * s
+            shader = LinearGradient(
+                first.first,
+                first.second,
+                gradEndX,
+                gradEndY,
+                intArrayOf(
+                    ShareImagePalette.BrandGreen,
+                    ShareImagePalette.PbBadgeGradEnd,
+                    ShareImagePalette.BrandCrimson
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         canvas.drawPath(path, core)
 
+        drawDirectionChevron(canvas, screenPts, (if (isDarkMap) 11f else 9.5f) * s)
+
         if (showPins) {
-            val first = screenPts.first()
-            val last = screenPts.last()
-            canvas.drawCircle(first.first, first.second, 14f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-            canvas.drawCircle(first.first, first.second, 10f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareImagePalette.BrandGreen })
-            val pinRadius = 15f * s
+            canvas.drawCircle(first.first, first.second, 14.5f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            canvas.drawCircle(first.first, first.second, 10.5f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareImagePalette.BrandGreen })
+            canvas.drawCircle(first.first, first.second, 4f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+
+            val pinRadius = 15.5f * s
             val innerR = 11.5f * s
             canvas.drawCircle(last.first, last.second, pinRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
             canvas.save()
@@ -228,7 +268,56 @@ internal object TemplateMapDrawingUtils {
             canvas.drawRect(last.first - innerR, last.second, last.first, last.second + innerR, lightPaint)
             canvas.drawRect(last.first, last.second, last.first + innerR, last.second + innerR, darkPaint)
             canvas.restore()
+            canvas.drawCircle(
+                last.first,
+                last.second,
+                innerR,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f * s
+                    color = ShareImagePalette.BrandCrimson
+                }
+            )
         }
+    }
+
+    private fun drawDirectionChevron(
+        canvas: Canvas,
+        screenPts: List<Pair<Float, Float>>,
+        chevronSize: Float
+    ) {
+        if (screenPts.size < 2) return
+        val midIdx = (screenPts.size / 2).coerceIn(1, screenPts.lastIndex)
+        val p1 = screenPts[midIdx - 1]
+        val p2 = screenPts[midIdx]
+        val dx = p2.first - p1.first
+        val dy = p2.second - p1.second
+        val len = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        if (len < 4f) return
+        val ux = dx / len
+        val uy = dy / len
+        val cx = (p1.first + p2.first) * 0.5f
+        val cy = (p1.second + p2.second) * 0.5f
+        val tipX = cx + ux * chevronSize
+        val tipY = cy + uy * chevronSize
+        val backX = cx - ux * (chevronSize * 0.65f)
+        val backY = cy - uy * (chevronSize * 0.65f)
+        val perpX = -uy * (chevronSize * 0.72f)
+        val perpY = ux * (chevronSize * 0.72f)
+        val arrowPath = Path().apply {
+            moveTo(tipX, tipY)
+            lineTo(backX + perpX, backY + perpY)
+            lineTo(cx - ux * (chevronSize * 0.25f), cy - uy * (chevronSize * 0.25f))
+            lineTo(backX - perpX, backY - perpY)
+            close()
+        }
+        canvas.drawPath(
+            arrowPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
+            }
+        )
     }
 
     fun drawRouteVectorOnly(
@@ -253,27 +342,72 @@ internal object TemplateMapDrawingUtils {
 
         val dLat = (maxLat - minLat).coerceAtLeast(1e-5)
         val dLon = ((maxLon - minLon) * lonScale).coerceAtLeast(1e-5)
-        val scale = min(rect.width() * 0.86f / dLon, rect.height() * 0.86f / dLat).toFloat()
+        val scale = min(rect.width() * 0.84f / dLon, rect.height() * 0.84f / dLat).toFloat()
         val drawW = (dLon * scale).toFloat()
         val drawH = (dLat * scale).toFloat()
         val offsetX = rect.left + (rect.width() - drawW) * 0.5f
         val offsetY = rect.top + (rect.height() - drawH) * 0.5f
 
-        val path = Path()
-        points.forEachIndexed { idx, pt ->
+        val screenPts = points.map { pt ->
             val px = offsetX + ((pt.longitude - minLon) * lonScale * scale).toFloat()
             val py = offsetY + ((maxLat - pt.latitude) * scale).toFloat()
+            px to py
+        }
+        val path = Path()
+        screenPts.forEachIndexed { idx, (px, py) ->
             if (idx == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        if (shadow) {
+            val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+                strokeWidth = strokeWidthPx * 1.48f
+                this.color = ShareImagePalette.MapRouteCasingDark
+                setShadowLayer(strokeWidthPx * 0.7f, 0f, 3f, ShareImagePalette.ShadowDark)
+            }
+            canvas.drawPath(path, casingPaint)
+        }
+
+        val first = screenPts.first()
+        val last = screenPts.last()
+        val gradEndX = if (kotlin.math.abs(last.first - first.first) < 6f && kotlin.math.abs(last.second - first.second) < 6f) {
+            rect.centerX() + drawW * 0.4f
+        } else {
+            last.first
+        }
+        val gradEndY = if (kotlin.math.abs(last.first - first.first) < 6f && kotlin.math.abs(last.second - first.second) < 6f) {
+            rect.centerY() + drawH * 0.4f
+        } else {
+            last.second
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             strokeWidth = strokeWidthPx
-            this.color = color
-            if (shadow) setShadowLayer(strokeWidthPx * 0.7f, 0f, 3f, ShareImagePalette.ShadowDark)
+            shader = LinearGradient(
+                first.first,
+                first.second,
+                gradEndX,
+                gradEndY,
+                intArrayOf(
+                    ShareImagePalette.BrandGreen,
+                    ShareImagePalette.PbBadgeGradEnd,
+                    color
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         canvas.drawPath(path, paint)
+
+        val pinR = (strokeWidthPx * 1.05f).coerceAtLeast(7f)
+        canvas.drawCircle(first.first, first.second, pinR * 1.25f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE })
+        canvas.drawCircle(first.first, first.second, pinR * 0.85f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = ShareImagePalette.BrandGreen })
+
+        canvas.drawCircle(last.first, last.second, pinR * 1.25f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE })
+        canvas.drawCircle(last.first, last.second, pinR * 0.85f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
     }
 
     fun drawOlympicTrackPath(

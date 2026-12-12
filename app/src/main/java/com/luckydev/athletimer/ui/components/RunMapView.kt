@@ -36,8 +36,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.domain.model.RoutePoint
+import com.luckydev.athletimer.domain.model.StopwatchSession
+import com.luckydev.athletimer.map.MapHeatmapOption
 import com.luckydev.athletimer.map.MapLibreInitializer
 import com.luckydev.athletimer.map.MapStyleProvider
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.ui.theme.MapCanvasDarkBg
@@ -58,7 +62,7 @@ internal class MapViewLifecycleBridge {
     fun dispatchStart() {
         val mv = mapView ?: return
         if (!isDestroyed && !isStarted) {
-            mv.onStart()
+            runCatching { mv.onStart() }
             isStarted = true
         }
     }
@@ -67,11 +71,11 @@ internal class MapViewLifecycleBridge {
         val mv = mapView ?: return
         if (!isDestroyed) {
             if (!isStarted) {
-                mv.onStart()
+                runCatching { mv.onStart() }
                 isStarted = true
             }
             if (!isResumed) {
-                mv.onResume()
+                runCatching { mv.onResume() }
                 isResumed = true
             }
         }
@@ -80,7 +84,7 @@ internal class MapViewLifecycleBridge {
     fun dispatchPause() {
         val mv = mapView ?: return
         if (!isDestroyed && isResumed) {
-            mv.onPause()
+            runCatching { mv.onPause() }
             isResumed = false
         }
     }
@@ -89,11 +93,11 @@ internal class MapViewLifecycleBridge {
         val mv = mapView ?: return
         if (!isDestroyed) {
             if (isResumed) {
-                mv.onPause()
+                runCatching { mv.onPause() }
                 isResumed = false
             }
             if (isStarted) {
-                mv.onStop()
+                runCatching { mv.onStop() }
                 isStarted = false
             }
         }
@@ -102,19 +106,19 @@ internal class MapViewLifecycleBridge {
     fun dispatchDestroy(savedState: Bundle? = null) {
         val mv = mapView ?: return
         if (!isDestroyed) {
+            isDestroyed = true
             if (savedState != null) {
                 runCatching { mv.onSaveInstanceState(savedState) }
             }
             if (isResumed) {
-                mv.onPause()
+                runCatching { mv.onPause() }
                 isResumed = false
             }
             if (isStarted) {
-                mv.onStop()
+                runCatching { mv.onStop() }
                 isStarted = false
             }
-            mv.onDestroy()
-            isDestroyed = true
+            runCatching { mv.onDestroy() }
         }
         mapLibreMap = null
         mapView = null
@@ -146,6 +150,12 @@ fun RunMapView(
     onBearingChanged: ((Float) -> Unit)? = null,
     visualStyleOverride: MapVisualStyle? = null,
     onVisualStyleChange: ((MapVisualStyle) -> Unit)? = null,
+    mapType: MapTypeOption = MapTypeOption.STANDARD,
+    mapHeatmap: MapHeatmapOption = MapHeatmapOption.NONE,
+    showPointsOfInterest: Boolean = true,
+    showBikeLanes: Boolean = false,
+    mapTerrain: MapTerrainOption = MapTerrainOption.NONE,
+    historicalSessions: List<StopwatchSession> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -163,11 +173,11 @@ fun RunMapView(
         onFollowRunnerChanged?.invoke(followRunner)
     }
 
-    val styleUrl = remember(activeStyle, colors.isDark) {
-        activeStyle.resolveStyleUrl(colors.isDark)
+    val styleKey = remember(mapType, activeStyle, colors.isDark) {
+        MapStyleProvider.styleCacheKey(mapType, activeStyle, colors.isDark)
     }
-    val useDarkCasing = remember(activeStyle, colors.isDark) {
-        activeStyle.isDarkLook(colors.isDark)
+    val useDarkCasing = remember(mapType, activeStyle, colors.isDark) {
+        mapType.isDarkLook(activeStyle, colors.isDark)
     }
 
     val effectivePitch = (
@@ -235,11 +245,13 @@ fun RunMapView(
             val memoryCallback = object : ComponentCallbacks2 {
                 override fun onConfigurationChanged(newConfig: Configuration) = Unit
                 override fun onLowMemory() {
-                    bridge.mapView?.onLowMemory()
+                    if (!bridge.isDestroyed) {
+                        runCatching { bridge.mapView?.onLowMemory() }
+                    }
                 }
                 override fun onTrimMemory(level: Int) {
-                    if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-                        bridge.mapView?.onLowMemory()
+                    if (!bridge.isDestroyed && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                        runCatching { bridge.mapView?.onLowMemory() }
                     }
                 }
             }
@@ -263,20 +275,33 @@ fun RunMapView(
 
     RunMapStyleSwitcherEffect(
         bridge = bridge,
-        styleUrl = styleUrl,
+        styleKey = styleKey,
+        styleBuilderProvider = {
+            MapStyleProvider.buildStyleBuilder(mapType, activeStyle, colors.isDark)
+        },
         useDarkCasing = useDarkCasing,
         points = points,
+        historicalSessions = historicalSessions,
         currentLat = currentLat,
         currentLon = currentLon,
+        mapHeatmap = mapHeatmap,
+        showPointsOfInterest = showPointsOfInterest,
+        showBikeLanes = showBikeLanes,
+        mapTerrain = mapTerrain,
         mapReadyTick = mapReadyTick
     )
 
     RunMapRouteLayersEffect(
         bridge = bridge,
         points = points,
+        historicalSessions = historicalSessions,
         currentLat = currentLat,
         currentLon = currentLon,
         useDarkCasing = useDarkCasing,
+        mapHeatmap = mapHeatmap,
+        showPointsOfInterest = showPointsOfInterest,
+        showBikeLanes = showBikeLanes,
+        mapTerrain = mapTerrain,
         mapReadyTick = mapReadyTick
     )
 
@@ -326,27 +351,30 @@ fun RunMapView(
                         bridge.dispatchResume()
                     }
                     mv.getMapAsync { mapLibreMap ->
+                        if (bridge.isDestroyed) return@getMapAsync
                         bridge.mapLibreMap = mapLibreMap
-                        mapLibreMap.uiSettings.apply {
-                            isAttributionEnabled = true
-                            isLogoEnabled = true
-                            isCompassEnabled = false
-                            attributionGravity = Gravity.BOTTOM or Gravity.START
-                            logoGravity = Gravity.BOTTOM or Gravity.START
-                            val leftMargin = (10 * density).roundToInt()
-                            val bottomMargin = (8 * density).roundToInt()
-                            setLogoMargins(leftMargin, 0, 0, bottomMargin)
-                            setAttributionMargins((96 * density).roundToInt(), 0, 0, bottomMargin)
-                            isScrollGesturesEnabled = interactiveGestures
-                            isZoomGesturesEnabled = interactiveGestures
-                            isRotateGesturesEnabled = interactiveGestures
-                            isTiltGesturesEnabled = interactiveGestures
-                            isDoubleTapGesturesEnabled = interactiveGestures
-                        }
+                        runCatching {
+                            mapLibreMap.uiSettings.apply {
+                                isAttributionEnabled = true
+                                isLogoEnabled = true
+                                isCompassEnabled = false
+                                attributionGravity = Gravity.BOTTOM or Gravity.START
+                                logoGravity = Gravity.BOTTOM or Gravity.START
+                                val leftMargin = (10 * density).roundToInt()
+                                val bottomMargin = (8 * density).roundToInt()
+                                setLogoMargins(leftMargin, 0, 0, bottomMargin)
+                                setAttributionMargins((96 * density).roundToInt(), 0, 0, bottomMargin)
+                                isScrollGesturesEnabled = interactiveGestures
+                                isZoomGesturesEnabled = interactiveGestures
+                                isRotateGesturesEnabled = interactiveGestures
+                                isTiltGesturesEnabled = interactiveGestures
+                                isDoubleTapGesturesEnabled = interactiveGestures
+                            }
 
-                        mapLibreMap.addOnCameraMoveStartedListener { reason ->
-                            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
-                                followRunner = false
+                            mapLibreMap.addOnCameraMoveStartedListener { reason ->
+                                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                                    followRunner = false
+                                }
                             }
                         }
 

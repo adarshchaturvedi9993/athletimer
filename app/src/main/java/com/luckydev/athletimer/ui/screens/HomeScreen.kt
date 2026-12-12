@@ -91,10 +91,10 @@ fun HomeScreen(
 ) {
     val colors = LocalAthletimerColors.current
     val context = LocalContext.current
-    val isMusicPlaying = remember(context) {
+    val isMusicPlaying = runCatching {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         am?.isMusicActive == true
-    }
+    }.getOrDefault(false)
     val isLocked = uiState.status == StopwatchStatus.RUNNING || uiState.status == StopwatchStatus.PAUSED
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
     var showTargetConfigSheet by remember { mutableStateOf(false) }

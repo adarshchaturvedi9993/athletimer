@@ -1,5 +1,8 @@
 package com.luckydev.athletimer.domain.model
 
+import com.luckydev.athletimer.map.MapHeatmapOption
+import com.luckydev.athletimer.map.MapTerrainOption
+import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 
 enum class ThemeMode(val key: String) {
@@ -44,6 +47,11 @@ data class AppSettings(
     val coolDownGuideEnabled: Boolean = true,
     val voiceCoachEnabled: Boolean = true,
     val mapVisualStyle: MapVisualStyle = MapVisualStyle.AUTO,
+    val mapType: MapTypeOption = MapTypeOption.STANDARD,
+    val mapHeatmap: MapHeatmapOption = MapHeatmapOption.NONE,
+    val showPointsOfInterest: Boolean = true,
+    val showBikeLanes: Boolean = false,
+    val mapTerrain: MapTerrainOption = MapTerrainOption.NONE,
     val autoDownloadOfflineMap: Boolean = false,
     val offlineMapRadiusKm: Int = 3,
     val offlineMapWifiOnly: Boolean = true,

@@ -215,7 +215,6 @@ internal fun rememberShareStatsStudioState(
 
     DisposableEffect(state) {
         onDispose {
-            state.previewBitmap?.recycle()
             state.previewBitmap = null
         }
     }
@@ -223,17 +222,17 @@ internal fun rememberShareStatsStudioState(
     val activeConfig = state.config
     LaunchedEffect(data, activeConfig) {
         val rendered = withContext(Dispatchers.Default) {
-            FitnessStatsHighlightRenderer.render(
-                context = context,
-                data = data,
-                config = activeConfig,
-                scaleFactor = 0.52f
-            )
+            runCatching {
+                FitnessStatsHighlightRenderer.render(
+                    context = context,
+                    data = data,
+                    config = activeConfig,
+                    scaleFactor = 0.52f
+                )
+            }.getOrNull()
         }
-        val old = state.previewBitmap
-        state.previewBitmap = rendered
-        if (old != null && old !== rendered) {
-            old.recycle()
+        if (rendered != null) {
+            state.previewBitmap = rendered
         }
     }
 
