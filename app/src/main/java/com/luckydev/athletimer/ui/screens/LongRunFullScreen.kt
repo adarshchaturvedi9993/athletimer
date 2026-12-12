@@ -10,7 +10,9 @@ import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.util.TimeFormatter
 
@@ -22,6 +24,8 @@ fun LongRunFullScreen(
     longestRunSession: StopwatchSession?,
     @Suppress("UNUSED_PARAMETER") backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
     onClearMapCache: () -> Unit = {},
@@ -42,10 +46,10 @@ fun LongRunFullScreen(
     onSaveInterrupted: () -> Unit,
     onResumeInterrupted: () -> Unit,
     onDiscardInterrupted: () -> Unit,
-    isShareUnlocked: Boolean = true,
+    unlockedTemplateIds: Set<String> = emptySet(),
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     modifier: Modifier = Modifier
 ) {
     val isRunning = uiState.status == StopwatchStatus.RUNNING
@@ -69,6 +73,8 @@ fun LongRunFullScreen(
         gpsTelemetry = gpsTelemetry,
         settings = settings,
         offlineMapState = offlineMapState,
+        onSelectMapStyle = onSelectMapStyle,
+        onOpenSettings = onOpenSettings,
         onDownloadMap = onDownloadMap,
         onCancelMapDownload = onCancelMapDownload,
         onClearMapCache = onClearMapCache,
@@ -92,10 +98,10 @@ fun LongRunFullScreen(
         targetMetersGoal = null,
         bestRouteRightText = bestRouteRightText,
         showHydrationCue = showHydrationCue,
-        isShareUnlocked = isShareUnlocked,
+        unlockedTemplateIds = unlockedTemplateIds,
         rewardedAdStatus = rewardedAdStatus,
         isNetworkConnected = isNetworkConnected,
-        onWatchRewardedAd = onWatchRewardedAd,
+        onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
         onEditTargetClick = null
     )
 }

@@ -54,6 +54,7 @@ import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 fun BackgroundRunPermissionsDialog(
     readiness: BackgroundReadinessState,
     healthConnectState: HealthConnectUiState = HealthConnectUiState(),
+    pendingStartBlocked: Boolean = false,
     onGrantFineLocation: () -> Unit,
     onGrantBackgroundLocation: () -> Unit,
     onGrantActivityRecognition: () -> Unit = {},
@@ -181,6 +182,27 @@ fun BackgroundRunPermissionsDialog(
                         lineHeight = 15.sp
                     )
                 )
+
+                if (pendingStartBlocked && !allMandatoryGranted) {
+                    Surface(
+                        color = colors.danger.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("bg_perm_blocked_banner")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.bg_perm_blocked_start_banner),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.danger,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 15.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
 
                 // All 6 required permissions in a 2x3 visible grid (zero scrolling needed)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -328,7 +350,7 @@ fun BackgroundRunPermissionsDialog(
                                 .testTag("bg_dialog_done_button")
                         ) {
                             Text(
-                                text = stringResource(R.string.bg_perm_done),
+                                text = stringResource(R.string.bg_perm_later),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 color = colors.primaryText,

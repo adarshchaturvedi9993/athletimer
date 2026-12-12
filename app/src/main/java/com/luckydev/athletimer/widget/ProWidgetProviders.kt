@@ -10,6 +10,12 @@ import kotlinx.coroutines.launch
 
 class WeeklyGoalWidgetProvider : BaseDataWidgetProvider(AthletimerWidgetCatalog.ID_WEEKLY_GOAL)
 
+class TodaySummaryWidgetProvider : BaseDataWidgetProvider(AthletimerWidgetCatalog.ID_TODAY_SUMMARY)
+
+class TodayDistanceRunsWidgetProvider : BaseDataWidgetProvider(AthletimerWidgetCatalog.ID_TODAY_DISTANCE_RUNS)
+
+class TodayStepsBurnWidgetProvider : BaseDataWidgetProvider(AthletimerWidgetCatalog.ID_TODAY_STEPS_BURN)
+
 class DailyStepsWidgetProvider : BaseDataWidgetProvider(AthletimerWidgetCatalog.ID_DAILY_STEPS)
 
 class CaloriesBurnWidgetProvider : BaseDataWidgetProvider(AthletimerWidgetCatalog.ID_CALORIES_BURN)

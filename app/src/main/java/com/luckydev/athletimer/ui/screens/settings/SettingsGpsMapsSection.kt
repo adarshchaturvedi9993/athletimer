@@ -1,7 +1,9 @@
 package com.luckydev.athletimer.ui.screens.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
@@ -45,16 +49,21 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.map.MapDownloadStatus
 import com.luckydev.athletimer.map.MapNetworkState
 import com.luckydev.athletimer.map.MapStyleProvider
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.ui.components.shortLabelRes
+import com.luckydev.athletimer.ui.components.swatchColor
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import java.util.Locale
 
 @Composable
 internal fun SettingsGpsMapsSection(
     offlineMapState: OfflineMapUiState,
+    mapVisualStyle: MapVisualStyle,
     autoDownloadOfflineMap: Boolean,
     offlineMapRadiusKm: Int,
     offlineMapWifiOnly: Boolean,
+    onSetMapVisualStyle: (MapVisualStyle) -> Unit,
     onSetAutoDownloadOfflineMap: (Boolean) -> Unit,
     onSetOfflineMapRadiusKm: (Int) -> Unit,
     onSetOfflineMapWifiOnly: (Boolean) -> Unit,
@@ -65,6 +74,67 @@ internal fun SettingsGpsMapsSection(
 ) {
     val colors = LocalAthletimerColors.current
     SettingsSection(title = stringResource(R.string.map_section_title)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.settings_map_theme_label),
+                style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+            )
+            Text(
+                text = stringResource(R.string.settings_map_theme_desc),
+                style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MapVisualStyle.entries.forEach { style ->
+                    val selected = style == mapVisualStyle
+                    Surface(
+                        color = if (selected) colors.accent.copy(alpha = 0.16f) else colors.secondaryBackground,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) colors.accent else colors.divider
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSetMapVisualStyle(style) }
+                            .testTag("settings_map_theme_${style.key}")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(style.swatchColor)
+                            )
+                            Text(
+                                text = stringResource(style.shortLabelRes),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = if (selected) {
+                                        if (colors.isDark) colors.accent else colors.primaryText
+                                    } else {
+                                        colors.primaryText
+                                    },
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+
         val networkLabel = when (offlineMapState.networkState) {
             MapNetworkState.ONLINE_WIFI -> stringResource(R.string.settings_map_online_wifi)
             MapNetworkState.ONLINE_CELLULAR -> stringResource(R.string.settings_map_online_cell)

@@ -136,8 +136,14 @@ fun RunMapView(
     interactiveGestures: Boolean = true,
     onExpandClick: (() -> Unit)? = null,
     compactHud: Boolean = false,
+    showBuiltInHud: Boolean = true,
     initialPitchDeg: Float = DEFAULT_DRONE_PITCH,
     pitchOverrideDeg: Float? = null,
+    is3DModeOverride: Boolean? = null,
+    recenterRequestTick: Int = 0,
+    resetNorthRequestTick: Int = 0,
+    onFollowRunnerChanged: ((Boolean) -> Unit)? = null,
+    onBearingChanged: ((Float) -> Unit)? = null,
     visualStyleOverride: MapVisualStyle? = null,
     onVisualStyleChange: ((MapVisualStyle) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -148,9 +154,14 @@ fun RunMapView(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var is3DMode by remember { mutableStateOf(featureFlags.enable3DMapView) }
+    val effectiveIs3D = is3DModeOverride ?: is3DMode
     var followRunner by remember { mutableStateOf(true) }
     var localStyle by remember { mutableStateOf(MapVisualStyle.AUTO) }
     val activeStyle = visualStyleOverride ?: localStyle
+
+    LaunchedEffect(followRunner) {
+        onFollowRunnerChanged?.invoke(followRunner)
+    }
 
     val styleUrl = remember(activeStyle, colors.isDark) {
         activeStyle.resolveStyleUrl(colors.isDark)
@@ -161,7 +172,7 @@ fun RunMapView(
 
     val effectivePitch = (
         if (!featureFlags.enable3DMapView) 0f
-        else (pitchOverrideDeg ?: if (is3DMode) initialPitchDeg else 0f)
+        else (pitchOverrideDeg ?: if (effectiveIs3D) initialPitchDeg else 0f)
     ).coerceIn(MIN_PITCH_DEG, MAX_PITCH_DEG)
     val animatedPitch by animateFloatAsState(
         targetValue = effectivePitch,
@@ -186,6 +197,9 @@ fun RunMapView(
         if (followRunner) {
             cameraBearingDeg = currentBearingDeg
         }
+    }
+    LaunchedEffect(cameraBearingDeg) {
+        onBearingChanged?.invoke(cameraBearingDeg)
     }
 
     val mapLibreReady = remember { MapLibreInitializer.ensureInitialized(context) }
@@ -369,12 +383,28 @@ fun RunMapView(
             }
         }
 
+    LaunchedEffect(recenterRequestTick) {
+        if (recenterRequestTick > 0) {
+            followRunner = true
+            cameraBearingDeg = currentBearingDeg
+        }
+    }
+
+    LaunchedEffect(resetNorthRequestTick) {
+        if (resetNorthRequestTick > 0) {
+            followRunner = false
+            cameraBearingDeg = 0f
+            resetCameraBearingToNorth(bridge.mapLibreMap)
+        }
+    }
+
+    if (showBuiltInHud) {
         RunMapHudOverlay(
             isActive = isActive,
             mapState = mapState,
             followRunner = followRunner,
             enable3DMapView = featureFlags.enable3DMapView,
-            is3DMode = is3DMode,
+            is3DMode = effectiveIs3D,
             effectivePitch = effectivePitch,
             cameraBearingDeg = cameraBearingDeg,
             compactHud = compactHud,
@@ -402,5 +432,6 @@ fun RunMapView(
             },
             onExpandClick = onExpandClick
         )
+    }
     }
 }

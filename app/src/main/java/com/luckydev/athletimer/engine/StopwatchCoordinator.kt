@@ -16,6 +16,7 @@ import com.luckydev.athletimer.health.HealthConnectManager
 import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.location.GpsRunTracker
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapRepository
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.HapticPattern
@@ -112,7 +113,8 @@ class StopwatchCoordinator(
                 autoDownload = initialSettings.autoDownloadOfflineMap,
                 radiusKm = initialSettings.offlineMapRadiusKm,
                 wifiOnly = initialSettings.offlineMapWifiOnly,
-                isDarkTheme = initialSettings.themeMode == ThemeMode.DARK
+                isDarkTheme = initialSettings.themeMode == ThemeMode.DARK,
+                mapVisualStyle = initialSettings.mapVisualStyle
             )
             engine.selectDistance(initialSettings.defaultDistance)
             val interrupted = preferencesRepository.readInterruptedSession(clock.elapsedMillis())
@@ -131,7 +133,8 @@ class StopwatchCoordinator(
                     autoDownload = cfg.autoDownloadOfflineMap,
                     radiusKm = cfg.offlineMapRadiusKm,
                     wifiOnly = cfg.offlineMapWifiOnly,
-                    isDarkTheme = cfg.themeMode == ThemeMode.DARK
+                    isDarkTheme = cfg.themeMode == ThemeMode.DARK,
+                    mapVisualStyle = cfg.mapVisualStyle
                 )
                 if (!cfg.autoPauseEnabled &&
                     engine.snapshot().status == StopwatchStatus.PAUSED &&
@@ -190,7 +193,8 @@ class StopwatchCoordinator(
 
     fun downloadOfflineMap(
         routePoints: List<RoutePoint> = gpsTelemetry.value.routePoints,
-        isDarkTheme: Boolean = settings.value.themeMode == ThemeMode.DARK
+        isDarkTheme: Boolean = settings.value.themeMode == ThemeMode.DARK,
+        visualStyle: MapVisualStyle = settings.value.mapVisualStyle
     ) {
         val telemetry = gpsTelemetry.value
         offlineMapRepository.downloadArea(
@@ -198,7 +202,8 @@ class StopwatchCoordinator(
             centerLon = telemetry.currentLongitude ?: offlineMapState.value.centerLongitude,
             routePoints = routePoints,
             radiusKm = settings.value.offlineMapRadiusKm,
-            isDarkTheme = isDarkTheme
+            isDarkTheme = isDarkTheme,
+            visualStyle = visualStyle
         )
     }
 

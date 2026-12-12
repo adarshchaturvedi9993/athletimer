@@ -1,0 +1,491 @@
+package com.luckydev.athletimer.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.luckydev.athletimer.R
+import com.luckydev.athletimer.ui.components.AthletimerMark
+import com.luckydev.athletimer.ui.legal.LegalCatalog
+import com.luckydev.athletimer.ui.legal.LegalConfig
+import com.luckydev.athletimer.ui.legal.LegalDocumentType
+import com.luckydev.athletimer.ui.legal.OpenSourceAttribution
+import com.luckydev.athletimer.ui.screens.settings.openExternalLink
+import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+
+@Composable
+fun LegalDocumentScreen(
+    docType: LegalDocumentType,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    val context = LocalContext.current
+    val spec = LegalCatalog.documentFor(docType)
+    val openErrorMessage = stringResource(R.string.connect_open_error)
+    val contactEmail = stringResource(R.string.legal_contact_email)
+
+    BackHandler(onBack = onBack)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .testTag("legal_screen_${docType.name.lowercase()}"),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 620.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("legal_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.legal_back_desc),
+                        tint = colors.primaryText
+                    )
+                }
+                Text(
+                    text = stringResource(spec.titleRes),
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = 28.sp,
+                        letterSpacing = 1.4.sp,
+                        color = colors.primaryText
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(spec.subtitleRes),
+                    style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+                Surface(
+                    color = colors.accent.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = stringResource(R.string.legal_last_updated_format, LegalConfig.LEGAL_LAST_UPDATED),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            spec.sections.forEach { section ->
+                val bodyText = if (section.formatContactEmail) {
+                    stringResource(section.bodyRes, contactEmail)
+                } else {
+                    stringResource(section.bodyRes)
+                }
+                Surface(
+                    color = colors.cardBackground,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, colors.divider),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(section.headingRes),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = bodyText,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.secondaryText,
+                                lineHeight = 21.sp
+                            )
+                        )
+                    }
+                }
+            }
+
+            spec.attributions.forEach { attribution ->
+                OpenSourceAttributionCard(
+                    attribution = attribution,
+                    onOpenLink = {
+                        openExternalLink(
+                            context = context,
+                            url = attribution.url,
+                            fallbackError = openErrorMessage
+                        )
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun OpenSourceAttributionCard(
+    attribution: OpenSourceAttribution,
+    onOpenLink: () -> Unit
+) {
+    val colors = LocalAthletimerColors.current
+    Surface(
+        color = colors.cardBackground,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, colors.divider),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpenLink)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(attribution.nameRes),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = stringResource(attribution.nameRes),
+                    tint = colors.secondaryText,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = stringResource(attribution.licenseRes),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = colors.secondaryAccent,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
+            Text(
+                text = attribution.url,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = colors.accent,
+                    textDecoration = TextDecoration.Underline
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun LegalDocumentDialog(
+    docType: LegalDocumentType,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalAthletimerColors.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            LegalDocumentScreen(
+                docType = docType,
+                onBack = onDismiss
+            )
+        }
+    }
+}
+
+@Composable
+fun LegalOnboardingScreen(
+    onContinue: () -> Unit,
+    onOpenTerms: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    val primaryContentColor = if (colors.isDark) colors.background else Color.White
+
+    BackHandler(enabled = true) {
+        // Explicit acknowledgement required on first launch / legal version update
+    }
+
+    val agreementText = buildAnnotatedString {
+        append(stringResource(R.string.legal_onboarding_prefix))
+        append(" ")
+        withLink(
+            LinkAnnotation.Clickable(
+                tag = "terms",
+                styles = TextLinkStyles(
+                    style = SpanStyle(
+                        color = colors.accent,
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = TextDecoration.Underline
+                    )
+                )
+            ) {
+                onOpenTerms()
+            }
+        ) {
+            append(stringResource(R.string.legal_terms_title))
+        }
+        append(" ")
+        append(stringResource(R.string.legal_onboarding_and))
+        append(" ")
+        withLink(
+            LinkAnnotation.Clickable(
+                tag = "privacy",
+                styles = TextLinkStyles(
+                    style = SpanStyle(
+                        color = colors.accent,
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = TextDecoration.Underline
+                    )
+                )
+            ) {
+                onOpenPrivacy()
+            }
+        ) {
+            append(stringResource(R.string.legal_privacy_title))
+        }
+        append(".")
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(24.dp)
+            .testTag("legal_onboarding_screen"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            AthletimerMark(
+                accentColor = colors.accent,
+                secondaryColor = colors.secondaryAccent,
+                sweepDegrees = 280f,
+                modifier = Modifier.size(84.dp)
+            )
+
+            Text(
+                text = stringResource(R.string.legal_onboarding_title),
+                style = TextStyle(
+                    fontFamily = BebasNeueFontFamily,
+                    fontSize = 36.sp,
+                    letterSpacing = 2.sp,
+                    color = colors.primaryText
+                ),
+                textAlign = TextAlign.Center
+            )
+
+            Surface(
+                color = colors.cardBackground,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, colors.divider),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Shield,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(28.dp)
+                    )
+
+                    Text(
+                        text = agreementText,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = colors.primaryText,
+                            lineHeight = 24.sp
+                        ),
+                        textAlign = TextAlign.Center
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenTerms,
+                            border = BorderStroke(1.dp, colors.divider),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("legal_onboarding_terms_link")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.legal_terms_title),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenPrivacy,
+                            border = BorderStroke(1.dp, colors.divider),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("legal_onboarding_privacy_link")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.legal_privacy_title),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = colors.accent,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(
+                            R.string.legal_last_updated_format,
+                            LegalConfig.LEGAL_LAST_UPDATED
+                        ),
+                        style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
+                    )
+                }
+            }
+
+            Button(
+                onClick = onContinue,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = primaryContentColor
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .testTag("legal_onboarding_continue_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.bg_perm_done),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+    }
+}

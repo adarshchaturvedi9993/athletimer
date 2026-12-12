@@ -3,6 +3,7 @@ package com.luckydev.athletimer.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -15,9 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Layers
@@ -25,12 +28,15 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -271,6 +277,8 @@ fun FullScreenRunMapDialog(
     isActive: Boolean,
     animationsEnabled: Boolean,
     mapState: OfflineMapUiState,
+    initialVisualStyle: MapVisualStyle = MapVisualStyle.AUTO,
+    onVisualStyleSelected: ((MapVisualStyle) -> Unit)? = null,
     onDownloadMap: () -> Unit = {},
     onCancelDownload: () -> Unit = {},
     onShareClick: (() -> Unit)? = null,
@@ -281,7 +289,7 @@ fun FullScreenRunMapDialog(
     var pitchSlider by remember {
         mutableFloatStateOf(if (featureFlags.enable3DMapView) DEFAULT_DRONE_PITCH else MIN_PITCH_DEG)
     }
-    var selectedStyle by remember { mutableStateOf(MapVisualStyle.AUTO) }
+    var selectedStyle by remember(initialVisualStyle) { mutableStateOf(initialVisualStyle) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -424,7 +432,7 @@ fun FullScreenRunMapDialog(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -441,7 +449,9 @@ fun FullScreenRunMapDialog(
                                 )
                             )
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 MapVisualStyle.entries.forEach { style ->
@@ -454,15 +464,25 @@ fun FullScreenRunMapDialog(
                                             if (active) RouteCoreAccent else colors.divider
                                         ),
                                         modifier = Modifier
-                                            .weight(1f)
                                             .minimumInteractiveComponentSize()
                                             .clip(RoundedCornerShape(10.dp))
-                                            .clickable { selectedStyle = style }
+                                            .clickable {
+                                                selectedStyle = style
+                                                onVisualStyleSelected?.invoke(style)
+                                            }
+                                            .testTag("map_theme_chip_${style.key}")
                                     ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(vertical = 8.dp)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                         ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(style.swatchColor)
+                                            )
                                             Text(
                                                 text = stringResource(style.fullLabelRes),
                                                 style = MaterialTheme.typography.labelSmall.copy(
@@ -510,3 +530,124 @@ fun FullScreenRunMapDialog(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MapThemePickerSheet(
+    selectedStyle: MapVisualStyle,
+    onSelectStyle: (MapVisualStyle) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalAthletimerColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.cardBackground,
+        contentColor = colors.primaryText
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Layers,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.map_layers_picker_title),
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = 22.sp,
+                            letterSpacing = 1.2.sp,
+                            color = colors.primaryText
+                        )
+                    )
+                    Text(
+                        text = stringResource(R.string.map_layers_picker_subtitle),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colors.secondaryText
+                        )
+                    )
+                }
+            }
+
+            MapVisualStyle.entries.forEach { style ->
+                val isSelected = style == selectedStyle
+                Surface(
+                    onClick = {
+                        onSelectStyle(style)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isSelected) RouteCoreAccent.copy(alpha = 0.14f) else colors.secondaryBackground,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) RouteCoreAccent else colors.divider
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("map_sheet_theme_${style.key}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            color = style.swatchColor,
+                            shape = CircleShape,
+                            border = BorderStroke(1.5.dp, colors.divider),
+                            modifier = Modifier.size(28.dp)
+                        ) {}
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(style.fullLabelRes),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Text(
+                                text = stringResource(style.descriptionRes),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = colors.secondaryText,
+                                    fontSize = 11.5.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = RouteCoreAccent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

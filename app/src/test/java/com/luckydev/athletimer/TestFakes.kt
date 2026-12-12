@@ -13,6 +13,7 @@ import com.luckydev.athletimer.domain.model.ThemeMode
 import com.luckydev.athletimer.domain.model.TickVolume
 import com.luckydev.athletimer.engine.MonotonicClock
 import com.luckydev.athletimer.map.GeoBoundingBox
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapBackend
 import com.luckydev.athletimer.map.OfflineRegionSummary
 import com.luckydev.athletimer.util.TimeFormatter
@@ -44,11 +45,20 @@ class FakePreferencesRepository(
     private val _hasPromptedHealth = MutableStateFlow(false)
     override val hasPromptedHealthActivityFlow: Flow<Boolean> = _hasPromptedHealth
 
+    private val _hasPromptedVolumeMusic = MutableStateFlow(false)
+    override val hasPromptedVolumeMusicControlFlow: Flow<Boolean> = _hasPromptedVolumeMusic
+
     private val _unlockedWidgets = MutableStateFlow<Set<String>>(emptySet())
     override val unlockedProWidgetsFlow: Flow<Set<String>> = _unlockedWidgets
 
+    private val _unlockedShareTemplates = MutableStateFlow<Set<String>>(emptySet())
+    override val unlockedShareTemplatesFlow: Flow<Set<String>> = _unlockedShareTemplates
+
     private val _hydration = MutableStateFlow("" to 0)
     override val todayLocalHydrationFlow: Flow<Pair<String, Int>> = _hydration
+
+    private val _acceptedLegalVersion = MutableStateFlow(0)
+    override val acceptedLegalVersionFlow: Flow<Int> = _acceptedLegalVersion
 
     var lastSavedCheckpoint: ActiveCheckpoint? = null
         private set
@@ -64,11 +74,21 @@ class FakePreferencesRepository(
 
     override suspend fun getInitialSettings(): AppSettings = _settings.value
 
+    override suspend fun setAcceptedLegalVersion(version: Int) {
+        _acceptedLegalVersion.value = version
+    }
+
     override suspend fun unlockProWidget(widgetId: String) {
         _unlockedWidgets.value = _unlockedWidgets.value + widgetId
     }
 
     override suspend fun getUnlockedProWidgets(): Set<String> = _unlockedWidgets.value
+
+    override suspend fun unlockShareTemplate(templateId: String) {
+        _unlockedShareTemplates.value = _unlockedShareTemplates.value + templateId
+    }
+
+    override suspend fun getUnlockedShareTemplates(): Set<String> = _unlockedShareTemplates.value
 
     override suspend fun readTodayLocalHydrationMl(todayIso: String): Int {
         val (date, ml) = _hydration.value
@@ -89,6 +109,10 @@ class FakePreferencesRepository(
         _hasPromptedHealth.value = true
     }
 
+    override suspend fun markVolumeMusicControlPrompted() {
+        _hasPromptedVolumeMusic.value = true
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         _settings.value = _settings.value.copy(themeMode = mode)
     }
@@ -107,6 +131,10 @@ class FakePreferencesRepository(
 
     override suspend fun setVolumeControlsEnabled(enabled: Boolean) {
         _settings.value = _settings.value.copy(volumeControlsEnabled = enabled)
+    }
+
+    override suspend fun setVolumeAllowWhenMusicPlaying(allowed: Boolean) {
+        _settings.value = _settings.value.copy(volumeAllowWhenMusicPlaying = allowed)
     }
 
     override suspend fun setStopConfirmation(enabled: Boolean) {
@@ -153,6 +181,10 @@ class FakePreferencesRepository(
         _settings.value = _settings.value.copy(voiceCoachEnabled = enabled)
     }
 
+    override suspend fun setMapVisualStyle(style: MapVisualStyle) {
+        _settings.value = _settings.value.copy(mapVisualStyle = style)
+    }
+
     override suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {
         _settings.value = _settings.value.copy(autoDownloadOfflineMap = enabled)
     }
@@ -193,8 +225,11 @@ class FakePreferencesRepository(
         _settings.value = AppSettings()
         _hasPromptedInitial.value = false
         _hasPromptedHealth.value = false
+        _hasPromptedVolumeMusic.value = false
         _unlockedWidgets.value = emptySet()
+        _unlockedShareTemplates.value = emptySet()
         _hydration.value = "" to 0
+        _acceptedLegalVersion.value = 0
         interruptedSnapshot = null
         lastSavedCheckpoint = null
     }

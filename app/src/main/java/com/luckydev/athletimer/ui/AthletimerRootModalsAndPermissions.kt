@@ -10,32 +10,47 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.PermissionController
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdManager
 import com.luckydev.athletimer.ads.AdsUiState
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.StopwatchSession
-import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.health.HealthConnectAvailability
 import com.luckydev.athletimer.health.HealthConnectManager
 import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.location.BackgroundPowerHelper
 import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.location.isMandatoryRunSetupComplete
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.share.SocialShareDispatcher
 import com.luckydev.athletimer.ui.components.BackgroundRunPermissionsDialog
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
 import com.luckydev.athletimer.ui.components.LocationPermissionDisclosureDialog
 import com.luckydev.athletimer.ui.components.WidgetUnlockDialog
+import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
+import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.util.AthletimerLog
 import com.luckydev.athletimer.widget.AthletimerWidgetCatalog
 import com.luckydev.athletimer.widget.AthletimerWidgetSpec
@@ -60,8 +75,6 @@ internal fun rememberRootPermissionActions(
     backgroundReadiness: BackgroundReadinessState,
     healthConnectState: HealthConnectUiState,
     backgroundLocationAttempted: Boolean,
-    pendingStartAfterPermission: Boolean,
-    onPendingStartConsumed: () -> Unit,
     onSetPendingLocationDisclosure: (LocationDisclosureMode) -> Unit,
     onShowBackgroundPermissionsDialog: () -> Unit,
     onMarkBackgroundLocationAttempted: () -> Unit
@@ -73,21 +86,8 @@ internal fun rememberRootPermissionActions(
         viewModel.refreshBackgroundReadiness()
         viewModel.refreshHealthConnectStatus()
         val currentReadiness = BackgroundPowerHelper.readState(activity)
-        if (pendingStartAfterPermission) {
-            onPendingStartConsumed()
-            if (currentReadiness.hasFineLocation) {
-                if (viewModel.stopwatchState.value.status == StopwatchStatus.READY) {
-                    viewModel.onStartOrResumeClicked()
-                }
-            } else {
-                onShowBackgroundPermissionsDialog()
-            }
-        } else {
-            val currentHc = viewModel.healthConnectState.value
-            val currentHcSatisfied = currentHc.availability != HealthConnectAvailability.AVAILABLE || currentHc.hasCorePermissions
-            if (!currentReadiness.isFullyUnrestricted || !currentHcSatisfied) {
-                onShowBackgroundPermissionsDialog()
-            }
+        if (!isMandatoryRunSetupComplete(currentReadiness, viewModel.healthConnectState.value)) {
+            onShowBackgroundPermissionsDialog()
         }
     }
     val backgroundLocationLauncher = rememberLauncherForActivityResult(
@@ -182,6 +182,8 @@ internal fun BoxScope.AthletimerRootOverlays(
     unlockWidgetPromptId: String?,
     unlockedProWidgets: Set<String>,
     showBackgroundPermissionsDialog: Boolean,
+    pendingStartAfterPermission: Boolean,
+    showVolumeMusicDialog: Boolean,
     pendingLocationDisclosure: LocationDisclosureMode?,
     backgroundReadiness: BackgroundReadinessState,
     healthConnectState: HealthConnectUiState,
@@ -190,9 +192,12 @@ internal fun BoxScope.AthletimerRootOverlays(
     onClearPendingUnlockWidget: () -> Unit,
     onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit,
     onDismissBackgroundPermissionsDialog: () -> Unit,
+    onAllowVolumeDuringMusic: () -> Unit,
+    onKeepMediaVolumeOnly: () -> Unit,
     onContinueLocationDisclosure: (LocationDisclosureMode) -> Unit,
     onDismissLocationDisclosure: () -> Unit
 ) {
+    val colors = LocalAthletimerColors.current
     val unlockSpec = unlockWidgetPromptId?.let { AthletimerWidgetCatalog.findById(it) }
     if (unlockSpec != null) {
         LaunchedEffect(unlockSpec.id, unlockedProWidgets) {
@@ -216,6 +221,7 @@ internal fun BoxScope.AthletimerRootOverlays(
         BackgroundRunPermissionsDialog(
             readiness = backgroundReadiness,
             healthConnectState = healthConnectState,
+            pendingStartBlocked = pendingStartAfterPermission,
             onGrantFineLocation = permissionActions.onGrantFineLocation,
             onGrantBackgroundLocation = permissionActions.onGrantBackgroundLocation,
             onGrantActivityRecognition = permissionActions.onGrantActivityRecognition,
@@ -223,6 +229,64 @@ internal fun BoxScope.AthletimerRootOverlays(
             onGrantNotifications = permissionActions.onGrantNotifications,
             onRequestUnrestrictedBattery = permissionActions.onRequestUnrestrictedBattery,
             onDismiss = onDismissBackgroundPermissionsDialog
+        )
+    }
+
+    if (showVolumeMusicDialog) {
+        val primaryContentColor = if (colors.isDark) colors.background else Color.White
+        AlertDialog(
+            onDismissRequest = onKeepMediaVolumeOnly,
+            containerColor = colors.cardBackground,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.testTag("volume_music_dialog"),
+            title = {
+                Text(
+                    text = stringResource(R.string.volume_music_dialog_title),
+                    style = TextStyle(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = 21.sp,
+                        letterSpacing = 1.sp,
+                        color = colors.primaryText
+                    )
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.volume_music_dialog_body),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = colors.secondaryText,
+                        lineHeight = 20.sp
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onAllowVolumeDuringMusic,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = primaryContentColor
+                    ),
+                    modifier = Modifier.testTag("volume_music_allow_btn")
+                ) {
+                    Text(
+                        text = stringResource(R.string.volume_music_allow_cta),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onKeepMediaVolumeOnly,
+                    modifier = Modifier.testTag("volume_music_keep_btn")
+                ) {
+                    Text(
+                        text = stringResource(R.string.volume_music_keep_media_cta),
+                        color = colors.secondaryText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         )
     }
 
@@ -245,6 +309,7 @@ internal fun BoxScope.AthletimerRootOverlays(
 
 internal data class RootAdAndShareCallbacks(
     val onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit),
+    val onWatchAdToUnlockShareTemplate: (HighlightTemplateStyle, () -> Unit) -> Unit,
     val onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit,
     val onExportCsv: () -> Unit
 )
@@ -272,6 +337,28 @@ internal fun rememberRootAdAndShareCallbacks(
             onRewardEarned = {
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(shareGrantedMsg)
+                }
+                onUnlocked()
+            },
+            onUnavailable = {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
+                    )
+                }
+            }
+        )
+    }
+
+    val onWatchAdToUnlockShareTemplate: (HighlightTemplateStyle, () -> Unit) -> Unit = { style, onUnlocked ->
+        adManager.showRewardedAd(
+            activity = activity,
+            onRewardEarned = {
+                viewModel.unlockShareTemplate(style.id)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        activity.getString(R.string.share_template_unlocked_toast, style.displayName)
+                    )
                 }
                 onUnlocked()
             },
@@ -329,6 +416,7 @@ internal fun rememberRootAdAndShareCallbacks(
 
     return RootAdAndShareCallbacks(
         onUnlockShareWithRewardedAd = onUnlockShareWithRewardedAd,
+        onWatchAdToUnlockShareTemplate = onWatchAdToUnlockShareTemplate,
         onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
         onExportCsv = onExportCsv
     )

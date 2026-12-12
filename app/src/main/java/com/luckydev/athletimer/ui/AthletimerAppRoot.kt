@@ -36,7 +36,10 @@ import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.domain.model.ThemeMode
+import com.luckydev.athletimer.location.isMandatoryRunSetupComplete
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
+import com.luckydev.athletimer.ui.legal.LegalConfig
+import com.luckydev.athletimer.ui.legal.LegalDocumentType
 import com.luckydev.athletimer.ui.navigation.ROUTE_HISTORY
 import com.luckydev.athletimer.ui.navigation.ROUTE_HOME
 import com.luckydev.athletimer.ui.navigation.ROUTE_PERMISSIONS
@@ -44,6 +47,8 @@ import com.luckydev.athletimer.ui.navigation.ROUTE_SETTINGS
 import com.luckydev.athletimer.ui.navigation.ROUTE_STATS
 import com.luckydev.athletimer.ui.screens.CoolDownStretchScreen
 import com.luckydev.athletimer.ui.screens.CustomRunFullScreen
+import com.luckydev.athletimer.ui.screens.LegalDocumentDialog
+import com.luckydev.athletimer.ui.screens.LegalOnboardingScreen
 import com.luckydev.athletimer.ui.screens.LongRunFullScreen
 import com.luckydev.athletimer.ui.screens.SplashScreen
 import com.luckydev.athletimer.ui.screens.WarmUpStretchScreen
@@ -89,26 +94,68 @@ fun AthletimerAppRoot(
     val healthConnectState by viewModel.healthConnectState.collectAsStateWithLifecycle()
     val statsTimeframe by viewModel.statsTimeframe.collectAsStateWithLifecycle()
     val unlockedProWidgets by viewModel.unlockedProWidgets.collectAsStateWithLifecycle()
+    val unlockedShareTemplates by viewModel.unlockedShareTemplates.collectAsStateWithLifecycle()
     val todayLocalHydrationMl by viewModel.todayLocalHydrationMl.collectAsStateWithLifecycle()
     val unlockWidgetPromptId by pendingUnlockWidgetId.collectAsStateWithLifecycle()
     val openRouteRequest by pendingOpenRoute.collectAsStateWithLifecycle()
+    val acceptedLegalVersion by viewModel.acceptedLegalVersion.collectAsStateWithLifecycle()
+    val hasPromptedInitialPermissions by viewModel.hasPromptedInitialPermissions.collectAsStateWithLifecycle()
+    val hasPromptedVolumeMusicControl by viewModel.hasPromptedVolumeMusicControl.collectAsStateWithLifecycle()
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    var onboardingLegalDoc by rememberSaveable { mutableStateOf<LegalDocumentType?>(null) }
     var showWarmUpGuide by rememberSaveable { mutableStateOf(false) }
     var showCoolDownGuide by rememberSaveable { mutableStateOf(false) }
     var showBackgroundPermissionsDialog by rememberSaveable { mutableStateOf(false) }
+    var showVolumeMusicDialog by rememberSaveable { mutableStateOf(false) }
     var backgroundLocationAttempted by rememberSaveable { mutableStateOf(false) }
     var pendingLocationDisclosure by rememberSaveable { mutableStateOf<LocationDisclosureMode?>(null) }
     var warmUpCompletedForSelection by rememberSaveable { mutableStateOf(false) }
     var bypassFullScreenWorkspace by rememberSaveable { mutableStateOf(false) }
     var pendingStartAfterPermission by remember { mutableStateOf(false) }
-    var openHistoryOnMain by rememberSaveable { mutableStateOf(false) }
+    var requestedTabRoute by rememberSaveable { mutableStateOf<String?>(null) }
     var lastNonLongDistance by rememberSaveable { mutableStateOf(SprintDistance.D100M) }
     var previousSelectedDistance by remember { mutableStateOf(stopwatchState.selectedDistance) }
+
+    val needsLegalConsent = acceptedLegalVersion?.let { LegalConfig.shouldShowLegalConsent(it) } == true
 
     SideEffect {
         onSplashVisibilityChanged(showSplash)
         onWarmUpVisibilityChanged(showWarmUpGuide || showCoolDownGuide)
+    }
+
+    // First-startup mandatory permissions gate right after splash + legal consent
+    LaunchedEffect(
+        showSplash,
+        needsLegalConsent,
+        hasPromptedInitialPermissions,
+        backgroundReadiness,
+        healthConnectState
+    ) {
+        if (!showSplash && !needsLegalConsent && hasPromptedInitialPermissions == false) {
+            viewModel.markInitialPermissionsPrompted()
+            if (!isMandatoryRunSetupComplete(backgroundReadiness, healthConnectState)) {
+                showBackgroundPermissionsDialog = true
+            }
+        }
+    }
+
+    // Start blocked run automatically once all mandatory permissions become granted
+    LaunchedEffect(
+        pendingStartAfterPermission,
+        backgroundReadiness,
+        healthConnectState,
+        stopwatchState.status
+    ) {
+        if (pendingStartAfterPermission &&
+            isMandatoryRunSetupComplete(backgroundReadiness, healthConnectState)
+        ) {
+            pendingStartAfterPermission = false
+            showBackgroundPermissionsDialog = false
+            if (stopwatchState.status == StopwatchStatus.READY) {
+                viewModel.onStartOrResumeClicked()
+            }
+        }
     }
 
     LaunchedEffect(openRouteRequest) {
@@ -125,7 +172,7 @@ fun AthletimerAppRoot(
         }
     }
 
-    LaunchedEffect(stopwatchState.selectedDistance, settings.warmUpGuideEnabled, showSplash) {
+    LaunchedEffect(stopwatchState.selectedDistance, settings.warmUpGuideEnabled, showSplash, needsLegalConsent) {
         val dist = stopwatchState.selectedDistance
         if (dist != SprintDistance.LONG_RUN && dist != SprintDistance.CUSTOM) {
             lastNonLongDistance = dist
@@ -135,6 +182,7 @@ fun AthletimerAppRoot(
             showWarmUpGuide = false
             showCoolDownGuide = false
         } else if (!showSplash &&
+            !needsLegalConsent &&
             dist == SprintDistance.LONG_RUN &&
             previousSelectedDistance != SprintDistance.LONG_RUN &&
             settings.warmUpGuideEnabled &&
@@ -152,8 +200,6 @@ fun AthletimerAppRoot(
         backgroundReadiness = backgroundReadiness,
         healthConnectState = healthConnectState,
         backgroundLocationAttempted = backgroundLocationAttempted,
-        pendingStartAfterPermission = pendingStartAfterPermission,
-        onPendingStartConsumed = { pendingStartAfterPermission = false },
         onSetPendingLocationDisclosure = { pendingLocationDisclosure = it },
         onShowBackgroundPermissionsDialog = { showBackgroundPermissionsDialog = true },
         onMarkBackgroundLocationAttempted = { backgroundLocationAttempted = true }
@@ -172,16 +218,39 @@ fun AthletimerAppRoot(
         controller.isAppearanceLightNavigationBars = !isDark
     }
 
-    val hasActiveModal = stopwatchState.pendingStopConfirmation ||
+    val hasOtherModal = stopwatchState.pendingStopConfirmation ||
         stopwatchState.pendingDiscardConfirmation ||
         stopwatchState.interruptedSession != null ||
         showBackgroundPermissionsDialog ||
         pendingLocationDisclosure != null ||
         unlockWidgetPromptId != null
+    val hasActiveModal = hasOtherModal || showVolumeMusicDialog
 
-    LaunchedEffect(showSplash, showWarmUpGuide, showCoolDownGuide, hasActiveModal) {
+    // One-time prompt asking whether Volume +/- for Sprint PB should remain active while music plays
+    LaunchedEffect(
+        showSplash,
+        needsLegalConsent,
+        showWarmUpGuide,
+        showCoolDownGuide,
+        hasOtherModal,
+        hasPromptedInitialPermissions,
+        hasPromptedVolumeMusicControl
+    ) {
+        if (!showSplash &&
+            !needsLegalConsent &&
+            !showWarmUpGuide &&
+            !showCoolDownGuide &&
+            !hasOtherModal &&
+            hasPromptedInitialPermissions == true &&
+            hasPromptedVolumeMusicControl == false
+        ) {
+            showVolumeMusicDialog = true
+        }
+    }
+
+    LaunchedEffect(showSplash, needsLegalConsent, showWarmUpGuide, showCoolDownGuide, hasActiveModal) {
         adManager.setUiSurfaceBlocked(
-            showSplash || showWarmUpGuide || showCoolDownGuide || hasActiveModal
+            showSplash || needsLegalConsent || showWarmUpGuide || showCoolDownGuide || hasActiveModal
         )
     }
 
@@ -211,13 +280,16 @@ fun AthletimerAppRoot(
         coroutineScope = coroutineScope
     )
     val onUnlockShareWithRewardedAd = adAndShareCallbacks.onUnlockShareWithRewardedAd
+    val onWatchAdToUnlockShareTemplate = adAndShareCallbacks.onWatchAdToUnlockShareTemplate
     val onWatchAdToUnlockWidget = adAndShareCallbacks.onWatchAdToUnlockWidget
     val onExportCsv = adAndShareCallbacks.onExportCsv
 
     val onGpsStartOrResume: () -> Unit = {
-        if (stopwatchState.isGpsActiveForCurrentRun && !backgroundReadiness.hasFineLocation) {
+        if (stopwatchState.status == StopwatchStatus.READY &&
+            !viewModel.isMandatorySetupComplete(backgroundReadiness)
+        ) {
             pendingStartAfterPermission = true
-            pendingLocationDisclosure = LocationDisclosureMode.FOREGROUND
+            showBackgroundPermissionsDialog = true
         } else {
             viewModel.onStartOrResumeClicked()
         }
@@ -265,19 +337,41 @@ fun AthletimerAppRoot(
     AthletimerTheme(darkTheme = isDark) {
         CompositionLocalProvider(LocalFeatureFlagsProvider provides featureFlagsProvider) {
             Box(modifier = Modifier.fillMaxSize()) {
+                val rootStage = when {
+                    showSplash -> 0
+                    needsLegalConsent -> 1
+                    else -> 2
+                }
                 AnimatedContent(
-                    targetState = showSplash,
+                    targetState = rootStage,
                     transitionSpec = {
                         fadeIn(tween(260)) togetherWith fadeOut(tween(260))
                     },
                     label = "splash_to_main"
-                ) { isSplash ->
-                    if (isSplash) {
+                ) { stage ->
+                    if (stage == 0) {
                         SplashScreen(
-                            isAppReady = isAppReady,
+                            isAppReady = isAppReady && acceptedLegalVersion != null,
                             onFinished = {
                                 onSplashVisibilityChanged(false)
                                 showSplash = false
+                                if (!needsLegalConsent) {
+                                    if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
+                                        settings.warmUpGuideEnabled &&
+                                        !warmUpCompletedForSelection &&
+                                        stopwatchState.status == StopwatchStatus.READY
+                                    ) {
+                                        showWarmUpGuide = true
+                                    }
+                                    adManager.markColdStartSplashFinished(activity)
+                                }
+                            }
+                        )
+                    } else if (stage == 1) {
+                        LegalOnboardingScreen(
+                            onContinue = {
+                                onboardingLegalDoc = null
+                                viewModel.acceptLegalTerms(LegalConfig.LEGAL_VERSION)
                                 if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
                                     settings.warmUpGuideEnabled &&
                                     !warmUpCompletedForSelection &&
@@ -286,7 +380,9 @@ fun AthletimerAppRoot(
                                     showWarmUpGuide = true
                                 }
                                 adManager.markColdStartSplashFinished(activity)
-                            }
+                            },
+                            onOpenTerms = { onboardingLegalDoc = LegalDocumentType.TERMS_OF_USE },
+                            onOpenPrivacy = { onboardingLegalDoc = LegalDocumentType.PRIVACY_POLICY }
                         )
                     } else if (stopwatchState.isGpsActiveForCurrentRun && showWarmUpGuide) {
                         SideEffect {
@@ -341,6 +437,11 @@ fun AthletimerAppRoot(
                             longestRunSession = longestRunSession,
                             backgroundReadiness = backgroundReadiness,
                             offlineMapState = offlineMapState,
+                            onSelectMapStyle = viewModel::setMapVisualStyle,
+                            onOpenSettings = {
+                                bypassFullScreenWorkspace = true
+                                requestedTabRoute = ROUTE_SETTINGS
+                            },
                             onDownloadMap = { viewModel.downloadOfflineMap(isDarkTheme = isDark) },
                             onCancelMapDownload = viewModel::cancelOfflineMapDownload,
                             onClearMapCache = viewModel::clearOfflineMapCache,
@@ -356,7 +457,7 @@ fun AthletimerAppRoot(
                                     stopwatchState.status == StopwatchStatus.READY
                                 ) {
                                     bypassFullScreenWorkspace = true
-                                    openHistoryOnMain = true
+                                    requestedTabRoute = ROUTE_HISTORY
                                 }
                             },
                             onLocationPermissionResult = viewModel::onLocationPermissionResult,
@@ -371,10 +472,10 @@ fun AthletimerAppRoot(
                             onSaveInterrupted = viewModel::saveInterruptedSession,
                             onResumeInterrupted = viewModel::resumeInterruptedSession,
                             onDiscardInterrupted = viewModel::discardInterruptedSession,
-                            isShareUnlocked = shareAndExportUnlocked,
+                            unlockedTemplateIds = unlockedShareTemplates,
                             rewardedAdStatus = adsUiState.rewardedStatus,
                             isNetworkConnected = adsUiState.isNetworkConnected,
-                            onWatchRewardedAd = onUnlockShareWithRewardedAd
+                            onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate
                         )
                     } else if (stopwatchState.selectedDistance == SprintDistance.CUSTOM &&
                         stopwatchState.isGpsActiveForCurrentRun &&
@@ -386,6 +487,11 @@ fun AthletimerAppRoot(
                             gpsTelemetry = gpsTelemetry,
                             settings = settings,
                             offlineMapState = offlineMapState,
+                            onSelectMapStyle = viewModel::setMapVisualStyle,
+                            onOpenSettings = {
+                                bypassFullScreenWorkspace = true
+                                requestedTabRoute = ROUTE_SETTINGS
+                            },
                             onDownloadMap = { viewModel.downloadOfflineMap(isDarkTheme = isDark) },
                             onCancelMapDownload = viewModel::cancelOfflineMapDownload,
                             onClearMapCache = viewModel::clearOfflineMapCache,
@@ -404,7 +510,7 @@ fun AthletimerAppRoot(
                                     stopwatchState.status == StopwatchStatus.READY
                                 ) {
                                     bypassFullScreenWorkspace = true
-                                    openHistoryOnMain = true
+                                    requestedTabRoute = ROUTE_HISTORY
                                 }
                             },
                             onLocationPermissionResult = viewModel::onLocationPermissionResult,
@@ -419,10 +525,10 @@ fun AthletimerAppRoot(
                             onSaveInterrupted = viewModel::saveInterruptedSession,
                             onResumeInterrupted = viewModel::resumeInterruptedSession,
                             onDiscardInterrupted = viewModel::discardInterruptedSession,
-                            isShareUnlocked = shareAndExportUnlocked,
+                            unlockedTemplateIds = unlockedShareTemplates,
                             rewardedAdStatus = adsUiState.rewardedStatus,
                             isNetworkConnected = adsUiState.isNetworkConnected,
-                            onWatchRewardedAd = onUnlockShareWithRewardedAd
+                            onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate
                         )
                     } else {
                         AthletimerMainScaffold(
@@ -451,16 +557,17 @@ fun AthletimerAppRoot(
                             totalLongRunMeters = totalLongRunMeters,
                             todayLocalHydrationMl = todayLocalHydrationMl,
                             unlockedProWidgets = unlockedProWidgets,
+                            unlockedShareTemplates = unlockedShareTemplates,
                             isFocusModeActive = isFocusModeActive,
                             shareAndExportUnlocked = shareAndExportUnlocked,
                             isDarkTheme = isDark,
                             hasActiveModal = hasActiveModal,
-                            openHistoryOnMain = openHistoryOnMain,
+                            requestedTabRoute = requestedTabRoute,
                             openRouteRequest = openRouteRequest,
                             snackbarHostState = snackbarHostState,
                             coroutineScope = coroutineScope,
                             permissionActions = permissionActions,
-                            onConsumeOpenHistoryOnMain = { openHistoryOnMain = false },
+                            onConsumeRequestedTabRoute = { requestedTabRoute = null },
                             onClearPendingOpenRoute = onClearPendingOpenRoute,
                             onTrackedRouteChanged = { currentTrackedRoute = it },
                             onRouteChanged = onRouteChanged,
@@ -470,22 +577,25 @@ fun AthletimerAppRoot(
                             onOpenWarmUpGuide = { showWarmUpGuide = true },
                             onGpsStartOrResume = onGpsStartOrResume,
                             onUnlockShareWithRewardedAd = onUnlockShareWithRewardedAd,
+                            onWatchAdToUnlockShareTemplate = onWatchAdToUnlockShareTemplate,
                             onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
                             onExportCsv = onExportCsv,
                             onResetAllDataUiState = {
                                 viewModel.resetFilters()
                                 onSplashVisibilityChanged(true)
                                 showSplash = true
+                                onboardingLegalDoc = null
                                 onWarmUpVisibilityChanged(false)
                                 showWarmUpGuide = false
                                 showCoolDownGuide = false
                                 showBackgroundPermissionsDialog = false
+                                showVolumeMusicDialog = false
                                 pendingLocationDisclosure = null
                                 backgroundLocationAttempted = false
                                 warmUpCompletedForSelection = false
                                 bypassFullScreenWorkspace = false
                                 pendingStartAfterPermission = false
-                                openHistoryOnMain = false
+                                requestedTabRoute = null
                                 lastNonLongDistance = SprintDistance.D100M
                                 previousSelectedDistance = SprintDistance.D100M
                                 currentTrackedRoute = ROUTE_HOME
@@ -504,6 +614,8 @@ fun AthletimerAppRoot(
                     unlockWidgetPromptId = unlockWidgetPromptId,
                     unlockedProWidgets = unlockedProWidgets,
                     showBackgroundPermissionsDialog = showBackgroundPermissionsDialog,
+                    pendingStartAfterPermission = pendingStartAfterPermission,
+                    showVolumeMusicDialog = showVolumeMusicDialog,
                     pendingLocationDisclosure = pendingLocationDisclosure,
                     backgroundReadiness = backgroundReadiness,
                     healthConnectState = healthConnectState,
@@ -511,7 +623,20 @@ fun AthletimerAppRoot(
                     snackbarHostState = snackbarHostState,
                     onClearPendingUnlockWidget = onClearPendingUnlockWidget,
                     onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
-                    onDismissBackgroundPermissionsDialog = { showBackgroundPermissionsDialog = false },
+                    onDismissBackgroundPermissionsDialog = {
+                        showBackgroundPermissionsDialog = false
+                        if (!viewModel.isMandatorySetupComplete(backgroundReadiness)) {
+                            pendingStartAfterPermission = false
+                        }
+                    },
+                    onAllowVolumeDuringMusic = {
+                        showVolumeMusicDialog = false
+                        viewModel.setVolumeAllowWhenMusicPlaying(true)
+                    },
+                    onKeepMediaVolumeOnly = {
+                        showVolumeMusicDialog = false
+                        viewModel.setVolumeAllowWhenMusicPlaying(false)
+                    },
                     onContinueLocationDisclosure = { mode ->
                         pendingLocationDisclosure = null
                         when (mode) {
@@ -524,6 +649,13 @@ fun AthletimerAppRoot(
                         pendingStartAfterPermission = false
                     }
                 )
+
+                onboardingLegalDoc?.let { docType ->
+                    LegalDocumentDialog(
+                        docType = docType,
+                        onDismiss = { onboardingLegalDoc = null }
+                    )
+                }
             }
         }
     }

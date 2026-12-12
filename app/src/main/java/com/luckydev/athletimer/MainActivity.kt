@@ -1,6 +1,8 @@
 package com.luckydev.athletimer
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -10,6 +12,7 @@ import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.luckydev.athletimer.di.AppContainer
 import com.luckydev.athletimer.domain.model.SprintDistance
+import com.luckydev.athletimer.location.BackgroundPowerHelper
 import com.luckydev.athletimer.ui.AthletimerAppRoot
 import com.luckydev.athletimer.ui.AthletimerViewModel
 import com.luckydev.athletimer.ui.SettingsViewModel
@@ -93,11 +96,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val isHomeActive = currentRoute == ROUTE_HOME
+        val isMusicPlaying = audioManager?.isMusicActive == true
+        val readiness = BackgroundPowerHelper.readState(this)
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
             !warmUpVisible &&
-            viewModel.canInterceptVolumeKeys(isOnHomeScreen = isHomeActive, isSplashVisible = splashVisible)
+            viewModel.canInterceptVolumeKeys(
+                isOnHomeScreen = isHomeActive,
+                isSplashVisible = splashVisible,
+                isMusicPlaying = isMusicPlaying,
+                readiness = readiness
+            )
         ) {
             if (event.repeatCount == 0) {
                 when (keyCode) {
@@ -112,9 +124,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         val isHomeActive = currentRoute == ROUTE_HOME
+        val isMusicPlaying = audioManager?.isMusicActive == true
+        val readiness = BackgroundPowerHelper.readState(this)
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
             !warmUpVisible &&
-            viewModel.canInterceptVolumeKeys(isOnHomeScreen = isHomeActive, isSplashVisible = splashVisible)
+            viewModel.canInterceptVolumeKeys(
+                isOnHomeScreen = isHomeActive,
+                isSplashVisible = splashVisible,
+                isMusicPlaying = isMusicPlaying,
+                readiness = readiness
+            )
         ) {
             return true
         }

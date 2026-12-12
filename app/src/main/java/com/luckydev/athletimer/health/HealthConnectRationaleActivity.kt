@@ -42,7 +42,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +60,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.athletimer.R
+import com.luckydev.athletimer.ui.legal.LegalDocumentType
+import com.luckydev.athletimer.ui.screens.LegalDocumentDialog
 import com.luckydev.athletimer.ui.theme.AthletimerTheme
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.EmeraldReadBadge
@@ -296,6 +304,7 @@ private fun HealthConnectRationaleScreen(
 ) {
     val colors = LocalAthletimerColors.current
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
+    var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -346,6 +355,20 @@ private fun HealthConnectRationaleScreen(
                 body = stringResource(R.string.hc_rationale_privacy_desc)
             )
 
+            TextButton(
+                onClick = { showPrivacyPolicy = true },
+                modifier = Modifier
+                    .align(Alignment.Start)
+                    .minimumInteractiveComponentSize()
+                    .testTag("hc_rationale_privacy_policy_link")
+            ) {
+                Text(
+                    text = stringResource(R.string.legal_read_privacy_policy),
+                    color = colors.accent,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
 
             Button(
@@ -382,6 +405,13 @@ private fun HealthConnectRationaleScreen(
                 )
             }
         }
+    }
+
+    if (showPrivacyPolicy) {
+        LegalDocumentDialog(
+            docType = LegalDocumentType.PRIVACY_POLICY,
+            onDismiss = { showPrivacyPolicy = false }
+        )
     }
 }
 

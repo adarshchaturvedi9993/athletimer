@@ -13,16 +13,23 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,40 +39,39 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
+import com.luckydev.athletimer.config.LocalFeatureFlagsProvider
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.StopwatchUiState
-import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingBottomControls
+import com.luckydev.athletimer.ui.components.MapThemePickerSheet
+import com.luckydev.athletimer.ui.components.RunMapView
 import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingDialogs
-import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingHeader
-import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingHeroCard
-import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingMapCard
+import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingDockedTelemetryPanel
+import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingFloatingTopBar
+import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingRightMapControls
+import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingSheetControls
 import com.luckydev.athletimer.ui.screens.runtracking.RunTrackingStatusBanner
-import com.luckydev.athletimer.ui.screens.runtracking.UnifiedCleanMetricsStrip
-import com.luckydev.athletimer.ui.screens.runtracking.UnifiedPaceHapticCoachCard
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 
-/**
- * Unified full-screen live GPS run workspace shared identically between Long Run and Target Run
- * so both modes share exact screen structure, metrics grid, controls, WarmUp/CoolDown/History,
- * top-right Home button, and tilted follow-chase drone terrain view.
- */
 @Composable
 fun UnifiedGpsRunScreen(
     tagPrefix: String,
     screenTitle: String,
     screenSubtitle: String,
-    distanceHeaderLabel: String,
+    @Suppress("UNUSED_PARAMETER") distanceHeaderLabel: String,
     stopDialogModeName: String,
     uiState: StopwatchUiState,
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState,
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
     onClearMapCache: () -> Unit,
@@ -87,22 +93,31 @@ fun UnifiedGpsRunScreen(
     onDiscardInterrupted: () -> Unit,
     modifier: Modifier = Modifier,
     targetMetersGoal: Int? = null,
-    bestRouteRightText: String? = null,
+    @Suppress("UNUSED_PARAMETER") bestRouteRightText: String? = null,
     showHydrationCue: Boolean = false,
-    isShareUnlocked: Boolean = true,
+    unlockedTemplateIds: Set<String> = emptySet(),
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     onEditTargetClick: (() -> Unit)? = null
 ) {
     val colors = LocalAthletimerColors.current
+    val featureFlags = LocalFeatureFlagsProvider.current
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
     val isRunning = uiState.status == StopwatchStatus.RUNNING
     val isCompleted = uiState.status == StopwatchStatus.COMPLETED
     val isLocked = isRunning || uiState.status == StopwatchStatus.PAUSED
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
+
     var showFullScreenMap by remember { mutableStateOf(false) }
+    var showMapThemeSheet by remember { mutableStateOf(false) }
     var showShareHighlightDialog by remember { mutableStateOf(false) }
+    var metricsExpanded by remember { mutableStateOf(false) }
+    var is3DMode by remember { mutableStateOf(featureFlags.enable3DMapView) }
+    var followRunner by remember { mutableStateOf(true) }
+    var cameraBearingDeg by remember { mutableFloatStateOf(gpsTelemetry.currentBearingDeg) }
+    var recenterTick by remember { mutableIntStateOf(0) }
+    var resetNorthTick by remember { mutableIntStateOf(0) }
 
     val targetMeters = targetMetersGoal?.coerceAtLeast(1)
     val targetCm = targetMeters?.let { it.toLong() * 100L } ?: 0L
@@ -157,117 +172,140 @@ fun UnifiedGpsRunScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .testTag("${tagPrefix}_fullscreen"),
-        contentAlignment = Alignment.TopCenter
+            .testTag("${tagPrefix}_fullscreen")
     ) {
-        val isCompactScreen = maxHeight < 680.dp || maxWidth < 360.dp
-        val isWideScreen = maxWidth >= 600.dp
-        val heroMetersSp = when {
-            isCompactScreen -> 40.sp
-            isWideScreen -> 54.sp
-            else -> 48.sp
-        }
-        val heroCmSp = if (isCompactScreen) 15.sp else 18.sp
-        val durationSp = when {
-            isCompactScreen -> 30.sp
-            isWideScreen -> 40.sp
-            else -> 36.sp
-        }
-        val statTileValueSp = when {
-            isCompactScreen -> 18.sp
-            isWideScreen -> 23.sp
-            else -> 21.sp
-        }
-        val btnHeight = if (isCompactScreen) 50.dp else 56.dp
+        // 1. Edge-to-edge full-screen live map canvas
+        RunMapView(
+            points = gpsTelemetry.routePoints,
+            currentLat = gpsTelemetry.currentLatitude,
+            currentLon = gpsTelemetry.currentLongitude,
+            currentBearingDeg = gpsTelemetry.currentBearingDeg,
+            isActive = isRunning,
+            animationsEnabled = settings.animationsEnabled,
+            mapState = offlineMapState,
+            onDownloadMap = onDownloadMap,
+            onCancelDownload = onCancelMapDownload,
+            interactiveGestures = true,
+            showBuiltInHud = false,
+            is3DModeOverride = is3DMode,
+            recenterRequestTick = recenterTick,
+            resetNorthRequestTick = resetNorthTick,
+            onFollowRunnerChanged = { followRunner = it },
+            onBearingChanged = { cameraBearingDeg = it },
+            visualStyleOverride = settings.mapVisualStyle,
+            onVisualStyleChange = onSelectMapStyle,
+            modifier = Modifier.fillMaxSize()
+        )
 
-        Column(
+        // 2. Top floating circular Back, Center Goal/Mode pill, and Settings gear
+        Box(
             modifier = Modifier
+                .align(Alignment.TopCenter)
                 .widthIn(max = 620.dp)
-                .fillMaxSize()
-                .padding(
-                    horizontal = if (isCompactScreen) 14.dp else 16.dp,
-                    vertical = if (isCompactScreen) 8.dp else 10.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(if (isCompactScreen) 8.dp else 10.dp)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            RunTrackingHeader(
+            val topSubtitle = when {
+                onEditTargetClick != null && !isLocked -> stringResource(R.string.run_hud_tap_edit_target)
+                uiState.status == StopwatchStatus.READY -> stringResource(R.string.run_hud_tap_warmup_cue)
+                else -> screenSubtitle
+            }
+            RunTrackingFloatingTopBar(
                 tagPrefix = tagPrefix,
                 screenTitle = screenTitle,
-                screenSubtitle = screenSubtitle,
+                screenSubtitle = topSubtitle,
                 isLocked = isLocked,
-                isCompactScreen = isCompactScreen,
-                gpsTelemetry = gpsTelemetry,
-                distanceLockedMsg = distanceLockedMsg,
-                onOpenWarmUp = onOpenWarmUp,
-                onEditTargetClick = onEditTargetClick,
-                onRequestLocationPermission = { showLocationDisclosure = true },
-                onExitToHome = onExitToHome
-            )
-
-            RunTrackingHeroCard(
-                tagPrefix = tagPrefix,
-                distanceHeaderLabel = distanceHeaderLabel,
-                uiState = uiState,
-                gpsTelemetry = gpsTelemetry,
-                settings = settings,
-                targetMeters = targetMeters,
-                progressFraction = progressFraction,
-                remainingCm = remainingCm,
                 isRunning = isRunning,
-                isCompleted = isCompleted,
-                livePulse = livePulse,
-                dotScale = dotScale,
-                primaryContentColor = primaryContentColor,
-                isCompactScreen = isCompactScreen,
-                heroMetersSp = heroMetersSp,
-                heroCmSp = heroCmSp,
-                durationSp = durationSp
+                distanceLockedMsg = distanceLockedMsg,
+                hasEditTarget = onEditTargetClick != null,
+                onExitToHome = onExitToHome,
+                onOpenSettings = onOpenSettings,
+                onPillClick = {
+                    if (!isLocked) {
+                        if (onEditTargetClick != null) onEditTargetClick() else onOpenWarmUp()
+                    }
+                }
             )
+        }
 
-            if (targetMeters != null && onEditTargetClick != null) {
-                UnifiedPaceHapticCoachCard(
-                    targetTimeSeconds = uiState.customTargetTimeSeconds,
-                    targetPaceSecPerKm = uiState.targetPaceSecPerKm,
-                    paceStatus = uiState.targetPaceStatus,
-                    paceDeltaSecPerKm = uiState.paceDeltaSecPerKm,
-                    currentPaceSecPerKm = gpsTelemetry.currentPaceSecPerKm.takeIf { it > 0 } ?: gpsTelemetry.avgPaceSecPerKm,
-                    isLocked = isLocked,
-                    isCompactScreen = isCompactScreen,
-                    onEditGoal = onEditTargetClick
+        // 3. Bottom docked stack: Right map controls -> Status banner -> Telemetry panel -> Control sheet
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 620.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                RunTrackingRightMapControls(
+                    tagPrefix = tagPrefix,
+                    activeMapStyle = settings.mapVisualStyle,
+                    enable3DMapView = featureFlags.enable3DMapView,
+                    is3DMode = is3DMode,
+                    followRunner = followRunner,
+                    cameraBearingDeg = cameraBearingDeg,
+                    onOpenLayers = { showMapThemeSheet = true },
+                    onToggle3D = { is3DMode = !is3DMode },
+                    onRecenterOrResetNorth = {
+                        if (!followRunner) {
+                            recenterTick++
+                        } else {
+                            resetNorthTick++
+                        }
+                    }
                 )
             }
 
-            RunTrackingStatusBanner(
-                uiState = uiState,
-                showHydrationCue = showHydrationCue
-            )
+            Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+                RunTrackingStatusBanner(
+                    uiState = uiState,
+                    showHydrationCue = showHydrationCue
+                )
+            }
 
-            UnifiedCleanMetricsStrip(
-                gpsTelemetry = gpsTelemetry,
-                isCompactScreen = isCompactScreen,
-                statTileValueSp = statTileValueSp
-            )
+            if (uiState.volumeBanner != null ||
+                (uiState.status == StopwatchStatus.PAUSED && uiState.autoPausedByInactivity) ||
+                showHydrationCue
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
+            }
 
-            RunTrackingMapCard(
-                gpsTelemetry = gpsTelemetry,
-                isRunning = isRunning,
-                settings = settings,
-                offlineMapState = offlineMapState,
-                bestRouteRightText = bestRouteRightText,
-                onDownloadMap = onDownloadMap,
-                onCancelMapDownload = onCancelMapDownload,
-                onExpandClick = { showFullScreenMap = true },
-                modifier = Modifier.weight(1f)
-            )
+            Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+                RunTrackingDockedTelemetryPanel(
+                    tagPrefix = tagPrefix,
+                    uiState = uiState,
+                    gpsTelemetry = gpsTelemetry,
+                    settings = settings,
+                    targetMeters = targetMeters,
+                    progressFraction = progressFraction,
+                    remainingCm = remainingCm,
+                    isRunning = isRunning,
+                    isCompleted = isCompleted,
+                    isLocked = isLocked,
+                    livePulse = livePulse,
+                    dotScale = dotScale,
+                    metricsExpanded = metricsExpanded,
+                    onToggleExpanded = { metricsExpanded = !metricsExpanded },
+                    onRequestLocationPermission = { showLocationDisclosure = true },
+                    onEditTargetClick = onEditTargetClick
+                )
+            }
 
-            RunTrackingBottomControls(
+            Spacer(modifier = Modifier.height(10.dp))
+
+            RunTrackingSheetControls(
                 tagPrefix = tagPrefix,
                 status = uiState.status,
-                routePointsCount = gpsTelemetry.routePoints.size,
-                btnHeight = btnHeight,
-                isCompactScreen = isCompactScreen,
-                primaryContentColor = primaryContentColor,
+                metricsExpanded = metricsExpanded,
+                onToggleMetrics = { metricsExpanded = !metricsExpanded },
+                onOpenWarmUp = onOpenWarmUp,
+                onEditTargetClick = onEditTargetClick,
                 onStartOrResume = onStartOrResume,
                 onPause = onPause,
                 onStop = onStop,
@@ -279,6 +317,14 @@ fun UnifiedGpsRunScreen(
         }
     }
 
+    if (showMapThemeSheet) {
+        MapThemePickerSheet(
+            selectedStyle = settings.mapVisualStyle,
+            onSelectStyle = onSelectMapStyle,
+            onDismiss = { showMapThemeSheet = false }
+        )
+    }
+
     RunTrackingDialogs(
         stopDialogModeName = stopDialogModeName,
         uiState = uiState,
@@ -287,7 +333,7 @@ fun UnifiedGpsRunScreen(
         offlineMapState = offlineMapState,
         isRunning = isRunning,
         primaryContentColor = primaryContentColor,
-        isShareUnlocked = isShareUnlocked,
+        unlockedTemplateIds = unlockedTemplateIds,
         rewardedAdStatus = rewardedAdStatus,
         isNetworkConnected = isNetworkConnected,
         showFullScreenMap = showFullScreenMap,
@@ -307,7 +353,8 @@ fun UnifiedGpsRunScreen(
         onDownloadMap = onDownloadMap,
         onCancelMapDownload = onCancelMapDownload,
         onClearMapCache = onClearMapCache,
-        onWatchRewardedAd = onWatchRewardedAd,
+        onSelectMapStyle = onSelectMapStyle,
+        onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
         onConfirmStop = onConfirmStop,
         onDismissStopConfirmation = onDismissStopConfirmation,
         onConfirmDiscard = onConfirmDiscard,
@@ -317,3 +364,4 @@ fun UnifiedGpsRunScreen(
         onDiscardInterrupted = onDiscardInterrupted
     )
 }
+

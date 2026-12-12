@@ -194,6 +194,42 @@
         </receiver>
 
         <receiver
+            android:name=".widget.TodaySummaryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_summary_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_summary_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TodayDistanceRunsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_distance_runs_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_distance_runs_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TodayStepsBurnWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_steps_burn_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_steps_burn_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.DailyStepsWidgetProvider"
             android:exported="true"
             android:label="@string/widget_daily_steps_name">

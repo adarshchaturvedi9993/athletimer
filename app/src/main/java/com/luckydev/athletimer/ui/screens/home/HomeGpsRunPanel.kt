@@ -40,6 +40,7 @@ import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.TargetPaceStatus
@@ -62,7 +63,9 @@ internal fun LongRunTelemetryDeck(
     onCancelMapDownload: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onClearMapCache: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenBackgroundPermissions: () -> Unit,
-    onRequestPermission: () -> Unit
+    onRequestPermission: () -> Unit,
+    mapVisualStyle: MapVisualStyle = MapVisualStyle.AUTO,
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {}
 ) {
     val colors = LocalAthletimerColors.current
     val isRunning = uiState.status == StopwatchStatus.RUNNING
@@ -261,6 +264,7 @@ internal fun LongRunTelemetryDeck(
             isRunning = isRunning,
             animationsEnabled = animationsEnabled,
             offlineMapState = offlineMapState,
+            mapVisualStyle = mapVisualStyle,
             onDownloadMap = onDownloadMap,
             onCancelMapDownload = onCancelMapDownload,
             onExpandMap = { showFullScreenMap = true }
@@ -278,6 +282,8 @@ internal fun LongRunTelemetryDeck(
             isActive = isRunning,
             animationsEnabled = animationsEnabled,
             mapState = offlineMapState,
+            initialVisualStyle = mapVisualStyle,
+            onVisualStyleSelected = onSelectMapStyle,
             onDownloadMap = onDownloadMap,
             onCancelDownload = onCancelMapDownload,
             onDismiss = { showFullScreenMap = false }

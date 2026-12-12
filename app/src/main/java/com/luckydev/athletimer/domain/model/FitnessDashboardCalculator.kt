@@ -77,7 +77,8 @@ data class FitnessDashboardUiModel(
     val categoryBreakdown: List<RunCategoryStat>,
     val analyticsSummary: AthleteAnalyticsSummary,
     val unifiedWorkouts: List<UnifiedWorkoutItem>,
-    val runningProgress: RunningProgressSummary = RunningProgressSummary()
+    val runningProgress: RunningProgressSummary = RunningProgressSummary(),
+    val todayWorkoutsCount: Int = 0
 )
 
 object FitnessDashboardCalculator {
@@ -377,7 +378,8 @@ object FitnessDashboardCalculator {
             categoryBreakdown = categoryBreakdown,
             analyticsSummary = analytics,
             unifiedWorkouts = unifiedWorkouts,
-            runningProgress = runningProgress
+            runningProgress = runningProgress,
+            todayWorkoutsCount = todayBucket.workoutsCount
         )
     }
 

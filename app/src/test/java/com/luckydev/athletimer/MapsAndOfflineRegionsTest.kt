@@ -10,6 +10,7 @@ import com.luckydev.athletimer.map.MapDownloadStatus
 import com.luckydev.athletimer.map.MapNetworkState
 import com.luckydev.athletimer.map.MapRegionGeometry
 import com.luckydev.athletimer.map.MapStyleProvider
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapRepository
 import com.luckydev.athletimer.map.OfflineMapUiState
 import org.junit.Assert.assertEquals
@@ -34,20 +35,42 @@ class MapsAndOfflineRegionsTest {
     }
 
     @Test
-    fun `map style provider returns OpenFreeMap light and dark styles with OSM attribution and no proprietary providers`() {
+    fun `map style provider returns all 5 OpenFreeMap themes with OSM attribution and no proprietary providers`() {
         assertEquals("https://tiles.openfreemap.org/styles/liberty", MapStyleProvider.LIBERTY_STYLE_URL)
+        assertEquals("https://tiles.openfreemap.org/styles/bright", MapStyleProvider.BRIGHT_STYLE_URL)
         assertEquals("https://tiles.openfreemap.org/styles/dark", MapStyleProvider.DARK_STYLE_URL)
         assertEquals("https://tiles.openfreemap.org/styles/positron", MapStyleProvider.POSITRON_STYLE_URL)
+        assertEquals("https://tiles.openfreemap.org/styles/fiord", MapStyleProvider.FIORD_STYLE_URL)
         assertEquals("© OpenMapTiles © OpenStreetMap contributors", MapStyleProvider.ATTRIBUTION_TEXT)
         assertEquals(3, MapStyleProvider.DEFAULT_OFFLINE_RADIUS_KM)
         assertEquals(10.0, MapStyleProvider.MIN_OFFLINE_ZOOM, 0.001)
         assertEquals(16.0, MapStyleProvider.MAX_OFFLINE_ZOOM, 0.001)
 
+        assertEquals(5, MapVisualStyle.selectableThemes.size)
+        assertEquals(MapVisualStyle.AUTO, MapVisualStyle.fromKey(null))
+        assertEquals(MapVisualStyle.AUTO, MapVisualStyle.fromKey("unknown"))
+        assertEquals(MapVisualStyle.FIORD, MapVisualStyle.fromKey("fiord"))
+
         val lightStyle = MapStyleProvider.defaultStyleUrl(isDarkTheme = false)
         val darkStyle = MapStyleProvider.defaultStyleUrl(isDarkTheme = true)
         assertEquals(MapStyleProvider.LIBERTY_STYLE_URL, lightStyle)
         assertEquals(MapStyleProvider.DARK_STYLE_URL, darkStyle)
-        listOf(lightStyle, darkStyle, MapStyleProvider.POSITRON_STYLE_URL).forEach { url ->
+
+        assertEquals(MapStyleProvider.LIBERTY_STYLE_URL, MapStyleProvider.styleUrl(MapVisualStyle.AUTO, isDarkTheme = false))
+        assertEquals(MapStyleProvider.DARK_STYLE_URL, MapStyleProvider.styleUrl(MapVisualStyle.AUTO, isDarkTheme = true))
+        assertEquals(MapStyleProvider.BRIGHT_STYLE_URL, MapStyleProvider.styleUrl(MapVisualStyle.BRIGHT, isDarkTheme = true))
+        assertEquals(MapStyleProvider.POSITRON_STYLE_URL, MapStyleProvider.styleUrl(MapVisualStyle.MINIMAL, isDarkTheme = true))
+        assertEquals(MapStyleProvider.FIORD_STYLE_URL, MapStyleProvider.styleUrl(MapVisualStyle.FIORD, isDarkTheme = false))
+
+        assertTrue(MapVisualStyle.DARK.isDarkLook(isDarkTheme = false))
+        assertTrue(MapVisualStyle.FIORD.isDarkLook(isDarkTheme = false))
+        assertFalse(MapVisualStyle.LIBERTY.isDarkLook(isDarkTheme = true))
+        assertFalse(MapVisualStyle.BRIGHT.isDarkLook(isDarkTheme = true))
+        assertFalse(MapVisualStyle.MINIMAL.isDarkLook(isDarkTheme = true))
+
+        MapVisualStyle.selectableThemes.forEach { theme ->
+            val url = MapStyleProvider.styleUrl(theme, isDarkTheme = false)
+            assertTrue(url.startsWith("https://tiles.openfreemap.org/styles/"))
             assertFalse(url.contains("arcgisonline.com"))
             assertFalse(url.contains("tile.openstreetmap.org"))
         }

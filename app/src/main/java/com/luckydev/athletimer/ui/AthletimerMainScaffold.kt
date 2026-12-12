@@ -34,8 +34,10 @@ import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.components.AthletimerBottomBar
 import com.luckydev.athletimer.ui.components.AthletimerNavigationRail
+import com.luckydev.athletimer.ui.legal.LegalDocumentType
 import com.luckydev.athletimer.ui.navigation.AthletimerNavHost
 import com.luckydev.athletimer.ui.navigation.ROUTE_HISTORY
 import com.luckydev.athletimer.ui.navigation.ROUTE_HOME
@@ -74,16 +76,17 @@ internal fun AthletimerMainScaffold(
     totalLongRunMeters: Int,
     todayLocalHydrationMl: Int,
     unlockedProWidgets: Set<String>,
+    unlockedShareTemplates: Set<String>,
     isFocusModeActive: Boolean,
     shareAndExportUnlocked: Boolean,
     isDarkTheme: Boolean,
     hasActiveModal: Boolean,
-    openHistoryOnMain: Boolean,
+    requestedTabRoute: String?,
     openRouteRequest: String?,
     snackbarHostState: SnackbarHostState,
     coroutineScope: CoroutineScope,
     permissionActions: RootPermissionActions,
-    onConsumeOpenHistoryOnMain: () -> Unit,
+    onConsumeRequestedTabRoute: () -> Unit,
     onClearPendingOpenRoute: () -> Unit,
     onTrackedRouteChanged: (String) -> Unit,
     onRouteChanged: (String) -> Unit,
@@ -93,6 +96,7 @@ internal fun AthletimerMainScaffold(
     onOpenWarmUpGuide: () -> Unit,
     onGpsStartOrResume: () -> Unit,
     onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit),
+    onWatchAdToUnlockShareTemplate: (HighlightTemplateStyle, () -> Unit) -> Unit,
     onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit,
     onExportCsv: () -> Unit,
     onResetAllDataUiState: () -> Unit
@@ -115,10 +119,11 @@ internal fun AthletimerMainScaffold(
         }
     }
 
-    LaunchedEffect(openHistoryOnMain) {
-        if (openHistoryOnMain) {
-            onConsumeOpenHistoryOnMain()
-            navController.navigate(ROUTE_HISTORY) {
+    LaunchedEffect(requestedTabRoute) {
+        val targetRoute = requestedTabRoute ?: return@LaunchedEffect
+        onConsumeRequestedTabRoute()
+        if (targetRoute != activeRoute) {
+            navController.navigate(targetRoute) {
                 popUpTo(navController.graph.findStartDestination().id) {
                     saveState = true
                 }
@@ -184,7 +189,14 @@ internal fun AthletimerMainScaffold(
                     )
                     if (!useRailLayout) {
                         AthletimerBottomBar(
-                            currentRoute = if (activeRoute == ROUTE_PERMISSIONS) ROUTE_SETTINGS else activeRoute,
+                            currentRoute = if (
+                                activeRoute == ROUTE_PERMISSIONS ||
+                                LegalDocumentType.isLegalRoute(activeRoute)
+                            ) {
+                                ROUTE_SETTINGS
+                            } else {
+                                activeRoute
+                            },
                             animationsEnabled = settings.animationsEnabled,
                             hapticEnabled = settings.hapticFeedbackEnabled,
                             onNavigate = navigateToTab
@@ -200,7 +212,14 @@ internal fun AthletimerMainScaffold(
             ) {
                 if (useRailLayout) {
                     AthletimerNavigationRail(
-                        currentRoute = if (activeRoute == ROUTE_PERMISSIONS) ROUTE_SETTINGS else activeRoute,
+                        currentRoute = if (
+                            activeRoute == ROUTE_PERMISSIONS ||
+                            LegalDocumentType.isLegalRoute(activeRoute)
+                        ) {
+                            ROUTE_SETTINGS
+                        } else {
+                            activeRoute
+                        },
                         onNavigate = navigateToTab
                     )
                 }
@@ -230,6 +249,7 @@ internal fun AthletimerMainScaffold(
                     totalLongRunMeters = totalLongRunMeters,
                     todayLocalHydrationMl = todayLocalHydrationMl,
                     unlockedProWidgets = unlockedProWidgets,
+                    unlockedShareTemplates = unlockedShareTemplates,
                     isFocusModeActive = isFocusModeActive,
                     shareAndExportUnlocked = shareAndExportUnlocked,
                     isDarkTheme = isDarkTheme,
@@ -239,6 +259,7 @@ internal fun AthletimerMainScaffold(
                     onOpenWarmUpGuide = onOpenWarmUpGuide,
                     onGpsStartOrResume = onGpsStartOrResume,
                     onUnlockShareWithRewardedAd = onUnlockShareWithRewardedAd,
+                    onWatchAdToUnlockShareTemplate = onWatchAdToUnlockShareTemplate,
                     onGrantFineLocation = permissionActions.onGrantFineLocation,
                     onGrantBackgroundLocation = permissionActions.onGrantBackgroundLocation,
                     onGrantActivityRecognition = permissionActions.onGrantActivityRecognition,

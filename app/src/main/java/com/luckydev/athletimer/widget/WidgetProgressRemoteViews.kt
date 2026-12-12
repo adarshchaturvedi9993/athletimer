@@ -199,6 +199,89 @@ internal object WidgetProgressRemoteViews {
         return views
     }
 
+    fun buildTodayDistanceRunsViews(
+        context: Context,
+        snapshot: WidgetTelemetrySnapshot
+    ): RemoteViews {
+        val d = snapshot.dashboard
+        val nf = NumberFormat.getIntegerInstance(Locale.US)
+        val kmDone = d.todayDistanceMeters.coerceAtLeast(0) / 1000.0
+        val kmGoal = snapshot.settings.dailyDistanceGoalMeters.coerceAtLeast(500) / 1000.0
+        val pct = (d.distanceGoalProgress * 100f).roundToInt().coerceIn(0, 100)
+
+        val views = RemoteViews(context.packageName, R.layout.widget_pro_progress_wide)
+        views.setTextViewText(R.id.widget_wide_title, context.getString(R.string.widget_preview_today_dist))
+        views.setTextViewText(
+            R.id.widget_wide_subtitle,
+            context.getString(
+                R.string.widget_preview_runs_today_format,
+                d.todayWorkoutsCount,
+                d.todayActiveMinutes
+            )
+        )
+        views.setTextViewText(R.id.widget_wide_hero_value, String.format(Locale.US, "%.2f km", kmDone))
+        views.setTextViewText(R.id.widget_wide_hero_target, String.format(Locale.US, "/ %.1f km target", kmGoal))
+        views.setTextViewText(R.id.widget_wide_percent_pill, "$pct%")
+        views.setProgressBar(R.id.widget_wide_progress, 100, pct, false)
+
+        views.setViewVisibility(R.id.widget_wide_days_row, View.GONE)
+        views.setViewVisibility(R.id.widget_wide_footer_text, View.VISIBLE)
+        views.setTextViewText(
+            R.id.widget_wide_footer_text,
+            context.getString(
+                R.string.widget_preview_kcal_today_footer_format,
+                nf.format(d.todayCaloriesKcal),
+                "${nf.format(d.todaySteps)} steps"
+            )
+        )
+
+        views.setViewVisibility(R.id.widget_wide_btn_secondary, View.GONE)
+        views.setViewVisibility(R.id.widget_wide_btn_primary, View.VISIBLE)
+        views.setTextViewText(R.id.widget_wide_btn_primary, context.getString(R.string.widget_preview_action_run))
+
+        val openIntent = WidgetTelemetryRemoteViews.openAppPendingIntent(context, 4310, SprintDistance.LONG_RUN.code)
+        views.setOnClickPendingIntent(R.id.widget_wide_root, openIntent)
+        views.setOnClickPendingIntent(R.id.widget_wide_btn_primary, openIntent)
+        return views
+    }
+
+    fun buildTodayStepsBurnViews(
+        context: Context,
+        snapshot: WidgetTelemetrySnapshot
+    ): RemoteViews {
+        val d = snapshot.dashboard
+        val nf = NumberFormat.getIntegerInstance(Locale.US)
+        val steps = d.todaySteps
+        val goal = snapshot.settings.dailyStepsGoal.coerceAtLeast(1)
+        val pct = (d.stepsGoalProgress * 100f).roundToInt().coerceIn(0, 100)
+        val distMeters = d.todayDistanceMeters.coerceAtLeast(0)
+        val distStr = if (distMeters >= 1000) {
+            String.format(Locale.US, "%.2f km", distMeters / 1000.0)
+        } else {
+            "$distMeters m"
+        }
+
+        return buildCompactViews(
+            context = context,
+            requestCode = 4406,
+            title = context.getString(R.string.widget_preview_today_steps),
+            badge = "$pct%",
+            eyebrow = context.getString(
+                R.string.widget_preview_runs_today_format,
+                d.todayWorkoutsCount,
+                d.todayActiveMinutes
+            ),
+            value = nf.format(steps),
+            subtitle = context.getString(R.string.widget_preview_of_goal_format, nf.format(goal)),
+            progressPct = pct,
+            footer = context.getString(
+                R.string.widget_preview_kcal_today_footer_format,
+                nf.format(d.todayCaloriesKcal),
+                distStr
+            )
+        )
+    }
+
     fun buildDailyStepsViews(
         context: Context,
         snapshot: WidgetTelemetrySnapshot

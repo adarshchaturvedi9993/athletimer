@@ -36,15 +36,16 @@ import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.ui.SettingsViewModel
 import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.ui.legal.LegalDocumentType
 import com.luckydev.athletimer.ui.screens.settings.SettingsAboutSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsAdsRewardsSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsAppearanceSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsAudioVoiceSection
-import com.luckydev.athletimer.ui.screens.settings.SettingsConnectSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsDataManagementSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsDisplayFeedbackSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsGpsMapsSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsHealthConnectSection
+import com.luckydev.athletimer.ui.screens.settings.SettingsLegalSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsPermissionsSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsStopwatchControlsSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsWidgetsSection
@@ -74,6 +75,7 @@ fun SettingsScreen(
     onDeleteAllDataCompleted: () -> Unit = {},
     onOpenPrivacyOptions: () -> Unit = {},
     onOpenPermissionsScreen: () -> Unit = {},
+    onOpenLegalDocument: (LegalDocumentType) -> Unit = {},
     onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit = {},
     allSessions: List<StopwatchSession> = emptyList(),
     stopwatchState: StopwatchUiState = StopwatchUiState(),
@@ -143,17 +145,15 @@ fun SettingsScreen(
                 settings = settings,
                 onSetDefaultDistance = settingsViewModel::setDefaultDistance,
                 onSetVolumeControlsEnabled = settingsViewModel::setVolumeControlsEnabled,
+                onSetVolumeAllowWhenMusicPlaying = settingsViewModel::setVolumeAllowWhenMusicPlaying,
                 onSetStopConfirmation = settingsViewModel::setStopConfirmation,
                 onSetKeepScreenAwake = settingsViewModel::setKeepScreenAwake,
-                onSetAutoPauseEnabled = settingsViewModel::setAutoPauseEnabled,
-                onSetWarmUpGuideEnabled = settingsViewModel::setWarmUpGuideEnabled,
-                onSetCoolDownGuideEnabled = settingsViewModel::setCoolDownGuideEnabled
+                onSetAutoPauseEnabled = settingsViewModel::setAutoPauseEnabled
             )
 
             SettingsDisplayFeedbackSection(
                 settings = settings,
                 onSetShowCentiseconds = settingsViewModel::setShowCentiseconds,
-                onSetAnimationsEnabled = settingsViewModel::setAnimationsEnabled,
                 onSetHapticFeedbackEnabled = settingsViewModel::setHapticFeedbackEnabled
             )
 
@@ -177,9 +177,11 @@ fun SettingsScreen(
 
             SettingsGpsMapsSection(
                 offlineMapState = offlineMapState,
+                mapVisualStyle = settings.mapVisualStyle,
                 autoDownloadOfflineMap = settings.autoDownloadOfflineMap,
                 offlineMapRadiusKm = settings.offlineMapRadiusKm,
                 offlineMapWifiOnly = settings.offlineMapWifiOnly,
+                onSetMapVisualStyle = settingsViewModel::setMapVisualStyle,
                 onSetAutoDownloadOfflineMap = settingsViewModel::setAutoDownloadOfflineMap,
                 onSetOfflineMapRadiusKm = settingsViewModel::setOfflineMapRadiusKm,
                 onSetOfflineMapWifiOnly = settingsViewModel::setOfflineMapWifiOnly,
@@ -222,11 +224,14 @@ fun SettingsScreen(
                 onUnlockOrExportCsv = onUnlockOrExportCsv
             )
 
-            SettingsConnectSection()
-
             SettingsAboutSection(
                 isPrivacyOptionsRequired = adsUiState.isPrivacyOptionsRequired,
+                onOpenPrivacyPolicy = { onOpenLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
                 onOpenPrivacyOptions = onOpenPrivacyOptions
+            )
+
+            SettingsLegalSection(
+                onOpenDocument = onOpenLegalDocument
             )
 
             Spacer(modifier = Modifier.height(12.dp))

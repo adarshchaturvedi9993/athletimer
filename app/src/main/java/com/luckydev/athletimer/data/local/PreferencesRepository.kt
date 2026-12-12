@@ -14,6 +14,7 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.ThemeMode
 import com.luckydev.athletimer.domain.model.TickVolume
+import com.luckydev.athletimer.map.MapVisualStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -30,21 +31,29 @@ interface UserPreferencesRepository {
     val settingsFlow: Flow<AppSettings>
     val hasPromptedInitialPermissionsFlow: Flow<Boolean>
     val hasPromptedHealthActivityFlow: Flow<Boolean>
+    val hasPromptedVolumeMusicControlFlow: Flow<Boolean>
     val unlockedProWidgetsFlow: Flow<Set<String>>
+    val unlockedShareTemplatesFlow: Flow<Set<String>>
     val todayLocalHydrationFlow: Flow<Pair<String, Int>>
+    val acceptedLegalVersionFlow: Flow<Int>
 
     suspend fun getInitialSettings(): AppSettings
+    suspend fun setAcceptedLegalVersion(version: Int)
     suspend fun unlockProWidget(widgetId: String)
     suspend fun getUnlockedProWidgets(): Set<String>
+    suspend fun unlockShareTemplate(templateId: String)
+    suspend fun getUnlockedShareTemplates(): Set<String>
     suspend fun readTodayLocalHydrationMl(todayIso: String): Int
     suspend fun addTodayLocalHydrationMl(amountMl: Int, todayIso: String): Int
     suspend fun markInitialPermissionsPrompted()
     suspend fun markHealthActivityPrompted()
+    suspend fun markVolumeMusicControlPrompted()
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setTickSoundEnabled(enabled: Boolean)
     suspend fun setTickVolume(volume: TickVolume)
     suspend fun setDefaultDistance(distance: SprintDistance)
     suspend fun setVolumeControlsEnabled(enabled: Boolean)
+    suspend fun setVolumeAllowWhenMusicPlaying(allowed: Boolean)
     suspend fun setStopConfirmation(enabled: Boolean)
     suspend fun setKeepScreenAwake(enabled: Boolean)
     suspend fun setShowCentiseconds(enabled: Boolean)
@@ -55,6 +64,7 @@ interface UserPreferencesRepository {
     suspend fun setWarmUpGuideEnabled(enabled: Boolean)
     suspend fun setCoolDownGuideEnabled(enabled: Boolean)
     suspend fun setVoiceCoachEnabled(enabled: Boolean)
+    suspend fun setMapVisualStyle(style: MapVisualStyle)
     suspend fun setAutoDownloadOfflineMap(enabled: Boolean)
     suspend fun setOfflineMapRadiusKm(radiusKm: Int)
     suspend fun setOfflineMapWifiOnly(wifiOnly: Boolean)
@@ -87,6 +97,7 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         val TICK_VOLUME = stringPreferencesKey("tick_volume")
         val DEFAULT_DISTANCE = stringPreferencesKey("default_distance")
         val VOLUME_CONTROLS_ENABLED = booleanPreferencesKey("volume_controls_enabled")
+        val VOLUME_ALLOW_WHEN_MUSIC_PLAYING = booleanPreferencesKey("volume_allow_when_music_playing")
         val STOP_CONFIRMATION = booleanPreferencesKey("stop_confirmation")
         val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
         val SHOW_CENTISECONDS = booleanPreferencesKey("show_centiseconds")
@@ -99,11 +110,13 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         val WARM_UP_GUIDE_ENABLED = booleanPreferencesKey("warm_up_guide_enabled")
         val COOL_DOWN_GUIDE_ENABLED = booleanPreferencesKey("cool_down_guide_enabled")
         val VOICE_COACH_ENABLED = booleanPreferencesKey("voice_coach_enabled")
+        val MAP_VISUAL_STYLE = stringPreferencesKey("map_visual_style")
         val AUTO_DOWNLOAD_OFFLINE_MAP = booleanPreferencesKey("auto_download_offline_map")
         val OFFLINE_MAP_RADIUS_KM = intPreferencesKey("offline_map_radius_km")
         val OFFLINE_MAP_WIFI_ONLY = booleanPreferencesKey("offline_map_wifi_only")
         val HAS_PROMPTED_INITIAL_PERMISSIONS = booleanPreferencesKey("has_prompted_initial_permissions")
         val HAS_PROMPTED_HEALTH_ACTIVITY = booleanPreferencesKey("has_prompted_health_activity")
+        val HAS_PROMPTED_VOLUME_MUSIC_CONTROL = booleanPreferencesKey("has_prompted_volume_music_control")
         val DAILY_STEPS_GOAL = intPreferencesKey("daily_steps_goal")
         val DAILY_DISTANCE_GOAL_METERS = intPreferencesKey("daily_distance_goal_meters")
         val DAILY_CALORIES_GOAL_KCAL = intPreferencesKey("daily_calories_goal_kcal")
@@ -122,9 +135,15 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         // Rewarded-ad unlocked Pro home-screen widgets
         val UNLOCKED_PRO_WIDGETS = stringSetPreferencesKey("unlocked_pro_widgets")
 
+        // Rewarded-ad unlocked Pro share highlight templates
+        val UNLOCKED_SHARE_TEMPLATES = stringSetPreferencesKey("unlocked_share_templates")
+
         // Local daily hydration log (works even without Health Connect permission)
         val TODAY_HYDRATION_DATE = stringPreferencesKey("today_hydration_date")
         val TODAY_HYDRATION_ML = intPreferencesKey("today_hydration_ml")
+
+        // Built-in legal terms & privacy policy acceptance version
+        val ACCEPTED_LEGAL_VERSION = intPreferencesKey("accepted_legal_version")
     }
 
     override val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -134,6 +153,7 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             tickVolume = TickVolume.fromKey(prefs[Keys.TICK_VOLUME]),
             defaultDistance = SprintDistance.fromCode(prefs[Keys.DEFAULT_DISTANCE]),
             volumeControlsEnabled = prefs[Keys.VOLUME_CONTROLS_ENABLED] ?: true,
+            volumeAllowWhenMusicPlaying = prefs[Keys.VOLUME_ALLOW_WHEN_MUSIC_PLAYING] ?: false,
             stopConfirmation = prefs[Keys.STOP_CONFIRMATION] ?: false,
             keepScreenAwake = prefs[Keys.KEEP_SCREEN_AWAKE] ?: true,
             showCentiseconds = prefs[Keys.SHOW_CENTISECONDS] ?: true,
@@ -146,6 +166,7 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             warmUpGuideEnabled = prefs[Keys.WARM_UP_GUIDE_ENABLED] ?: true,
             coolDownGuideEnabled = prefs[Keys.COOL_DOWN_GUIDE_ENABLED] ?: true,
             voiceCoachEnabled = prefs[Keys.VOICE_COACH_ENABLED] ?: true,
+            mapVisualStyle = MapVisualStyle.fromKey(prefs[Keys.MAP_VISUAL_STYLE]),
             autoDownloadOfflineMap = prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] ?: false,
             offlineMapRadiusKm = (prefs[Keys.OFFLINE_MAP_RADIUS_KM] ?: 3).coerceIn(1, 25),
             offlineMapWifiOnly = prefs[Keys.OFFLINE_MAP_WIFI_ONLY] ?: true,
@@ -167,15 +188,33 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         prefs[Keys.HAS_PROMPTED_HEALTH_ACTIVITY] ?: false
     }
 
+    override val hasPromptedVolumeMusicControlFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.HAS_PROMPTED_VOLUME_MUSIC_CONTROL] ?: false
+    }
+
     override val unlockedProWidgetsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
         prefs[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+    }
+
+    override val unlockedShareTemplatesFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.UNLOCKED_SHARE_TEMPLATES] ?: emptySet()
     }
 
     override val todayLocalHydrationFlow: Flow<Pair<String, Int>> = context.dataStore.data.map { prefs ->
         (prefs[Keys.TODAY_HYDRATION_DATE] ?: "") to (prefs[Keys.TODAY_HYDRATION_ML] ?: 0)
     }
 
+    override val acceptedLegalVersionFlow: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.ACCEPTED_LEGAL_VERSION] ?: 0
+    }
+
     override suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
+
+    override suspend fun setAcceptedLegalVersion(version: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ACCEPTED_LEGAL_VERSION] = version
+        }
+    }
 
     override suspend fun unlockProWidget(widgetId: String) {
         context.dataStore.edit { prefs ->
@@ -186,6 +225,17 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
 
     override suspend fun getUnlockedProWidgets(): Set<String> {
         return context.dataStore.data.first()[Keys.UNLOCKED_PRO_WIDGETS] ?: emptySet()
+    }
+
+    override suspend fun unlockShareTemplate(templateId: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.UNLOCKED_SHARE_TEMPLATES] ?: emptySet()
+            prefs[Keys.UNLOCKED_SHARE_TEMPLATES] = current + templateId
+        }
+    }
+
+    override suspend fun getUnlockedShareTemplates(): Set<String> {
+        return context.dataStore.data.first()[Keys.UNLOCKED_SHARE_TEMPLATES] ?: emptySet()
     }
 
     override suspend fun readTodayLocalHydrationMl(todayIso: String): Int {
@@ -224,6 +274,12 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         }
     }
 
+    override suspend fun markVolumeMusicControlPrompted() {
+        context.dataStore.edit {
+            it[Keys.HAS_PROMPTED_VOLUME_MUSIC_CONTROL] = true
+        }
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.key }
     }
@@ -242,6 +298,10 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
 
     override suspend fun setVolumeControlsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.VOLUME_CONTROLS_ENABLED] = enabled }
+    }
+
+    override suspend fun setVolumeAllowWhenMusicPlaying(allowed: Boolean) {
+        context.dataStore.edit { it[Keys.VOLUME_ALLOW_WHEN_MUSIC_PLAYING] = allowed }
     }
 
     override suspend fun setStopConfirmation(enabled: Boolean) {
@@ -292,6 +352,10 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         context.dataStore.edit { it[Keys.VOICE_COACH_ENABLED] = enabled }
     }
 
+    override suspend fun setMapVisualStyle(style: MapVisualStyle) {
+        context.dataStore.edit { it[Keys.MAP_VISUAL_STYLE] = style.key }
+    }
+
     override suspend fun setAutoDownloadOfflineMap(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = enabled }
     }
@@ -335,6 +399,7 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs.remove(Keys.TICK_VOLUME)
             prefs.remove(Keys.DEFAULT_DISTANCE)
             prefs.remove(Keys.VOLUME_CONTROLS_ENABLED)
+            prefs.remove(Keys.VOLUME_ALLOW_WHEN_MUSIC_PLAYING)
             prefs.remove(Keys.STOP_CONFIRMATION)
             prefs.remove(Keys.KEEP_SCREEN_AWAKE)
             prefs.remove(Keys.SHOW_CENTISECONDS)
@@ -347,6 +412,7 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs.remove(Keys.WARM_UP_GUIDE_ENABLED)
             prefs.remove(Keys.COOL_DOWN_GUIDE_ENABLED)
             prefs.remove(Keys.VOICE_COACH_ENABLED)
+            prefs.remove(Keys.MAP_VISUAL_STYLE)
             prefs.remove(Keys.AUTO_DOWNLOAD_OFFLINE_MAP)
             prefs.remove(Keys.OFFLINE_MAP_RADIUS_KM)
             prefs.remove(Keys.OFFLINE_MAP_WIFI_ONLY)

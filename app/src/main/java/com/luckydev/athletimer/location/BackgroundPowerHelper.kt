@@ -11,6 +11,8 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.luckydev.athletimer.health.HealthConnectAvailability
+import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.util.AthletimerLog
 
 enum class BackgroundReadinessStatus {
@@ -55,6 +57,20 @@ data class BackgroundReadinessState(
 
     val isFullyUnrestricted: Boolean
         get() = status == BackgroundReadinessStatus.UNLIMITED_READY
+}
+
+fun isMandatoryRunSetupComplete(
+    readiness: BackgroundReadinessState,
+    healthConnectState: HealthConnectUiState
+): Boolean {
+    val hcOk = healthConnectState.availability != HealthConnectAvailability.AVAILABLE ||
+        healthConnectState.hasCorePermissions
+    return readiness.hasFineLocation &&
+        readiness.hasBackgroundLocation &&
+        readiness.hasActivityRecognition &&
+        readiness.hasNotifications &&
+        readiness.isIgnoringBatteryOptimizations &&
+        hcOk
 }
 
 object BackgroundPowerHelper {

@@ -10,6 +10,7 @@ import com.luckydev.athletimer.ui.navigation.ROUTE_HISTORY
 import com.luckydev.athletimer.ui.navigation.ROUTE_HOME
 import com.luckydev.athletimer.ui.navigation.ROUTE_STATS
 import com.luckydev.athletimer.util.TimeFormatter
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -214,6 +215,47 @@ internal object WidgetTelemetryRemoteViews {
             c4Value = "$cal",
             c4Sub = "+${s.elevationGainMeters}m",
             openRoute = ROUTE_HISTORY
+        )
+    }
+
+    fun buildTodaySummaryViews(
+        context: Context,
+        snapshot: WidgetTelemetrySnapshot
+    ): RemoteViews {
+        val d = snapshot.dashboard
+        val nf = NumberFormat.getIntegerInstance(Locale.US)
+        val distMeters = d.todayDistanceMeters.coerceAtLeast(0)
+        val distStr = if (distMeters >= 1000) {
+            String.format(Locale.US, "%.2f km", distMeters / 1000.0)
+        } else {
+            "$distMeters m"
+        }
+        val stepsPct = (d.stepsGoalProgress * 100f).roundToInt().coerceIn(0, 100)
+        val distPct = (d.distanceGoalProgress * 100f).roundToInt().coerceIn(0, 100)
+
+        return build4CellViews(
+            context = context,
+            requestCode = 4506,
+            title = context.getString(R.string.widget_preview_today_summary),
+            subtitle = context.getString(
+                R.string.widget_preview_runs_today_format,
+                d.todayWorkoutsCount,
+                d.todayActiveMinutes
+            ),
+            ctaText = context.getString(R.string.widget_preview_action_stats),
+            c1Label = context.getString(R.string.widget_preview_today_steps),
+            c1Value = nf.format(d.todaySteps),
+            c1Sub = "$stepsPct% goal",
+            c2Label = context.getString(R.string.widget_preview_today_dist),
+            c2Value = distStr,
+            c2Sub = "$distPct% goal",
+            c3Label = context.getString(R.string.widget_preview_today_runs),
+            c3Value = "${d.todayWorkoutsCount}",
+            c3Sub = "${d.todayActiveMinutes} min",
+            c4Label = context.getString(R.string.widget_preview_today_cal),
+            c4Value = nf.format(d.todayCaloriesKcal),
+            c4Sub = context.getString(R.string.unit_kcal_short),
+            openRoute = ROUTE_STATS
         )
     }
 

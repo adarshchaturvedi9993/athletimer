@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayCircleFilled
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -61,6 +63,7 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.share.HighlightAspectRatio
 import com.luckydev.athletimer.share.HighlightShareData
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.InstagramStudioGrad1
 import com.luckydev.athletimer.ui.theme.InstagramStudioGrad2
@@ -342,6 +345,8 @@ internal fun RewardUnlockInlineBar(
     isExporting: Boolean,
     rewardedAdStatus: AdLoadStatus,
     isNetworkConnected: Boolean,
+    bannerText: String? = null,
+    ctaLabelOverride: String? = null,
     onWatchAdClick: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
@@ -349,7 +354,7 @@ internal fun RewardUnlockInlineBar(
         !isNetworkConnected -> stringResource(R.string.ad_status_offline)
         rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
         rewardedAdStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
-        else -> stringResource(R.string.share_reward_unlock_cta)
+        else -> ctaLabelOverride ?: stringResource(R.string.share_reward_unlock_cta)
     }
 
     Row(
@@ -370,7 +375,7 @@ internal fun RewardUnlockInlineBar(
             modifier = Modifier.size(16.dp)
         )
         Text(
-            text = stringResource(R.string.share_reward_gate_banner),
+            text = bannerText ?: stringResource(R.string.share_reward_gate_banner),
             style = MaterialTheme.typography.labelSmall.copy(
                 color = colors.primaryText,
                 fontSize = 11.sp
@@ -413,6 +418,82 @@ internal fun RewardUnlockInlineBar(
             )
         }
     }
+}
+
+@Composable
+internal fun ShareTemplateUnlockDialog(
+    template: HighlightTemplateStyle,
+    rewardedAdStatus: AdLoadStatus,
+    isNetworkConnected: Boolean,
+    onConfirmUnlock: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalAthletimerColors.current
+    val ctaText = when {
+        !isNetworkConnected -> stringResource(R.string.ad_status_offline)
+        rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+        rewardedAdStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+        else -> stringResource(R.string.share_template_unlock_dialog_cta)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.cardBackground,
+        titleContentColor = colors.primaryText,
+        textContentColor = colors.secondaryText,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = colors.brandAccent
+                )
+                Text(
+                    text = stringResource(R.string.share_template_unlock_dialog_title),
+                    style = MaterialTheme.typography.titleLarge.copy(color = colors.primaryText)
+                )
+            }
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.share_template_unlock_dialog_msg, template.displayName),
+                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmUnlock,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.brandAccent,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier.testTag("confirm_unlock_share_template")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayCircleFilled,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = ctaText,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.action_cancel),
+                    color = colors.secondaryText
+                )
+            }
+        }
+    )
 }
 
 @Composable

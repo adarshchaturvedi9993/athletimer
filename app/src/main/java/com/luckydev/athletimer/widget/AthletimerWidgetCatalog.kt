@@ -59,6 +59,9 @@ object AthletimerWidgetCatalog {
     const val ID_LIVE_LONG_RUN = "live_long_run"
     const val ID_TROPHY_BOARD = "trophy_board"
     const val ID_WEEKLY_GOAL = "weekly_goal"
+    const val ID_TODAY_SUMMARY = "today_summary"
+    const val ID_TODAY_DISTANCE_RUNS = "today_distance_runs"
+    const val ID_TODAY_STEPS_BURN = "today_steps_burn"
 
     const val ID_DAILY_STEPS = "daily_steps"
     const val ID_CALORIES_BURN = "calories_burn"
@@ -112,7 +115,34 @@ object AthletimerWidgetCatalog {
             testTag = "add_weekly_goal_widget_button"
         ),
 
-        // 12 REWARDED-AD PRO WIDGETS
+        // 15 REWARDED-AD PRO WIDGETS
+        AthletimerWidgetSpec(
+            id = ID_TODAY_SUMMARY,
+            providerClass = TodaySummaryWidgetProvider::class.java,
+            titleRes = R.string.widget_today_summary_name,
+            descriptionRes = R.string.widget_today_summary_desc,
+            tier = WidgetTier.PRO_AD_UNLOCKED,
+            isCompact2x2 = false,
+            testTag = "pro_widget_today_summary"
+        ),
+        AthletimerWidgetSpec(
+            id = ID_TODAY_DISTANCE_RUNS,
+            providerClass = TodayDistanceRunsWidgetProvider::class.java,
+            titleRes = R.string.widget_today_distance_runs_name,
+            descriptionRes = R.string.widget_today_distance_runs_desc,
+            tier = WidgetTier.PRO_AD_UNLOCKED,
+            isCompact2x2 = false,
+            testTag = "pro_widget_today_distance_runs"
+        ),
+        AthletimerWidgetSpec(
+            id = ID_TODAY_STEPS_BURN,
+            providerClass = TodayStepsBurnWidgetProvider::class.java,
+            titleRes = R.string.widget_today_steps_burn_name,
+            descriptionRes = R.string.widget_today_steps_burn_desc,
+            tier = WidgetTier.PRO_AD_UNLOCKED,
+            isCompact2x2 = true,
+            testTag = "pro_widget_today_steps_burn"
+        ),
         AthletimerWidgetSpec(
             id = ID_DAILY_STEPS,
             providerClass = DailyStepsWidgetProvider::class.java,

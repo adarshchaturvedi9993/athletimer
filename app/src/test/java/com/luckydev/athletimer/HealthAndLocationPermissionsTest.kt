@@ -20,7 +20,10 @@ import com.luckydev.athletimer.health.HealthConnectDisclosureCatalog
 import com.luckydev.athletimer.health.HealthConnectManager
 import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.location.BackgroundPowerHelper
+import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.location.isMandatoryRunSetupComplete
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -126,5 +129,36 @@ class HealthAndLocationPermissionsTest {
         val readiness = BackgroundPowerHelper.readState(context)
         assertEquals(false, readiness.hasFineLocation)
         assertTrue(readiness.missingCount >= 1)
+    }
+
+    @Test
+    fun `isMandatoryRunSetupComplete requires all runtime permissions and core Health Connect access when available`() {
+        val fullReadiness = BackgroundReadinessState(
+            hasFineLocation = true,
+            hasBackgroundLocation = true,
+            hasActivityRecognition = true,
+            hasNotifications = true,
+            isIgnoringBatteryOptimizations = true
+        )
+        val hcUnsupported = HealthConnectUiState(
+            availability = HealthConnectAvailability.NOT_SUPPORTED,
+            hasCorePermissions = false
+        )
+        assertTrue(isMandatoryRunSetupComplete(fullReadiness, hcUnsupported))
+
+        val hcAvailableMissing = HealthConnectUiState(
+            availability = HealthConnectAvailability.AVAILABLE,
+            hasCorePermissions = false
+        )
+        assertFalse(isMandatoryRunSetupComplete(fullReadiness, hcAvailableMissing))
+
+        val hcAvailableGranted = hcAvailableMissing.copy(hasCorePermissions = true)
+        assertTrue(isMandatoryRunSetupComplete(fullReadiness, hcAvailableGranted))
+
+        assertFalse(isMandatoryRunSetupComplete(fullReadiness.copy(hasFineLocation = false), hcAvailableGranted))
+        assertFalse(isMandatoryRunSetupComplete(fullReadiness.copy(hasBackgroundLocation = false), hcAvailableGranted))
+        assertFalse(isMandatoryRunSetupComplete(fullReadiness.copy(hasActivityRecognition = false), hcAvailableGranted))
+        assertFalse(isMandatoryRunSetupComplete(fullReadiness.copy(hasNotifications = false), hcAvailableGranted))
+        assertFalse(isMandatoryRunSetupComplete(fullReadiness.copy(isIgnoringBatteryOptimizations = false), hcAvailableGranted))
     }
 }

@@ -47,6 +47,9 @@ class OfflineMapRepository(
     private var isDarkStylePreferred = false
 
     @Volatile
+    private var preferredVisualStyle: MapVisualStyle = MapVisualStyle.AUTO
+
+    @Volatile
     private var isDownloadActive = false
 
     @Volatile
@@ -72,13 +75,17 @@ class OfflineMapRepository(
         autoDownload: Boolean,
         radiusKm: Int,
         wifiOnly: Boolean,
-        isDarkTheme: Boolean? = null
+        isDarkTheme: Boolean? = null,
+        mapVisualStyle: MapVisualStyle? = null
     ) {
         autoDownloadEnabled = autoDownload
         configuredRadiusKm = radiusKm.coerceIn(1, 25)
         wifiOnlyEnabled = wifiOnly
         if (isDarkTheme != null) {
             isDarkStylePreferred = isDarkTheme
+        }
+        if (mapVisualStyle != null) {
+            preferredVisualStyle = mapVisualStyle
         }
         _uiState.update {
             it.copy(
@@ -185,7 +192,8 @@ class OfflineMapRepository(
         centerLon: Double? = _uiState.value.centerLongitude,
         routePoints: List<RoutePoint> = emptyList(),
         radiusKm: Int = configuredRadiusKm,
-        isDarkTheme: Boolean = isDarkStylePreferred
+        isDarkTheme: Boolean = isDarkStylePreferred,
+        visualStyle: MapVisualStyle = preferredVisualStyle
     ) {
         val safeRadius = radiusKm.coerceIn(1, 25)
         val net = _uiState.value.networkState
@@ -242,7 +250,7 @@ class OfflineMapRepository(
             put("createdAtMs", nowMs)
         }
         val pixelRatio = appContext.resources.displayMetrics.density.coerceIn(1f, 2f)
-        val styleUrl = MapStyleProvider.defaultStyleUrl(isDarkTheme)
+        val styleUrl = MapStyleProvider.styleUrl(visualStyle, isDarkTheme)
 
         _uiState.update {
             it.copy(

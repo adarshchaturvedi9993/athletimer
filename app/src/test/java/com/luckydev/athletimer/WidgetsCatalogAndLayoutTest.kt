@@ -13,6 +13,7 @@ import com.luckydev.athletimer.widget.AthletimerWidgetCatalog
 import com.luckydev.athletimer.widget.BaseDataWidgetProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -61,10 +62,10 @@ class WidgetsCatalogAndLayoutTest {
     }
 
     @Test
-    fun `widget catalog has 4 free and 12 rewarded-ad pro widgets all registered in manifest with valid remote views`() = runTest {
-        assertEquals(16, AthletimerWidgetCatalog.allWidgets.size)
+    fun `widget catalog has 4 free and 15 rewarded-ad pro widgets all registered in manifest with valid remote views`() = runTest {
+        assertEquals(19, AthletimerWidgetCatalog.allWidgets.size)
         assertEquals(4, AthletimerWidgetCatalog.freeWidgets.size)
-        assertEquals(12, AthletimerWidgetCatalog.proWidgets.size)
+        assertEquals(15, AthletimerWidgetCatalog.proWidgets.size)
 
         val pm = context.packageManager
         AthletimerWidgetCatalog.allWidgets.forEach { spec ->
@@ -127,6 +128,19 @@ class WidgetsCatalogAndLayoutTest {
         val weeklyGoalViews = BaseDataWidgetProvider.buildRemoteViews(context, weeklyGoalSpec, lockedSnapshot)
         assertEquals(R.layout.widget_pro_progress_wide, weeklyGoalViews.layoutId)
 
+        val todaySummarySpec = requireNotNull(AthletimerWidgetCatalog.findById(AthletimerWidgetCatalog.ID_TODAY_SUMMARY))
+        assertFalse(todaySummarySpec.isFree)
+        assertEquals(R.layout.widget_pro_locked, BaseDataWidgetProvider.buildRemoteViews(context, todaySummarySpec, lockedSnapshot).layoutId)
+
+        val todayDistRunsSpec = requireNotNull(AthletimerWidgetCatalog.findById(AthletimerWidgetCatalog.ID_TODAY_DISTANCE_RUNS))
+        assertFalse(todayDistRunsSpec.isFree)
+        assertEquals(R.layout.widget_pro_locked, BaseDataWidgetProvider.buildRemoteViews(context, todayDistRunsSpec, lockedSnapshot).layoutId)
+
+        val todayStepsBurnSpec = requireNotNull(AthletimerWidgetCatalog.findById(AthletimerWidgetCatalog.ID_TODAY_STEPS_BURN))
+        assertFalse(todayStepsBurnSpec.isFree)
+        assertTrue(todayStepsBurnSpec.isCompact2x2)
+        assertEquals(R.layout.widget_pro_locked, BaseDataWidgetProvider.buildRemoteViews(context, todayStepsBurnSpec, lockedSnapshot).layoutId)
+
         val stepsSpec = requireNotNull(AthletimerWidgetCatalog.findById(AthletimerWidgetCatalog.ID_DAILY_STEPS))
         val lockedStepsViews = BaseDataWidgetProvider.buildRemoteViews(context, stepsSpec, lockedSnapshot)
         assertEquals(R.layout.widget_pro_locked, lockedStepsViews.layoutId)
@@ -134,6 +148,10 @@ class WidgetsCatalogAndLayoutTest {
         val unlockedSnapshot = lockedSnapshot.copy(
             unlockedProWidgetIds = AthletimerWidgetCatalog.proWidgets.map { it.id }.toSet()
         )
+        assertEquals(R.layout.widget_pro_4cell, BaseDataWidgetProvider.buildRemoteViews(context, todaySummarySpec, unlockedSnapshot).layoutId)
+        assertEquals(R.layout.widget_pro_progress_wide, BaseDataWidgetProvider.buildRemoteViews(context, todayDistRunsSpec, unlockedSnapshot).layoutId)
+        assertEquals(R.layout.widget_pro_compact, BaseDataWidgetProvider.buildRemoteViews(context, todayStepsBurnSpec, unlockedSnapshot).layoutId)
+
         val unlockedStepsViews = BaseDataWidgetProvider.buildRemoteViews(context, stepsSpec, unlockedSnapshot)
         assertEquals(R.layout.widget_pro_compact, unlockedStepsViews.layoutId)
 

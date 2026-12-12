@@ -24,6 +24,7 @@ import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.share.HighlightShareData
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.components.CustomTargetConfigModalSheet
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
@@ -41,10 +42,10 @@ internal fun HomeDialogs(
     showTargetConfigSheet: Boolean,
     showShareHighlightDialog: Boolean,
     showLocationDisclosure: Boolean,
-    isShareUnlocked: Boolean,
+    unlockedTemplateIds: Set<String>,
     rewardedAdStatus: AdLoadStatus,
     isNetworkConnected: Boolean,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit,
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit,
     onConfirmCustomRun: (Int, Boolean, Int) -> Unit,
     onDismissTargetConfig: () -> Unit,
     onDismissShareHighlight: () -> Unit,
@@ -77,10 +78,10 @@ internal fun HomeDialogs(
         ShareHighlightStudioDialog(
             data = shareData,
             showCentiseconds = settings.showCentiseconds,
-            isShareUnlocked = isShareUnlocked,
+            unlockedTemplateIds = unlockedTemplateIds,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,
-            onWatchRewardedAd = onWatchRewardedAd,
+            onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
             onDismiss = onDismissShareHighlight
         )
     }

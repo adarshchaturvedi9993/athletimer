@@ -33,6 +33,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.GppGood
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.SecurityUpdateWarning
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,9 +59,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
 import com.luckydev.athletimer.R
+import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.health.HealthConnectAvailability
+import com.luckydev.athletimer.health.HealthConnectUiState
+import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.location.isMandatoryRunSetupComplete
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.VolumeBannerType
@@ -69,54 +80,186 @@ import com.luckydev.athletimer.util.TimeFormatter
 
 @Composable
 internal fun HomeHeaderBar(
-    onNavigateToSettings: () -> Unit
+    onNavigateToSettings: () -> Unit,
+    settings: AppSettings = AppSettings(),
+    backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
+    healthConnectState: HealthConnectUiState = HealthConnectUiState(),
+    isMusicPlaying: Boolean = false,
+    onOpenBackgroundPermissions: () -> Unit = {},
+    onOpenVolumeMusicPrompt: () -> Unit = onNavigateToSettings
 ) {
     val colors = LocalAthletimerColors.current
-    Row(
+    val hcRequired = healthConnectState.availability == HealthConnectAvailability.AVAILABLE
+    val hcMissing = if (hcRequired && !healthConnectState.hasCorePermissions) 1 else 0
+    val totalChecks = 5 + if (hcRequired) 1 else 0
+    val missingChecks = backgroundReadiness.missingCount + hcMissing
+    val grantedChecks = (totalChecks - missingChecks).coerceIn(0, totalChecks)
+    val allReady = isMandatoryRunSetupComplete(backgroundReadiness, healthConnectState)
+
+    val permTint = if (allReady) colors.success else colors.danger
+    val permLabel = if (allReady) {
+        stringResource(R.string.home_perm_ready_pill)
+    } else {
+        stringResource(R.string.home_perm_setup_pill_format, grantedChecks, totalChecks)
+    }
+
+    val (volLabel, volTint, volIcon) = when {
+        !settings.volumeControlsEnabled -> Triple(
+            stringResource(R.string.home_sprint_vol_off),
+            colors.secondaryText,
+            Icons.Filled.VolumeUp
+        )
+        isMusicPlaying && !settings.volumeAllowWhenMusicPlaying -> Triple(
+            stringResource(R.string.home_sprint_vol_paused_music),
+            colors.secondaryAccent,
+            Icons.Filled.MusicNote
+        )
+        else -> Triple(
+            stringResource(R.string.home_sprint_vol_active),
+            colors.accent,
+            Icons.Filled.VolumeUp
+        )
+    }
+
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            AthletimerMark(
-                accentColor = colors.accent,
-                secondaryColor = colors.secondaryAccent,
-                modifier = Modifier.size(34.dp)
-            )
-            Column {
-                Text(
-                    text = stringResource(R.string.app_name).uppercase(),
-                    style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
-                        fontSize = 24.sp,
-                        letterSpacing = 2.2.sp,
-                        color = colors.primaryText
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.accent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f)),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AthletimerMark(
+                            accentColor = colors.accent,
+                            secondaryColor = colors.secondaryAccent,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = stringResource(R.string.app_name).uppercase(),
+                        style = TextStyle(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = 25.sp,
+                            letterSpacing = 2.4.sp,
+                            color = colors.primaryText
+                        )
                     )
-                )
-                Text(
-                    text = stringResource(R.string.header_status_label),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = colors.secondaryAccent,
-                        letterSpacing = 1.4.sp
+                    Text(
+                        text = stringResource(R.string.header_status_label),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colors.secondaryAccent,
+                            letterSpacing = 1.4.sp
+                        )
                     )
-                )
+                }
+            }
+
+            Surface(
+                color = colors.cardBackground,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, colors.divider)
+            ) {
+                IconButton(
+                    onClick = onNavigateToSettings,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("header_settings_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.nav_settings),
+                        tint = colors.primaryText
+                    )
+                }
             }
         }
 
-        IconButton(
-            onClick = onNavigateToSettings,
+        Row(
             modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("header_settings_button")
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Settings,
-                contentDescription = stringResource(R.string.nav_settings),
-                tint = colors.primaryText
-            )
+            Surface(
+                color = permTint.copy(alpha = 0.13f),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, permTint.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onOpenBackgroundPermissions)
+                    .testTag("home_permission_status_pill")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Icon(
+                        imageVector = if (allReady) Icons.Filled.GppGood else Icons.Filled.SecurityUpdateWarning,
+                        contentDescription = permLabel,
+                        tint = permTint,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = permLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = if (allReady && !colors.isDark) colors.primaryText else permTint,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.6.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Surface(
+                color = volTint.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, volTint.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onOpenVolumeMusicPrompt)
+                    .testTag("home_volume_status_pill")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Icon(
+                        imageVector = volIcon,
+                        contentDescription = volLabel,
+                        tint = volTint,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = volLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = if (colors.isDark) volTint else colors.primaryText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.5.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
@@ -417,6 +560,7 @@ internal fun HomeLiveMapCard(
     isRunning: Boolean,
     animationsEnabled: Boolean,
     offlineMapState: OfflineMapUiState,
+    mapVisualStyle: MapVisualStyle = MapVisualStyle.AUTO,
     onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
     onExpandMap: () -> Unit
@@ -448,6 +592,7 @@ internal fun HomeLiveMapCard(
                     interactiveGestures = true,
                     onExpandClick = onExpandMap,
                     compactHud = true,
+                    visualStyleOverride = mapVisualStyle,
                     modifier = Modifier.fillMaxSize()
                 )
             }

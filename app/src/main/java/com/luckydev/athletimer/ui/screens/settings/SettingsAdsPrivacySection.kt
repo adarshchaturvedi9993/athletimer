@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,12 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.luckydev.athletimer.BuildConfig
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.ads.AdsUiState
@@ -188,11 +186,10 @@ internal fun SettingsAdsRewardsSection(
 @Composable
 internal fun SettingsPrivacyControls(
     isPrivacyOptionsRequired: Boolean,
+    onOpenPrivacyPolicy: () -> Unit,
     onOpenPrivacyOptions: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
-    val context = LocalContext.current
-    val openErrorMessage = stringResource(R.string.connect_open_error)
 
     HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
 
@@ -201,13 +198,7 @@ internal fun SettingsPrivacyControls(
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(10.dp))
-            .clickable {
-                openExternalLink(
-                    context = context,
-                    url = BuildConfig.PRIVACY_POLICY_URL,
-                    fallbackError = openErrorMessage
-                )
-            }
+            .clickable(onClick = onOpenPrivacyPolicy)
             .padding(vertical = 6.dp)
             .testTag("privacy_policy_button"),
         verticalAlignment = Alignment.CenterVertically,
@@ -229,10 +220,10 @@ internal fun SettingsPrivacyControls(
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = stringResource(R.string.settings_privacy_policy),
             tint = colors.secondaryText,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(20.dp)
         )
     }
 

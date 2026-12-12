@@ -10,9 +10,11 @@ import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.engine.StopwatchCoordinator
 import com.luckydev.athletimer.engine.StopwatchEngine
 import com.luckydev.athletimer.health.HealthConnectManager
+import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.location.GpsRunTracker
 import com.luckydev.athletimer.map.MapNetworkState
 import com.luckydev.athletimer.map.OfflineMapRepository
+import com.luckydev.athletimer.ui.AthletimerViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -240,5 +242,98 @@ class StopwatchCoordinatorTest {
         assertNull(coord2.state.value.interruptedSession)
         assertEquals(0, historyRepo.allSessions.first().size)
         assertTrue(prefsRepo.clearedCheckpointCount >= 1)
+    }
+
+    @Test
+    fun `volume keys apply strictly to sprint PBs respect music playback toggle and require setup completion`() = runBlocking {
+        prefsRepo = FakePreferencesRepository(
+            initialSettings = AppSettings(
+                volumeControlsEnabled = true,
+                volumeAllowWhenMusicPlaying = false
+            )
+        )
+        val coord = buildCoordinator()
+        val vm = AthletimerViewModel(
+            coordinator = coord,
+            historyRepository = historyRepo,
+            preferencesRepository = prefsRepo,
+            clock = clock
+        )
+        val ready = BackgroundReadinessState(
+            hasFineLocation = true,
+            hasBackgroundLocation = true,
+            hasActivityRecognition = true,
+            hasNotifications = true,
+            isIgnoringBatteryOptimizations = true
+        )
+
+        // Sprint PB (100M) works when setup is complete and music is not playing
+        assertTrue(
+            vm.canInterceptVolumeKeys(
+                isOnHomeScreen = true,
+                isSplashVisible = false,
+                isMusicPlaying = false,
+                readiness = ready
+            )
+        )
+
+        // Blocked when required permissions are incomplete
+        assertFalse(
+            vm.canInterceptVolumeKeys(
+                isOnHomeScreen = true,
+                isSplashVisible = false,
+                isMusicPlaying = false,
+                readiness = ready.copy(hasBackgroundLocation = false)
+            )
+        )
+
+        // Blocked during music playback unless user explicitly enables volumeAllowWhenMusicPlaying
+        assertFalse(
+            vm.canInterceptVolumeKeys(
+                isOnHomeScreen = true,
+                isSplashVisible = false,
+                isMusicPlaying = true,
+                readiness = ready
+            )
+        )
+        vm.setVolumeAllowWhenMusicPlaying(true)
+        drainMainLooper()
+        assertTrue(
+            vm.canInterceptVolumeKeys(
+                isOnHomeScreen = true,
+                isSplashVisible = false,
+                isMusicPlaying = true,
+                readiness = ready
+            )
+        )
+
+        // Volume keys NEVER intercept for Long Run or Target Run (Custom)
+        vm.selectDistance(SprintDistance.LONG_RUN, "Locked")
+        drainMainLooper()
+        assertFalse(
+            vm.canInterceptVolumeKeys(
+                isOnHomeScreen = true,
+                isSplashVisible = false,
+                isMusicPlaying = false,
+                readiness = ready
+            )
+        )
+        vm.onVolumeUpPressed()
+        drainMainLooper()
+        assertEquals(StopwatchStatus.READY, coord.state.value.status)
+
+        vm.selectCustomRun(targetMeters = 1000, useGps = true, lockedMessage = "Locked")
+        drainMainLooper()
+        assertFalse(
+            vm.canInterceptVolumeKeys(
+                isOnHomeScreen = true,
+                isSplashVisible = false,
+                isMusicPlaying = false,
+                readiness = ready
+            )
+        )
+        vm.onVolumeUpPressed()
+        drainMainLooper()
+        assertEquals(StopwatchStatus.READY, coord.state.value.status)
     }
 }

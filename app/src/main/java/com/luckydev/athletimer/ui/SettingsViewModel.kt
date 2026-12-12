@@ -13,6 +13,7 @@ import com.luckydev.athletimer.domain.model.TickVolume
 import com.luckydev.athletimer.engine.StopwatchCoordinator
 import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,6 +112,19 @@ class SettingsViewModel(
     fun setVolumeControlsEnabled(enabled: Boolean) {
         emitHaptic(strong = false)
         viewModelScope.launch { preferencesRepository.setVolumeControlsEnabled(enabled) }
+    }
+
+    fun setVolumeAllowWhenMusicPlaying(allowed: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            preferencesRepository.setVolumeAllowWhenMusicPlaying(allowed)
+            preferencesRepository.markVolumeMusicControlPrompted()
+        }
+    }
+
+    fun setMapVisualStyle(style: MapVisualStyle) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setMapVisualStyle(style) }
     }
 
     fun setStopConfirmation(enabled: Boolean) {

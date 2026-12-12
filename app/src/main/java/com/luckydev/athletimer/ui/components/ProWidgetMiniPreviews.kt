@@ -24,6 +24,101 @@ internal fun ProWidgetMiniPreview(
     val nf = NumberFormat.getIntegerInstance(Locale.US)
 
     when (specId) {
+        AthletimerWidgetCatalog.ID_TODAY_SUMMARY -> {
+            val distMeters = dashboard?.todayDistanceMeters?.coerceAtLeast(0) ?: 0
+            val distStr = if (distMeters >= 1000) {
+                stringResource(R.string.widget_preview_compact_km_format, distMeters / 1000.0)
+            } else {
+                stringResource(R.string.widget_preview_compact_m_format, distMeters)
+            }
+            val stepsPct = ((dashboard?.stepsGoalProgress ?: 0f) * 100f).roundToInt().coerceIn(0, 100)
+            val distPct = ((dashboard?.distanceGoalProgress ?: 0f) * 100f).roundToInt().coerceIn(0, 100)
+            FourCellMaroonMiniPreview(
+                title = stringResource(R.string.widget_preview_today_summary),
+                subtitle = stringResource(
+                    R.string.widget_preview_runs_today_format,
+                    dashboard?.todayWorkoutsCount ?: 0,
+                    dashboard?.todayActiveMinutes ?: 0
+                ),
+                ctaText = stringResource(R.string.widget_preview_action_stats),
+                cells = listOf(
+                    Triple(
+                        stringResource(R.string.widget_preview_today_steps),
+                        nf.format(dashboard?.todaySteps ?: 0L),
+                        stringResource(R.string.percent_format, stepsPct)
+                    ),
+                    Triple(
+                        stringResource(R.string.widget_preview_today_dist),
+                        distStr,
+                        stringResource(R.string.percent_format, distPct)
+                    ),
+                    Triple(
+                        stringResource(R.string.widget_preview_today_runs),
+                        "${dashboard?.todayWorkoutsCount ?: 0}",
+                        "${dashboard?.todayActiveMinutes ?: 0} min"
+                    ),
+                    Triple(
+                        stringResource(R.string.widget_preview_today_cal),
+                        nf.format(dashboard?.todayCaloriesKcal ?: 0),
+                        stringResource(R.string.unit_kcal_short)
+                    )
+                )
+            )
+        }
+        AthletimerWidgetCatalog.ID_TODAY_DISTANCE_RUNS -> {
+            val kmDone = (dashboard?.todayDistanceMeters?.coerceAtLeast(0) ?: 0) / 1000.0
+            val kmGoal = (settings?.dailyDistanceGoalMeters?.coerceAtLeast(500) ?: 5000) / 1000.0
+            val pctFloat = (dashboard?.distanceGoalProgress ?: 0f).coerceIn(0f, 1f)
+            val pctInt = (pctFloat * 100f).roundToInt().coerceIn(0, 100)
+            WideCreamWidgetMiniPreview(
+                title = stringResource(R.string.widget_preview_today_dist),
+                subtitle = stringResource(
+                    R.string.widget_preview_runs_today_format,
+                    dashboard?.todayWorkoutsCount ?: 0,
+                    dashboard?.todayActiveMinutes ?: 0
+                ),
+                heroValue = stringResource(R.string.widget_preview_compact_km_format, kmDone),
+                heroTarget = stringResource(R.string.widget_preview_km_target_format, kmGoal),
+                badge = stringResource(R.string.percent_format, pctInt),
+                progressFraction = pctFloat,
+                actionText = stringResource(R.string.widget_preview_action_run),
+                showDays = false,
+                footerText = stringResource(
+                    R.string.widget_preview_kcal_today_footer_format,
+                    nf.format(dashboard?.todayCaloriesKcal ?: 0),
+                    "${nf.format(dashboard?.todaySteps ?: 0L)} steps"
+                )
+            )
+        }
+        AthletimerWidgetCatalog.ID_TODAY_STEPS_BURN -> {
+            val steps = dashboard?.todaySteps ?: 0L
+            val goal = settings?.dailyStepsGoal?.coerceAtLeast(1) ?: 10_000
+            val prog = (dashboard?.stepsGoalProgress ?: 0f).coerceIn(0f, 1f)
+            val pct = (prog * 100f).roundToInt().coerceIn(0, 100)
+            val distMeters = dashboard?.todayDistanceMeters?.coerceAtLeast(0) ?: 0
+            val distStr = if (distMeters >= 1000) {
+                stringResource(R.string.widget_preview_compact_km_format, distMeters / 1000.0)
+            } else {
+                stringResource(R.string.widget_preview_compact_m_format, distMeters)
+            }
+            CompactTelemetryMiniPreview(
+                title = stringResource(R.string.widget_preview_today_steps),
+                badge = stringResource(R.string.percent_format, pct),
+                eyebrow = stringResource(
+                    R.string.widget_preview_runs_today_format,
+                    dashboard?.todayWorkoutsCount ?: 0,
+                    dashboard?.todayActiveMinutes ?: 0
+                ),
+                value = nf.format(steps),
+                subtitle = stringResource(R.string.widget_preview_of_goal_format, nf.format(goal)),
+                progress = prog,
+                footer = stringResource(
+                    R.string.widget_preview_kcal_today_footer_format,
+                    nf.format(dashboard?.todayCaloriesKcal ?: 0),
+                    distStr
+                )
+            )
+        }
         AthletimerWidgetCatalog.ID_DAILY_STEPS -> {
             val steps = dashboard?.todaySteps ?: 0L
             val goal = settings?.dailyStepsGoal?.coerceAtLeast(1) ?: 10_000

@@ -1,6 +1,8 @@
 package com.luckydev.athletimer.ui.screens
 
 import android.Manifest
+import android.content.Context
+import android.media.AudioManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.luckydev.athletimer.R
@@ -36,8 +39,11 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.screens.home.HomeDialogs
 import com.luckydev.athletimer.ui.screens.home.HomeDistanceSelector
@@ -54,10 +60,12 @@ fun HomeScreen(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
+    healthConnectState: HealthConnectUiState = HealthConnectUiState(),
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
     onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
     onClearMapCache: () -> Unit = {},
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {},
     onOpenBackgroundPermissions: () -> Unit = {},
     onSelectDistance: (SprintDistance, String) -> Unit,
     onSelectCustomRun: (Int, Boolean, Int, String) -> Unit,
@@ -74,13 +82,19 @@ fun HomeScreen(
     onResumeInterrupted: () -> Unit,
     onDiscardInterrupted: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    isShareUnlocked: Boolean = true,
+    onOpenVolumeMusicPrompt: () -> Unit = onNavigateToSettings,
+    unlockedTemplateIds: Set<String> = emptySet(),
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
+    val context = LocalContext.current
+    val isMusicPlaying = remember(context) {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        am?.isMusicActive == true
+    }
     val isLocked = uiState.status == StopwatchStatus.RUNNING || uiState.status == StopwatchStatus.PAUSED
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
     var showTargetConfigSheet by remember { mutableStateOf(false) }
@@ -116,7 +130,15 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            HomeHeaderBar(onNavigateToSettings = onNavigateToSettings)
+            HomeHeaderBar(
+                onNavigateToSettings = onNavigateToSettings,
+                settings = settings,
+                backgroundReadiness = backgroundReadiness,
+                healthConnectState = healthConnectState,
+                isMusicPlaying = isMusicPlaying,
+                onOpenBackgroundPermissions = onOpenBackgroundPermissions,
+                onOpenVolumeMusicPrompt = onOpenVolumeMusicPrompt
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -155,7 +177,9 @@ fun HomeScreen(
                         onCancelMapDownload = onCancelMapDownload,
                         onClearMapCache = onClearMapCache,
                         onOpenBackgroundPermissions = onOpenBackgroundPermissions,
-                        onRequestPermission = { showLocationDisclosure = true }
+                        onRequestPermission = { showLocationDisclosure = true },
+                        mapVisualStyle = settings.mapVisualStyle,
+                        onSelectMapStyle = onSelectMapStyle
                     )
                 } else {
                     StopwatchDial(
@@ -193,10 +217,10 @@ fun HomeScreen(
         showTargetConfigSheet = showTargetConfigSheet,
         showShareHighlightDialog = showShareHighlightDialog,
         showLocationDisclosure = showLocationDisclosure,
-        isShareUnlocked = isShareUnlocked,
+        unlockedTemplateIds = unlockedTemplateIds,
         rewardedAdStatus = rewardedAdStatus,
         isNetworkConnected = isNetworkConnected,
-        onWatchRewardedAd = onWatchRewardedAd,
+        onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
         onConfirmCustomRun = { meters, useGps, targetTimeSec ->
             showTargetConfigSheet = false
             onSelectCustomRun(meters, useGps, targetTimeSec, distanceLockedMsg)

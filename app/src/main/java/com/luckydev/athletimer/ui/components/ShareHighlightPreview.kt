@@ -1,6 +1,7 @@
 package com.luckydev.athletimer.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,18 +10,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +55,8 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.share.HighlightCardTheme
 import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.share.RunHighlightBitmapRenderer
+import com.luckydev.athletimer.ui.theme.EmeraldBadge
+import com.luckydev.athletimer.ui.theme.EmeraldMintText
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 import com.luckydev.athletimer.ui.theme.StudioCheckerDarkDarkTheme
 import com.luckydev.athletimer.ui.theme.StudioCheckerLightDarkTheme
@@ -60,12 +66,13 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ShareHighlightTemplateGrid(
     state: ShareHighlightStudioState,
-    isShareUnlocked: Boolean,
+    unlockedTemplateIds: Set<String>,
+    onLockedTemplateClick: (HighlightTemplateStyle) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val data = state.data
-    val activeConfig = state.activeConfig
+    val freeTemplates = HighlightTemplateStyle.freeTemplates
+    val proTemplates = HighlightTemplateStyle.proTemplates
+    val unlockedProCount = proTemplates.count { unlockedTemplateIds.contains(it.id) }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -74,65 +81,122 @@ internal fun ShareHighlightTemplateGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "header_free", span = { GridItemSpan(2) }) {
+            StudioGroupHeader(
+                title = stringResource(R.string.share_templates_free_group),
+                trailingBadge = stringResource(R.string.share_template_free_badge)
+            )
+        }
+
         items(
-            items = HighlightTemplateStyle.entries,
+            items = freeTemplates,
             key = { it.id }
         ) { style ->
-            val isSelected = style == state.selectedStyle
-            val cacheKey = remember(
-                style.id,
-                state.selectedRatio.name,
-                state.headlineInput,
-                state.showPromoFooter,
-                state.resolvedLocationTitle,
-                state.resolvedLocationSubtitle,
-                data.sessionId,
-                data.elapsedTimeMs,
-                data.effectiveDistanceCm,
-                data.routePoints.size,
-                state.routeMapSnapshots.cacheToken
-            ) {
-                "${style.id}_${state.selectedRatio.name}_${state.headlineInput.hashCode()}_${state.showPromoFooter}_${state.resolvedLocationTitle.hashCode()}_${state.resolvedLocationSubtitle.hashCode()}_${data.sessionId}_${data.elapsedTimeMs}_${data.effectiveDistanceCm}_${data.routePoints.size}_${state.routeMapSnapshots.cacheToken}"
-            }
-
-            var thumbBitmap by remember(cacheKey) {
-                mutableStateOf(state.thumbnailCache[cacheKey])
-            }
-
-            LaunchedEffect(cacheKey) {
-                if (thumbBitmap == null) {
-                    val styleConfig = activeConfig.copy(
-                        theme = if (style.isTransparent) {
-                            HighlightCardTheme.TRANSPARENT_STICKER
-                        } else {
-                            HighlightCardTheme.SATELLITE_CRIMSON
-                        },
-                        templateStyle = style
-                    )
-                    val rendered = withContext(Dispatchers.Default) {
-                        RunHighlightBitmapRenderer.render(
-                            context = context,
-                            data = data,
-                            config = styleConfig,
-                            mapSnapshots = state.routeMapSnapshots,
-                            scaleFactor = 0.28f
-                        )
-                    }
-                    state.thumbnailCache[cacheKey] = rendered
-                    thumbBitmap = rendered
-                }
-            }
-
-            TemplateGalleryTile(
+            TemplateGridTileItem(
+                state = state,
                 style = style,
-                aspectRatio = state.selectedRatio.ratio,
-                thumbnail = thumbBitmap,
-                isSelected = isSelected,
-                isLocked = !isShareUnlocked,
+                isLocked = false,
+                isProUnlocked = false,
                 onClick = { state.selectedStyle = style }
             )
         }
+
+        item(key = "header_pro", span = { GridItemSpan(2) }) {
+            Box(modifier = Modifier.padding(top = 8.dp)) {
+                StudioGroupHeader(
+                    title = stringResource(R.string.share_templates_pro_group),
+                    trailingBadge = "$unlockedProCount/${proTemplates.size}"
+                )
+            }
+        }
+
+        items(
+            items = proTemplates,
+            key = { it.id }
+        ) { style ->
+            val isUnlocked = HighlightTemplateStyle.isTemplateUnlocked(style, unlockedTemplateIds)
+            TemplateGridTileItem(
+                state = state,
+                style = style,
+                isLocked = !isUnlocked,
+                isProUnlocked = isUnlocked,
+                onClick = {
+                    if (isUnlocked) {
+                        state.selectedStyle = style
+                    } else {
+                        onLockedTemplateClick(style)
+                    }
+                }
+            )
+        }
     }
+}
+
+@Composable
+private fun TemplateGridTileItem(
+    state: ShareHighlightStudioState,
+    style: HighlightTemplateStyle,
+    isLocked: Boolean,
+    isProUnlocked: Boolean,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val data = state.data
+    val activeConfig = state.activeConfig
+    val isSelected = style == state.selectedStyle
+    val cacheKey = remember(
+        style.id,
+        state.selectedRatio.name,
+        state.headlineInput,
+        state.showPromoFooter,
+        state.resolvedLocationTitle,
+        state.resolvedLocationSubtitle,
+        data.sessionId,
+        data.elapsedTimeMs,
+        data.effectiveDistanceCm,
+        data.routePoints.size,
+        state.routeMapSnapshots.cacheToken
+    ) {
+        "${style.id}_${state.selectedRatio.name}_${state.headlineInput.hashCode()}_${state.showPromoFooter}_${state.resolvedLocationTitle.hashCode()}_${state.resolvedLocationSubtitle.hashCode()}_${data.sessionId}_${data.elapsedTimeMs}_${data.effectiveDistanceCm}_${data.routePoints.size}_${state.routeMapSnapshots.cacheToken}"
+    }
+
+    var thumbBitmap by remember(cacheKey) {
+        mutableStateOf(state.thumbnailCache[cacheKey])
+    }
+
+    LaunchedEffect(cacheKey) {
+        if (thumbBitmap == null) {
+            val styleConfig = activeConfig.copy(
+                theme = if (style.isTransparent) {
+                    HighlightCardTheme.TRANSPARENT_STICKER
+                } else {
+                    HighlightCardTheme.SATELLITE_CRIMSON
+                },
+                templateStyle = style
+            )
+            val rendered = withContext(Dispatchers.Default) {
+                RunHighlightBitmapRenderer.render(
+                    context = context,
+                    data = data,
+                    config = styleConfig,
+                    mapSnapshots = state.routeMapSnapshots,
+                    scaleFactor = 0.28f
+                )
+            }
+            state.thumbnailCache[cacheKey] = rendered
+            thumbBitmap = rendered
+        }
+    }
+
+    TemplateGalleryTile(
+        style = style,
+        aspectRatio = state.selectedRatio.ratio,
+        thumbnail = thumbBitmap,
+        isSelected = isSelected,
+        isLocked = isLocked,
+        isProUnlocked = isProUnlocked,
+        onClick = onClick
+    )
 }
 
 @Composable
@@ -142,6 +206,7 @@ private fun TemplateGalleryTile(
     thumbnail: Bitmap?,
     isSelected: Boolean,
     isLocked: Boolean,
+    isProUnlocked: Boolean,
     onClick: () -> Unit
 ) {
     val colors = LocalAthletimerColors.current
@@ -194,42 +259,92 @@ private fun TemplateGalleryTile(
             }
         }
 
-        // Top-Left Badges ("NEW" pill or small Lock indicator)
-        if (style.isFeaturedNew) {
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = colors.brandAccent,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.share_badge_new),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.6.sp
-                    ),
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                )
+        // Top-Left Badges ("WATCH AD" lock pill for locked Pro templates, "UNLOCKED" emerald pill, or "NEW" badge)
+        when {
+            isLocked -> {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Black.copy(alpha = 0.74f),
+                    border = BorderStroke(1.dp, colors.brandAccent.copy(alpha = 0.8f)),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .testTag("share_template_${style.id}_locked")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = stringResource(R.string.share_template_watch_ad_badge),
+                            tint = colors.brandAccent,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.share_template_watch_ad_badge),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.5.sp
+                            )
+                        )
+                    }
+                }
             }
-        } else if (isLocked) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(13.dp)
-                )
+            isProUnlocked -> {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Black.copy(alpha = 0.68f),
+                    border = BorderStroke(1.dp, EmeraldBadge.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = stringResource(R.string.share_template_unlocked_badge),
+                            tint = EmeraldMintText,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.share_template_unlocked_badge),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = EmeraldMintText,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.5.sp
+                            )
+                        )
+                    }
+                }
+            }
+            style.isFeaturedNew -> {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = colors.brandAccent,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.share_badge_new),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.6.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
             }
         }
 

@@ -1,47 +1,8 @@
-import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
-import java.util.Properties
-
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.secrets)
-  alias(libs.plugins.google.services)
 }
-
-fun readPrivacyPolicyUrl(): String? {
-  val localPropsFile = rootProject.layout.projectDirectory.file("local.properties").asFile
-  if (localPropsFile.isFile) {
-    val props = Properties()
-    localPropsFile.inputStream().use { props.load(it) }
-    props.getProperty("PRIVACY_POLICY_URL")
-      ?.trim()
-      ?.takeIf { it.isNotEmpty() }
-      ?.let { return it }
-  }
-  val envValue = providers.environmentVariable("PRIVACY_POLICY_URL").orNull
-    ?.trim()
-    ?.takeIf { it.isNotEmpty() }
-  if (envValue != null) {
-    return envValue
-  }
-  val dotEnvFile = rootProject.layout.projectDirectory.file(".env").asFile
-  if (dotEnvFile.isFile) {
-    val props = Properties()
-    dotEnvFile.inputStream().use { props.load(it) }
-    props.getProperty("PRIVACY_POLICY_URL")
-      ?.trim()
-      ?.takeIf { it.isNotEmpty() }
-      ?.let { return it }
-  }
-  return null
-}
-
-fun escapeBuildConfigString(value: String): String {
-  return value.replace("\\", "\\\\").replace("\"", "\\\"")
-}
-
-val configuredPrivacyPolicyUrl = readPrivacyPolicyUrl()
 
 android {
   namespace = "com.luckydev.athletimer"
@@ -81,24 +42,20 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      val releasePrivacyUrl = configuredPrivacyPolicyUrl ?: ""
-      buildConfigField(
-        "String",
-        "PRIVACY_POLICY_URL",
-        "\"${escapeBuildConfigString(releasePrivacyUrl)}\""
-      )
+      ndk {
+        // Restrict release native libraries to real ARM devices (drops x86 and x86_64 MapLibre .so files).
+        // For the smallest possible APK (modern 64-bit devices only), keep only:
+        // abiFilters += listOf("arm64-v8a")
+        abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+      }
+      vcsInfo {
+        include = false
+      }
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
-      val debugPrivacyUrl =
-        configuredPrivacyPolicyUrl ?: "https://example.com/athletimer/privacy-policy"
-      buildConfigField(
-        "String",
-        "PRIVACY_POLICY_URL",
-        "\"${escapeBuildConfigString(debugPrivacyUrl)}\""
-      )
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -127,43 +84,43 @@ android {
     getByName("debug").assets.directories.add("$projectDir/schemas")
     getByName("androidTest").assets.directories.add("$projectDir/schemas")
   }
+  androidResources {
+    localeFilters += listOf("en")
+  }
+  packaging {
+    jniLibs {
+      useLegacyPackaging = true
+    }
+    resources {
+      excludes += listOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "/META-INF/*.version",
+        "DebugProbesKt.bin",
+        "kotlin-tooling-metadata.json"
+      )
+    }
+  }
+  androidResources {
+    localeFilters += listOf("en")
+  }
+  packaging {
+    jniLibs {
+      useLegacyPackaging = true
+    }
+    resources {
+      excludes += listOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "/META-INF/*.version",
+        "DebugProbesKt.bin",
+        "kotlin-tooling-metadata.json"
+      )
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
   }
 }
-
-// Configure the Secrets Gradle Plugin to use .env and .env.example files
-// to match the convention used in Web projects.
-secrets {
-  propertiesFileName = ".env"
-  defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
-  ignoreList.add("PRIVACY_POLICY_URL")
-}
-
-tasks.matching {
-  it.name == "preReleaseBuild" ||
-    it.name == "generateReleaseBuildConfig" ||
-    it.name == "assembleRelease" ||
-    it.name == "bundleRelease"
-}.configureEach {
-  val urlToValidate = configuredPrivacyPolicyUrl
-  doFirst {
-    if (urlToValidate.isNullOrBlank()) {
-      throw GradleException(
-        "Release builds require PRIVACY_POLICY_URL to be set in local.properties or the PRIVACY_POLICY_URL environment variable."
-      )
-    }
-    if (urlToValidate.contains("example.com", ignoreCase = true)) {
-      throw GradleException(
-        "Release builds cannot use a placeholder PRIVACY_POLICY_URL containing 'example.com': $urlToValidate"
-      )
-    }
-  }
-}
-
-googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
@@ -185,7 +142,6 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.kotlinx.coroutines.android)
-  implementation(libs.kotlinx.coroutines.core)
   implementation(libs.play.services.location)
   implementation(libs.play.services.ads)
   implementation(libs.google.ump)

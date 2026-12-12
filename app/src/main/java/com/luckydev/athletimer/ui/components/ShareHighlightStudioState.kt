@@ -55,14 +55,14 @@ internal class ShareHighlightStudioState(
     private val igFallbackMsg: String,
     private val waFallbackMsg: String,
     private val noAppMsg: String,
-    private val isShareUnlockedProvider: () -> Boolean,
-    private val onWatchRewardedAdProvider: ((() -> Unit) -> Unit)
+    private val unlockedTemplateIdsProvider: () -> Set<String>,
+    private val onWatchAdToUnlockTemplateProvider: (HighlightTemplateStyle, () -> Unit) -> Unit
 ) {
     var selectedStyle by mutableStateOf(
         if (data.hasGpsRoute) {
             HighlightTemplateStyle.LIGHT_MAP_POSTER
         } else {
-            HighlightTemplateStyle.STAMP_TICKET
+            HighlightTemplateStyle.STICKER_HUD_3COL
         }
     )
     var selectedRatio by mutableStateOf(HighlightAspectRatio.STORY_9_16)
@@ -101,10 +101,11 @@ internal class ShareHighlightStudioState(
 
     fun dispatchExport(target: String) {
         if (isExporting) return
-        if (isShareUnlockedProvider()) {
+        val currentStyle = selectedStyle
+        if (HighlightTemplateStyle.isTemplateUnlocked(currentStyle, unlockedTemplateIdsProvider())) {
             executeExport(target)
         } else {
-            onWatchRewardedAdProvider {
+            onWatchAdToUnlockTemplateProvider(currentStyle) {
                 executeExport(target)
             }
         }
@@ -260,13 +261,13 @@ internal class ShareHighlightStudioState(
 internal fun rememberShareHighlightStudioState(
     data: HighlightShareData,
     showCentiseconds: Boolean,
-    isShareUnlocked: Boolean,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit
+    unlockedTemplateIds: Set<String>,
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit
 ): ShareHighlightStudioState {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val unlockedState = rememberUpdatedState(isShareUnlocked)
-    val watchAdState = rememberUpdatedState(onWatchRewardedAd)
+    val unlockedIdsState = rememberUpdatedState(unlockedTemplateIds)
+    val watchAdState = rememberUpdatedState(onWatchAdToUnlockTemplate)
 
     val chooserTitle = stringResource(R.string.share_chooser_title)
     val savedMsg = stringResource(R.string.share_saved_gallery_msg)
@@ -289,8 +290,8 @@ internal fun rememberShareHighlightStudioState(
             igFallbackMsg = igFallbackMsg,
             waFallbackMsg = waFallbackMsg,
             noAppMsg = noAppMsg,
-            isShareUnlockedProvider = { unlockedState.value },
-            onWatchRewardedAdProvider = { cb -> watchAdState.value(cb) }
+            unlockedTemplateIdsProvider = { unlockedIdsState.value },
+            onWatchAdToUnlockTemplateProvider = { style, cb -> watchAdState.value(style, cb) }
         )
     }
 

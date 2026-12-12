@@ -24,7 +24,9 @@ import com.luckydev.athletimer.share.RunHighlightBitmapRenderer
 import com.luckydev.athletimer.share.SocialShareDispatcher
 import com.luckydev.athletimer.share.buildFitnessStatsShareCaption
 import com.luckydev.athletimer.share.buildPromoShareCaption
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -371,5 +373,52 @@ class ShareHighlightsAndExportTest {
             assertTrue(bmp.width > 0 && bmp.height > 0)
             bmp.recycle()
         }
+    }
+
+    @Test
+    fun `top 6 highlight templates are free and remaining 14 require rewarded unlock persistence`() = runTest {
+        val expectedFree = listOf(
+            HighlightTemplateStyle.LIGHT_MAP_POSTER,
+            HighlightTemplateStyle.DARK_FRAME_INSET_MAP,
+            HighlightTemplateStyle.STICKER_HUD_3COL,
+            HighlightTemplateStyle.STICKER_HUD_6COL,
+            HighlightTemplateStyle.START_TIME_PILL,
+            HighlightTemplateStyle.LOCATION_BADGE
+        )
+        assertEquals(6, HighlightTemplateStyle.freeTemplates.size)
+        assertEquals(expectedFree, HighlightTemplateStyle.freeTemplates)
+        assertEquals(expectedFree, HighlightTemplateStyle.entries.take(6))
+        assertEquals(14, HighlightTemplateStyle.proTemplates.size)
+        assertEquals(HighlightTemplateStyle.entries.drop(6), HighlightTemplateStyle.proTemplates)
+
+        val prefs = FakePreferencesRepository()
+        assertEquals(emptySet<String>(), prefs.getUnlockedShareTemplates())
+
+        HighlightTemplateStyle.freeTemplates.forEach { style ->
+            assertTrue(
+                "Free template ${style.id} must be unlocked with empty unlocked set",
+                HighlightTemplateStyle.isTemplateUnlocked(style, prefs.getUnlockedShareTemplates())
+            )
+        }
+        HighlightTemplateStyle.proTemplates.forEach { style ->
+            assertFalse(
+                "Pro template ${style.id} must be locked initially",
+                HighlightTemplateStyle.isTemplateUnlocked(style, prefs.getUnlockedShareTemplates())
+            )
+        }
+
+        val targetPro = HighlightTemplateStyle.STAMP_TICKET
+        prefs.unlockShareTemplate(targetPro.id)
+        assertTrue(HighlightTemplateStyle.isTemplateUnlocked(targetPro, prefs.getUnlockedShareTemplates()))
+        assertFalse(
+            HighlightTemplateStyle.isTemplateUnlocked(
+                HighlightTemplateStyle.KM_SPLITS_BARS,
+                prefs.getUnlockedShareTemplates()
+            )
+        )
+
+        prefs.clearAll()
+        assertEquals(emptySet<String>(), prefs.getUnlockedShareTemplates())
+        assertFalse(HighlightTemplateStyle.isTemplateUnlocked(targetPro, prefs.getUnlockedShareTemplates()))
     }
 }

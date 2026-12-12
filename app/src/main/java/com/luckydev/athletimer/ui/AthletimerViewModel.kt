@@ -18,7 +18,10 @@ import com.luckydev.athletimer.engine.SystemMonotonicClock
 import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
 import com.luckydev.athletimer.location.BackgroundReadinessState
+import com.luckydev.athletimer.location.isMandatoryRunSetupComplete
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.ui.legal.LegalConfig
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,6 +53,10 @@ class AthletimerViewModel(
         preferencesRepository.unlockedProWidgetsFlow
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    val unlockedShareTemplates: StateFlow<Set<String>> =
+        preferencesRepository.unlockedShareTemplatesFlow
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     val todayLocalHydrationMl: StateFlow<Int> =
         preferencesRepository.todayLocalHydrationFlow
             .map { (dateIso, ml) ->
@@ -67,6 +74,16 @@ class AthletimerViewModel(
     val hasPromptedHealthActivity: StateFlow<Boolean?> =
         preferencesRepository.hasPromptedHealthActivityFlow
             .map<Boolean, Boolean?> { it }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val hasPromptedVolumeMusicControl: StateFlow<Boolean?> =
+        preferencesRepository.hasPromptedVolumeMusicControlFlow
+            .map<Boolean, Boolean?> { it }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val acceptedLegalVersion: StateFlow<Int?> =
+        preferencesRepository.acceptedLegalVersionFlow
+            .map<Int, Int?> { it }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _historyFilter = MutableStateFlow(HistoryFilter.ALL)
@@ -207,6 +224,12 @@ class AthletimerViewModel(
         }
     }
 
+    fun unlockShareTemplate(templateId: String) {
+        viewModelScope.launch {
+            preferencesRepository.unlockShareTemplate(templateId)
+        }
+    }
+
     fun openHealthConnectSettings(context: android.content.Context) {
         coordinator.openHealthConnectSettings(context)
     }
@@ -241,6 +264,18 @@ class AthletimerViewModel(
     fun markHealthActivityPrompted() {
         viewModelScope.launch {
             preferencesRepository.markHealthActivityPrompted()
+        }
+    }
+
+    fun markVolumeMusicControlPrompted() {
+        viewModelScope.launch {
+            preferencesRepository.markVolumeMusicControlPrompted()
+        }
+    }
+
+    fun acceptLegalTerms(version: Int = LegalConfig.LEGAL_VERSION) {
+        viewModelScope.launch {
+            preferencesRepository.setAcceptedLegalVersion(version)
         }
     }
 
@@ -288,11 +323,26 @@ class AthletimerViewModel(
         coordinator.discardInterruptedSession()
     }
 
-    fun canInterceptVolumeKeys(isOnHomeScreen: Boolean, isSplashVisible: Boolean): Boolean {
+    fun isMandatorySetupComplete(
+        readiness: BackgroundReadinessState = backgroundReadiness.value
+    ): Boolean = isMandatoryRunSetupComplete(readiness, healthConnectState.value)
+
+    fun canInterceptVolumeKeys(
+        isOnHomeScreen: Boolean,
+        isSplashVisible: Boolean,
+        isMusicPlaying: Boolean = false,
+        readiness: BackgroundReadinessState = backgroundReadiness.value
+    ): Boolean {
         if (isSplashVisible || !isOnHomeScreen) return false
-        if (!settings.value.volumeControlsEnabled) return false
+        val cfg = settings.value
+        if (!cfg.volumeControlsEnabled) return false
+        if (isMusicPlaying && !cfg.volumeAllowWhenMusicPlaying) return false
         val state = stopwatchState.value
+        if (state.selectedDistance !in SprintDistance.sprintDistances) return false
         if (state.pendingStopConfirmation || state.pendingDiscardConfirmation || state.interruptedSession != null) {
+            return false
+        }
+        if (state.status == StopwatchStatus.READY && !isMandatorySetupComplete(readiness)) {
             return false
         }
         return true
@@ -300,12 +350,18 @@ class AthletimerViewModel(
 
     fun onVolumeUpPressed() {
         if (!settings.value.volumeControlsEnabled) return
+        val snap = coordinator.engine.snapshot()
+        if (snap.distance !in SprintDistance.sprintDistances) return
         val now = clock.elapsedMillis()
         if (now - lastVolumeUpAtMs < 140L) return
         lastVolumeUpAtMs = now
 
-        when (coordinator.engine.snapshot().status) {
-            StopwatchStatus.READY -> coordinator.startOrResume(fromVolume = true)
+        when (snap.status) {
+            StopwatchStatus.READY -> {
+                if (isMandatorySetupComplete()) {
+                    coordinator.startOrResume(fromVolume = true)
+                }
+            }
             StopwatchStatus.RUNNING -> coordinator.pause(fromVolume = true)
             StopwatchStatus.PAUSED -> coordinator.startOrResume(fromVolume = true)
             StopwatchStatus.COMPLETED -> Unit
@@ -314,12 +370,13 @@ class AthletimerViewModel(
 
     fun onVolumeDownPressed() {
         if (!settings.value.volumeControlsEnabled) return
+        val snap = coordinator.engine.snapshot()
+        if (snap.distance !in SprintDistance.sprintDistances) return
         val now = clock.elapsedMillis()
         if (now - lastVolumeDownAtMs < 140L) return
         lastVolumeDownAtMs = now
 
-        val status = coordinator.engine.snapshot().status
-        if (status == StopwatchStatus.RUNNING || status == StopwatchStatus.PAUSED) {
+        if (snap.status == StopwatchStatus.RUNNING || snap.status == StopwatchStatus.PAUSED) {
             coordinator.requestStop(fromVolume = true, respectConfirmation = true)
         }
     }
@@ -393,6 +450,19 @@ class AthletimerViewModel(
     fun setVolumeControlsEnabled(enabled: Boolean) {
         emitHaptic(strong = false)
         viewModelScope.launch { preferencesRepository.setVolumeControlsEnabled(enabled) }
+    }
+
+    fun setVolumeAllowWhenMusicPlaying(allowed: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            preferencesRepository.setVolumeAllowWhenMusicPlaying(allowed)
+            preferencesRepository.markVolumeMusicControlPrompted()
+        }
+    }
+
+    fun setMapVisualStyle(style: MapVisualStyle) {
+        emitHaptic(strong = false)
+        viewModelScope.launch { preferencesRepository.setMapVisualStyle(style) }
     }
 
     fun setStopConfirmation(enabled: Boolean) {

@@ -32,6 +32,7 @@ import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.share.HighlightShareData
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.HistoryFilter
 import com.luckydev.athletimer.ui.HistoryUiState
 import com.luckydev.athletimer.ui.components.ProAnalyticsCard
@@ -70,8 +71,8 @@ fun HistoryScreen(
     isSdkInitialized: Boolean = true,
     cachedNativeAd: NativeAd? = null,
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
-    isShareUnlocked: Boolean = true,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    unlockedTemplateIds: Set<String> = emptySet(),
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     onDownloadMap: () -> Unit = {},
     onRequestNativeLoad: (() -> Unit)? = null,
     onUnlockProInsights: () -> Unit,
@@ -246,10 +247,10 @@ fun HistoryScreen(
         ShareHighlightStudioDialog(
             data = target,
             showCentiseconds = settings.showCentiseconds,
-            isShareUnlocked = isShareUnlocked,
+            unlockedTemplateIds = unlockedTemplateIds,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,
-            onWatchRewardedAd = onWatchRewardedAd,
+            onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
             onDismiss = { shareTargetData = null }
         )
     }

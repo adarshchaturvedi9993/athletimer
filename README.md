@@ -28,7 +28,7 @@
 - **Local Persistence**: Room (with KSP), Jetpack DataStore Preferences
 - **Location, Sensors & Health**: Google Play Services Location, Android Hardware Step Sensors, Android Health Connect (`androidx.health.connect`)
 - **Monetization**: Google Mobile Ads SDK (AdMob)
-- **Build & Tooling**: Gradle (Kotlin DSL) with Version Catalogs (`gradle/libs.versions.toml`), Secrets Gradle Plugin, `minSdk 24`, `targetSdk 36`
+- **Build & Tooling**: Gradle (Kotlin DSL) with Version Catalogs (`gradle/libs.versions.toml`), `minSdk 24`, `targetSdk 36`
 - **Testing**: JUnit 4, Kotlin Coroutines Test, Robolectric
 
 ## Build Steps
@@ -41,31 +41,23 @@
    git clone https://github.com/adarshchaturvedi9993/athletimer.git
    cd athletimer
    ```
-3. **Configure Build Properties (Required for Release)**:
-   - Debug builds use a local placeholder if `PRIVACY_POLICY_URL` is unset.
-   - Release builds **require** a hosted `PRIVACY_POLICY_URL` (containing no `example.com` placeholder) configured either in `local.properties`:
-     ```properties
-     PRIVACY_POLICY_URL=https://your-domain.com/athletimer/privacy-policy
-     ```
-     or via the `PRIVACY_POLICY_URL` environment variable (see `.env.example`).
-4. **Build Debug APK**:
+3. **Build Debug APK**:
    ```bash
    ./gradlew assembleDebug
    ```
    Output APK: `app/build/outputs/apk/debug/app-debug.apk`
-5. **Build Release APK**:
+4. **Build Release APK**:
    ```bash
-   PRIVACY_POLICY_URL=https://your-domain.com/athletimer/privacy-policy ./gradlew assembleRelease
+   ./gradlew assembleRelease
    ```
-   Release signing reads `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` environment variables (defaulting to `${rootDir}/my-upload-key.jks` with alias `upload`), and fails if `PRIVACY_POLICY_URL` is missing or contains `example.com`.
+   Release signing reads `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` environment variables (defaulting to `${rootDir}/my-upload-key.jks` with alias `upload`). No `PRIVACY_POLICY_URL` or website URL is required; Privacy Policy, Terms of Use, Health & Safety Disclaimer, and Open-Source Licenses are built into the app for offline reading.
 
-## Required `.env` Keys
+## CI/CD Signing Secrets
 
-This project configures the Secrets Gradle Plugin (`secrets { propertiesFileName = ".env"; defaultPropertiesFileName = ".env.example" }`) and reads `PRIVACY_POLICY_URL` from `local.properties`, the `PRIVACY_POLICY_URL` environment variable, or `.env`. No third-party API keys are required for local debug builds, while release builds require a hosted `PRIVACY_POLICY_URL`.
+No third-party API keys or `PRIVACY_POLICY_URL` are required to build debug or release APKs.
 
-For CI/CD release builds in `.github/workflows/build-release-apk.yml`, configure the following GitHub Actions repository secrets:
+For persistent release signing in `.github/workflows/build-release-apk.yml`, you may optionally configure the following GitHub Actions repository secrets (otherwise the workflow uses an ephemeral runner keystore):
 
-- `PRIVACY_POLICY_URL` — Hosted HTTPS URL for the app's Privacy Policy (must not contain `example.com`)
 - `RELEASE_KEYSTORE_BASE64` — Base64-encoded `.jks` release keystore (if using persistent upload signing)
 - `STORE_PASSWORD` — Keystore password
 - `KEY_PASSWORD` — Upload key password (`upload` alias)

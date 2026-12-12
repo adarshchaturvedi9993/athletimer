@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -170,9 +171,29 @@ private fun DistanceCard(
             val padH = if (isTight) 9.dp else 12.dp
             Column(
                 modifier = Modifier
-                    .padding(horizontal = padH, vertical = 11.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (isSelected) {
+                                listOf(colors.accent.copy(alpha = 0.16f), Color.Transparent)
+                            } else {
+                                listOf(colors.maroonSurface.copy(alpha = if (colors.isDark) 0.14f else 0.04f), Color.Transparent)
+                            }
+                        )
+                    )
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(
+                            if (isSelected) colors.accent else colors.divider.copy(alpha = 0.4f)
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = padH, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -219,6 +240,7 @@ private fun DistanceCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                }
             }
         }
     }

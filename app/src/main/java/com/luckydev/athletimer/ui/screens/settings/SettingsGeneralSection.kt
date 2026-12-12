@@ -57,11 +57,10 @@ internal fun SettingsStopwatchControlsSection(
     settings: AppSettings,
     onSetDefaultDistance: (SprintDistance) -> Unit,
     onSetVolumeControlsEnabled: (Boolean) -> Unit,
+    onSetVolumeAllowWhenMusicPlaying: (Boolean) -> Unit,
     onSetStopConfirmation: (Boolean) -> Unit,
     onSetKeepScreenAwake: (Boolean) -> Unit,
-    onSetAutoPauseEnabled: (Boolean) -> Unit,
-    onSetWarmUpGuideEnabled: (Boolean) -> Unit,
-    onSetCoolDownGuideEnabled: (Boolean) -> Unit
+    onSetAutoPauseEnabled: (Boolean) -> Unit
 ) {
     val colors = LocalAthletimerColors.current
     SettingsSection(title = stringResource(R.string.settings_section_stopwatch)) {
@@ -89,6 +88,16 @@ internal fun SettingsStopwatchControlsSection(
             onCheckedChange = onSetVolumeControlsEnabled,
             testTag = "switch_volume_controls"
         )
+        if (settings.volumeControlsEnabled) {
+            HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_volume_music_title),
+                subtitle = stringResource(R.string.settings_volume_music_desc),
+                checked = settings.volumeAllowWhenMusicPlaying,
+                onCheckedChange = onSetVolumeAllowWhenMusicPlaying,
+                testTag = "switch_volume_music"
+            )
+        }
         HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
         SettingsToggleRow(
             title = stringResource(R.string.settings_stop_confirmation),
@@ -113,22 +122,6 @@ internal fun SettingsStopwatchControlsSection(
             onCheckedChange = onSetAutoPauseEnabled,
             testTag = "switch_auto_pause"
         )
-        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
-        SettingsToggleRow(
-            title = stringResource(R.string.settings_warm_up_guide),
-            subtitle = stringResource(R.string.settings_warm_up_guide_desc),
-            checked = settings.warmUpGuideEnabled,
-            onCheckedChange = onSetWarmUpGuideEnabled,
-            testTag = "switch_warm_up_guide"
-        )
-        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
-        SettingsToggleRow(
-            title = stringResource(R.string.settings_cool_down_guide),
-            subtitle = stringResource(R.string.settings_cool_down_guide_desc),
-            checked = settings.coolDownGuideEnabled,
-            onCheckedChange = onSetCoolDownGuideEnabled,
-            testTag = "switch_cool_down_guide"
-        )
     }
 }
 
@@ -136,7 +129,6 @@ internal fun SettingsStopwatchControlsSection(
 internal fun SettingsDisplayFeedbackSection(
     settings: AppSettings,
     onSetShowCentiseconds: (Boolean) -> Unit,
-    onSetAnimationsEnabled: (Boolean) -> Unit,
     onSetHapticFeedbackEnabled: (Boolean) -> Unit
 ) {
     val colors = LocalAthletimerColors.current
@@ -147,14 +139,6 @@ internal fun SettingsDisplayFeedbackSection(
             checked = settings.showCentiseconds,
             onCheckedChange = onSetShowCentiseconds,
             testTag = "switch_show_centiseconds"
-        )
-        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
-        SettingsToggleRow(
-            title = stringResource(R.string.settings_animation),
-            subtitle = stringResource(R.string.settings_animation_desc),
-            checked = settings.animationsEnabled,
-            onCheckedChange = onSetAnimationsEnabled,
-            testTag = "switch_animations"
         )
         HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
         SettingsToggleRow(

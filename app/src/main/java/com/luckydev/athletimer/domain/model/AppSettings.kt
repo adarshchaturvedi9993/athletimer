@@ -1,5 +1,7 @@
 package com.luckydev.athletimer.domain.model
 
+import com.luckydev.athletimer.map.MapVisualStyle
+
 enum class ThemeMode(val key: String) {
     SYSTEM("system"),
     DARK("dark"),
@@ -28,6 +30,7 @@ data class AppSettings(
     val tickVolume: TickVolume = TickVolume.MEDIUM,
     val defaultDistance: SprintDistance = SprintDistance.D100M,
     val volumeControlsEnabled: Boolean = true,
+    val volumeAllowWhenMusicPlaying: Boolean = false,
     val stopConfirmation: Boolean = false,
     val keepScreenAwake: Boolean = true,
     val showCentiseconds: Boolean = true,
@@ -40,6 +43,7 @@ data class AppSettings(
     val warmUpGuideEnabled: Boolean = true,
     val coolDownGuideEnabled: Boolean = true,
     val voiceCoachEnabled: Boolean = true,
+    val mapVisualStyle: MapVisualStyle = MapVisualStyle.AUTO,
     val autoDownloadOfflineMap: Boolean = false,
     val offlineMapRadiusKm: Int = 3,
     val offlineMapWifiOnly: Boolean = true,

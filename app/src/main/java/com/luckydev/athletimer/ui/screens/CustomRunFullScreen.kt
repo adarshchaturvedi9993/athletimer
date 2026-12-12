@@ -15,7 +15,9 @@ import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.components.CustomTargetConfigModalSheet
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
@@ -28,6 +30,8 @@ fun CustomRunFullScreen(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
     onClearMapCache: () -> Unit = {},
@@ -49,10 +53,10 @@ fun CustomRunFullScreen(
     onSaveInterrupted: () -> Unit,
     onResumeInterrupted: () -> Unit,
     onDiscardInterrupted: () -> Unit,
-    isShareUnlocked: Boolean = true,
+    unlockedTemplateIds: Set<String> = emptySet(),
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     modifier: Modifier = Modifier
 ) {
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
@@ -107,6 +111,8 @@ fun CustomRunFullScreen(
         gpsTelemetry = gpsTelemetry,
         settings = settings,
         offlineMapState = offlineMapState,
+        onSelectMapStyle = onSelectMapStyle,
+        onOpenSettings = onOpenSettings,
         onDownloadMap = onDownloadMap,
         onCancelMapDownload = onCancelMapDownload,
         onClearMapCache = onClearMapCache,
@@ -130,10 +136,10 @@ fun CustomRunFullScreen(
         targetMetersGoal = targetMeters,
         bestRouteRightText = bestGoalRightText,
         showHydrationCue = false,
-        isShareUnlocked = isShareUnlocked,
+        unlockedTemplateIds = unlockedTemplateIds,
         rewardedAdStatus = rewardedAdStatus,
         isNetworkConnected = isNetworkConnected,
-        onWatchRewardedAd = onWatchRewardedAd,
+        onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
         onEditTargetClick = { showEditTargetSheet = true }
     )
 

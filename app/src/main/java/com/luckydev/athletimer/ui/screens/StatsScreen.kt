@@ -50,6 +50,7 @@ import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
 import com.luckydev.athletimer.share.FitnessStatsShareData
 import com.luckydev.athletimer.share.HighlightShareData
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.components.BestEffortsAndAchievementsCard
 import com.luckydev.athletimer.ui.components.BodyAndWellnessCard
 import com.luckydev.athletimer.ui.components.CategoryBreakdownCard
@@ -91,9 +92,11 @@ fun StatsScreen(
     onOpenHistory: () -> Unit,
     todayLocalHydrationMl: Int = 0,
     isShareUnlocked: Boolean = true,
+    unlockedTemplateIds: Set<String> = emptySet(),
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
     onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
@@ -484,10 +487,10 @@ fun StatsScreen(
         ShareHighlightStudioDialog(
             data = highlight,
             showCentiseconds = settings.showCentiseconds,
-            isShareUnlocked = isShareUnlocked,
+            unlockedTemplateIds = unlockedTemplateIds,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,
-            onWatchRewardedAd = onWatchRewardedAd,
+            onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
             onDismiss = { shareWorkoutHighlight = null }
         )
     }

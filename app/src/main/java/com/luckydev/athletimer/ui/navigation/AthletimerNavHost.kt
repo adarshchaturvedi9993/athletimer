@@ -29,13 +29,16 @@ import com.luckydev.athletimer.health.HealthConnectUiState
 import com.luckydev.athletimer.health.StatsTimeframe
 import com.luckydev.athletimer.location.BackgroundReadinessState
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.AthletimerViewModel
 import com.luckydev.athletimer.ui.HistoryFilter
 import com.luckydev.athletimer.ui.HistoryUiState
 import com.luckydev.athletimer.ui.SettingsViewModel
 import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.ui.legal.LegalDocumentType
 import com.luckydev.athletimer.ui.screens.HistoryScreen
 import com.luckydev.athletimer.ui.screens.HomeScreen
+import com.luckydev.athletimer.ui.screens.LegalDocumentScreen
 import com.luckydev.athletimer.ui.screens.PermissionsScreen
 import com.luckydev.athletimer.ui.screens.SettingsScreen
 import com.luckydev.athletimer.ui.screens.StatsScreen
@@ -49,11 +52,11 @@ const val ROUTE_PERMISSIONS = "permissions"
 
 private val AthleticNavEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-fun routeOrder(route: String?): Int = when (route) {
-    ROUTE_HOME -> 0
-    ROUTE_STATS -> 1
-    ROUTE_HISTORY -> 2
-    ROUTE_SETTINGS, ROUTE_PERMISSIONS -> 3
+fun routeOrder(route: String?): Int = when {
+    route == ROUTE_HOME -> 0
+    route == ROUTE_STATS -> 1
+    route == ROUTE_HISTORY -> 2
+    route == ROUTE_SETTINGS || route == ROUTE_PERMISSIONS || LegalDocumentType.isLegalRoute(route) -> 3
     else -> 0
 }
 
@@ -84,6 +87,7 @@ fun AthletimerNavHost(
     totalLongRunMeters: Int,
     todayLocalHydrationMl: Int,
     unlockedProWidgets: Set<String>,
+    unlockedShareTemplates: Set<String> = emptySet(),
     isFocusModeActive: Boolean,
     shareAndExportUnlocked: Boolean,
     isDarkTheme: Boolean = false,
@@ -93,6 +97,7 @@ fun AthletimerNavHost(
     onOpenWarmUpGuide: () -> Unit,
     onGpsStartOrResume: () -> Unit,
     onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit),
+    onWatchAdToUnlockShareTemplate: (HighlightTemplateStyle, () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     onGrantFineLocation: () -> Unit,
     onGrantBackgroundLocation: () -> Unit,
     onGrantActivityRecognition: () -> Unit,
@@ -210,10 +215,12 @@ fun AthletimerNavHost(
                 gpsTelemetry = gpsTelemetry,
                 settings = settings,
                 backgroundReadiness = backgroundReadiness,
+                healthConnectState = healthConnectState,
                 offlineMapState = offlineMapState,
                 onDownloadMap = { viewModel.downloadOfflineMap(isDarkTheme = isDarkTheme) },
                 onCancelMapDownload = viewModel::cancelOfflineMapDownload,
                 onClearMapCache = viewModel::clearOfflineMapCache,
+                onSelectMapStyle = viewModel::setMapVisualStyle,
                 onOpenBackgroundPermissions = onOpenBackgroundPermissions,
                 onSelectDistance = { dist, msg ->
                     if (dist == SprintDistance.LONG_RUN || dist == SprintDistance.CUSTOM) {
@@ -253,10 +260,10 @@ fun AthletimerNavHost(
                         restoreState = true
                     }
                 },
-                isShareUnlocked = shareAndExportUnlocked,
+                unlockedTemplateIds = unlockedShareTemplates,
                 rewardedAdStatus = adsUiState.rewardedStatus,
                 isNetworkConnected = adsUiState.isNetworkConnected,
-                onWatchRewardedAd = onUnlockShareWithRewardedAd,
+                onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -289,9 +296,11 @@ fun AthletimerNavHost(
                     }
                 },
                 isShareUnlocked = shareAndExportUnlocked,
+                unlockedTemplateIds = unlockedShareTemplates,
                 rewardedAdStatus = adsUiState.rewardedStatus,
                 isNetworkConnected = adsUiState.isNetworkConnected,
                 onWatchRewardedAd = onUnlockShareWithRewardedAd,
+                onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -316,8 +325,8 @@ fun AthletimerNavHost(
                 isSdkInitialized = adsUiState.isSdkInitialized,
                 cachedNativeAd = cachedNativeAd,
                 offlineMapState = offlineMapState,
-                isShareUnlocked = shareAndExportUnlocked,
-                onWatchRewardedAd = onUnlockShareWithRewardedAd,
+                unlockedTemplateIds = unlockedShareTemplates,
+                onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
                 onDownloadMap = { viewModel.downloadOfflineMap(isDarkTheme = isDarkTheme) },
                 onRequestNativeLoad = { adManager.loadNativeAd(forceRetry = true) },
                 onUnlockProInsights = {
@@ -366,6 +375,11 @@ fun AthletimerNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenLegalDocument = { docType ->
+                    navController.navigate(docType.route) {
+                        launchSingleTop = true
+                    }
+                },
                 onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
                 allSessions = allSessions,
                 stopwatchState = stopwatchState,
@@ -387,6 +401,16 @@ fun AthletimerNavHost(
                 onBack = { navController.popBackStack() },
                 modifier = Modifier.padding(top = 8.dp)
             )
+        }
+
+        LegalDocumentType.entries.forEach { docType ->
+            composable(docType.route) {
+                LegalDocumentScreen(
+                    docType = docType,
+                    onBack = { navController.popBackStack() },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
         }
     }
 }

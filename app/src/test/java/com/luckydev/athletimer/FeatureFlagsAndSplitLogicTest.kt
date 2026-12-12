@@ -39,6 +39,9 @@ class FeatureFlagsAndSplitLogicTest {
         override var enableRewardedInterstitialAds: Boolean = DefaultFeatureFlagsProvider.enableRewardedInterstitialAds,
         override var enableNativeAds: Boolean = DefaultFeatureFlagsProvider.enableNativeAds,
         override var preferRewardedOnRunCompleted: Boolean = DefaultFeatureFlagsProvider.preferRewardedOnRunCompleted,
+        override var enableWidgetTodaySummary: Boolean = DefaultFeatureFlagsProvider.enableWidgetTodaySummary,
+        override var enableWidgetTodayDistanceRuns: Boolean = DefaultFeatureFlagsProvider.enableWidgetTodayDistanceRuns,
+        override var enableWidgetTodayStepsBurn: Boolean = DefaultFeatureFlagsProvider.enableWidgetTodayStepsBurn,
         override var enableWidgetDailySteps: Boolean = DefaultFeatureFlagsProvider.enableWidgetDailySteps,
         override var enableWidgetCaloriesBurn: Boolean = DefaultFeatureFlagsProvider.enableWidgetCaloriesBurn,
         override var enableWidgetRelativeEffort: Boolean = DefaultFeatureFlagsProvider.enableWidgetRelativeEffort,
@@ -62,6 +65,9 @@ class FeatureFlagsAndSplitLogicTest {
             enableRewardedInterstitialAds = true
             enableNativeAds = true
             preferRewardedOnRunCompleted = true
+            enableWidgetTodaySummary = true
+            enableWidgetTodayDistanceRuns = true
+            enableWidgetTodayStepsBurn = true
             enableWidgetDailySteps = true
             enableWidgetCaloriesBurn = true
             enableWidgetRelativeEffort = true
@@ -103,13 +109,17 @@ class FeatureFlagsAndSplitLogicTest {
     }
 
     @Test
-    fun `feature flags toggle each of the 12 pro widgets individually without removing catalog entries`() {
+    fun `feature flags toggle each of the 15 pro widgets individually without removing catalog entries`() {
         val fakeFlags = FakeFeatureFlagsProvider()
-        assertEquals(16, AthletimerWidgetCatalog.allWidgets.size)
-        assertEquals(12, AthletimerWidgetCatalog.proWidgets.size)
-        assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
+        assertEquals(19, AthletimerWidgetCatalog.allWidgets.size)
+        assertEquals(4, AthletimerWidgetCatalog.freeWidgets.size)
+        assertEquals(15, AthletimerWidgetCatalog.proWidgets.size)
+        assertEquals(15, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
 
         val toggles: List<Pair<String, (Boolean) -> Unit>> = listOf(
+            AthletimerWidgetCatalog.ID_TODAY_SUMMARY to { fakeFlags.enableWidgetTodaySummary = it },
+            AthletimerWidgetCatalog.ID_TODAY_DISTANCE_RUNS to { fakeFlags.enableWidgetTodayDistanceRuns = it },
+            AthletimerWidgetCatalog.ID_TODAY_STEPS_BURN to { fakeFlags.enableWidgetTodayStepsBurn = it },
             AthletimerWidgetCatalog.ID_DAILY_STEPS to { fakeFlags.enableWidgetDailySteps = it },
             AthletimerWidgetCatalog.ID_CALORIES_BURN to { fakeFlags.enableWidgetCaloriesBurn = it },
             AthletimerWidgetCatalog.ID_RELATIVE_EFFORT to { fakeFlags.enableWidgetRelativeEffort = it },
@@ -127,20 +137,21 @@ class FeatureFlagsAndSplitLogicTest {
         toggles.forEach { (id, setter) ->
             setter(false)
             assertFalse(fakeFlags.isWidgetEnabled(id))
-            assertEquals(11, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
+            assertEquals(14, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
             assertTrue(AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).none { it.id == id })
 
             setter(true)
             assertTrue(fakeFlags.isWidgetEnabled(id))
-            assertEquals(12, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
+            assertEquals(15, AthletimerWidgetCatalog.enabledProWidgets(fakeFlags).size)
         }
 
         // Free widgets always remain enabled
         AthletimerWidgetCatalog.freeWidgets.forEach { freeSpec ->
             assertTrue(fakeFlags.isWidgetEnabled(freeSpec.id))
         }
-        assertEquals(16, AthletimerWidgetCatalog.allWidgets.size)
-        assertEquals(12, AthletimerWidgetCatalog.proWidgets.size)
+        assertEquals(19, AthletimerWidgetCatalog.allWidgets.size)
+        assertEquals(4, AthletimerWidgetCatalog.freeWidgets.size)
+        assertEquals(15, AthletimerWidgetCatalog.proWidgets.size)
     }
 
     @Test

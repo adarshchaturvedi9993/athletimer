@@ -197,7 +197,13 @@ class RunTrackingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val isAutoPaused = isPaused && app.container.stopwatchCoordinator.state.value.autoPausedByInactivity
+        val coordState = app.container.stopwatchCoordinator.state.value
+        val modeLabel = when (coordState.selectedDistance) {
+            com.luckydev.athletimer.domain.model.SprintDistance.CUSTOM ->
+                getString(R.string.distance_custom_title, coordState.customTargetMeters)
+            else -> coordState.selectedDistance.title
+        }
+        val isAutoPaused = isPaused && coordState.autoPausedByInactivity
         val title = getString(
             when {
                 isAutoPaused -> R.string.notification_tracking_auto_paused
@@ -207,20 +213,46 @@ class RunTrackingService : Service() {
         )
         val duration = TimeFormatter.formatDurationCompact(snap.elapsedMs)
         val distance = TimeFormatter.formatCentimeterDistance(telemetry.exactDistanceCm)
-        val pace = if (telemetry.avgPaceSecPerKm > 0) {
-            "${TimeFormatter.formatPace(telemetry.avgPaceSecPerKm)} /km"
+        val livePace = if (telemetry.currentPaceSecPerKm > 0) {
+            TimeFormatter.formatPace(telemetry.currentPaceSecPerKm)
         } else {
-            "--:-- /km"
+            "--:--"
         }
-        val body = "$duration  ·  $distance  ·  $pace"
+        val avgPace = if (telemetry.avgPaceSecPerKm > 0) {
+            TimeFormatter.formatPace(telemetry.avgPaceSecPerKm)
+        } else {
+            "--:--"
+        }
+        val paceSummary = "$avgPace /km"
+        val speedText = TimeFormatter.formatSpeedKmh(telemetry.currentSpeedMps * 3.6f)
+        val compactBody = "$duration  ·  $distance  ·  $paceSummary"
+        val detailedBody = getString(
+            R.string.notification_tracking_detail_format,
+            modeLabel,
+            duration,
+            distance,
+            livePace,
+            avgPace,
+            speedText,
+            telemetry.caloriesKcal,
+            telemetry.stepsCount
+        )
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
+            .setColor(NOTIFICATION_ACCENT_COLOR)
             .setContentTitle(title)
-            .setContentText(body)
-            .setSubText(getString(R.string.notification_tracking_subtext))
+            .setContentText(compactBody)
+            .setSubText(modeLabel)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .setSummaryText(modeLabel)
+                    .bigText(detailedBody)
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setContentIntent(openAppIntent)
             .addAction(
@@ -229,7 +261,19 @@ class RunTrackingService : Service() {
                 toggleActionIntent
             )
             .addAction(0, getString(R.string.action_stop), finishActionIntent)
-            .build()
+
+        if (!isPaused) {
+            builder
+                .setUsesChronometer(true)
+                .setShowWhen(true)
+                .setWhen(System.currentTimeMillis() - snap.elapsedMs.coerceAtLeast(0L))
+        } else {
+            builder
+                .setUsesChronometer(false)
+                .setShowWhen(false)
+        }
+
+        return builder.build()
     }
 
     private fun createNotificationChannel() {
@@ -270,6 +314,7 @@ class RunTrackingService : Service() {
     companion object {
         private const val CHANNEL_ID = "athletimer_live_run_tracking"
         private const val NOTIFICATION_ID = 4401
+        private const val NOTIFICATION_ACCENT_COLOR = 0xFFD93848.toInt()
         private const val MAX_WAKELOCK_MS = 6L * 60L * 60L * 1000L
 
         const val ACTION_START_OR_UPDATE = "com.luckydev.stopwatch.location.START"

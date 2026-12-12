@@ -1,3 +1,7 @@
+# Enable tighter R8 class repackaging and access modification for smaller DEX size
+-repackageclasses
+-allowaccessmodification
+
 # Keep source file names and line numbers so release stack traces stay readable
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

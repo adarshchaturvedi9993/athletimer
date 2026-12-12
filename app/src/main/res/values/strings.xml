@@ -11,14 +11,8 @@
     <string name="nav_settings">Settings</string>
 
     <!-- Distances -->
-    <string name="distance_100m">100M</string>
-    <string name="distance_100m_desc">Short Sprint</string>
     <string name="distance_100m_title">100M SPRINT</string>
-    <string name="distance_200m">200M</string>
-    <string name="distance_200m_desc">Speed Endurance</string>
     <string name="distance_200m_title">200M SPRINT</string>
-    <string name="distance_400m">400M</string>
-    <string name="distance_400m_desc">Long Sprint</string>
     <string name="distance_400m_title">400M SPRINT</string>
 
     <!-- Stopwatch Status -->
@@ -46,7 +40,6 @@
     <string name="volume_paused_notice">PAUSED VIA VOLUME UP</string>
     <string name="volume_resumed_notice">RESUMED VIA VOLUME UP</string>
     <string name="volume_stopped_notice">STOPPED VIA VOLUME DOWN</string>
-    <string name="volume_hint_active">Vol+ Start/Pause · Vol- Stop</string>
 
     <!-- Quick Stats -->
     <string name="personal_best_100m">100M PB</string>
@@ -152,8 +145,6 @@
     <string name="widget_pb_name">Athletimer Trophy Board</string>
     <string name="widget_pb_description">Personal Bests &amp; Long Run distance summary card with quick launch.</string>
     <string name="settings_section_widget">UNIQUE HOME WIDGETS</string>
-    <string name="settings_add_widget_title">Pin to Home Screen</string>
-    <string name="settings_add_widget_desc">Add custom Burgundy &amp; Cream widgets to your launcher</string>
     <string name="widget_studio_subtitle">Live burgundy &amp; cream instruments with instant home-screen telemetry</string>
     <string name="widget_size_4x2">4×2 WIDGET</string>
     <string name="widget_pin_cta">Pin</string>
@@ -164,7 +155,6 @@
     <string name="distance_long_run">LONG RUN</string>
     <string name="distance_long_run_title">LONG RUN</string>
     <string name="distance_long_run_desc">GPS route &amp; pace</string>
-    <string name="long_run_mode_badge">GPS</string>
     <string name="gps_distance_label">DISTANCE</string>
     <string name="gps_pace_label">CURRENT PACE</string>
     <string name="gps_avg_pace_label">AVG PACE</string>
@@ -174,11 +164,7 @@
     <string name="gps_calories_label">CALORIES</string>
     <string name="gps_signal_searching">GPS…</string>
     <string name="gps_signal_ready">±%1$d m</string>
-    <string name="gps_signal_permission_needed">Enable GPS</string>
     <string name="gps_grant_permission">Enable GPS</string>
-    <string name="gps_route_title">TERRAIN ROUTE</string>
-    <string name="gps_route_waiting">Start running outdoors to trace your route</string>
-    <string name="gps_splits_label">500M / 1KM SPLITS</string>
     <string name="best_long_label">LONGEST RUN</string>
     <string name="notification_channel_tracking">Active Run GPS Tracking</string>
     <string name="notification_tracking_title">Athletimer is tracking your run</string>
@@ -187,17 +173,11 @@
     <string name="notification_tracking_subtext">Live GPS run tracking</string>
 
     <!-- Target Run (Distance & Time) -->
-    <string name="action_choose_run_mode">Choose Run Mode</string>
-    <string name="picker_sheet_title">TARGET RUN GOAL</string>
-    <string name="picker_sheet_subtitle">Enter distance and target time</string>
     <string name="distance_custom">TARGET RUN</string>
     <string name="distance_custom_title">TARGET %1$dM</string>
     <string name="custom_meters_label">Distance (metres)</string>
     <string name="custom_meters_placeholder">e.g. 800</string>
-    <string name="custom_gps_fusion_toggle">GPS Tracking</string>
-    <string name="custom_gps_fusion_desc">Track distance, live pace &amp; route</string>
     <string name="action_set_custom_run">START TARGET %1$dM</string>
-    <string name="sensor_fusion_badge">LIVE</string>
     <string name="target_reached_badge">TARGET REACHED!</string>
     <string name="auto_paused_notice">AUTO-PAUSED · MOVE TO RESUME</string>
     <string name="auto_resumed_notice">AUTO-RESUMED · RUNNING</string>
@@ -220,10 +200,6 @@
     <string name="reward_export_share_cta">Export CSV</string>
     <string name="ad_loading_try_again">Ad is still loading — please try again in a moment.</string>
     <string name="reward_focus_granted">15-minute Ad-Free Track Focus activated!</string>
-    <string name="reward_export_granted">Pro CSV Export &amp; Split Insights unlocked!</string>
-    <string name="history_pro_splits_title">PRO SPLIT PROJECTIONS</string>
-    <string name="history_pro_splits_locked">Watch a short rewarded video to unlock split pace projections &amp; CSV export</string>
-    <string name="history_pro_splits_unlock">Unlock Insights</string>
     <string name="ad_status_ready">Ad Ready</string>
     <string name="ad_status_loading">Loading…</string>
     <string name="ad_status_retry">Retry Ad</string>
@@ -245,8 +221,6 @@
     <string name="warmup_prev_action">Previous stretch</string>
     <string name="warmup_next_action">Next Stretch</string>
     <string name="warmup_start_run_action">Start Long Run</string>
-    <string name="long_run_exit_sprints">Sprints</string>
-    <string name="long_run_warmup_pill">Warm-Up (5)</string>
     <string name="long_run_real_tracking_note">Real GPS + Step Fusion · 0m fake drift</string>
     <string name="long_run_hydration_cue">Hydration check · Stay steady</string>
     <string name="long_run_view_history">History</string>
@@ -265,8 +239,6 @@
 
     <!-- Target Run Time & Pace Feedback -->
     <string name="custom_target_time_label">Target Time</string>
-    <string name="custom_target_time_hint">Minutes &amp; Seconds</string>
-    <string name="custom_target_time_off">Clear</string>
     <string name="custom_target_minutes_label">Min</string>
     <string name="custom_target_seconds_label">Sec</string>
     <string name="custom_target_pace_preview">Target Pace: %1$s /km</string>
@@ -280,7 +252,6 @@
     <string name="camera_orbit_quarter">3/4 View</string>
     <string name="camera_orbit_side">Side</string>
     <string name="camera_orbit_back">Back</string>
-    <string name="camera_drag_hint">Drag 360°</string>
 
     <!-- Background Run & Battery Guard -->
     <string name="bg_guard_title">REQUIRED PERMISSIONS</string>
@@ -299,7 +270,6 @@
     <string name="bg_perm_grant">Allow</string>
     <string name="bg_perm_granted">Granted</string>
     <string name="bg_perm_done">Continue</string>
-    <string name="bg_perm_locked_cta">Grant All (%1$d/%2$d)</string>
     <string name="bg_perm_allow_next">Allow Next</string>
     <string name="bg_perm_counter">%1$d/%2$d Ready</string>
     <string name="bg_tile_fine_title">Precise GPS</string>
@@ -360,14 +330,6 @@
     <string name="hc_open_settings_cta">Open Health Connect</string>
     <string name="hc_rationale_title">HEALTH CONNECT PRIVACY &amp; ACCESS</string>
     <string name="hc_rationale_subtitle">Athletimer integrates securely with Android Health Connect so all your runs and sprints stay synced with your personal health dashboard.</string>
-    <string name="hc_rationale_workout_title">Workouts &amp; Sprints</string>
-    <string name="hc_rationale_workout_desc">Saves completed sprints and long runs as Exercise Sessions with exact duration, splits, and run type.</string>
-    <string name="hc_rationale_route_title">Outdoor GPS Routes</string>
-    <string name="hc_rationale_route_desc">Attaches your filtered GPS track to outdoor Long Runs so your route renders in Health Connect.</string>
-    <string name="hc_rationale_metrics_title">Steps, Distance, Speed &amp; Calories</string>
-    <string name="hc_rationale_metrics_desc">Writes workout telemetry and reads your daily steps, distance, elevation gain, and active/total burn across your Fitness Dashboard.</string>
-    <string name="hc_rationale_wellness_title">Heart Rate, Sleep, Hydration &amp; Weight</string>
-    <string name="hc_rationale_wellness_desc">Reads heart rate, resting heart rate, and sleep duration from connected wearables, and logs water intake or body weight entries you save.</string>
     <string name="hc_rationale_privacy_title">On-Device Control</string>
     <string name="hc_rationale_privacy_desc">Your run and Health Connect records stay on your device and are never uploaded by Athletimer. Ads in the app are served by Google AdMob, which may collect device identifiers separately for advertising; you can revoke or edit permissions anytime inside Health Connect.</string>
 
@@ -436,14 +398,7 @@
 
     <!-- Target Run Dedicated Screen & Haptic Pacing -->
     <string name="custom_run_screen_title">TARGET RUN</string>
-    <string name="custom_run_card_badge">GOAL</string>
-    <string name="custom_run_card_desc">Distance &amp; time goal</string>
     <string name="custom_run_edit_target">Edit Goal</string>
-    <string name="custom_run_set_goal_prompt">Tap Edit Goal to set target time</string>
-    <string name="custom_run_haptic_well_timed">Well Timed</string>
-    <string name="custom_run_haptic_slower">Slower</string>
-    <string name="custom_run_haptic_legend_hint">Pace vibration active</string>
-    <string name="custom_run_manual_mode_label">TARGET CHRONOGRAPH</string>
     <string name="custom_run_pace_waiting">Run 10m+ for pace</string>
     <string name="custom_run_target_pace_short">TARGET %1$s/km</string>
 
@@ -453,11 +408,6 @@
     <string name="share_highlight_cta">Share Map</string>
     <string name="share_run_highlight_cta">Share Highlight</string>
     <string name="share_sprint_highlight_cta">Share Highlight Card</string>
-    <string name="share_studio_title">MAPS HIGHLIGHT STUDIO</string>
-    <string name="share_run_studio_title">RUN HIGHLIGHT STUDIO</string>
-    <string name="share_studio_subtitle">Create a pro route poster or transparent Story sticker</string>
-    <string name="share_run_studio_subtitle">Create a track performance card or transparent Story sticker</string>
-    <string name="share_stats_cta">Share Stats Card</string>
     <string name="share_stats_studio_title">FITNESS STATS STUDIO</string>
     <string name="share_stats_studio_subtitle">Share your steps, distance, streak &amp; readiness card</string>
     <string name="share_theme_satellite">Map Track</string>
@@ -469,7 +419,6 @@
     <string name="share_ratio_square">1:1 Square</string>
     <string name="share_headline_label">Highlight Title</string>
     <string name="share_headline_placeholder">e.g. MORNING TEMPO PUSH</string>
-    <string name="share_toggle_elevation">Route &amp; Profile</string>
     <string name="share_toggle_metrics">Full Telemetry</string>
     <string name="share_toggle_brand">Athletimer Badge</string>
     <string name="share_btn_ig_story">IG Story</string>
@@ -482,14 +431,11 @@
     <string name="share_ig_fallback_msg">Instagram not found — opened system share sheet.</string>
     <string name="share_whatsapp_fallback_msg">WhatsApp not found — opened system share sheet.</string>
     <string name="share_chooser_title">Share Athletimer Highlight</string>
-    <string name="share_promo_footer">RECORDED WITH ATHLETIMER · FREE PRO GPS TRACKER</string>
-    <string name="stats_share_desc">Share fitness summary highlight</string>
     <string name="csv_export_empty_msg">Complete a workout first to export CSV training logs.</string>
     <string name="csv_export_chooser_title">Export Athletimer Log (.csv)</string>
     <string name="share_reward_gate_banner">Watch 1 rewarded ad to unlock Save PNG, IG Story, WhatsApp, Copy Caption &amp; Share</string>
     <string name="share_reward_unlock_cta">Watch Ad to Unlock Share</string>
     <string name="share_reward_granted">Share &amp; Export unlocked! Choose any app or save PNG.</string>
-    <string name="stats_return_workspace_cta">Back to Run</string>
     <string name="action_share_card">Share</string>
     <string name="share_toggle_rings">Rings &amp; Bars</string>
     <string name="custom_gps_toggle_title">GPS Route &amp; Elevation</string>
@@ -504,10 +450,21 @@
     <string name="share_dock_more">More</string>
     <string name="share_sticker_copied_msg">Sticker copied to clipboard — paste into Stories!</string>
     <string name="share_badge_new">NEW</string>
+    <string name="share_templates_free_group">FREE TEMPLATES (6)</string>
+    <string name="share_templates_pro_group">PRO TEMPLATES · WATCH AD TO UNLOCK</string>
+    <string name="share_template_free_badge">FREE</string>
+    <string name="share_template_watch_ad_badge">WATCH AD</string>
+    <string name="share_template_unlocked_badge">UNLOCKED</string>
+    <string name="share_template_unlock_dialog_title">Unlock Share Template</string>
+    <string name="share_template_unlock_dialog_msg">Watch 1 short rewarded video to permanently unlock the \"%1$s\" share template.</string>
+    <string name="share_template_unlock_dialog_cta">Watch Ad to Unlock</string>
+    <string name="share_template_unlocked_toast">%1$s template unlocked!</string>
+    <string name="share_template_reward_banner">Watch 1 rewarded ad to permanently unlock \"%1$s\" template</string>
+    <string name="share_template_reward_cta">Watch Ad to Unlock</string>
 
-    <!-- 13 New Data-Viable Home Screen Widgets (4 Free Total · 12 Watch-Ad Pro) -->
+    <!-- 19 Home Screen Widgets (4 Free · 15 Watch-Ad Pro) -->
     <string name="widget_studio_free_group">FREE WIDGETS (4)</string>
-    <string name="widget_studio_pro_group">PRO WIDGETS (12 · WATCH AD TO UNLOCK)</string>
+    <string name="widget_studio_pro_group">PRO WIDGETS (15 · WATCH AD TO UNLOCK)</string>
     <string name="widget_free_badge">FREE</string>
     <string name="widget_locked_badge">WATCH AD</string>
     <string name="widget_unlocked_badge">UNLOCKED</string>
@@ -653,11 +610,7 @@
 
     <!-- Externalized UI Labels, Units, Analytics & Widget Previews -->
     <string name="unit_meters_short">m</string>
-    <string name="unit_kilometers_short">km</string>
-    <string name="unit_hours_short">h</string>
-    <string name="unit_minutes_short">min</string>
     <string name="unit_kcal_short">kcal</string>
-    <string name="unit_ml_short">ml</string>
     <string name="unit_kg_short">kg</string>
     <string name="unit_bpm_short">bpm</string>
     <string name="unit_spm_short">spm</string>
@@ -672,7 +625,6 @@
     <string name="distance_remaining_format">Remaining %1$s</string>
     <string name="target_goal_chip_format">GOAL %1$s · %2$s/km</string>
     <string name="target_goal_status_format">GOAL %1$s</string>
-    <string name="target_goal_summary_format">Goal %1$s · %2$s</string>
     <string name="delta_seconds_per_km_format">%1$ds/km</string>
     <string name="delta_seconds_per_km_plus_format">+%1$ds/km</string>
     <string name="telemetry_duration_label">DURATION</string>
@@ -751,9 +703,6 @@
     <string name="progress_day_summary_format">%1$s · %2$s · %3$d kcal</string>
     <string name="progress_dot_km_format">%1$.1f\nkm</string>
 
-    <string name="map_hud_alt_saver">SAVER</string>
-    <string name="map_hud_alt_live">LIVE</string>
-    <string name="map_hud_alt_format">ALT %1$dm · %2$s %3$s</string>
     <string name="map_hud_free_pan_format">FREE PAN · %1$d°</string>
     <string name="map_hud_drone_deg_format">DRONE · %1$d°</string>
     <string name="map_hud_drone_2d">DRONE · 2D</string>
@@ -955,20 +904,10 @@
     <string name="map_hud_expand_desc">Expand terrain map</string>
     <string name="map_hud_share_desc">Share map highlight</string>
     <string name="map_hud_close_desc">Close map</string>
-    <string name="map_scale_1km">1km</string>
-    <string name="map_scale_500m">500m</string>
-    <string name="map_scale_200m">200m</string>
-    <string name="map_scale_100m">100m</string>
-    <string name="map_scale_50m">50m</string>
-    <string name="map_scale_20m">20m</string>
-    <string name="map_scale_10m">10m</string>
-    <string name="map_scale_5m">5m</string>
-    <string name="map_scale_2m">2m</string>
     <string name="warmup_cooldown_remaining_dot_format">• %1$s</string>
     <string name="warmup_live_form_yaw_format">%1$s · %2$d°</string>
     <string name="target_goal_delta_format">Goal %1$s · %2$s</string>
 
-    <string name="map_hud_alt_lite">LITE</string>
     <string name="map_style_auto_short">AUTO</string>
     <string name="map_style_auto_full">Auto Theme</string>
     <string name="map_style_dark_short">DARK</string>
@@ -1024,7 +963,6 @@
     <string name="widget_preview_delta_neg_wk_format">%1$d%% vs last wk</string>
     <string name="widget_preview_pct_signed_format">+%1$d%%</string>
     <string name="widget_preview_sleep_duration_format">%1$dh%2$dm</string>
-    <string name="widget_preview_0_km">0 km</string>
     <string name="widget_preview_0_0_kmh">0.0</string>
 
     <!-- Share Image Localized Strings -->
@@ -1104,4 +1042,153 @@
     <string name="share_img_hc_telemetry">HEALTH CONNECT &amp; FITNESS TELEMETRY</string>
     <string name="share_img_complete_tracker">COMPLETE FITNESS &amp; RUN TRACKER</string>
     <string name="share_img_android_app">ANDROID APP</string>
+
+    <!-- Built-in Legal Documents & First-Launch Consent -->
+    <string name="legal_contact_email">TODO-add-your-email@example.com</string>
+    <string name="legal_section_title">LEGAL</string>
+    <string name="legal_last_updated_format">Last updated: %1$s</string>
+    <string name="legal_back_desc">Back</string>
+    <string name="legal_read_privacy_policy">Read Privacy Policy</string>
+
+    <string name="legal_onboarding_title">WELCOME TO ATHLETIMER</string>
+    <string name="legal_onboarding_prefix">By continuing you agree to the</string>
+    <string name="legal_onboarding_and">and</string>
+
+    <string name="legal_privacy_title">Privacy Policy</string>
+    <string name="legal_privacy_subtitle">Built-in offline privacy notice for Athletimer</string>
+    <string name="legal_privacy_row_desc">How run history, GPS routes, Health Connect, maps, and ads handle data</string>
+    <string name="legal_privacy_sec_data_heading">1. Data Athletimer Handles</string>
+    <string name="legal_privacy_sec_data_body">Athletimer handles your workout and run history (durations, sprint distances, timestamps, splits, pace, speed, elevation gain, estimated calories, cadence, steps, and notes), outdoor GPS routes, optional Android Health Connect records (workouts, routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and body weight), and your app preferences, daily/weekly goals, and unlocked widget states.</string>
+    <string name="legal_privacy_sec_storage_heading">2. Stored Only on Your Device</string>
+    <string name="legal_privacy_sec_storage_body">Athletimer does not run a developer server or user account system. All run history, GPS route traces, settings, goals, and optional offline map regions are stored locally on your device using Room and Jetpack DataStore. Generated share images and CSV exports are written temporarily to app cache and only saved or shared when you choose to do so.</string>
+    <string name="legal_privacy_sec_permissions_heading">3. Permissions &amp; Why They Are Used</string>
+    <string name="legal_privacy_sec_permissions_body">• Location (ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION): Measures real-time outdoor GPS distance, pace, speed, elevation, and route traces during Long Runs and GPS Target Runs, and centers optional offline map downloads.\n• Background Location (ACCESS_BACKGROUND_LOCATION): Continues GPS route and split tracking while your screen is off or you switch apps during an active run.\n• Foreground Service &amp; Notifications (FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS): Keeps the active run tracker running reliably with a visible ongoing notification.\n• Wake Lock &amp; Battery Exemption (WAKE_LOCK, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents Android power management from interrupting active GPS run timing.\n• Activity Recognition (ACTIVITY_RECOGNITION): Reads hardware step sensors for cadence, step counts, and auto-pause/auto-resume.\n• Vibrate (VIBRATE): Provides tactile stopwatch and target-pace haptics.\n• Network (INTERNET, ACCESS_NETWORK_STATE): Checks connectivity, loads OpenFreeMap map tiles when online, fetches Google UMP consent forms, and loads Google AdMob ads.\n• Health Connect (android.permission.health.*): Optionally reads and writes workouts, GPS routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and weight locally with Android Health Connect.</string>
+    <string name="legal_privacy_sec_admob_heading">4. Google AdMob &amp; Privacy Options</string>
+    <string name="legal_privacy_sec_admob_body">Athletimer uses Google AdMob to display ads and Google User Messaging Platform (UMP) to request consent before initializing ads where required. Google AdMob may collect device identifiers (such as the Android Advertising ID), IP address, app interaction events, and diagnostic data to serve, limit, and measure ads. Where consent applies, you can review or change your ad consent choices anytime in Settings → About Athletimer → Privacy Options.</string>
+    <string name="legal_privacy_sec_maps_heading">5. OpenFreeMap Map Tiles</string>
+    <string name="legal_privacy_sec_maps_body">When you open the live terrain map or download an optional offline map area, map styles and vector tiles are fetched directly from OpenFreeMap (using OpenStreetMap data). As part of standard internet requests, the map tile provider can see your IP address and the geographic map area being requested.</string>
+    <string name="legal_privacy_sec_delete_heading">6. How to Delete All Your Data</string>
+    <string name="legal_privacy_sec_delete_body">You can permanently erase all locally stored runs, preferences, unlocked widgets, offline map caches, and cached share exports anytime using the Settings → Data Management → Delete All My Data button. Health Connect records can be managed or deleted in Android Health Connect settings, and uninstalling Athletimer removes all internal app files.</string>
+    <string name="legal_privacy_sec_children_heading">7. Children\'s Privacy</string>
+    <string name="legal_privacy_sec_children_body">Athletimer is not directed at children under the age of 13 (or the minimum age required in your region) and does not knowingly collect personal information from children.</string>
+    <string name="legal_privacy_sec_contact_heading">8. Contact</string>
+    <string name="legal_privacy_sec_contact_body">If you have any questions about this Privacy Policy or your data, contact: %1$s</string>
+
+    <string name="legal_terms_title">Terms of Use</string>
+    <string name="legal_terms_subtitle">Rules and conditions for using Athletimer</string>
+    <string name="legal_terms_row_desc">Personal fitness use, no warranty, accuracy, liability, and third-party services</string>
+    <string name="legal_terms_sec_use_heading">1. Personal, Non-Commercial Fitness Use</string>
+    <string name="legal_terms_sec_use_body">Athletimer is licensed to you for personal, non-commercial athletic timing, run tracking, and fitness record keeping. You agree not to misuse the application, interfere with its operation, or use it for unlawful or unsafe activities.</string>
+    <string name="legal_terms_sec_warranty_heading">2. No Warranty</string>
+    <string name="legal_terms_sec_warranty_body">Athletimer is provided on an \"AS IS\" and \"AS AVAILABLE\" basis without warranties of any kind, express or implied, including fitness for a particular purpose, uninterrupted availability, or error-free operation.</string>
+    <string name="legal_terms_sec_accuracy_heading">3. Accuracy of GPS &amp; Timing Not Guaranteed</string>
+    <string name="legal_terms_sec_accuracy_body">Chronograph timing, GPS distance, route coordinates, pace, speed, elevation gain, calorie estimates, cadence, and race predictions depend on device hardware, sensor calibration, satellite reception, and operating system behavior. Accuracy is not guaranteed, and Athletimer must not be relied upon as official competition timing or precision surveying equipment.</string>
+    <string name="legal_terms_sec_liability_heading">4. Limitation of Liability</string>
+    <string name="legal_terms_sec_liability_body">To the fullest extent permitted by applicable law, the developer of Athletimer shall not be liable for any direct, indirect, incidental, consequential, or special damages, data loss, or personal injury arising out of or related to your use of or inability to use the app.</string>
+    <string name="legal_terms_sec_third_party_heading">5. Third-Party Services</string>
+    <string name="legal_terms_sec_third_party_body">Certain features rely on third-party or system services, including Google AdMob and UMP consent, OpenFreeMap / OpenStreetMap map tiles, Google Play Services Location, and Android Health Connect. Their availability and terms are governed by their respective providers.</string>
+
+    <string name="legal_health_title">Health &amp; Safety Disclaimer</string>
+    <string name="legal_health_subtitle">Important exercise and safety notice</string>
+    <string name="legal_health_row_desc">Not a medical device, consult a doctor, and stay aware of your surroundings</string>
+    <string name="legal_health_sec_medical_heading">1. Not a Medical Device or Medical Advice</string>
+    <string name="legal_health_sec_medical_body">Athletimer is a general fitness and timing tool only. It is not a medical device and does not provide medical advice, diagnosis, treatment, or clinical monitoring. Metrics such as estimated VO2max, calories, recovery readiness, heart rate summaries, and race predictions are for informational purposes only.</string>
+    <string name="legal_health_sec_doctor_heading">2. Consult a Doctor Before Intense Exercise</string>
+    <string name="legal_health_sec_doctor_body">Talk to a physician or qualified healthcare professional before starting any new workout program, sprinting regimen, or intense endurance training—especially if you have a medical condition, cardiovascular concern, injury, or have been inactive. Stop exercising immediately if you feel dizzy, faint, short of breath, or in pain.</string>
+    <string name="legal_health_sec_safety_heading">3. Stay Aware of Traffic &amp; Surroundings</string>
+    <string name="legal_health_sec_safety_body">Always pay full attention to traffic, road crossings, cyclists, pedestrians, uneven surfaces, weather, and obstacles while running outdoors. Do not rely on map visuals or audio cues in place of watching your surroundings.</string>
+    <string name="legal_health_sec_responsible_heading">4. Safe &amp; Responsible Use</string>
+    <string name="legal_health_sec_responsible_body">Do not interact with the screen while running in hazardous areas, crossing streets, or operating any vehicle. Keep audio volumes low enough to hear approaching hazards and follow all local laws and track rules.</string>
+
+    <string name="legal_licenses_title">Open-Source Licenses &amp; Attributions</string>
+    <string name="legal_licenses_subtitle">Libraries, map data, and services used by Athletimer</string>
+    <string name="legal_licenses_row_desc">MapLibre, OpenFreeMap, OpenMapTiles, OpenStreetMap, AndroidX, Kotlin, Room, and Google SDKs</string>
+    <string name="oss_maplibre_name">MapLibre Native Android SDK</string>
+    <string name="oss_maplibre_license">BSD 2-Clause License</string>
+    <string name="oss_openfreemap_name">OpenFreeMap</string>
+    <string name="oss_openfreemap_license">MIT License (Public Vector Tile Hosting)</string>
+    <string name="oss_openmaptiles_name">OpenMapTiles</string>
+    <string name="oss_openmaptiles_license">CC-BY 4.0 / BSD 3-Clause License</string>
+    <string name="oss_osm_name">OpenStreetMap Contributors</string>
+    <string name="oss_osm_license">Open Database License (ODbL 1.0)</string>
+    <string name="oss_androidx_compose_name">AndroidX &amp; Jetpack Compose</string>
+    <string name="oss_kotlin_kotlinx_name">Kotlin &amp; kotlinx.coroutines</string>
+    <string name="oss_room_name">AndroidX Room</string>
+    <string name="oss_androidx_jetpack_name">AndroidX Core, Splashscreen, Activity, Lifecycle, Navigation &amp; DataStore</string>
+    <string name="oss_play_services_location_name">Google Play Services Location</string>
+    <string name="oss_admob_ump_name">Google AdMob (Mobile Ads SDK) &amp; User Messaging Platform (UMP)</string>
+    <string name="oss_health_connect_name">Android Health Connect Client</string>
+    <string name="oss_test_libs_name">JUnit 4, Robolectric &amp; AndroidX Test (Test Suite)</string>
+    <string name="oss_apache_2_license">Apache License 2.0</string>
+    <string name="oss_google_android_sdk_license">Android Software Development Kit License</string>
+    <string name="oss_test_libs_license">EPL 1.0 / MIT License / Apache License 2.0</string>
+
+    <!-- Permission Start Gate & Music Volume Dialog -->
+    <string name="bg_perm_later">Later</string>
+    <string name="bg_perm_blocked_start_banner">Enable all required permissions below before starting any sprint or run.</string>
+    <string name="volume_music_dialog_title">Sprint Volume Keys &amp; Music</string>
+    <string name="volume_music_dialog_body">Allow Volume + / - to start, pause, or stop Sprint PB (100M, 200M, 400M) even while music or media is playing? Long Run and Target Run always keep normal media volume.</string>
+    <string name="volume_music_allow_cta">Enable During Music</string>
+    <string name="volume_music_keep_media_cta">Music Volume Only</string>
+
+    <!-- 5 OpenFreeMap Themes & Map-First Running HUD -->
+    <string name="map_style_auto_desc">Matches your active Light or Dark app theme</string>
+    <string name="map_style_liberty_short">LIBERTY</string>
+    <string name="map_style_liberty_full">Liberty Street</string>
+    <string name="map_style_liberty_desc">Classic vibrant OpenFreeMap streets &amp; parks</string>
+    <string name="map_style_bright_short">BRIGHT</string>
+    <string name="map_style_bright_full">Bright Trail</string>
+    <string name="map_style_bright_desc">Crisp high-contrast daylight roads &amp; paths</string>
+    <string name="map_style_minimal_desc">Clean silver-light Positron terrain surface</string>
+    <string name="map_style_dark_desc">Stealth dark mode night track</string>
+    <string name="map_style_fiord_short">FIORD</string>
+    <string name="map_style_fiord_full">Fiord Steel</string>
+    <string name="map_style_fiord_desc">Nordic slate-blue endurance terrain</string>
+    <string name="map_layers_picker_title">MAP THEMES</string>
+    <string name="map_layers_picker_subtitle">Choose from 5 live OpenFreeMap vector styles</string>
+    <string name="map_layers_button_desc">Choose map theme</string>
+    <string name="map_layers_badge_count">5</string>
+    <string name="run_hud_gps_acquired">GPS Acquired</string>
+    <string name="run_hud_gps_acquiring">Acquiring GPS</string>
+    <string name="run_hud_gps_disabled">GPS Permission Needed</string>
+    <string name="run_hud_expand_metrics_desc">Expand live metrics</string>
+    <string name="run_hud_collapse_metrics_desc">Collapse live metrics</string>
+    <string name="run_hud_avg_pace_col">Avg pace (/km)</string>
+    <string name="run_hud_distance_km_col">Distance (km)</string>
+    <string name="run_hud_distance_m_col">Distance (m)</string>
+    <string name="run_hud_time_col">Time</string>
+    <string name="run_hud_tap_edit_target">Tap to adjust target &amp; pace</string>
+    <string name="run_hud_tap_warmup_cue">Ready · Tap Warm-Up to prep</string>
+    <string name="run_hud_warmup_label">Warm-Up</string>
+    <string name="run_hud_target_label">Target</string>
+    <string name="run_hud_cooldown_label">Cool-Down</string>
+    <string name="run_hud_history_label">History</string>
+    <string name="run_hud_settings_desc">Open Settings</string>
+    <string name="run_hud_back_desc">Back to Home</string>
+
+    <!-- Unique Starting Screen, Live Notification & Streamlined Settings -->
+    <string name="home_perm_ready_pill">PERMS READY</string>
+    <string name="home_perm_setup_pill_format">SETUP %1$d/%2$d</string>
+    <string name="home_sprint_vol_active">VOL +/- SPRINT PB</string>
+    <string name="home_sprint_vol_paused_music">VOL OFF IN MUSIC</string>
+    <string name="home_sprint_vol_off">VOL KEYS OFF</string>
+    <string name="settings_volume_music_title">Sprint Volume Keys During Music</string>
+    <string name="settings_volume_music_desc">Allow Vol+ / Vol- to control 100M, 200M &amp; 400M Sprint PB even while music plays</string>
+    <string name="settings_map_theme_label">Live Map Theme</string>
+    <string name="settings_map_theme_desc">Pick from 5 OpenFreeMap styles or follow app theme</string>
+    <string name="notification_tracking_detail_format">%1$s · %2$s · %3$s\nPace %4$s/km · Avg %5$s/km · %6$s · %7$d kcal · %8$d steps</string>
+
+    <!-- 3 New Free Daily Summary Widgets -->
+    <string name="widget_today_summary_name">Today Summary</string>
+    <string name="widget_today_summary_desc">Today\'s steps, run distance, workouts today, and calories burned.</string>
+    <string name="widget_today_distance_runs_name">Today Distance &amp; Runs</string>
+    <string name="widget_today_distance_runs_desc">Today\'s distance vs goal plus today\'s run count &amp; active minutes.</string>
+    <string name="widget_today_steps_burn_name">Today Steps &amp; Burn</string>
+    <string name="widget_today_steps_burn_desc">Compact 2×2 daily steps vs goal with calories &amp; distance today.</string>
+    <string name="widget_preview_today_summary">TODAY SUMMARY</string>
+    <string name="widget_preview_today_runs">RUNS TODAY</string>
+    <string name="widget_preview_today_dist">DIST TODAY</string>
+    <string name="widget_preview_today_cal">TODAY CAL</string>
+    <string name="widget_preview_runs_today_format">%1$d RUNS TODAY · %2$d MIN</string>
+    <string name="widget_preview_kcal_today_footer_format">%1$s kcal · %2$s</string>
 </resources>

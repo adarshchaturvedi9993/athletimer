@@ -79,6 +79,9 @@ abstract class BaseDataWidgetProvider(
 
             return when (spec.id) {
                 AthletimerWidgetCatalog.ID_WEEKLY_GOAL -> WidgetProgressRemoteViews.buildWeeklyGoalViews(context, snapshot)
+                AthletimerWidgetCatalog.ID_TODAY_SUMMARY -> WidgetTelemetryRemoteViews.buildTodaySummaryViews(context, snapshot)
+                AthletimerWidgetCatalog.ID_TODAY_DISTANCE_RUNS -> WidgetProgressRemoteViews.buildTodayDistanceRunsViews(context, snapshot)
+                AthletimerWidgetCatalog.ID_TODAY_STEPS_BURN -> WidgetProgressRemoteViews.buildTodayStepsBurnViews(context, snapshot)
                 AthletimerWidgetCatalog.ID_WEEKLY_STREAK -> WidgetProgressRemoteViews.buildWeeklyStreakViews(context, snapshot)
                 AthletimerWidgetCatalog.ID_HYDRATION -> WidgetProgressRemoteViews.buildHydrationViews(context, snapshot)
 

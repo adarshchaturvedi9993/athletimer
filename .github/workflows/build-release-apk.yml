@@ -117,8 +117,6 @@ jobs:
           fi
 
       - name: Build release APK
-        env:
-          PRIVACY_POLICY_URL: ${{ secrets.PRIVACY_POLICY_URL }}
         shell: bash
         run: ./gradlew :app:assembleRelease --stacktrace --no-daemon
 
@@ -142,7 +140,18 @@ jobs:
             exit 1
           fi
 
-          echo "Verified release APK: $APK_PATH"
+          APK_BYTES=$(wc -c < "$APK_PATH" | tr -d '[:space:]')
+          APK_HUMAN=$(ls -lh "$APK_PATH" | awk '{print $5}')
+          echo "Verified release APK: $APK_PATH ($APK_BYTES bytes / $APK_HUMAN)"
+
+          echo "=== 25 largest entries inside release APK ==="
+          unzip -lv "$APK_PATH" | awk 'NR>3 && NF>=8 && $3 ~ /^[0-9]+$/ {print}' | sort -k3 -rn | awk 'NR<=25'
+
+          if ! unzip -Z1 "$APK_PATH" | grep -qx "lib/arm64-v8a/libmaplibre.so"; then
+            echo "::error::Missing required native library lib/arm64-v8a/libmaplibre.so inside release APK!"
+            exit 1
+          fi
+          echo "Verified native library present: lib/arm64-v8a/libmaplibre.so"
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4

@@ -23,6 +23,9 @@ object FeatureFlags {
     const val enableNativeAds: Boolean = false
     const val preferRewardedOnRunCompleted: Boolean = false
 
+    const val enableWidgetTodaySummary: Boolean = true
+    const val enableWidgetTodayDistanceRuns: Boolean = true
+    const val enableWidgetTodayStepsBurn: Boolean = true
     const val enableWidgetDailySteps: Boolean = true
     const val enableWidgetCaloriesBurn: Boolean = true
     const val enableWidgetRelativeEffort: Boolean = true
@@ -49,6 +52,9 @@ interface FeatureFlagsProvider {
     val enableNativeAds: Boolean
     val preferRewardedOnRunCompleted: Boolean
 
+    val enableWidgetTodaySummary: Boolean
+    val enableWidgetTodayDistanceRuns: Boolean
+    val enableWidgetTodayStepsBurn: Boolean
     val enableWidgetDailySteps: Boolean
     val enableWidgetCaloriesBurn: Boolean
     val enableWidgetRelativeEffort: Boolean
@@ -63,6 +69,9 @@ interface FeatureFlagsProvider {
     val enableWidgetLastRun: Boolean
 
     fun isProWidgetEnabled(id: String): Boolean = when (id) {
+        AthletimerWidgetCatalog.ID_TODAY_SUMMARY -> enableWidgetTodaySummary
+        AthletimerWidgetCatalog.ID_TODAY_DISTANCE_RUNS -> enableWidgetTodayDistanceRuns
+        AthletimerWidgetCatalog.ID_TODAY_STEPS_BURN -> enableWidgetTodayStepsBurn
         AthletimerWidgetCatalog.ID_DAILY_STEPS -> enableWidgetDailySteps
         AthletimerWidgetCatalog.ID_CALORIES_BURN -> enableWidgetCaloriesBurn
         AthletimerWidgetCatalog.ID_RELATIVE_EFFORT -> enableWidgetRelativeEffort
@@ -96,6 +105,9 @@ object DefaultFeatureFlagsProvider : FeatureFlagsProvider {
     override val enableNativeAds: Boolean = FeatureFlags.enableNativeAds
     override val preferRewardedOnRunCompleted: Boolean = FeatureFlags.preferRewardedOnRunCompleted
 
+    override val enableWidgetTodaySummary: Boolean = FeatureFlags.enableWidgetTodaySummary
+    override val enableWidgetTodayDistanceRuns: Boolean = FeatureFlags.enableWidgetTodayDistanceRuns
+    override val enableWidgetTodayStepsBurn: Boolean = FeatureFlags.enableWidgetTodayStepsBurn
     override val enableWidgetDailySteps: Boolean = FeatureFlags.enableWidgetDailySteps
     override val enableWidgetCaloriesBurn: Boolean = FeatureFlags.enableWidgetCaloriesBurn
     override val enableWidgetRelativeEffort: Boolean = FeatureFlags.enableWidgetRelativeEffort

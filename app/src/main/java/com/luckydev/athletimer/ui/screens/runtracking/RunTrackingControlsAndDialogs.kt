@@ -42,8 +42,10 @@ import com.luckydev.athletimer.ads.AdLoadStatus
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchStatus
+import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.share.HighlightShareData
+import com.luckydev.athletimer.share.HighlightTemplateStyle
 import com.luckydev.athletimer.ui.StopwatchUiState
 import com.luckydev.athletimer.ui.components.FullScreenRunMapDialog
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
@@ -351,7 +353,7 @@ internal fun RunTrackingDialogs(
     offlineMapState: OfflineMapUiState,
     isRunning: Boolean,
     primaryContentColor: Color,
-    isShareUnlocked: Boolean,
+    unlockedTemplateIds: Set<String>,
     rewardedAdStatus: AdLoadStatus,
     isNetworkConnected: Boolean,
     showFullScreenMap: Boolean,
@@ -365,7 +367,8 @@ internal fun RunTrackingDialogs(
     onDownloadMap: () -> Unit,
     onCancelMapDownload: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onClearMapCache: () -> Unit,
-    onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit,
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit,
     onConfirmStop: () -> Unit,
     onDismissStopConfirmation: () -> Unit,
     onConfirmDiscard: () -> Unit,
@@ -387,6 +390,8 @@ internal fun RunTrackingDialogs(
             isActive = isRunning,
             animationsEnabled = settings.animationsEnabled,
             mapState = offlineMapState,
+            initialVisualStyle = settings.mapVisualStyle,
+            onVisualStyleSelected = onSelectMapStyle,
             onDownloadMap = onDownloadMap,
             onCancelDownload = onCancelMapDownload,
             onShareClick = onShareFromMap,
@@ -401,10 +406,10 @@ internal fun RunTrackingDialogs(
         ShareHighlightStudioDialog(
             data = shareData,
             showCentiseconds = settings.showCentiseconds,
-            isShareUnlocked = isShareUnlocked,
+            unlockedTemplateIds = unlockedTemplateIds,
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,
-            onWatchRewardedAd = onWatchRewardedAd,
+            onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
             onDismiss = onDismissShareHighlightDialog
         )
     }

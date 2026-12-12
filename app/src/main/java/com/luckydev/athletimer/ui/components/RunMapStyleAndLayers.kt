@@ -3,9 +3,16 @@ package com.luckydev.athletimer.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.domain.model.RoutePoint
 import com.luckydev.athletimer.map.MapStyleProvider
+import com.luckydev.athletimer.ui.theme.MapSwatchAuto
+import com.luckydev.athletimer.ui.theme.MapSwatchBright
+import com.luckydev.athletimer.ui.theme.MapSwatchDark
+import com.luckydev.athletimer.ui.theme.MapSwatchFiord
+import com.luckydev.athletimer.ui.theme.MapSwatchLiberty
+import com.luckydev.athletimer.ui.theme.MapSwatchMinimal
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
@@ -37,25 +44,55 @@ private const val MARKERS_SOURCE_ID = "athletimer-markers-source"
 private const val START_MARKER_LAYER_ID = "athletimer-start-marker-layer"
 private const val RUNNER_MARKER_LAYER_ID = "athletimer-runner-marker-layer"
 
-enum class MapVisualStyle(
-    @StringRes val shortLabelRes: Int,
-    @StringRes val fullLabelRes: Int
-) {
-    AUTO(R.string.map_style_auto_short, R.string.map_style_auto_full),
-    DARK(R.string.map_style_dark_short, R.string.map_style_dark_full),
-    MINIMAL(R.string.map_style_minimal_short, R.string.map_style_minimal_full);
+typealias MapVisualStyle = com.luckydev.athletimer.map.MapVisualStyle
 
-    fun resolveStyleUrl(isDarkTheme: Boolean): String = when (this) {
-        AUTO -> MapStyleProvider.defaultStyleUrl(isDarkTheme)
-        DARK -> MapStyleProvider.DARK_STYLE_URL
-        MINIMAL -> MapStyleProvider.POSITRON_STYLE_URL
+val MapVisualStyle.shortLabelRes: Int
+    @StringRes get() = when (this) {
+        MapVisualStyle.AUTO -> R.string.map_style_auto_short
+        MapVisualStyle.LIBERTY -> R.string.map_style_liberty_short
+        MapVisualStyle.BRIGHT -> R.string.map_style_bright_short
+        MapVisualStyle.MINIMAL -> R.string.map_style_minimal_short
+        MapVisualStyle.DARK -> R.string.map_style_dark_short
+        MapVisualStyle.FIORD -> R.string.map_style_fiord_short
     }
 
-    fun isDarkLook(isDarkTheme: Boolean): Boolean = when (this) {
-        AUTO -> isDarkTheme
-        DARK -> true
-        MINIMAL -> false
+val MapVisualStyle.fullLabelRes: Int
+    @StringRes get() = when (this) {
+        MapVisualStyle.AUTO -> R.string.map_style_auto_full
+        MapVisualStyle.LIBERTY -> R.string.map_style_liberty_full
+        MapVisualStyle.BRIGHT -> R.string.map_style_bright_full
+        MapVisualStyle.MINIMAL -> R.string.map_style_minimal_full
+        MapVisualStyle.DARK -> R.string.map_style_dark_full
+        MapVisualStyle.FIORD -> R.string.map_style_fiord_full
     }
+
+val MapVisualStyle.descriptionRes: Int
+    @StringRes get() = when (this) {
+        MapVisualStyle.AUTO -> R.string.map_style_auto_desc
+        MapVisualStyle.LIBERTY -> R.string.map_style_liberty_desc
+        MapVisualStyle.BRIGHT -> R.string.map_style_bright_desc
+        MapVisualStyle.MINIMAL -> R.string.map_style_minimal_desc
+        MapVisualStyle.DARK -> R.string.map_style_dark_desc
+        MapVisualStyle.FIORD -> R.string.map_style_fiord_desc
+    }
+
+val MapVisualStyle.swatchColor: Color
+    get() = when (this) {
+        MapVisualStyle.AUTO -> MapSwatchAuto
+        MapVisualStyle.LIBERTY -> MapSwatchLiberty
+        MapVisualStyle.BRIGHT -> MapSwatchBright
+        MapVisualStyle.MINIMAL -> MapSwatchMinimal
+        MapVisualStyle.DARK -> MapSwatchDark
+        MapVisualStyle.FIORD -> MapSwatchFiord
+    }
+
+fun MapVisualStyle.resolveStyleUrl(isDarkTheme: Boolean): String =
+    MapStyleProvider.styleUrl(this, isDarkTheme)
+
+fun MapVisualStyle.isDarkLook(isDarkTheme: Boolean): Boolean = when (this) {
+    MapVisualStyle.AUTO -> isDarkTheme
+    MapVisualStyle.DARK, MapVisualStyle.FIORD -> true
+    MapVisualStyle.LIBERTY, MapVisualStyle.BRIGHT, MapVisualStyle.MINIMAL -> false
 }
 
 @Composable

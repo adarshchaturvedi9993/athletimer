@@ -76,6 +76,7 @@ class FitnessDashboardCalculatorTest {
         assertEquals(5_000, model.todayDistanceMeters)
         assertEquals(320, model.todayCaloriesKcal)
         assertEquals(30, model.todayActiveMinutes)
+        assertEquals(1, model.todayWorkoutsCount)
         assertEquals(0.54f, model.stepsGoalProgress, 0.01f)
         assertEquals(1.0f, model.distanceGoalProgress, 0.001f)
         assertEquals(0.64f, model.caloriesGoalProgress, 0.01f)

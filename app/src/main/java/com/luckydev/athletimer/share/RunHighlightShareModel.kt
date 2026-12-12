@@ -14,14 +14,15 @@ enum class HighlightTemplateStyle(
     val id: String,
     val displayName: String,
     val isTransparent: Boolean,
-    val isFeaturedNew: Boolean = false
+    val isFeaturedNew: Boolean = false,
+    val isFree: Boolean = false
 ) {
-    LIGHT_MAP_POSTER("light_map_poster", "Map Card", isTransparent = false),
-    DARK_FRAME_INSET_MAP("dark_frame_inset", "Poster Frame", isTransparent = false),
-    STICKER_HUD_3COL("sticker_hud_3col", "3-Stat HUD", isTransparent = true),
-    STICKER_HUD_6COL("sticker_hud_6col", "6-Stat HUD", isTransparent = true),
-    START_TIME_PILL("start_time_pill", "Start Time", isTransparent = true, isFeaturedNew = true),
-    LOCATION_BADGE("location_badge", "Location Tag", isTransparent = true, isFeaturedNew = true),
+    LIGHT_MAP_POSTER("light_map_poster", "Map Card", isTransparent = false, isFree = true),
+    DARK_FRAME_INSET_MAP("dark_frame_inset", "Poster Frame", isTransparent = false, isFree = true),
+    STICKER_HUD_3COL("sticker_hud_3col", "3-Stat HUD", isTransparent = true, isFree = true),
+    STICKER_HUD_6COL("sticker_hud_6col", "6-Stat HUD", isTransparent = true, isFree = true),
+    START_TIME_PILL("start_time_pill", "Start Time", isTransparent = true, isFeaturedNew = true, isFree = true),
+    LOCATION_BADGE("location_badge", "Location Tag", isTransparent = true, isFeaturedNew = true, isFree = true),
     STAMP_TICKET("stamp_ticket", "Run Stamp", isTransparent = true),
     VERTICAL_ROUTE_EDGE("vertical_route_edge", "Route Edge", isTransparent = true),
     VERTICAL_EDGE_CLEAN("vertical_edge_clean", "Clean Edge", isTransparent = true),
@@ -35,7 +36,20 @@ enum class HighlightTemplateStyle(
     ROUTE_TRIO_SHOE("route_trio_shoe", "Route Trio", isTransparent = true),
     MINIMAL_ROUTE_MARK("minimal_route_mark", "Pure Route", isTransparent = true),
     SATELLITE_FLYOVER_POSTER("map_flyover", "Map 3D", isTransparent = false),
-    LIGHT_MAP_MINIMAL_REPLAY("light_map_replay", "Minimal Map", isTransparent = false)
+    LIGHT_MAP_MINIMAL_REPLAY("light_map_replay", "Minimal Map", isTransparent = false);
+
+    companion object {
+        val freeTemplates: List<HighlightTemplateStyle>
+            get() = entries.filter { it.isFree }
+
+        val proTemplates: List<HighlightTemplateStyle>
+            get() = entries.filter { !it.isFree }
+
+        fun isTemplateUnlocked(
+            style: HighlightTemplateStyle,
+            unlockedTemplateIds: Set<String>
+        ): Boolean = style.isFree || unlockedTemplateIds.contains(style.id)
+    }
 }
 
 enum class HighlightCardTheme(val id: String) {
