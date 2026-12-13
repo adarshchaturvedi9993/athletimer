@@ -85,23 +85,7 @@ android {
     getByName("androidTest").assets.directories.add("$projectDir/schemas")
   }
   androidResources {
-    localeFilters += listOf("en")
-  }
-  packaging {
-    jniLibs {
-      useLegacyPackaging = true
-    }
-    resources {
-      excludes += listOf(
-        "/META-INF/{AL2.0,LGPL2.1}",
-        "/META-INF/*.version",
-        "DebugProbesKt.bin",
-        "kotlin-tooling-metadata.json"
-      )
-    }
-  }
-  androidResources {
-    localeFilters += listOf("en")
+    localeFilters += listOf("en", "hi")
   }
   packaging {
     jniLibs {

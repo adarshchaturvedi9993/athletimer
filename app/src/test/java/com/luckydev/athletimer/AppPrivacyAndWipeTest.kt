@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.luckydev.athletimer.data.local.AthletimerDatabase
 import com.luckydev.athletimer.data.local.PreferencesRepository
 import com.luckydev.athletimer.data.repository.HistoryRepository
+import com.luckydev.athletimer.diagnostics.LocalCrashReporter
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.ThemeMode
@@ -170,16 +171,23 @@ class AppPrivacyAndWipeTest {
             parentFile?.mkdirs()
             writeText("a,b\n1,2\n")
         }
+        val lastCrashFile = LocalCrashReporter.writeCrashReport(
+            baseDir = context.filesDir,
+            threadName = "main",
+            throwable = IllegalStateException("Wipe test crash")
+        )
 
         assertEquals(1, repository.totalSessionCount.first())
         assertTrue(offlineDbFile.exists())
         assertTrue(highlightFile.exists())
         assertTrue(csvExportFile.exists())
+        assertTrue(lastCrashFile.exists())
 
         repository.clearAllHistory()
         prefsRepo.clearAll()
         mapRepo.clearCacheAndWait()
         SocialShareDispatcher.clearSavedShareFiles(context)
+        LocalCrashReporter.clearReports(context)
 
         assertEquals(0, repository.totalSessionCount.first())
         assertEquals(AppSettings(), prefsRepo.getInitialSettings())
@@ -188,6 +196,7 @@ class AppPrivacyAndWipeTest {
         assertEquals(false, offlineDbFile.exists())
         assertEquals(false, File(context.cacheDir, "shared_highlights").exists())
         assertEquals(false, File(context.cacheDir, "shared_exports").exists())
+        assertEquals(false, lastCrashFile.exists())
         assertEquals(0, mapRepo.uiState.value.regionCount)
         mapRepo.release()
     }

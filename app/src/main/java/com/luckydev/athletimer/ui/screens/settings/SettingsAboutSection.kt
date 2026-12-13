@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,14 @@ import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
 @Composable
 internal fun SettingsAboutSection(
     isPrivacyOptionsRequired: Boolean,
+    autoCheckUpdates: Boolean,
+    isCheckingUpdates: Boolean,
+    crashReportCount: Int,
+    onCheckForUpdates: () -> Unit,
+    onToggleAutoCheckUpdates: (Boolean) -> Unit,
+    onOpenWhatsNew: () -> Unit,
+    onOpenFeedback: () -> Unit,
+    onOpenCrashReports: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenPrivacyOptions: () -> Unit
 ) {
@@ -59,11 +68,121 @@ internal fun SettingsAboutSection(
             style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
         )
 
+        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 10.dp))
+
+        AboutActionRow(
+            title = stringResource(R.string.update_check_row_title),
+            subtitle = if (isCheckingUpdates) {
+                stringResource(R.string.update_checking_status)
+            } else {
+                stringResource(R.string.update_check_row_desc)
+            },
+            isLoading = isCheckingUpdates,
+            onClick = { if (!isCheckingUpdates) onCheckForUpdates() },
+            testTag = "check_updates_row"
+        )
+
+        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
+
+        SettingsToggleRow(
+            title = stringResource(R.string.update_auto_check_title),
+            subtitle = stringResource(R.string.update_auto_check_desc),
+            checked = autoCheckUpdates,
+            onCheckedChange = onToggleAutoCheckUpdates,
+            testTag = "auto_check_updates_switch"
+        )
+
+        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
+
+        AboutActionRow(
+            title = stringResource(R.string.whats_new_row_title),
+            subtitle = stringResource(R.string.whats_new_row_desc, BuildConfig.VERSION_NAME),
+            isLoading = false,
+            onClick = onOpenWhatsNew,
+            testTag = "whats_new_row"
+        )
+
+        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
+
+        AboutActionRow(
+            title = stringResource(R.string.feedback_row_title),
+            subtitle = stringResource(R.string.feedback_row_desc),
+            isLoading = false,
+            onClick = onOpenFeedback,
+            testTag = "send_feedback_row"
+        )
+
+        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(vertical = 8.dp))
+
+        AboutActionRow(
+            title = stringResource(R.string.crash_reports_row_title),
+            subtitle = if (crashReportCount == 0) {
+                stringResource(R.string.crash_reports_row_empty)
+            } else {
+                stringResource(R.string.crash_reports_row_count_format, crashReportCount)
+            },
+            isLoading = false,
+            onClick = onOpenCrashReports,
+            testTag = "crash_reports_row"
+        )
+
         SettingsPrivacyControls(
             isPrivacyOptionsRequired = isPrivacyOptionsRequired,
             onOpenPrivacyPolicy = onOpenPrivacyPolicy,
             onOpenPrivacyOptions = onOpenPrivacyOptions
         )
+    }
+}
+
+@Composable
+private fun AboutActionRow(
+    title: String,
+    subtitle: String,
+    isLoading: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val colors = LocalAthletimerColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = !isLoading, onClick = onClick)
+            .padding(vertical = 4.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+            )
+        }
+        if (isLoading) {
+            CircularProgressIndicator(
+                color = colors.accent,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = title,
+                tint = colors.secondaryText,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

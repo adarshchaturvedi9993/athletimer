@@ -73,6 +73,10 @@ object LegalCatalog {
                 bodyRes = R.string.legal_privacy_sec_maps_body
             ),
             LegalSectionBlock(
+                headingRes = R.string.legal_privacy_sec_updates_heading,
+                bodyRes = R.string.legal_privacy_sec_updates_body
+            ),
+            LegalSectionBlock(
                 headingRes = R.string.legal_privacy_sec_delete_heading,
                 bodyRes = R.string.legal_privacy_sec_delete_body
             ),

@@ -11,7 +11,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -38,6 +40,8 @@ import com.luckydev.athletimer.domain.model.StopwatchStatus
 import com.luckydev.athletimer.domain.model.ThemeMode
 import com.luckydev.athletimer.location.isMandatoryRunSetupComplete
 import com.luckydev.athletimer.ui.components.LocationDisclosureMode
+import com.luckydev.athletimer.ui.components.UpdateAvailableDialog
+import com.luckydev.athletimer.ui.components.WhatsNewDialog
 import com.luckydev.athletimer.ui.legal.LegalConfig
 import com.luckydev.athletimer.ui.legal.LegalDocumentType
 import com.luckydev.athletimer.ui.navigation.ROUTE_HISTORY
@@ -52,6 +56,7 @@ import com.luckydev.athletimer.ui.screens.LegalOnboardingScreen
 import com.luckydev.athletimer.ui.screens.LongRunFullScreen
 import com.luckydev.athletimer.ui.screens.SplashScreen
 import com.luckydev.athletimer.ui.screens.WarmUpStretchScreen
+import com.luckydev.athletimer.ui.screens.settings.openExternalLink
 import com.luckydev.athletimer.ui.theme.AthletimerTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -101,6 +106,10 @@ fun AthletimerAppRoot(
     val acceptedLegalVersion by viewModel.acceptedLegalVersion.collectAsStateWithLifecycle()
     val hasPromptedInitialPermissions by viewModel.hasPromptedInitialPermissions.collectAsStateWithLifecycle()
     val hasPromptedVolumeMusicControl by viewModel.hasPromptedVolumeMusicControl.collectAsStateWithLifecycle()
+    val showWhatsNewDialog by viewModel.showWhatsNewDialog.collectAsStateWithLifecycle()
+    val whatsNewMinVersionExclusive by viewModel.whatsNewMinVersionExclusive.collectAsStateWithLifecycle()
+    val autoAvailableUpdate by viewModel.autoAvailableUpdate.collectAsStateWithLifecycle()
+    val autoUpdateDialogRelease by viewModel.autoUpdateDialogRelease.collectAsStateWithLifecycle()
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
     var onboardingLegalDoc by rememberSaveable { mutableStateOf<LegalDocumentType?>(null) }
@@ -118,6 +127,18 @@ fun AthletimerAppRoot(
     var previousSelectedDistance by remember { mutableStateOf(stopwatchState.selectedDistance) }
 
     val needsLegalConsent = acceptedLegalVersion?.let { LegalConfig.shouldShowLegalConsent(it) } == true
+
+    LaunchedEffect(isAppReady, acceptedLegalVersion) {
+        if (isAppReady && acceptedLegalVersion != null) {
+            viewModel.evaluateWhatsNewOnLaunch()
+        }
+    }
+
+    LaunchedEffect(showSplash, needsLegalConsent, isAppReady) {
+        if (!showSplash && !needsLegalConsent && isAppReady) {
+            viewModel.runAutoUpdateCheckIfDue()
+        }
+    }
 
     SideEffect {
         onSplashVisibilityChanged(showSplash)
@@ -224,7 +245,10 @@ fun AthletimerAppRoot(
         showBackgroundPermissionsDialog ||
         pendingLocationDisclosure != null ||
         unlockWidgetPromptId != null
-    val hasActiveModal = hasOtherModal || showVolumeMusicDialog
+    val hasActiveModal = hasOtherModal ||
+        showVolumeMusicDialog ||
+        showWhatsNewDialog ||
+        autoUpdateDialogRelease != null
 
     // One-time prompt asking whether Volume +/- for Sprint PB should remain active while music plays
     LaunchedEffect(
@@ -321,6 +345,22 @@ fun AthletimerAppRoot(
                 ) {
                     showCoolDownGuide = true
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(autoAvailableUpdate, showSplash, needsLegalConsent) {
+        val release = autoAvailableUpdate ?: return@LaunchedEffect
+        if (!showSplash && !needsLegalConsent) {
+            val res = snackbarHostState.showSnackbar(
+                message = activity.getString(R.string.update_snackbar_available_format, release.displayVersion),
+                actionLabel = activity.getString(R.string.update_snackbar_view_cta),
+                duration = SnackbarDuration.Long
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                viewModel.openAutoUpdateDetails(release)
+            } else {
+                viewModel.dismissAutoUpdateBanner()
             }
         }
     }
@@ -666,6 +706,31 @@ fun AthletimerAppRoot(
                     LegalDocumentDialog(
                         docType = docType,
                         onDismiss = { onboardingLegalDoc = null }
+                    )
+                }
+
+                if (!showSplash &&
+                    !needsLegalConsent &&
+                    !showWarmUpGuide &&
+                    !showCoolDownGuide &&
+                    !hasOtherModal &&
+                    !showVolumeMusicDialog &&
+                    showWhatsNewDialog
+                ) {
+                    WhatsNewDialog(
+                        minVersionCodeExclusive = whatsNewMinVersionExclusive,
+                        onDismiss = viewModel::dismissWhatsNewDialog
+                    )
+                }
+
+                autoUpdateDialogRelease?.let { release ->
+                    val openErrorMsg = activity.getString(R.string.connect_open_error)
+                    UpdateAvailableDialog(
+                        release = release,
+                        onOpenDownloadPage = { url ->
+                            openExternalLink(activity, url, openErrorMsg)
+                        },
+                        onDismiss = viewModel::dismissAutoUpdateDetails
                     )
                 }
             }

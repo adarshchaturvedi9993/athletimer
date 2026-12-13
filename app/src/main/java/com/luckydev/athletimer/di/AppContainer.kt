@@ -25,6 +25,7 @@ import com.luckydev.athletimer.location.GpsRunTracker
 import com.luckydev.athletimer.map.OfflineMapRepository
 import com.luckydev.athletimer.ui.AthletimerViewModel
 import com.luckydev.athletimer.ui.SettingsViewModel
+import com.luckydev.athletimer.update.GitHubUpdateChecker
 
 class AppContainer(application: Application) {
 
@@ -78,12 +79,15 @@ class AppContainer(application: Application) {
         initialize()
     }
 
+    val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
+
     fun athletimerViewModelFactory(): ViewModelProvider.Factory {
         return AthletimerViewModel.Factory(
             coordinator = stopwatchCoordinator,
             historyRepository = historyRepository,
             preferencesRepository = preferencesRepository,
-            clock = monotonicClock
+            clock = monotonicClock,
+            updateChecker = updateChecker
         )
     }
 
@@ -91,7 +95,8 @@ class AppContainer(application: Application) {
         return SettingsViewModel.Factory(
             coordinator = stopwatchCoordinator,
             historyRepository = historyRepository,
-            preferencesRepository = preferencesRepository
+            preferencesRepository = preferencesRepository,
+            updateChecker = updateChecker
         )
     }
 

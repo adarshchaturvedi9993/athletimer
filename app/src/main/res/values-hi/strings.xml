@@ -1,0 +1,63 @@
+<resources>
+    <!-- Privacy Policy & Update Disclosure (Hindi) -->
+    <string name="legal_privacy_sec_storage_heading">2. केवल आपके डिवाइस पर संग्रहीत</string>
+    <string name="legal_privacy_sec_storage_body">Athletimer कोई डेवलपर सर्वर या उपयोगकर्ता खाता प्रणाली नहीं चलाता है। सभी दौड़ इतिहास, GPS रूट ट्रेस, सेटिंग्स, लक्ष्य, वैकल्पिक ऑफ़लाइन मैप क्षेत्र और स्थानीय क्रैश फ़ाइल (last_crash.txt) केवल आपके डिवाइस पर ही संग्रहीत रहते हैं। जेनरेट की गई शेयर छवियाँ और CSV निर्यात अस्थायी रूप से ऐप कैश में लिखे जाते हैं और केवल आपके चुनने पर ही सहेजे या साझा किए जाते हैं।</string>
+    <string name="legal_privacy_sec_permissions_heading">3. अनुमतियाँ और उनका उपयोग</string>
+    <string name="legal_privacy_sec_permissions_body">• लोकेशन (ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION): लॉन्ग रन और GPS टारगेट रन के दौरान वास्तविक समय की आउटडोर GPS दूरी, पेस, गति, ऊँचाई और रूट ट्रेस मापने के लिए।\n• बैकग्राउंड लोकेशन (ACCESS_BACKGROUND_LOCATION): स्क्रीन बंद होने या ऐप बदलने पर भी सक्रिय दौड़ के दौरान GPS रूट और स्प्लिट ट्रैकिंग जारी रखने के लिए।\n• फ़ोरग्राउंड सेवा और सूचनाएँ (FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS): सक्रिय दौड़ ट्रैकर को एक स्पष्ट चल रही सूचना के साथ विश्वसनीय रूप से चलाने के लिए।\n• नेटवर्क (INTERNET, ACCESS_NETWORK_STATE): कनेक्टिविटी जांचने, OpenFreeMap टाइल्स लोड करने, Google UMP सहमति और Google AdMob विज्ञापन दिखाने, तथा केवल आपके अनुरोध पर वैकल्पिक GitHub अपडेट जांच चलाने के लिए।\n• Health Connect (android.permission.health.*): आपकी सहमति से Android Health Connect के साथ वर्कआउट, रूट, कदम, दूरी, कैलोरी और अन्य स्वास्थ्य डेटा स्थानीय रूप से पढ़ने व लिखने के लिए।</string>
+    <string name="legal_privacy_sec_updates_heading">6. अपडेट जांच और स्थानीय क्रैश रिपोर्ट</string>
+    <string name="legal_privacy_sec_updates_body">अपडेट जांच api.github.com से संपर्क करती है (जिससे GitHub आपका IP पता देख सकता है), और यह केवल तभी होता है जब आप \"अपडेट जांचें\" पर टैप करते हैं या \"ऐप खुलने पर दिन में एक बार स्वचालित जांच\" चालू करते हैं (जो डिफ़ॉल्ट रूप से बंद है)। यदि ऐप क्रैश होता है, तो तकनीकी विवरण केवल आपके डिवाइस की स्थानीय last_crash.txt फ़ाइल में सहेजा जाता है; यह क्रैश फ़ाइल डिवाइस पर ही रहती है और केवल तभी साझा होती है जब आप फ़ीडबैक या रिपोर्ट भेजते समय इसे भेजना चुनते हैं।</string>
+    <string name="legal_privacy_sec_delete_heading">7. अपना सारा डेटा कैसे हटाएं</string>
+    <string name="legal_privacy_sec_delete_body">आप Settings → Data Management → Delete All My Data बटन का उपयोग करके सभी सहेजी गई दौड़ें, प्राथमिकताएँ, अनलॉक किए गए विजेट्स, ऑफ़लाइन मैप कैश, स्थानीय क्रैश फ़ाइल (last_crash.txt) और कैश किए गए शेयर निर्यात स्थायी रूप से हटा सकते हैं।</string>
+
+    <!-- GitHub Release Update Checker, What's New, Feedback & Local Crash Report (Hindi) -->
+    <string name="update_check_row_title">अपडेट जांचें</string>
+    <string name="update_check_row_desc">नए संस्करण के लिए GitHub Releases जांचें</string>
+    <string name="update_checking_status">GitHub Releases जांचा जा रहा है…</string>
+    <string name="update_auto_check_title">ऐप खुलने पर दिन में एक बार अपने आप जांचें</string>
+    <string name="update_auto_check_desc">हर 24 घंटे में अधिकतम एक बार api.github.com से संपर्क करता है; डिफ़ॉल्ट रूप से बंद</string>
+    <string name="update_dialog_available_title">नया अपडेट उपलब्ध है</string>
+    <string name="update_dialog_available_subtitle">संस्करण v%1$s (वर्तमान v%2$s)</string>
+    <string name="update_dialog_prerelease_badge">प्री-रिलीज़</string>
+    <string name="update_dialog_notes_empty">इस रिलीज़ के लिए कोई विवरण उपलब्ध नहीं है।</string>
+    <string name="update_dialog_open_download">डाउनलोड पेज खोलें</string>
+    <string name="update_dialog_later">बाद में</string>
+    <string name="update_dialog_ok">ठीक है</string>
+    <string name="update_dialog_uptodate_title">आपका ऐप अप टू डेट है</string>
+    <string name="update_dialog_uptodate_body">Athletimer v%1$s नवीनतम उपलब्ध संस्करण है।</string>
+    <string name="update_dialog_error_title">अपडेट जांच विफल रही</string>
+    <string name="update_error_not_configured">GitHub रिपॉज़िटरी अभी कॉन्फ़िगर नहीं है। UpdateConfig.kt में GITHUB_OWNER और GITHUB_REPO बदलें।</string>
+    <string name="update_error_offline">इंटरनेट कनेक्शन नहीं है। कृपया नेटवर्क जांचें और पुनः प्रयास करें।</string>
+    <string name="update_error_timeout">10 सेकंड के बाद अपडेट जांच का समय समाप्त हो गया। कृपया पुनः प्रयास करें।</string>
+    <string name="update_error_rate_limited">GitHub API दर सीमा पूरी हो गई है (HTTP 403)। कृपया बाद में पुनः प्रयास करें।</string>
+    <string name="update_error_http_format">GitHub ने त्रुटि लौटाई (HTTP %1$d)। कृपया जांचें कि रिपॉज़िटरी और रिलीज़ मौजूद हैं।</string>
+    <string name="update_error_bad_response">GitHub से रिलीज़ विवरण पढ़ने में त्रुटि हुई।</string>
+    <string name="update_snackbar_available_format">नया अपडेट v%1$s उपलब्ध है</string>
+    <string name="update_snackbar_view_cta">देखें</string>
+    <string name="whats_new_row_title">नया क्या है</string>
+    <string name="whats_new_row_desc">v%1$s और पिछले संस्करणों का चेंजलॉग देखें</string>
+    <string name="whats_new_dialog_title">v%1$s में नया क्या है</string>
+    <string name="whats_new_full_title">नया क्या है</string>
+    <string name="whats_new_dialog_cta">समझ गया</string>
+    <string name="feedback_row_title">फ़ीडबैक भेजें</string>
+    <string name="feedback_row_desc">ऐप व डिवाइस विवरण और वैकल्पिक क्रैश रिपोर्ट ईमेल करें</string>
+    <string name="feedback_dialog_title">फ़ीडबैक भेजें</string>
+    <string name="feedback_dialog_body">यह आपके ऐप संस्करण, Android संस्करण और डिवाइस मॉडल के साथ आपका ईमेल ऐप खोलेगा। कुछ भी अपने आप नहीं भेजा जाता।</string>
+    <string name="feedback_include_crash_label">अंतिम क्रैश रिपोर्ट शामिल करें</string>
+    <string name="feedback_no_crash_saved">इस डिवाइस पर कोई क्रैश रिपोर्ट सहेजी नहीं गई है</string>
+    <string name="feedback_send_cta">ईमेल ऐप खोलें</string>
+    <string name="feedback_email_subject_format">Athletimer v%1$s फ़ीडबैक</string>
+    <string name="feedback_clipboard_label">Athletimer फ़ीडबैक</string>
+    <string name="feedback_no_email_app_copied">कोई ईमेल ऐप नहीं मिला। फ़ीडबैक टेक्स्ट क्लिपबोर्ड पर कॉपी हो गया है।</string>
+    <string name="crash_reports_row_title">स्थानीय क्रैश रिपोर्ट</string>
+    <string name="crash_reports_row_empty">इस डिवाइस पर कोई क्रैश दर्ज नहीं है</string>
+    <string name="crash_reports_row_count_format">डिवाइस पर %1$d स्थानीय क्रैश फ़ाइल सहेजी गई</string>
+    <string name="crash_reports_dialog_title">स्थानीय क्रैश रिपोर्ट</string>
+    <string name="crash_reports_dialog_empty">इस डिवाइस पर कोई क्रैश लॉग दर्ज नहीं हुआ है। कोई भी क्रैश विवरण केवल last_crash.txt में स्थानीय रहता है जब तक आप उसे भेजना न चुनें।</string>
+    <string name="crash_reports_privacy_note">केवल इस डिवाइस पर last_crash.txt में सहेजा गया। जब तक आप साझा करना न चुनें, कुछ भी नहीं भेजा जाता।</string>
+    <string name="crash_reports_send_cta">रिपोर्ट भेजें</string>
+    <string name="crash_reports_clear_cta">लॉग साफ़ करें</string>
+    <string name="crash_reports_close_cta">बंद करें</string>
+    <string name="crash_reports_share_subject_format">Athletimer क्रैश रिपोर्ट (%1$s)</string>
+    <string name="crash_reports_share_chooser">क्रैश रिपोर्ट भेजें</string>
+    <string name="crash_reports_no_app">क्रैश रिपोर्ट भेजने के लिए कोई ऐप उपलब्ध नहीं है।</string>
+</resources>

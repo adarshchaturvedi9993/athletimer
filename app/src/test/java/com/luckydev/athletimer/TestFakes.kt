@@ -63,6 +63,12 @@ class FakePreferencesRepository(
     private val _acceptedLegalVersion = MutableStateFlow(0)
     override val acceptedLegalVersionFlow: Flow<Int> = _acceptedLegalVersion
 
+    private val _lastUpdateCheckEpochMs = MutableStateFlow(0L)
+    override val lastUpdateCheckEpochMsFlow: Flow<Long> = _lastUpdateCheckEpochMs
+
+    private val _lastSeenVersionCode = MutableStateFlow(0)
+    override val lastSeenVersionCodeFlow: Flow<Int> = _lastSeenVersionCode
+
     var lastSavedCheckpoint: ActiveCheckpoint? = null
         private set
     var clearedCheckpointCount: Int = 0
@@ -79,6 +85,22 @@ class FakePreferencesRepository(
 
     override suspend fun setAcceptedLegalVersion(version: Int) {
         _acceptedLegalVersion.value = version
+    }
+
+    override suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        _settings.value = _settings.value.copy(autoCheckUpdates = enabled)
+    }
+
+    override suspend fun getLastUpdateCheckEpochMs(): Long = _lastUpdateCheckEpochMs.value
+
+    override suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
+        _lastUpdateCheckEpochMs.value = epochMs.coerceAtLeast(0L)
+    }
+
+    override suspend fun getLastSeenVersionCode(): Int = _lastSeenVersionCode.value
+
+    override suspend fun setLastSeenVersionCode(versionCode: Int) {
+        _lastSeenVersionCode.value = versionCode.coerceAtLeast(0)
     }
 
     override suspend fun unlockProWidget(widgetId: String) {
@@ -253,6 +275,8 @@ class FakePreferencesRepository(
         _unlockedShareTemplates.value = emptySet()
         _hydration.value = "" to 0
         _acceptedLegalVersion.value = 0
+        _lastUpdateCheckEpochMs.value = 0L
+        _lastSeenVersionCode.value = 0
         interruptedSnapshot = null
         lastSavedCheckpoint = null
     }

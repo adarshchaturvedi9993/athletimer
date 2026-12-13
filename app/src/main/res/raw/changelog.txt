@@ -1,0 +1,10 @@
+## 6 | v2.1.0
+- Check for app updates from GitHub Releases in Settings, or turn on a once-a-day check.
+- See what changed after an update or read the full changelog anytime in Settings under About.
+- Uncaught crashes save only to a local file on your device and are shared only if you choose to send feedback.
+- Improved the live GPS running notification and start-to-finish route share templates.
+
+## 5 | v2.0.0
+- Sync workouts, heart rate, sleep, and hydration with Android Health Connect.
+- Save offline terrain maps and switch map types, heatmaps, and layers.
+- Added home screen fitness widgets and target pace voice cues.

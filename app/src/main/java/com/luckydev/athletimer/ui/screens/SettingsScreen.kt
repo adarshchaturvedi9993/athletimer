@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,12 +31,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luckydev.athletimer.BuildConfig
 import com.luckydev.athletimer.R
 import com.luckydev.athletimer.ads.AdsUiState
+import com.luckydev.athletimer.diagnostics.FeedbackComposer
+import com.luckydev.athletimer.diagnostics.LocalCrashReporter
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.StopwatchSession
 import com.luckydev.athletimer.ui.SettingsViewModel
 import com.luckydev.athletimer.ui.StopwatchUiState
+import com.luckydev.athletimer.ui.components.CrashReportsDialog
+import com.luckydev.athletimer.ui.components.SendFeedbackDialog
+import com.luckydev.athletimer.ui.components.UpdateAvailableDialog
+import com.luckydev.athletimer.ui.components.UpdateStatusMessageDialog
+import com.luckydev.athletimer.ui.components.WhatsNewDialog
+import com.luckydev.athletimer.ui.components.localizedUpdateErrorMessage
+import com.luckydev.athletimer.ui.legal.LegalConfig
 import com.luckydev.athletimer.ui.legal.LegalDocumentType
 import com.luckydev.athletimer.ui.screens.settings.SettingsAboutSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsAdsRewardsSection
@@ -49,8 +60,10 @@ import com.luckydev.athletimer.ui.screens.settings.SettingsLegalSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsPermissionsSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsStopwatchControlsSection
 import com.luckydev.athletimer.ui.screens.settings.SettingsWidgetsSection
+import com.luckydev.athletimer.ui.screens.settings.openExternalLink
 import com.luckydev.athletimer.ui.theme.BebasNeueFontFamily
 import com.luckydev.athletimer.ui.theme.LocalAthletimerColors
+import com.luckydev.athletimer.update.UpdateCheckResult
 import com.luckydev.athletimer.widget.AthletimerWidgetSpec
 
 @Composable
@@ -98,6 +111,10 @@ fun SettingsScreen(
     val settings = uiState.settings
     val totalSessionCount = uiState.totalSessionCount
     val dialogs = uiState.dialogs
+
+    LaunchedEffect(Unit) {
+        settingsViewModel.refreshCrashReports(context)
+    }
 
     Box(
         modifier = modifier
@@ -232,6 +249,14 @@ fun SettingsScreen(
 
             SettingsAboutSection(
                 isPrivacyOptionsRequired = adsUiState.isPrivacyOptionsRequired,
+                autoCheckUpdates = settings.autoCheckUpdates,
+                isCheckingUpdates = dialogs.isCheckingUpdates,
+                crashReportCount = dialogs.crashReports.size,
+                onCheckForUpdates = settingsViewModel::checkForUpdatesManually,
+                onToggleAutoCheckUpdates = settingsViewModel::setAutoCheckUpdates,
+                onOpenWhatsNew = { settingsViewModel.showWhatsNewDialog(true) },
+                onOpenFeedback = { settingsViewModel.openFeedbackDialog(context) },
+                onOpenCrashReports = { settingsViewModel.openCrashReportsDialog(context) },
                 onOpenPrivacyPolicy = { onOpenLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
                 onOpenPrivacyOptions = onOpenPrivacyOptions
             )
@@ -339,6 +364,92 @@ fun SettingsScreen(
                     Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
                 }
             }
+        )
+    }
+
+    when (val updateResult = dialogs.updateCheckResult) {
+        is UpdateCheckResult.UpdateAvailable -> {
+            val openErrorMsg = stringResource(R.string.connect_open_error)
+            UpdateAvailableDialog(
+                release = updateResult.release,
+                onOpenDownloadPage = { url ->
+                    openExternalLink(context, url, openErrorMsg)
+                },
+                onDismiss = settingsViewModel::dismissUpdateCheckDialog
+            )
+        }
+        is UpdateCheckResult.UpToDate -> {
+            UpdateStatusMessageDialog(
+                title = stringResource(R.string.update_dialog_uptodate_title),
+                message = stringResource(R.string.update_dialog_uptodate_body, updateResult.currentVersion),
+                isError = false,
+                onDismiss = settingsViewModel::dismissUpdateCheckDialog
+            )
+        }
+        is UpdateCheckResult.Failure -> {
+            UpdateStatusMessageDialog(
+                title = stringResource(R.string.update_dialog_error_title),
+                message = localizedUpdateErrorMessage(updateResult.error),
+                isError = true,
+                onDismiss = settingsViewModel::dismissUpdateCheckDialog
+            )
+        }
+        null -> Unit
+    }
+
+    if (dialogs.showWhatsNewDialog) {
+        WhatsNewDialog(
+            minVersionCodeExclusive = null,
+            onDismiss = { settingsViewModel.showWhatsNewDialog(false) }
+        )
+    }
+
+    if (dialogs.showFeedbackDialog) {
+        val lastCrash = dialogs.crashReports.firstOrNull()
+        val feedbackSubject = stringResource(
+            R.string.feedback_email_subject_format,
+            BuildConfig.VERSION_NAME
+        )
+        val clipboardLabel = stringResource(R.string.feedback_clipboard_label)
+        val copiedFallbackMsg = stringResource(R.string.feedback_no_email_app_copied)
+        SendFeedbackDialog(
+            lastCrashReport = lastCrash,
+            onSendFeedback = { includeCrashReport ->
+                settingsViewModel.dismissFeedbackDialog()
+                val body = FeedbackComposer.buildFeedbackBody(
+                    includeCrashReport = includeCrashReport,
+                    crashText = lastCrash?.fullText
+                )
+                FeedbackComposer.sendFeedbackEmailOrCopy(
+                    context = context,
+                    recipientEmail = LegalConfig.LEGAL_CONTACT_EMAIL,
+                    subject = feedbackSubject,
+                    body = body,
+                    clipboardLabel = clipboardLabel,
+                    copiedFallbackMessage = copiedFallbackMsg
+                )
+            },
+            onDismiss = settingsViewModel::dismissFeedbackDialog
+        )
+    }
+
+    if (dialogs.showCrashReportsDialog) {
+        val subject = stringResource(R.string.crash_reports_share_subject_format, BuildConfig.VERSION_NAME)
+        val chooserTitle = stringResource(R.string.crash_reports_share_chooser)
+        val noAppMsg = stringResource(R.string.crash_reports_no_app)
+        CrashReportsDialog(
+            reports = dialogs.crashReports,
+            onSendReport = { report ->
+                LocalCrashReporter.shareCrashReport(
+                    context = context,
+                    report = report,
+                    subject = subject,
+                    chooserTitle = chooserTitle,
+                    noAppError = noAppMsg
+                )
+            },
+            onClearReports = { settingsViewModel.clearCrashReports(context) },
+            onDismiss = settingsViewModel::dismissCrashReportsDialog
         )
     }
 }

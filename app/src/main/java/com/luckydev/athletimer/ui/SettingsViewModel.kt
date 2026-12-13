@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.luckydev.athletimer.data.local.UserPreferencesRepository
 import com.luckydev.athletimer.data.repository.SessionHistoryRepository
+import com.luckydev.athletimer.diagnostics.CrashReportSummary
+import com.luckydev.athletimer.diagnostics.LocalCrashReporter
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.SprintDistance
 import com.luckydev.athletimer.domain.model.ThemeMode
@@ -18,6 +20,10 @@ import com.luckydev.athletimer.map.MapTerrainOption
 import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
+import com.luckydev.athletimer.update.GitHubUpdateChecker
+import com.luckydev.athletimer.update.UpdateCheckError
+import com.luckydev.athletimer.update.UpdateCheckResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,11 +33,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SettingsDialogsState(
     val showClearHistoryDialog: Boolean = false,
     val showResetSettingsDialog: Boolean = false,
-    val showDeleteAllDataDialog: Boolean = false
+    val showDeleteAllDataDialog: Boolean = false,
+    val showWhatsNewDialog: Boolean = false,
+    val showCrashReportsDialog: Boolean = false,
+    val showFeedbackDialog: Boolean = false,
+    val crashReports: List<CrashReportSummary> = emptyList(),
+    val isCheckingUpdates: Boolean = false,
+    val updateCheckResult: UpdateCheckResult? = null
 )
 
 data class SettingsUiState(
@@ -43,7 +56,8 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val coordinator: StopwatchCoordinator,
     private val historyRepository: SessionHistoryRepository,
-    private val preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = preferencesRepository.settingsFlow
@@ -245,6 +259,97 @@ class SettingsViewModel(
         _dialogsState.update { it.copy(showDeleteAllDataDialog = visible) }
     }
 
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            preferencesRepository.setAutoCheckUpdates(enabled)
+        }
+    }
+
+    fun checkForUpdatesManually() {
+        if (_dialogsState.value.isCheckingUpdates) return
+        emitHaptic(strong = false)
+        _dialogsState.update { it.copy(isCheckingUpdates = true, updateCheckResult = null) }
+        viewModelScope.launch {
+            val result = updateChecker.checkForUpdates()
+            if (result !is UpdateCheckResult.Failure || result.error != UpdateCheckError.NotConfigured) {
+                preferencesRepository.setLastUpdateCheckEpochMs(updateChecker.nowEpochMs())
+            }
+            _dialogsState.update {
+                it.copy(
+                    isCheckingUpdates = false,
+                    updateCheckResult = result
+                )
+            }
+        }
+    }
+
+    fun dismissUpdateCheckDialog() {
+        _dialogsState.update { it.copy(updateCheckResult = null) }
+    }
+
+    fun showWhatsNewDialog(visible: Boolean) {
+        if (visible) emitHaptic(strong = false)
+        _dialogsState.update { it.copy(showWhatsNewDialog = visible) }
+    }
+
+    fun refreshCrashReports(context: Context) {
+        viewModelScope.launch {
+            val reports = withContext(Dispatchers.IO) {
+                LocalCrashReporter.listReports(context)
+            }
+            _dialogsState.update { it.copy(crashReports = reports) }
+        }
+    }
+
+    fun openCrashReportsDialog(context: Context) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            val reports = withContext(Dispatchers.IO) {
+                LocalCrashReporter.listReports(context)
+            }
+            _dialogsState.update {
+                it.copy(
+                    crashReports = reports,
+                    showCrashReportsDialog = true
+                )
+            }
+        }
+    }
+
+    fun dismissCrashReportsDialog() {
+        _dialogsState.update { it.copy(showCrashReportsDialog = false) }
+    }
+
+    fun openFeedbackDialog(context: Context) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            val reports = withContext(Dispatchers.IO) {
+                LocalCrashReporter.listReports(context)
+            }
+            _dialogsState.update {
+                it.copy(
+                    crashReports = reports,
+                    showFeedbackDialog = true
+                )
+            }
+        }
+    }
+
+    fun dismissFeedbackDialog() {
+        _dialogsState.update { it.copy(showFeedbackDialog = false) }
+    }
+
+    fun clearCrashReports(context: Context) {
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                LocalCrashReporter.clearReports(context)
+            }
+            _dialogsState.update { it.copy(crashReports = emptyList()) }
+        }
+    }
+
     fun clearAllHistory() {
         emitHaptic(strong = true)
         _dialogsState.update { it.copy(showClearHistoryDialog = false) }
@@ -264,7 +369,12 @@ class SettingsViewModel(
 
     fun deleteAllUserData(onCompleted: () -> Unit = {}) {
         emitHaptic(strong = true)
-        _dialogsState.update { it.copy(showDeleteAllDataDialog = false) }
+        _dialogsState.update {
+            it.copy(
+                showDeleteAllDataDialog = false,
+                crashReports = emptyList()
+            )
+        }
         viewModelScope.launch {
             coordinator.deleteAllUserData()
             onCompleted()
@@ -281,14 +391,16 @@ class SettingsViewModel(
     class Factory(
         private val coordinator: StopwatchCoordinator,
         private val historyRepository: SessionHistoryRepository,
-        private val preferencesRepository: UserPreferencesRepository
+        private val preferencesRepository: UserPreferencesRepository,
+        private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return SettingsViewModel(
                 coordinator = coordinator,
                 historyRepository = historyRepository,
-                preferencesRepository = preferencesRepository
+                preferencesRepository = preferencesRepository,
+                updateChecker = updateChecker
             ) as T
         }
     }

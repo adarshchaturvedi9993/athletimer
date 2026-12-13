@@ -3,6 +3,7 @@ package com.luckydev.athletimer.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.luckydev.athletimer.BuildConfig
 import com.luckydev.athletimer.data.local.UserPreferencesRepository
 import com.luckydev.athletimer.data.repository.SessionHistoryRepository
 import com.luckydev.athletimer.domain.model.AppSettings
@@ -25,12 +26,17 @@ import com.luckydev.athletimer.map.MapTypeOption
 import com.luckydev.athletimer.map.MapVisualStyle
 import com.luckydev.athletimer.map.OfflineMapUiState
 import com.luckydev.athletimer.ui.legal.LegalConfig
+import com.luckydev.athletimer.update.GitHubReleaseInfo
+import com.luckydev.athletimer.update.GitHubUpdateChecker
+import com.luckydev.athletimer.update.UpdateCheckResult
+import com.luckydev.athletimer.update.WhatsNewTracker
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
@@ -41,7 +47,8 @@ class AthletimerViewModel(
     private val coordinator: StopwatchCoordinator,
     private val historyRepository: SessionHistoryRepository,
     private val preferencesRepository: UserPreferencesRepository,
-    private val clock: MonotonicClock = SystemMonotonicClock
+    private val clock: MonotonicClock = SystemMonotonicClock,
+    private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
 ) : ViewModel() {
 
     val isAppReady: StateFlow<Boolean> = coordinator.isReady
@@ -97,6 +104,21 @@ class AthletimerViewModel(
 
     private val _localFeedbackEvents = MutableSharedFlow<UiFeedbackEvent>(extraBufferCapacity = 8)
     val feedbackEvents = merge(coordinator.feedbackEvents, _localFeedbackEvents)
+
+    private val _autoAvailableUpdate = MutableStateFlow<GitHubReleaseInfo?>(null)
+    val autoAvailableUpdate: StateFlow<GitHubReleaseInfo?> = _autoAvailableUpdate.asStateFlow()
+
+    private val _autoUpdateDialogRelease = MutableStateFlow<GitHubReleaseInfo?>(null)
+    val autoUpdateDialogRelease: StateFlow<GitHubReleaseInfo?> = _autoUpdateDialogRelease.asStateFlow()
+
+    private val _showWhatsNewDialog = MutableStateFlow(false)
+    val showWhatsNewDialog: StateFlow<Boolean> = _showWhatsNewDialog.asStateFlow()
+
+    private val _whatsNewMinVersionExclusive = MutableStateFlow<Int?>(null)
+    val whatsNewMinVersionExclusive: StateFlow<Int?> = _whatsNewMinVersionExclusive.asStateFlow()
+
+    private var hasEvaluatedWhatsNew = false
+    private var hasEvaluatedAutoUpdate = false
 
     val personalBest100m: StateFlow<StopwatchSession?> =
         historyRepository.getPersonalBest(SprintDistance.D100M)
@@ -280,6 +302,64 @@ class AthletimerViewModel(
         viewModelScope.launch {
             preferencesRepository.setAcceptedLegalVersion(version)
         }
+    }
+
+    fun evaluateWhatsNewOnLaunch(currentVersionCode: Int = BuildConfig.VERSION_CODE) {
+        if (hasEvaluatedWhatsNew) return
+        hasEvaluatedWhatsNew = true
+        viewModelScope.launch {
+            val lastSeen = preferencesRepository.getLastSeenVersionCode()
+            val legalVersion = preferencesRepository.acceptedLegalVersionFlow.first()
+            val promptedPerms = preferencesRepository.hasPromptedInitialPermissionsFlow.first()
+            val decision = WhatsNewTracker.evaluateOnLaunch(
+                lastSeenVersionCode = lastSeen,
+                currentVersionCode = currentVersionCode,
+                hasPriorInstallEvidence = legalVersion > 0 || promptedPerms
+            )
+            decision.versionCodeToPersist?.let { versionToPersist ->
+                preferencesRepository.setLastSeenVersionCode(versionToPersist)
+            }
+            if (decision.shouldShowDialog) {
+                _whatsNewMinVersionExclusive.value = decision.minVersionCodeExclusive
+                _showWhatsNewDialog.value = true
+            }
+        }
+    }
+
+    fun dismissWhatsNewDialog() {
+        _showWhatsNewDialog.value = false
+        _whatsNewMinVersionExclusive.value = null
+    }
+
+    fun runAutoUpdateCheckIfDue() {
+        if (hasEvaluatedAutoUpdate) return
+        hasEvaluatedAutoUpdate = true
+        viewModelScope.launch {
+            val currentSettings = preferencesRepository.getInitialSettings()
+            val lastCheckedMs = preferencesRepository.getLastUpdateCheckEpochMs()
+            if (!updateChecker.shouldRunAutomaticCheck(currentSettings.autoCheckUpdates, lastCheckedMs)) {
+                return@launch
+            }
+            if (!updateChecker.isConfigured()) return@launch
+            preferencesRepository.setLastUpdateCheckEpochMs(updateChecker.nowEpochMs())
+            val result = updateChecker.checkForUpdates()
+            if (result is UpdateCheckResult.UpdateAvailable) {
+                _autoAvailableUpdate.value = result.release
+            }
+        }
+    }
+
+    fun openAutoUpdateDetails(release: GitHubReleaseInfo) {
+        _autoAvailableUpdate.value = null
+        _autoUpdateDialogRelease.value = release
+    }
+
+    fun dismissAutoUpdateBanner() {
+        _autoAvailableUpdate.value = null
+    }
+
+    fun dismissAutoUpdateDetails() {
+        _autoUpdateDialogRelease.value = null
     }
 
     fun onStartOrResumeClicked() {
@@ -601,6 +681,12 @@ class AthletimerViewModel(
         viewModelScope.launch {
             coordinator.deleteAllUserData()
             resetFilters()
+            hasEvaluatedWhatsNew = false
+            hasEvaluatedAutoUpdate = false
+            _autoAvailableUpdate.value = null
+            _autoUpdateDialogRelease.value = null
+            _showWhatsNewDialog.value = false
+            _whatsNewMinVersionExclusive.value = null
             onCompleted()
         }
     }
@@ -609,7 +695,8 @@ class AthletimerViewModel(
         private val coordinator: StopwatchCoordinator,
         private val historyRepository: SessionHistoryRepository,
         private val preferencesRepository: UserPreferencesRepository,
-        private val clock: MonotonicClock = SystemMonotonicClock
+        private val clock: MonotonicClock = SystemMonotonicClock,
+        private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -617,7 +704,8 @@ class AthletimerViewModel(
                 coordinator = coordinator,
                 historyRepository = historyRepository,
                 preferencesRepository = preferencesRepository,
-                clock = clock
+                clock = clock,
+                updateChecker = updateChecker
             ) as T
         }
     }

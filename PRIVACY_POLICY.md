@@ -15,7 +15,7 @@ Athletimer handles your workout and run history (durations, sprint distances, ti
 
 ## 2. Stored Only on Your Device
 
-Athletimer does not run a developer server or user account system. All run history, GPS route traces, settings, goals, and optional offline map regions are stored locally on your device using Room and Jetpack DataStore. Generated share images and CSV exports are written temporarily to app cache and only saved or shared when you choose to do so.
+Athletimer does not run a developer server or user account system. All run history, GPS route traces, settings, goals, optional offline map regions, and the local crash file (`last_crash.txt`) stay strictly on your device. Generated share images and CSV exports are written temporarily to app cache and only saved or shared when you choose to do so.
 
 ---
 
@@ -27,7 +27,7 @@ Athletimer does not run a developer server or user account system. All run histo
 - **Wake Lock & Battery Exemption (`WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`):** Prevents Android power management from interrupting active GPS run timing.
 - **Activity Recognition (`ACTIVITY_RECOGNITION`):** Reads hardware step sensors for cadence, step counts, and auto-pause/auto-resume.
 - **Vibrate (`VIBRATE`):** Provides tactile stopwatch and target-pace haptics.
-- **Network (`INTERNET`, `ACCESS_NETWORK_STATE`):** Checks connectivity, loads OpenFreeMap map tiles when online, fetches Google UMP consent forms, and loads Google AdMob ads.
+- **Network (`INTERNET`, `ACCESS_NETWORK_STATE`):** Checks connectivity, loads OpenFreeMap map tiles when online, fetches Google UMP consent forms, loads Google AdMob ads, and runs optional GitHub release update checks only when requested.
 - **Health Connect (`android.permission.health.*`):** Optionally reads and writes workouts, GPS routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and weight locally with Android Health Connect.
 
 ---
@@ -44,18 +44,24 @@ When you open the live terrain map or download an optional offline map area, map
 
 ---
 
-## 6. How to Delete All Your Data
+## 6. Update Checks & Local Crash Reports
 
-You can permanently erase all locally stored runs, preferences, unlocked widgets, offline map caches, and cached share exports anytime using the **Settings → Data Management → Delete All My Data** button. Health Connect records can be managed or deleted in Android Health Connect settings, and uninstalling Athletimer removes all internal app files.
+Update checks contact `api.github.com` (so GitHub can see your IP address), only when you tap **Check for updates** or turn on the automatic daily check (which is off by default). If the app crashes, technical details are written only to the local `last_crash.txt` file on your device; the crash file stays on your device and is shared only if you choose to send it when sending feedback or sharing a report.
 
 ---
 
-## 7. Children's Privacy
+## 7. How to Delete All Your Data
+
+You can permanently erase all locally stored runs, preferences, unlocked widgets, offline map caches, the local crash file (`last_crash.txt`), and cached share exports anytime using the **Settings → Data Management → Delete All My Data** button. Health Connect records can be managed or deleted in Android Health Connect settings, and uninstalling Athletimer removes all internal app files.
+
+---
+
+## 8. Children's Privacy
 
 Athletimer is not directed at children under the age of 13 (or the minimum age required in your region) and does not knowingly collect personal information from children.
 
 ---
 
-## 8. Contact
+## 9. Contact
 
 If you have any questions about this Privacy Policy or your data, contact: `TODO-add-your-email@example.com`

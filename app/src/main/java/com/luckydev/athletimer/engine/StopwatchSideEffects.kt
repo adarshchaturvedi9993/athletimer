@@ -6,6 +6,7 @@ import com.luckydev.athletimer.audio.VoiceCoach
 import com.luckydev.athletimer.data.local.InterruptedSessionSnapshot
 import com.luckydev.athletimer.data.local.UserPreferencesRepository
 import com.luckydev.athletimer.data.repository.SessionHistoryRepository
+import com.luckydev.athletimer.diagnostics.LocalCrashReporter
 import com.luckydev.athletimer.domain.model.AppSettings
 import com.luckydev.athletimer.domain.model.GpsRunTelemetry
 import com.luckydev.athletimer.domain.model.SprintDistance
@@ -177,6 +178,7 @@ internal class StopwatchSideEffects(
             preferencesRepository.clearAll()
             offlineMapRepository.clearCacheAndWait()
             SocialShareDispatcher.clearSavedShareFiles(appContext)
+            LocalCrashReporter.clearReports(appContext)
         }
         gpsRunTracker.reset()
         gpsRunTracker.setPermissionState(locationClient.hasLocationPermission())

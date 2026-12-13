@@ -39,9 +39,16 @@ interface UserPreferencesRepository {
     val unlockedShareTemplatesFlow: Flow<Set<String>>
     val todayLocalHydrationFlow: Flow<Pair<String, Int>>
     val acceptedLegalVersionFlow: Flow<Int>
+    val lastUpdateCheckEpochMsFlow: Flow<Long>
+    val lastSeenVersionCodeFlow: Flow<Int>
 
     suspend fun getInitialSettings(): AppSettings
     suspend fun setAcceptedLegalVersion(version: Int)
+    suspend fun setAutoCheckUpdates(enabled: Boolean)
+    suspend fun getLastUpdateCheckEpochMs(): Long
+    suspend fun setLastUpdateCheckEpochMs(epochMs: Long)
+    suspend fun getLastSeenVersionCode(): Int
+    suspend fun setLastSeenVersionCode(versionCode: Int)
     suspend fun unlockProWidget(widgetId: String)
     suspend fun getUnlockedProWidgets(): Set<String>
     suspend fun unlockShareTemplate(templateId: String)
@@ -157,6 +164,11 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
 
         // Built-in legal terms & privacy policy acceptance version
         val ACCEPTED_LEGAL_VERSION = intPreferencesKey("accepted_legal_version")
+
+        // GitHub Release update checker & What's New version tracking
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val LAST_UPDATE_CHECK_EPOCH_MS = longPreferencesKey("last_update_check_epoch_ms")
+        val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
     }
 
     override val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -194,7 +206,8 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             dailyActiveMinutesGoal = (prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] ?: 45).coerceIn(10, 600),
             dailyHydrationGoalMl = (prefs[Keys.DAILY_HYDRATION_GOAL_ML] ?: 2_500).coerceIn(500, 10_000),
             weeklyRunsGoal = (prefs[Keys.WEEKLY_RUNS_GOAL] ?: 4).coerceIn(1, 21),
-            weeklyDistanceGoalMeters = (prefs[Keys.WEEKLY_DISTANCE_GOAL_METERS] ?: 20_000).coerceIn(1_000, 300_000)
+            weeklyDistanceGoalMeters = (prefs[Keys.WEEKLY_DISTANCE_GOAL_METERS] ?: 20_000).coerceIn(1_000, 300_000),
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: false
         )
     }
 
@@ -226,11 +239,43 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         prefs[Keys.ACCEPTED_LEGAL_VERSION] ?: 0
     }
 
+    override val lastUpdateCheckEpochMsFlow: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[Keys.LAST_UPDATE_CHECK_EPOCH_MS] ?: 0L
+    }
+
+    override val lastSeenVersionCodeFlow: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0
+    }
+
     override suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
 
     override suspend fun setAcceptedLegalVersion(version: Int) {
         context.dataStore.edit { prefs ->
             prefs[Keys.ACCEPTED_LEGAL_VERSION] = version
+        }
+    }
+
+    override suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AUTO_CHECK_UPDATES] = enabled
+        }
+    }
+
+    override suspend fun getLastUpdateCheckEpochMs(): Long =
+        context.dataStore.data.first()[Keys.LAST_UPDATE_CHECK_EPOCH_MS] ?: 0L
+
+    override suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_UPDATE_CHECK_EPOCH_MS] = epochMs.coerceAtLeast(0L)
+        }
+    }
+
+    override suspend fun getLastSeenVersionCode(): Int =
+        context.dataStore.data.first()[Keys.LAST_SEEN_VERSION_CODE] ?: 0
+
+    override suspend fun setLastSeenVersionCode(versionCode: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_SEEN_VERSION_CODE] = versionCode.coerceAtLeast(0)
         }
     }
 
@@ -466,6 +511,7 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs.remove(Keys.DAILY_HYDRATION_GOAL_ML)
             prefs.remove(Keys.WEEKLY_RUNS_GOAL)
             prefs.remove(Keys.WEEKLY_DISTANCE_GOAL_METERS)
+            prefs.remove(Keys.AUTO_CHECK_UPDATES)
         }
     }
 
