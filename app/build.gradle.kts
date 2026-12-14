@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-  namespace = "com.luckydev.athletimer"
+  namespace = "com.luckydev.stopwatch"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {

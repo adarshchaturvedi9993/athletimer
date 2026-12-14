@@ -1289,4 +1289,27 @@
     <string name="crash_reports_share_subject_format">Athletimer Crash Report (%1$s)</string>
     <string name="crash_reports_share_chooser">Send Crash Report</string>
     <string name="crash_reports_no_app">No app available to send the crash report.</string>
+
+    <!-- Sprint Start Sequence ("On your marks, set, go") -->
+    <string name="start_seq_spoken_marks">On your marks</string>
+    <string name="start_seq_spoken_set">Set</string>
+    <string name="start_seq_spoken_go">Go</string>
+    <string name="start_seq_phase_marks">MARKS</string>
+    <string name="start_seq_phase_set">SET</string>
+    <string name="start_seq_phase_go">GO</string>
+    <string name="start_seq_hint_marks">Take your starting position</string>
+    <string name="start_seq_hint_set">Hold steady · Listen for Go</string>
+    <string name="start_seq_hint_go">Run active</string>
+    <string name="start_seq_cancel_cta">CANCEL</string>
+    <string name="start_seq_chip_on_format">Start Sequence ON · %1$ds</string>
+    <string name="start_seq_chip_off">Start Sequence OFF</string>
+    <string name="start_seq_chip_desc">Toggle On your marks, set, go start sequence for this run</string>
+    <string name="settings_start_sequence_title">Sprint Start Sequence</string>
+    <string name="settings_start_sequence_desc">Speak On your marks, Set, Go with a 1.5–3.0s random Set delay for sprints and target runs</string>
+    <string name="settings_marks_pause_title">On Your Marks Pause</string>
+    <string name="settings_marks_pause_desc">Pause before Set (1 to 15 seconds)</string>
+    <string name="settings_marks_pause_value_format">%1$d s</string>
+    <string name="settings_marks_pause_decrease_desc">Decrease marks pause</string>
+    <string name="settings_marks_pause_increase_desc">Increase marks pause</string>
+    <string name="volume_seq_cancelled_notice">START CANCELLED VIA VOLUME DOWN</string>
 </resources>

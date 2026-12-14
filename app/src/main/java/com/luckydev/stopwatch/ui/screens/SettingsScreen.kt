@@ -1,0 +1,451 @@
+package com.luckydev.stopwatch.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luckydev.stopwatch.BuildConfig
+import com.luckydev.stopwatch.R
+import com.luckydev.stopwatch.ads.AdsUiState
+import com.luckydev.stopwatch.diagnostics.FeedbackComposer
+import com.luckydev.stopwatch.diagnostics.LocalCrashReporter
+import com.luckydev.stopwatch.domain.model.GpsRunTelemetry
+import com.luckydev.stopwatch.domain.model.StopwatchSession
+import com.luckydev.stopwatch.ui.SettingsViewModel
+import com.luckydev.stopwatch.ui.StopwatchUiState
+import com.luckydev.stopwatch.ui.components.CrashReportsDialog
+import com.luckydev.stopwatch.ui.components.SendFeedbackDialog
+import com.luckydev.stopwatch.ui.components.UpdateAvailableDialog
+import com.luckydev.stopwatch.ui.components.UpdateStatusMessageDialog
+import com.luckydev.stopwatch.ui.components.WhatsNewDialog
+import com.luckydev.stopwatch.ui.components.localizedUpdateErrorMessage
+import com.luckydev.stopwatch.ui.legal.LegalConfig
+import com.luckydev.stopwatch.ui.legal.LegalDocumentType
+import com.luckydev.stopwatch.ui.screens.settings.SettingsAboutSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsAdsRewardsSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsAppearanceSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsAudioVoiceSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsDataManagementSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsDisplayFeedbackSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsGpsMapsSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsHealthConnectSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsLegalSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsPermissionsSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsStopwatchControlsSection
+import com.luckydev.stopwatch.ui.screens.settings.SettingsWidgetsSection
+import com.luckydev.stopwatch.ui.screens.settings.openExternalLink
+import com.luckydev.stopwatch.ui.theme.LocalAthletimerColors
+import com.luckydev.stopwatch.update.UpdateCheckResult
+import com.luckydev.stopwatch.widget.AthletimerWidgetSpec
+
+@Composable
+fun SettingsScreen(
+    settingsViewModel: SettingsViewModel,
+    isFocusModeActive: Boolean,
+    remainingFocusMinutes: Int,
+    proInsightsUnlocked: Boolean,
+    adsUiState: AdsUiState = AdsUiState(
+        isFocusModeActive = isFocusModeActive,
+        remainingFocusMinutes = remainingFocusMinutes,
+        proInsightsUnlocked = proInsightsUnlocked
+    ),
+    onGrantFineLocation: () -> Unit = {},
+    onGrantBackgroundLocation: () -> Unit = {},
+    onGrantActivityRecognition: () -> Unit = {},
+    onRequestHealthConnectPermissions: () -> Unit = {},
+    onGrantNotifications: () -> Unit = {},
+    onRequestUnrestrictedBattery: () -> Unit = {},
+    onActivateFocusMode: () -> Unit,
+    onUnlockOrExportCsv: () -> Unit,
+    onDeleteAllDataCompleted: () -> Unit = {},
+    onOpenPrivacyOptions: () -> Unit = {},
+    onOpenPermissionsScreen: () -> Unit = {},
+    onOpenLegalDocument: (LegalDocumentType) -> Unit = {},
+    onWatchAdToUnlockWidget: (AthletimerWidgetSpec) -> Unit = {},
+    allSessions: List<StopwatchSession> = emptyList(),
+    stopwatchState: StopwatchUiState = StopwatchUiState(),
+    gpsTelemetry: GpsRunTelemetry = GpsRunTelemetry(),
+    best100m: StopwatchSession? = null,
+    best200m: StopwatchSession? = null,
+    best400m: StopwatchSession? = null,
+    longestRunSession: StopwatchSession? = null,
+    todayLocalHydrationMl: Int = 0,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAthletimerColors.current
+    val context = LocalContext.current
+    val uiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val backgroundReadiness by settingsViewModel.backgroundReadiness.collectAsStateWithLifecycle()
+    val offlineMapState by settingsViewModel.offlineMapState.collectAsStateWithLifecycle()
+    val healthConnectState by settingsViewModel.healthConnectState.collectAsStateWithLifecycle()
+    val unlockedProWidgetIds by settingsViewModel.unlockedProWidgets.collectAsStateWithLifecycle()
+
+    val settings = uiState.settings
+    val totalSessionCount = uiState.totalSessionCount
+    val dialogs = uiState.dialogs
+
+    LaunchedEffect(Unit) {
+        settingsViewModel.refreshCrashReports(context)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 620.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        color = colors.primaryText
+                    )
+                )
+                Text(
+                    text = stringResource(R.string.settings_subtitle),
+                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                )
+            }
+
+            SettingsAppearanceSection(
+                themeMode = settings.themeMode,
+                onSetThemeMode = settingsViewModel::setThemeMode
+            )
+
+            SettingsAudioVoiceSection(
+                settings = settings,
+                onSetTickSoundEnabled = settingsViewModel::setTickSoundEnabled,
+                onSetVoiceCoachEnabled = settingsViewModel::setVoiceCoachEnabled,
+                onSetTickVolume = settingsViewModel::setTickVolume
+            )
+
+            SettingsStopwatchControlsSection(
+                settings = settings,
+                onSetDefaultDistance = settingsViewModel::setDefaultDistance,
+                onSetSprintStartSequenceEnabled = settingsViewModel::setSprintStartSequenceEnabled,
+                onSetSprintStartMarksPauseSec = settingsViewModel::setSprintStartMarksPauseSec,
+                onSetVolumeControlsEnabled = settingsViewModel::setVolumeControlsEnabled,
+                onSetVolumeAllowWhenMusicPlaying = settingsViewModel::setVolumeAllowWhenMusicPlaying,
+                onSetStopConfirmation = settingsViewModel::setStopConfirmation,
+                onSetKeepScreenAwake = settingsViewModel::setKeepScreenAwake,
+                onSetAutoPauseEnabled = settingsViewModel::setAutoPauseEnabled
+            )
+
+            SettingsDisplayFeedbackSection(
+                settings = settings,
+                onSetShowCentiseconds = settingsViewModel::setShowCentiseconds,
+                onSetHapticFeedbackEnabled = settingsViewModel::setHapticFeedbackEnabled
+            )
+
+            SettingsPermissionsSection(
+                backgroundReadiness = backgroundReadiness,
+                onGrantFineLocation = onGrantFineLocation,
+                onGrantBackgroundLocation = onGrantBackgroundLocation,
+                onGrantActivityRecognition = onGrantActivityRecognition,
+                onGrantNotifications = onGrantNotifications,
+                onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
+                onOpenPermissionsScreen = onOpenPermissionsScreen
+            )
+
+            SettingsHealthConnectSection(
+                healthConnectState = healthConnectState,
+                totalSessionCount = totalSessionCount,
+                onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                onSyncAllToHealthConnect = { settingsViewModel.syncAllHistoryToHealthConnect(allSessions) },
+                onOpenHealthConnectSettings = { settingsViewModel.openHealthConnectSettings(context) }
+            )
+
+            SettingsGpsMapsSection(
+                offlineMapState = offlineMapState,
+                mapVisualStyle = settings.mapVisualStyle,
+                mapType = settings.mapType,
+                showPointsOfInterest = settings.showPointsOfInterest,
+                showBikeLanes = settings.showBikeLanes,
+                autoDownloadOfflineMap = settings.autoDownloadOfflineMap,
+                offlineMapRadiusKm = settings.offlineMapRadiusKm,
+                offlineMapWifiOnly = settings.offlineMapWifiOnly,
+                onSetMapVisualStyle = settingsViewModel::setMapVisualStyle,
+                onSetMapType = settingsViewModel::setMapType,
+                onSetShowPointsOfInterest = settingsViewModel::setShowPointsOfInterest,
+                onSetShowBikeLanes = settingsViewModel::setShowBikeLanes,
+                onSetAutoDownloadOfflineMap = settingsViewModel::setAutoDownloadOfflineMap,
+                onSetOfflineMapRadiusKm = settingsViewModel::setOfflineMapRadiusKm,
+                onSetOfflineMapWifiOnly = settingsViewModel::setOfflineMapWifiOnly,
+                onDownloadMap = { settingsViewModel.downloadOfflineMap(isDarkTheme = colors.isDark) },
+                onCancelMapDownload = settingsViewModel::cancelOfflineMapDownload,
+                onDeleteRegion = settingsViewModel::deleteOfflineRegion,
+                onClearMapCache = settingsViewModel::clearOfflineMapCache
+            )
+
+            SettingsDataManagementSection(
+                totalSessionCount = totalSessionCount,
+                onRequestClearHistory = { settingsViewModel.showClearHistoryDialog(true) },
+                onRequestResetSettings = { settingsViewModel.showResetSettingsDialog(true) },
+                onRequestDeleteAllData = { settingsViewModel.showDeleteAllDataDialog(true) }
+            )
+
+            SettingsWidgetsSection(
+                allSessions = allSessions,
+                settings = settings,
+                healthConnectState = healthConnectState,
+                todayLocalHydrationMl = todayLocalHydrationMl,
+                unlockedProWidgetIds = unlockedProWidgetIds,
+                stopwatchState = stopwatchState,
+                gpsTelemetry = gpsTelemetry,
+                best100m = best100m,
+                best200m = best200m,
+                best400m = best400m,
+                longestRunSession = longestRunSession,
+                totalSessionCount = totalSessionCount,
+                adsUiState = adsUiState,
+                onWatchAdToUnlockWidget = onWatchAdToUnlockWidget
+            )
+
+            SettingsAdsRewardsSection(
+                isFocusModeActive = isFocusModeActive,
+                remainingFocusMinutes = remainingFocusMinutes,
+                proInsightsUnlocked = proInsightsUnlocked,
+                adsUiState = adsUiState,
+                onActivateFocusMode = onActivateFocusMode,
+                onUnlockOrExportCsv = onUnlockOrExportCsv
+            )
+
+            SettingsAboutSection(
+                isPrivacyOptionsRequired = adsUiState.isPrivacyOptionsRequired,
+                autoCheckUpdates = settings.autoCheckUpdates,
+                isCheckingUpdates = dialogs.isCheckingUpdates,
+                crashReportCount = dialogs.crashReports.size,
+                onCheckForUpdates = settingsViewModel::checkForUpdatesManually,
+                onToggleAutoCheckUpdates = settingsViewModel::setAutoCheckUpdates,
+                onOpenWhatsNew = { settingsViewModel.showWhatsNewDialog(true) },
+                onOpenFeedback = { settingsViewModel.openFeedbackDialog(context) },
+                onOpenCrashReports = { settingsViewModel.openCrashReportsDialog(context) },
+                onOpenPrivacyPolicy = { onOpenLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
+                onOpenPrivacyOptions = onOpenPrivacyOptions
+            )
+
+            SettingsLegalSection(
+                onOpenDocument = onOpenLegalDocument
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+
+    if (dialogs.showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { settingsViewModel.showClearHistoryDialog(false) },
+            containerColor = colors.cardBackground,
+            titleContentColor = colors.primaryText,
+            textContentColor = colors.secondaryText,
+            title = { Text(stringResource(R.string.dialog_clear_history_title), style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    text = stringResource(R.string.dialog_clear_history_message, totalSessionCount),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { settingsViewModel.clearAllHistory() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.danger,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_clear_history_button")
+                ) {
+                    Text(stringResource(R.string.action_delete), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { settingsViewModel.showClearHistoryDialog(false) }) {
+                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                }
+            }
+        )
+    }
+
+    if (dialogs.showResetSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { settingsViewModel.showResetSettingsDialog(false) },
+            containerColor = colors.cardBackground,
+            titleContentColor = colors.primaryText,
+            textContentColor = colors.secondaryText,
+            title = { Text(stringResource(R.string.dialog_reset_settings_title), style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    text = stringResource(R.string.dialog_reset_settings_message),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { settingsViewModel.resetSettings() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent
+                    )
+                ) {
+                    Text(stringResource(R.string.action_confirm), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { settingsViewModel.showResetSettingsDialog(false) }) {
+                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                }
+            }
+        )
+    }
+
+    if (dialogs.showDeleteAllDataDialog) {
+        AlertDialog(
+            onDismissRequest = { settingsViewModel.showDeleteAllDataDialog(false) },
+            containerColor = colors.cardBackground,
+            titleContentColor = colors.primaryText,
+            textContentColor = colors.secondaryText,
+            title = { Text(stringResource(R.string.dialog_delete_all_data_title), style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    text = stringResource(R.string.dialog_delete_all_data_message),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { settingsViewModel.deleteAllUserData(onDeleteAllDataCompleted) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.danger,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_all_data_button")
+                ) {
+                    Text(stringResource(R.string.dialog_delete_all_data_confirm), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { settingsViewModel.showDeleteAllDataDialog(false) }) {
+                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                }
+            }
+        )
+    }
+
+    when (val updateResult = dialogs.updateCheckResult) {
+        is UpdateCheckResult.UpdateAvailable -> {
+            val openErrorMsg = stringResource(R.string.connect_open_error)
+            UpdateAvailableDialog(
+                release = updateResult.release,
+                onOpenDownloadPage = { url ->
+                    openExternalLink(context, url, openErrorMsg)
+                },
+                onDismiss = settingsViewModel::dismissUpdateCheckDialog
+            )
+        }
+        is UpdateCheckResult.UpToDate -> {
+            UpdateStatusMessageDialog(
+                title = stringResource(R.string.update_dialog_uptodate_title),
+                message = stringResource(R.string.update_dialog_uptodate_body, updateResult.currentVersion),
+                isError = false,
+                onDismiss = settingsViewModel::dismissUpdateCheckDialog
+            )
+        }
+        is UpdateCheckResult.Failure -> {
+            UpdateStatusMessageDialog(
+                title = stringResource(R.string.update_dialog_error_title),
+                message = localizedUpdateErrorMessage(updateResult.error),
+                isError = true,
+                onDismiss = settingsViewModel::dismissUpdateCheckDialog
+            )
+        }
+        null -> Unit
+    }
+
+    if (dialogs.showWhatsNewDialog) {
+        WhatsNewDialog(
+            minVersionCodeExclusive = null,
+            onDismiss = { settingsViewModel.showWhatsNewDialog(false) }
+        )
+    }
+
+    if (dialogs.showFeedbackDialog) {
+        val lastCrash = dialogs.crashReports.firstOrNull()
+        val feedbackSubject = stringResource(
+            R.string.feedback_email_subject_format,
+            BuildConfig.VERSION_NAME
+        )
+        val clipboardLabel = stringResource(R.string.feedback_clipboard_label)
+        val copiedFallbackMsg = stringResource(R.string.feedback_no_email_app_copied)
+        SendFeedbackDialog(
+            lastCrashReport = lastCrash,
+            onSendFeedback = { includeCrashReport ->
+                settingsViewModel.dismissFeedbackDialog()
+                val body = FeedbackComposer.buildFeedbackBody(
+                    includeCrashReport = includeCrashReport,
+                    crashText = lastCrash?.fullText
+                )
+                FeedbackComposer.sendFeedbackEmailOrCopy(
+                    context = context,
+                    recipientEmail = LegalConfig.LEGAL_CONTACT_EMAIL,
+                    subject = feedbackSubject,
+                    body = body,
+                    clipboardLabel = clipboardLabel,
+                    copiedFallbackMessage = copiedFallbackMsg
+                )
+            },
+            onDismiss = settingsViewModel::dismissFeedbackDialog
+        )
+    }
+
+    if (dialogs.showCrashReportsDialog) {
+        val subject = stringResource(R.string.crash_reports_share_subject_format, BuildConfig.VERSION_NAME)
+        val chooserTitle = stringResource(R.string.crash_reports_share_chooser)
+        val noAppMsg = stringResource(R.string.crash_reports_no_app)
+        CrashReportsDialog(
+            reports = dialogs.crashReports,
+            onSendReport = { report ->
+                LocalCrashReporter.shareCrashReport(
+                    context = context,
+                    report = report,
+                    subject = subject,
+                    chooserTitle = chooserTitle,
+                    noAppError = noAppMsg
+                )
+            },
+            onClearReports = { settingsViewModel.clearCrashReports(context) },
+            onDismiss = settingsViewModel::dismissCrashReportsDialog
+        )
+    }
+}
