@@ -46,4 +46,27 @@ interface StopwatchSessionDao {
 
     @Query("DELETE FROM stopwatch_sessions")
     suspend fun deleteAllSessions()
+
+    @Query("SELECT COUNT(*) FROM stopwatch_sessions")
+    suspend fun getSessionCountOnce(): Int
+
+    @Query("SELECT COUNT(*) FROM stopwatch_sessions WHERE route_points_json IS NOT NULL AND route_points_json != ''")
+    suspend fun getRouteSessionCountOnce(): Int
+
+    @Query("SELECT * FROM stopwatch_sessions ORDER BY session_timestamp DESC, id DESC LIMIT :limit OFFSET :offset")
+    suspend fun getSessionsPage(limit: Int, offset: Int): List<StopwatchSessionEntity>
+
+    @Query("SELECT session_timestamp AS sessionTimestamp, distance AS distanceCode, distance_meters AS distanceMeters, distance_cm AS distanceCm FROM stopwatch_sessions")
+    suspend fun getExistingSessionMergeKeys(): List<SessionMergeKeyRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSessions(sessions: List<StopwatchSessionEntity>): List<Long>
 }
+
+data class SessionMergeKeyRow(
+    val sessionTimestamp: Long,
+    val distanceCode: String,
+    val distanceMeters: Int,
+    val distanceCm: Long
+)
+

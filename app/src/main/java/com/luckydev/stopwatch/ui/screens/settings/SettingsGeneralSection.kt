@@ -9,10 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -268,6 +274,10 @@ internal fun SettingsDisplayFeedbackSection(
 @Composable
 internal fun SettingsDataManagementSection(
     totalSessionCount: Int,
+    onRequestExportGpx: () -> Unit = {},
+    onRequestExportCsv: () -> Unit = {},
+    onRequestBackupAll: () -> Unit = {},
+    onRequestRestoreFromBackup: () -> Unit = {},
     onRequestClearHistory: () -> Unit,
     onRequestResetSettings: () -> Unit,
     onRequestDeleteAllData: () -> Unit
@@ -298,6 +308,46 @@ internal fun SettingsDataManagementSection(
                 )
             }
         }
+
+        HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+
+        DataActionRow(
+            icon = Icons.Filled.Route,
+            title = stringResource(R.string.settings_export_gpx),
+            subtitle = stringResource(R.string.settings_export_gpx_desc),
+            onClick = onRequestExportGpx,
+            testTag = "export_gpx_button"
+        )
+
+        HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+
+        DataActionRow(
+            icon = Icons.Filled.TableView,
+            title = stringResource(R.string.settings_export_csv),
+            subtitle = stringResource(R.string.settings_export_csv_desc),
+            onClick = onRequestExportCsv,
+            testTag = "export_csv_saf_button"
+        )
+
+        HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+
+        DataActionRow(
+            icon = Icons.Filled.CloudUpload,
+            title = stringResource(R.string.settings_backup_all_data),
+            subtitle = stringResource(R.string.settings_backup_all_data_desc),
+            onClick = onRequestBackupAll,
+            testTag = "backup_all_data_button"
+        )
+
+        HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+
+        DataActionRow(
+            icon = Icons.Filled.Restore,
+            title = stringResource(R.string.settings_restore_from_backup),
+            subtitle = stringResource(R.string.settings_restore_from_backup_desc),
+            onClick = onRequestRestoreFromBackup,
+            testTag = "restore_from_backup_button"
+        )
 
         HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
 
@@ -363,5 +413,58 @@ internal fun SettingsDataManagementSection(
                 style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
             )
         }
+    }
+}
+
+@Composable
+private fun DataActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val colors = LocalAthletimerColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = title,
+            tint = colors.secondaryText,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }

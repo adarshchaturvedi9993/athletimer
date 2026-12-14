@@ -36,7 +36,7 @@ class AppContainer(application: Application) {
 
     val preferencesRepository: UserPreferencesRepository = PreferencesRepository(application)
 
-    val historyRepository: SessionHistoryRepository = HistoryRepository(database.stopwatchSessionDao())
+    val historyRepository: SessionHistoryRepository = HistoryRepository(database.stopwatchSessionDao(), database)
 
     val tickSoundPlayer: TickSoundPlayer = SoundPoolTickPlayer(application)
 

@@ -15,7 +15,7 @@ Athletimer handles your workout and run history (durations, sprint distances, ti
 
 ## 2. Stored Only on Your Device
 
-Athletimer does not run a developer server or user account system. All run history, GPS route traces, settings, goals, optional offline map regions, and the local crash file (`last_crash.txt`) stay strictly on your device. Generated share images and CSV exports are written temporarily to app cache and only saved or shared when you choose to do so.
+Athletimer does not run a developer server or user account system. All run history, GPS route traces, settings, goals, optional offline map regions, and the local crash file (`last_crash.txt`) stay strictly on your device. Generated share images and temporary share CSVs are written to app cache only when you choose to share them. Exported GPX routes, CSV spreadsheets, and full backup files are written directly to the location you pick and go only where you save them; they are not sent anywhere by the app.
 
 ---
 
@@ -52,7 +52,7 @@ Update checks contact `api.github.com` (so GitHub can see your IP address), only
 
 ## 7. How to Delete All Your Data
 
-You can permanently erase all locally stored runs, preferences, unlocked widgets, offline map caches, the local crash file (`last_crash.txt`), and cached share exports anytime using the **Settings → Data Management → Delete All My Data** button. Health Connect records can be managed or deleted in Android Health Connect settings, and uninstalling Athletimer removes all internal app files.
+You can permanently erase all locally stored runs, preferences, unlocked widgets, offline map caches, the local crash file (`last_crash.txt`), and cached share exports anytime using the **Settings → Data → Delete All My Data** button. Health Connect records can be managed or deleted in Android Health Connect settings, and uninstalling Athletimer removes all internal app files. Any GPX, CSV, or backup files you previously saved to external storage remain where you saved them until you delete them.
 
 ---
 

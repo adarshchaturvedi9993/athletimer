@@ -1,12 +1,15 @@
 package com.luckydev.stopwatch.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.luckydev.stopwatch.BuildConfig
 import com.luckydev.stopwatch.data.local.UserPreferencesRepository
 import com.luckydev.stopwatch.data.repository.SessionHistoryRepository
+import com.luckydev.stopwatch.data.transfer.DataTransferController
+import com.luckydev.stopwatch.data.transfer.DataTransferModalState
 import com.luckydev.stopwatch.domain.model.AppSettings
 import com.luckydev.stopwatch.domain.model.GpsRunTelemetry
 import com.luckydev.stopwatch.domain.model.SprintDistance
@@ -29,6 +32,8 @@ import com.luckydev.stopwatch.map.OfflineMapUiState
 import com.luckydev.stopwatch.ui.legal.LegalConfig
 import com.luckydev.stopwatch.update.GitHubReleaseInfo
 import com.luckydev.stopwatch.update.GitHubUpdateChecker
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,8 +54,18 @@ class AthletimerViewModel(
     private val historyRepository: SessionHistoryRepository,
     private val preferencesRepository: UserPreferencesRepository,
     private val clock: MonotonicClock = SystemMonotonicClock,
-    updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
+    updateChecker: GitHubUpdateChecker = GitHubUpdateChecker(),
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
+
+    private val dataTransfer = DataTransferController(
+        scope = viewModelScope,
+        historyRepository = historyRepository,
+        preferencesRepository = preferencesRepository,
+        ioDispatcher = ioDispatcher
+    )
+
+    val dataTransferState: StateFlow<DataTransferModalState> = dataTransfer.state
 
     val isAppReady: StateFlow<Boolean> = coordinator.isReady
     val stopwatchState: StateFlow<StopwatchUiState> = coordinator.state
@@ -396,6 +411,23 @@ class AthletimerViewModel(
     fun previewPaceHaptic(pattern: HapticPattern) = preferencesDelegate.previewPaceHaptic(pattern)
     fun resetSettings() = preferencesDelegate.resetSettings()
 
+    fun prepareSingleGpxExport(session: StopwatchSession, onReadyToPickFile: () -> Unit) {
+        emitHaptic(strong = false)
+        dataTransfer.prepareSingleGpxExport(session, onReadyToPickFile)
+    }
+
+    fun exportSingleGpxToUri(context: Context, session: StopwatchSession, uri: Uri) {
+        dataTransfer.exportSingleGpxToUri(context, session, uri)
+    }
+
+    fun cancelDataTransfer() {
+        dataTransfer.cancelActiveTransfer()
+    }
+
+    fun dismissDataTransferModal() {
+        dataTransfer.dismissModal()
+    }
+
     fun resetFilters() {
         _historyFilter.value = HistoryFilter.ALL
         _statsTimeframe.value = StatsTimeframe.WEEK_7D
@@ -416,7 +448,8 @@ class AthletimerViewModel(
         private val historyRepository: SessionHistoryRepository,
         private val preferencesRepository: UserPreferencesRepository,
         private val clock: MonotonicClock = SystemMonotonicClock,
-        private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
+        private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker(),
+        private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -425,7 +458,8 @@ class AthletimerViewModel(
                 historyRepository = historyRepository,
                 preferencesRepository = preferencesRepository,
                 clock = clock,
-                updateChecker = updateChecker
+                updateChecker = updateChecker,
+                ioDispatcher = ioDispatcher
             ) as T
         }
     }

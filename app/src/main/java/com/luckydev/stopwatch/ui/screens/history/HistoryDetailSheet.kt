@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -74,6 +76,7 @@ internal fun HistorySessionDetailSheet(
     onDownloadMap: () -> Unit,
     onUpdateNotes: (Long, String?) -> Unit,
     onRequestShare: (HighlightShareData) -> Unit,
+    onRequestExportGpx: (StopwatchSession) -> Unit = {},
     onRequestDelete: (StopwatchSession) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -92,6 +95,7 @@ internal fun HistorySessionDetailSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -313,6 +317,29 @@ internal fun HistorySessionDetailSheet(
                     } else {
                         stringResource(R.string.share_run_highlight_cta)
                     },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            OutlinedButton(
+                onClick = { onRequestExportGpx(session) },
+                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.65f)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("detail_export_gpx_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Route,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.history_detail_export_gpx),
+                    color = colors.accent,
                     fontWeight = FontWeight.Bold
                 )
             }

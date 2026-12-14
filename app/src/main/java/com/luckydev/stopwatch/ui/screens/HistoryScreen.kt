@@ -1,5 +1,8 @@
 package com.luckydev.stopwatch.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +30,7 @@ import com.luckydev.stopwatch.R
 import com.luckydev.stopwatch.ads.AdLoadStatus
 import com.luckydev.stopwatch.ads.AthletimerNativeAdCard
 import com.luckydev.stopwatch.config.LocalFeatureFlagsProvider
+import com.luckydev.stopwatch.data.transfer.DataTransferModalState
 import com.luckydev.stopwatch.domain.model.AppSettings
 import com.luckydev.stopwatch.domain.model.StopwatchSession
 import com.luckydev.stopwatch.map.OfflineMapUiState
@@ -33,6 +38,7 @@ import com.luckydev.stopwatch.share.HighlightShareData
 import com.luckydev.stopwatch.share.HighlightTemplateStyle
 import com.luckydev.stopwatch.ui.HistoryFilter
 import com.luckydev.stopwatch.ui.HistoryUiState
+import com.luckydev.stopwatch.ui.components.DataTransferDialogs
 import com.luckydev.stopwatch.ui.components.ProAnalyticsCard
 import com.luckydev.stopwatch.ui.components.ShareHighlightStudioDialog
 import com.luckydev.stopwatch.ui.screens.history.DeleteSessionConfirmDialog
@@ -78,6 +84,11 @@ fun HistoryScreen(
     onUpdateNotes: (Long, String?) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onStartRunning: () -> Unit,
+    dataTransferState: DataTransferModalState = DataTransferModalState.Idle,
+    onPrepareSingleGpxExport: (StopwatchSession, () -> Unit) -> Unit = { _, onReady -> onReady() },
+    onExportSingleGpxUri: (StopwatchSession, Uri) -> Unit = { _, _ -> },
+    onCancelDataTransfer: () -> Unit = {},
+    onDismissDataTransferModal: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAthletimerColors.current
@@ -85,6 +96,20 @@ fun HistoryScreen(
     var selectedSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var pendingDeleteSession by remember { mutableStateOf<StopwatchSession?>(null) }
     var shareTargetData by remember { mutableStateOf<HighlightShareData?>(null) }
+    var pendingGpxSession by remember { mutableStateOf<StopwatchSession?>(null) }
+    var pendingGpxSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val singleGpxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/gpx+xml")
+    ) { uri ->
+        val target = pendingGpxSession
+            ?: pendingGpxSessionId?.let { id -> allSessions.firstOrNull { it.id == id } }
+        pendingGpxSession = null
+        pendingGpxSessionId = null
+        if (uri != null && target != null) {
+            onExportSingleGpxUri(target, uri)
+        }
+    }
 
     val bestIds = remember(best100m, best200m, best400m, longestRunSession) {
         setOfNotNull(best100m?.id, best200m?.id, best400m?.id, longestRunSession?.id)
@@ -232,6 +257,14 @@ fun HistoryScreen(
             onDownloadMap = onDownloadMap,
             onUpdateNotes = onUpdateNotes,
             onRequestShare = { shareTargetData = it },
+            onRequestExportGpx = { targetSession ->
+                onPrepareSingleGpxExport(targetSession) {
+                    pendingGpxSession = targetSession
+                    pendingGpxSessionId = targetSession.id
+                    val safeDate = targetSession.sessionDate.ifBlank { "run" }
+                    singleGpxLauncher.launch("athletimer_run_${safeDate}.gpx")
+                }
+            },
             onRequestDelete = { pendingDeleteSession = it },
             onDismiss = { selectedSession = null }
         )
@@ -261,4 +294,14 @@ fun HistoryScreen(
             onDismiss = { pendingDeleteSession = null }
         )
     }
+
+    DataTransferDialogs(
+        state = dataTransferState,
+        onCancelTransfer = onCancelDataTransfer,
+        onChooseMerge = {},
+        onRequestReplace = {},
+        onBackToRestoreOptions = {},
+        onConfirmReplace = {},
+        onDismiss = onDismissDataTransferModal
+    )
 }

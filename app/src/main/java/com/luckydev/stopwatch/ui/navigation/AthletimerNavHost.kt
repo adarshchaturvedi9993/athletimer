@@ -11,8 +11,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -307,6 +310,8 @@ fun AthletimerNavHost(
         }
 
         composable(ROUTE_HISTORY) {
+            val historyContext = LocalContext.current
+            val historyDataTransferState by viewModel.dataTransferState.collectAsStateWithLifecycle()
             HistoryScreen(
                 sessions = filteredSessions,
                 allSessions = allSessions,
@@ -347,6 +352,15 @@ fun AthletimerNavHost(
                         restoreState = true
                     }
                 },
+                dataTransferState = historyDataTransferState,
+                onPrepareSingleGpxExport = { session, onReady ->
+                    viewModel.prepareSingleGpxExport(session, onReady)
+                },
+                onExportSingleGpxUri = { session, uri ->
+                    viewModel.exportSingleGpxToUri(historyContext, session, uri)
+                },
+                onCancelDataTransfer = viewModel::cancelDataTransfer,
+                onDismissDataTransferModal = viewModel::dismissDataTransferModal,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }

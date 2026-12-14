@@ -91,6 +91,7 @@ interface UserPreferencesRepository {
         weeklyDistanceGoalMeters: Int? = null
     )
     suspend fun resetSettings()
+    suspend fun restoreSettings(settings: AppSettings)
     suspend fun clearAll()
     suspend fun saveActiveSessionCheckpoint(
         distance: SprintDistance,
@@ -462,6 +463,50 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs.remove(Keys.AUTO_CHECK_UPDATES)
             prefs.remove(Keys.SPRINT_START_SEQUENCE_ENABLED)
             prefs.remove(Keys.SPRINT_START_MARKS_PAUSE_SEC)
+        }
+    }
+
+    override suspend fun restoreSettings(settings: AppSettings) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = settings.themeMode.key
+            prefs[Keys.TICK_SOUND_ENABLED] = settings.tickSoundEnabled
+            prefs[Keys.TICK_VOLUME] = settings.tickVolume.key
+            prefs[Keys.DEFAULT_DISTANCE] = settings.defaultDistance.code
+            prefs[Keys.VOLUME_CONTROLS_ENABLED] = settings.volumeControlsEnabled
+            prefs[Keys.VOLUME_ALLOW_WHEN_MUSIC_PLAYING] = settings.volumeAllowWhenMusicPlaying
+            prefs[Keys.STOP_CONFIRMATION] = settings.stopConfirmation
+            prefs[Keys.KEEP_SCREEN_AWAKE] = settings.keepScreenAwake
+            prefs[Keys.SHOW_CENTISECONDS] = settings.showCentiseconds
+            prefs[Keys.ANIMATIONS_ENABLED] = settings.animationsEnabled
+            prefs[Keys.HAPTIC_FEEDBACK_ENABLED] = settings.hapticFeedbackEnabled
+            prefs[Keys.CUSTOM_TARGET_METERS] = settings.customTargetMeters.coerceIn(1, 100_000)
+            prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] = settings.customTargetTimeSeconds.coerceIn(0, 86_400)
+            prefs[Keys.CUSTOM_GPS_ENABLED] = settings.customGpsEnabled
+            prefs[Keys.AUTO_PAUSE_ENABLED] = settings.autoPauseEnabled
+            prefs[Keys.WARM_UP_GUIDE_ENABLED] = settings.warmUpGuideEnabled
+            prefs[Keys.COOL_DOWN_GUIDE_ENABLED] = settings.coolDownGuideEnabled
+            prefs[Keys.VOICE_COACH_ENABLED] = settings.voiceCoachEnabled
+            prefs[Keys.MAP_VISUAL_STYLE] = settings.mapVisualStyle.key
+            prefs[Keys.MAP_TYPE] = settings.mapType.key
+            prefs[Keys.MAP_HEATMAP] = settings.mapHeatmap.key
+            prefs[Keys.SHOW_POINTS_OF_INTEREST] = settings.showPointsOfInterest
+            prefs[Keys.SHOW_BIKE_LANES] = settings.showBikeLanes
+            prefs[Keys.MAP_TERRAIN] = settings.mapTerrain.key
+            prefs[Keys.AUTO_DOWNLOAD_OFFLINE_MAP] = settings.autoDownloadOfflineMap
+            prefs[Keys.OFFLINE_MAP_RADIUS_KM] = settings.offlineMapRadiusKm.coerceIn(1, 25)
+            prefs[Keys.OFFLINE_MAP_WIFI_ONLY] = settings.offlineMapWifiOnly
+            prefs[Keys.DAILY_STEPS_GOAL] = settings.dailyStepsGoal.coerceIn(1_000, 100_000)
+            prefs[Keys.DAILY_DISTANCE_GOAL_METERS] = settings.dailyDistanceGoalMeters.coerceIn(500, 100_000)
+            prefs[Keys.DAILY_CALORIES_GOAL_KCAL] = settings.dailyCaloriesGoalKcal.coerceIn(100, 10_000)
+            prefs[Keys.DAILY_ACTIVE_MINUTES_GOAL] = settings.dailyActiveMinutesGoal.coerceIn(10, 600)
+            prefs[Keys.DAILY_HYDRATION_GOAL_ML] = settings.dailyHydrationGoalMl.coerceIn(500, 10_000)
+            prefs[Keys.WEEKLY_RUNS_GOAL] = settings.weeklyRunsGoal.coerceIn(1, 21)
+            prefs[Keys.WEEKLY_DISTANCE_GOAL_METERS] = settings.weeklyDistanceGoalMeters.coerceIn(1_000, 300_000)
+            prefs[Keys.AUTO_CHECK_UPDATES] = settings.autoCheckUpdates
+            prefs[Keys.SPRINT_START_SEQUENCE_ENABLED] = settings.sprintStartSequenceEnabled
+            prefs[Keys.SPRINT_START_MARKS_PAUSE_SEC] = SprintStartSequenceController.clampMarksPauseSec(
+                settings.sprintStartMarksPauseSec
+            )
         }
     }
 

@@ -1,5 +1,7 @@
 package com.luckydev.stopwatch.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,7 @@ import com.luckydev.stopwatch.domain.model.StopwatchSession
 import com.luckydev.stopwatch.ui.SettingsViewModel
 import com.luckydev.stopwatch.ui.StopwatchUiState
 import com.luckydev.stopwatch.ui.components.CrashReportsDialog
+import com.luckydev.stopwatch.ui.components.DataTransferDialogs
 import com.luckydev.stopwatch.ui.components.SendFeedbackDialog
 import com.luckydev.stopwatch.ui.components.UpdateAvailableDialog
 import com.luckydev.stopwatch.ui.components.UpdateStatusMessageDialog
@@ -61,6 +64,7 @@ import com.luckydev.stopwatch.ui.screens.settings.SettingsWidgetsSection
 import com.luckydev.stopwatch.ui.screens.settings.openExternalLink
 import com.luckydev.stopwatch.ui.theme.LocalAthletimerColors
 import com.luckydev.stopwatch.update.UpdateCheckResult
+import com.luckydev.stopwatch.util.TimeFormatter
 import com.luckydev.stopwatch.widget.AthletimerWidgetSpec
 
 @Composable
@@ -104,6 +108,36 @@ fun SettingsScreen(
     val offlineMapState by settingsViewModel.offlineMapState.collectAsStateWithLifecycle()
     val healthConnectState by settingsViewModel.healthConnectState.collectAsStateWithLifecycle()
     val unlockedProWidgetIds by settingsViewModel.unlockedProWidgets.collectAsStateWithLifecycle()
+    val dataTransferState by settingsViewModel.dataTransferState.collectAsStateWithLifecycle()
+
+    val exportGpxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/gpx+xml")
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.exportAllGpxToUri(context, uri)
+        }
+    }
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.exportCsvToUri(context, uri)
+        }
+    }
+    val backupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.backupToUri(context, uri)
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.inspectBackupUri(context, uri)
+        }
+    }
 
     val settings = uiState.settings
     val totalSessionCount = uiState.totalSessionCount
@@ -212,6 +246,27 @@ fun SettingsScreen(
 
             SettingsDataManagementSection(
                 totalSessionCount = totalSessionCount,
+                onRequestExportGpx = {
+                    val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
+                    settingsViewModel.prepareAllGpxExport {
+                        exportGpxLauncher.launch("athletimer_routes_${dateStamp}.gpx")
+                    }
+                },
+                onRequestExportCsv = {
+                    val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
+                    settingsViewModel.prepareCsvExport {
+                        exportCsvLauncher.launch("athletimer_runs_${dateStamp}.csv")
+                    }
+                },
+                onRequestBackupAll = {
+                    val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
+                    backupLauncher.launch("athletimer_backup_${dateStamp}.json")
+                },
+                onRequestRestoreFromBackup = {
+                    restoreLauncher.launch(
+                        arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")
+                    )
+                },
                 onRequestClearHistory = { settingsViewModel.showClearHistoryDialog(true) },
                 onRequestResetSettings = { settingsViewModel.showResetSettingsDialog(true) },
                 onRequestDeleteAllData = { settingsViewModel.showDeleteAllDataDialog(true) }
@@ -448,4 +503,14 @@ fun SettingsScreen(
             onDismiss = settingsViewModel::dismissCrashReportsDialog
         )
     }
+
+    DataTransferDialogs(
+        state = dataTransferState,
+        onCancelTransfer = settingsViewModel::cancelDataTransfer,
+        onChooseMerge = { settingsViewModel.chooseMergeRestore(context) },
+        onRequestReplace = settingsViewModel::requestReplaceConfirmation,
+        onBackToRestoreOptions = settingsViewModel::backToRestoreOptions,
+        onConfirmReplace = { settingsViewModel.confirmReplaceRestore(context) },
+        onDismiss = settingsViewModel::dismissDataTransferModal
+    )
 }

@@ -1,5 +1,8 @@
 package com.luckydev.stopwatch
 
+import com.luckydev.stopwatch.data.repository.BackupImportCounts
+import com.luckydev.stopwatch.data.repository.RestoreMode
+import com.luckydev.stopwatch.data.repository.SessionMergeKey
 import com.luckydev.stopwatch.audio.TickSoundPlayer
 import com.luckydev.stopwatch.audio.VoiceCoach
 import com.luckydev.stopwatch.data.local.InterruptedSessionSnapshot
@@ -274,6 +277,10 @@ class FakePreferencesRepository(
         _settings.value = AppSettings()
     }
 
+    override suspend fun restoreSettings(settings: AppSettings) {
+        _settings.value = settings
+    }
+
     override suspend fun clearAll() {
         _settings.value = AppSettings()
         _hasPromptedInitial.value = false
@@ -392,6 +399,61 @@ class FakeHistoryRepository(
 
     override suspend fun clearAllHistory() {
         _sessions.value = emptyList()
+    }
+
+    override suspend fun getSessionCountOnce(): Int = _sessions.value.size
+
+    override suspend fun getRouteSessionCountOnce(): Int =
+        _sessions.value.count { it.routePoints.isNotEmpty() }
+
+    override suspend fun getSessionsPage(limit: Int, offset: Int): List<StopwatchSession> {
+        if (limit <= 0 || offset < 0) return emptyList()
+        val sorted = _sessions.value.sortedWith(
+            compareByDescending<StopwatchSession> { it.sessionTimestamp }
+                .thenByDescending { it.id }
+        )
+        return sorted.drop(offset).take(limit)
+    }
+
+    override suspend fun importSessionsTransactionally(
+        mode: RestoreMode,
+        streamBatches: suspend (onBatch: suspend (List<StopwatchSession>) -> Unit) -> Unit
+    ): BackupImportCounts {
+        val snapshotBefore = _sessions.value
+        val working = if (mode == RestoreMode.REPLACE) mutableListOf() else _sessions.value.toMutableList()
+        val existingKeys = if (mode == RestoreMode.MERGE) {
+            working.mapTo(HashSet()) { SessionMergeKey.fromSession(it) }
+        } else {
+            null
+        }
+        var imported = 0
+        var skipped = 0
+        try {
+            streamBatches { batch ->
+                batch.forEach { session ->
+                    if (existingKeys == null || existingKeys.add(SessionMergeKey.fromSession(session))) {
+                        val id = nextId++
+                        working.add(
+                            session.copy(
+                                id = id,
+                                createdAt = if (session.createdAt > 0L) session.createdAt else session.sessionTimestamp
+                            )
+                        )
+                        imported++
+                    } else {
+                        skipped++
+                    }
+                }
+            }
+            _sessions.value = working.sortedWith(
+                compareByDescending<StopwatchSession> { it.sessionTimestamp }
+                    .thenByDescending { it.id }
+            )
+            return BackupImportCounts(importedCount = imported, skippedDuplicateCount = skipped)
+        } catch (t: Throwable) {
+            _sessions.value = snapshotBefore
+            throw t
+        }
     }
 }
 

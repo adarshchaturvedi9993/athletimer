@@ -1,11 +1,14 @@
 package com.luckydev.stopwatch.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.luckydev.stopwatch.data.local.UserPreferencesRepository
 import com.luckydev.stopwatch.data.repository.SessionHistoryRepository
+import com.luckydev.stopwatch.data.transfer.DataTransferController
+import com.luckydev.stopwatch.data.transfer.DataTransferModalState
 import com.luckydev.stopwatch.diagnostics.CrashReportSummary
 import com.luckydev.stopwatch.diagnostics.LocalCrashReporter
 import com.luckydev.stopwatch.domain.model.AppSettings
@@ -24,6 +27,8 @@ import com.luckydev.stopwatch.map.OfflineMapUiState
 import com.luckydev.stopwatch.update.GitHubUpdateChecker
 import com.luckydev.stopwatch.update.UpdateCheckError
 import com.luckydev.stopwatch.update.UpdateCheckResult
+import com.luckydev.stopwatch.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,8 +63,25 @@ class SettingsViewModel(
     private val coordinator: StopwatchCoordinator,
     private val historyRepository: SessionHistoryRepository,
     private val preferencesRepository: UserPreferencesRepository,
-    private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
+    private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
+
+    private val dataTransfer = DataTransferController(
+        scope = viewModelScope,
+        historyRepository = historyRepository,
+        preferencesRepository = preferencesRepository,
+        ioDispatcher = ioDispatcher,
+        onSettingsRestored = { restored ->
+            coordinator.syncDefaultDistanceIfReady(restored.defaultDistance)
+            coordinator.syncSprintStartSequenceIfReady(restored.sprintStartSequenceEnabled)
+        },
+        onRefreshAfterRestore = { appContext ->
+            WidgetUpdater.updateAll(appContext)
+        }
+    )
+
+    val dataTransferState: StateFlow<DataTransferModalState> = dataTransfer.state
 
     val settings: StateFlow<AppSettings> = preferencesRepository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, coordinator.settings.value)
@@ -395,6 +417,59 @@ class SettingsViewModel(
         }
     }
 
+    fun prepareAllGpxExport(onReadyToPickFile: () -> Unit) {
+        emitHaptic(strong = false)
+        dataTransfer.prepareAllGpxExport(onReadyToPickFile)
+    }
+
+    fun exportAllGpxToUri(context: Context, uri: Uri) {
+        dataTransfer.exportAllGpxToUri(context, uri)
+    }
+
+    fun prepareCsvExport(onReadyToPickFile: () -> Unit) {
+        emitHaptic(strong = false)
+        dataTransfer.prepareCsvExport(onReadyToPickFile)
+    }
+
+    fun exportCsvToUri(context: Context, uri: Uri) {
+        dataTransfer.exportCsvToUri(context, uri)
+    }
+
+    fun backupToUri(context: Context, uri: Uri) {
+        dataTransfer.backupToUri(context, uri)
+    }
+
+    fun inspectBackupUri(context: Context, uri: Uri) {
+        dataTransfer.inspectBackupUri(context, uri)
+    }
+
+    fun chooseMergeRestore(context: Context) {
+        emitHaptic(strong = false)
+        dataTransfer.chooseMergeRestore(context)
+    }
+
+    fun requestReplaceConfirmation() {
+        emitHaptic(strong = false)
+        dataTransfer.requestReplaceConfirmation()
+    }
+
+    fun backToRestoreOptions() {
+        dataTransfer.backToRestoreOptions()
+    }
+
+    fun confirmReplaceRestore(context: Context) {
+        emitHaptic(strong = true)
+        dataTransfer.confirmReplaceRestore(context)
+    }
+
+    fun cancelDataTransfer() {
+        dataTransfer.cancelActiveTransfer()
+    }
+
+    fun dismissDataTransferModal() {
+        dataTransfer.dismissModal()
+    }
+
     private fun emitHaptic(strong: Boolean) {
         if (settings.value.hapticFeedbackEnabled) {
             val pattern = if (strong) HapticPattern.FINISH_CELEBRATE else HapticPattern.TAP
@@ -406,7 +481,8 @@ class SettingsViewModel(
         private val coordinator: StopwatchCoordinator,
         private val historyRepository: SessionHistoryRepository,
         private val preferencesRepository: UserPreferencesRepository,
-        private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
+        private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker(),
+        private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -414,7 +490,8 @@ class SettingsViewModel(
                 coordinator = coordinator,
                 historyRepository = historyRepository,
                 preferencesRepository = preferencesRepository,
-                updateChecker = updateChecker
+                updateChecker = updateChecker,
+                ioDispatcher = ioDispatcher
             ) as T
         }
     }
