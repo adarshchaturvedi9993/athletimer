@@ -65,7 +65,7 @@ DeltaRun is built with a `-Pdistribution` Gradle property (`oppo`, `play`, or `g
   ./gradlew :app:clean
   ./gradlew :app:bundleRelease -Pdistribution=play --no-daemon
   ```
-- **`github`**: Optional manual release APK (`app-release.apk`, only built and published when `workflow_dispatch` runs with `publish_github_release=true`) with in-app GitHub Releases update checking enabled.
+- **`github`**: Builds the release APK (`app-release.apk`) and publishes it to GitHub Releases automatically on `push` to `main`/`v*` tags and by default on `workflow_dispatch` (unless `publish_github_release=false`), with in-app GitHub Releases update checking enabled.
   ```bash
   ./gradlew :app:clean
   ./gradlew :app:assembleRelease -Pdistribution=github --no-daemon

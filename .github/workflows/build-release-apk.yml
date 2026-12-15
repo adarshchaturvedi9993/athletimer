@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - master
     tags:
       - 'v*'
   workflow_dispatch:
@@ -12,7 +13,7 @@ on:
         description: 'Build GitHub-channel APK and publish a GitHub Release'
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -234,10 +235,11 @@ jobs:
 
       - name: Build GitHub release APK
         id: build_github_apk
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_github_release == true }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_github_release == true }}
         shell: bash
         run: |
           set -euo pipefail
+          rm -f app-release.apk
           ./gradlew :app:clean --no-daemon
           ./gradlew :app:assembleRelease -Pdistribution=github --no-daemon
 
@@ -252,13 +254,24 @@ jobs:
             exit 1
           fi
 
-          RELEASE_DIR=$(mktemp -d)
-          cp "$APK_SRC" "${RELEASE_DIR}/app-release.apk"
-          GH_BYTES=$(wc -c < "${RELEASE_DIR}/app-release.apk" | tr -d '[:space:]')
-          GH_HUMAN=$(ls -lh "${RELEASE_DIR}/app-release.apk" | awk '{print $5}')
-          echo "asset_path=${RELEASE_DIR}/app-release.apk" >> "$GITHUB_OUTPUT"
+          cp "$APK_SRC" "app-release.apk"
+          GH_BYTES=$(wc -c < "app-release.apk" | tr -d '[:space:]')
+          GH_HUMAN=$(ls -lh "app-release.apk" | awk '{print $5}')
+          VERSION_CODE=$(python3 -c 'import json; d=json.load(open("app/build/outputs/apk/release/output-metadata.json")); print(d["elements"][0]["versionCode"])' 2>/dev/null || grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          VERSION_NAME=$(python3 -c 'import json; d=json.load(open("app/build/outputs/apk/release/output-metadata.json")); print(d["elements"][0]["versionName"])' 2>/dev/null || grep -E '^[[:space:]]*versionName[[:space:]]*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*=[[:space:]]*"([^"]+)".*/\1/')
+          echo "asset_path=app-release.apk" >> "$GITHUB_OUTPUT"
           echo "apk_bytes=$GH_BYTES" >> "$GITHUB_OUTPUT"
           echo "apk_human=$GH_HUMAN" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Upload GitHub release APK artifact
+        if: ${{ steps.build_github_apk.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-apk
+          path: ${{ steps.build_github_apk.outputs.asset_path }}
+          if-no-files-found: error
 
       - name: Clean up runner keystore
         if: always()
@@ -267,8 +280,7 @@ jobs:
 
       - name: Publish APK to GitHub Releases
         id: publish_release
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_github_release == true }}
-        continue-on-error: true
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_github_release == true }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -288,50 +300,62 @@ jobs:
             exit 1
           fi
 
-          TAG="release-apk-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          TITLE="Release APK Build #${GITHUB_RUN_NUMBER}"
+          VERSION_CODE="${{ steps.build_github_apk.outputs.version_code }}"
+          VERSION_NAME="${{ steps.build_github_apk.outputs.version_name }}"
           SIGNING_MODE="${{ steps.signing.outputs.signing_mode }}"
-          NOTES_FILE=$(mktemp)
 
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="DeltaRun ${GITHUB_REF_NAME}"
+          else
+            TAG="release-apk-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+            TITLE="DeltaRun v${VERSION_NAME} (Build #${GITHUB_RUN_NUMBER})"
+          fi
+
+          NOTES_FILE=$(mktemp)
           cat <<EOF > "$NOTES_FILE"
           DeltaRun Release APK built automatically by GitHub Actions.
 
+          - Version: ${VERSION_NAME} (${VERSION_CODE})
           - GitHub Actions Run Number: ${GITHUB_RUN_NUMBER}
           - GitHub Actions Run Attempt: ${GITHUB_RUN_ATTEMPT}
           - Source Commit SHA: ${GITHUB_SHA}
           - Signing Mode: ${SIGNING_MODE}
           EOF
 
-          gh release create "$TAG" "$ASSET_PATH" \
-            --title "$TITLE" \
-            --target "$GITHUB_SHA" \
-            --notes-file "$NOTES_FILE" \
-            --latest
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET_PATH" --clobber
+            gh release edit "$TAG" \
+              --title "$TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          else
+            gh release create "$TAG" "$ASSET_PATH" \
+              --title "$TITLE" \
+              --target "$GITHUB_SHA" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          fi
 
       - name: Report release APK download result
-        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.publish_github_release == true }}
+        if: ${{ steps.publish_release.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          DIRECT_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/app-release.apk"
 
-          if [ "${{ steps.publish_release.outcome }}" = "success" ]; then
-            DIRECT_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/app-release.apk"
+          echo "DIRECT RELEASE APK DOWNLOAD: $DIRECT_URL"
 
-            echo "DIRECT RELEASE APK DOWNLOAD: $DIRECT_URL"
-
-            {
-              echo "### DIRECT RELEASE APK DOWNLOAD"
-              echo ""
-              echo "${DIRECT_URL}"
-              echo ""
-              echo "- **APK Filename:** \`app-release.apk\`"
-              echo "- **Distribution Channel:** \`github\`"
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::GitHub Release publishing failed."
-          fi
+          {
+            echo "### DIRECT RELEASE APK DOWNLOAD"
+            echo ""
+            echo "${DIRECT_URL}"
+            echo ""
+            echo "- **APK Filename:** \`app-release.apk\`"
+            echo "- **Distribution Channel:** \`github\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Write release artifacts summary table
         if: ${{ !cancelled() }}
@@ -350,6 +374,6 @@ jobs:
               echo "| \`app-release-play.aab\` | \`play\` | ${{ steps.verify_play_aab.outputs.aab_human }} (${{ steps.verify_play_aab.outputs.aab_bytes }} bytes) | ${{ steps.verify_play_aab.outputs.version_code }} |"
             fi
             if [ "${{ steps.build_github_apk.outcome }}" = "success" ]; then
-              echo "| \`app-release.apk\` | \`github\` | ${{ steps.build_github_apk.outputs.apk_human }} (${{ steps.build_github_apk.outputs.apk_bytes }} bytes) | ${{ steps.verify_oppo_apk.outputs.version_code }} |"
+              echo "| \`app-release.apk\` | \`github\` | ${{ steps.build_github_apk.outputs.apk_human }} (${{ steps.build_github_apk.outputs.apk_bytes }} bytes) | ${{ steps.build_github_apk.outputs.version_code }} |"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
