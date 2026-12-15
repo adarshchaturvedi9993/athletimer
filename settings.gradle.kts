@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Athletimer"
+rootProject.name = "DeltaRun"
 
 include(":app")

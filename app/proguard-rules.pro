@@ -13,19 +13,19 @@
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao interface * { *; }
--keep class com.luckydev.stopwatch.data.local.** { *; }
+-keep class com.luckydev.deltarun.data.local.** { *; }
 
 # Google Mobile Ads (AdMob) & User Messaging Platform (UMP)
 -keep public class com.google.android.gms.ads.** { public *; }
 -keep public class com.google.ads.** { public *; }
 -keep class com.google.android.gms.ads.nativead.** { *; }
 -keep class com.google.android.ump.** { *; }
--keep class com.luckydev.stopwatch.ads.** { *; }
+-keep class com.luckydev.deltarun.ads.** { *; }
 
 # Android Health Connect
 -keep class androidx.health.connect.client.** { *; }
 -keep class androidx.health.platform.client.** { *; }
--keep class com.luckydev.stopwatch.health.** { *; }
+-keep class com.luckydev.deltarun.health.** { *; }
 
 # Google Play Services Location
 -keep class com.google.android.gms.location.** { *; }
@@ -33,7 +33,7 @@
 
 # All AppWidgetProvider classes & widget catalog
 -keep class * extends android.appwidget.AppWidgetProvider { public *; }
--keep class com.luckydev.stopwatch.widget.** { *; }
+-keep class com.luckydev.deltarun.widget.** { *; }
 
 # Kotlin Coroutines
 -keep class kotlin.coroutines.Continuation { *; }

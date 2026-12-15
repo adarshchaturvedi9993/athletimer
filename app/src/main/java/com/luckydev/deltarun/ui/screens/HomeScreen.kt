@@ -1,0 +1,257 @@
+package com.luckydev.deltarun.ui.screens
+
+import android.Manifest
+import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.luckydev.deltarun.R
+import com.luckydev.deltarun.ads.AdLoadStatus
+import com.luckydev.deltarun.domain.model.AppSettings
+import com.luckydev.deltarun.domain.model.GpsRunTelemetry
+import com.luckydev.deltarun.domain.model.SprintDistance
+import com.luckydev.deltarun.domain.model.StopwatchStatus
+import com.luckydev.deltarun.health.HealthConnectUiState
+import com.luckydev.deltarun.location.BackgroundReadinessState
+import com.luckydev.deltarun.map.MapVisualStyle
+import com.luckydev.deltarun.map.OfflineMapUiState
+import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.StopwatchUiState
+import com.luckydev.deltarun.ui.components.StartSequenceToggleChip
+import com.luckydev.deltarun.ui.screens.home.HomeDialogs
+import com.luckydev.deltarun.ui.screens.home.HomeDistanceSelector
+import com.luckydev.deltarun.ui.screens.home.HomeHeaderBar
+import com.luckydev.deltarun.ui.screens.home.LongRunTelemetryDeck
+import com.luckydev.deltarun.ui.screens.home.StopwatchControls
+import com.luckydev.deltarun.ui.screens.home.StopwatchDial
+import com.luckydev.deltarun.ui.screens.home.VolumeFeedbackBanner
+import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
+
+@Composable
+fun HomeScreen(
+    uiState: StopwatchUiState,
+    gpsTelemetry: GpsRunTelemetry,
+    settings: AppSettings,
+    backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
+    healthConnectState: HealthConnectUiState = HealthConnectUiState(),
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    onDownloadMap: () -> Unit = {},
+    onCancelMapDownload: () -> Unit = {},
+    onClearMapCache: () -> Unit = {},
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    onOpenBackgroundPermissions: () -> Unit = {},
+    onSelectDistance: (SprintDistance, String) -> Unit,
+    onSelectCustomRun: (Int, Boolean, Int, String) -> Unit,
+    onLocationPermissionResult: () -> Unit,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    onStop: () -> Unit,
+    onNewRun: () -> Unit,
+    onConfirmStop: () -> Unit,
+    onDismissStopConfirmation: () -> Unit,
+    onConfirmDiscard: () -> Unit,
+    onDismissDiscard: () -> Unit,
+    onSaveInterrupted: () -> Unit,
+    onResumeInterrupted: () -> Unit,
+    onDiscardInterrupted: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onOpenVolumeMusicPrompt: () -> Unit = onNavigateToSettings,
+    onToggleStartSequence: () -> Unit = {},
+    unlockedTemplateIds: Set<String> = emptySet(),
+    rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
+    isNetworkConnected: Boolean = true,
+    onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalDeltaRunColors.current
+    val context = LocalContext.current
+    val isMusicPlaying = runCatching {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        am?.isMusicActive == true
+    }.getOrDefault(false)
+    val isLocked = uiState.status == StopwatchStatus.RUNNING || uiState.status == StopwatchStatus.PAUSED
+    val distanceLockedMsg = stringResource(R.string.distance_locked_message)
+    var showTargetConfigSheet by remember { mutableStateOf(false) }
+    var showShareHighlightDialog by remember { mutableStateOf(false) }
+    var showLocationDisclosure by remember { mutableStateOf(false) }
+
+    val permissionsToRequest = remember {
+        buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        onLocationPermissionResult()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 620.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            HomeHeaderBar(
+                onNavigateToSettings = onNavigateToSettings,
+                settings = settings,
+                backgroundReadiness = backgroundReadiness,
+                healthConnectState = healthConnectState,
+                isMusicPlaying = isMusicPlaying,
+                onOpenBackgroundPermissions = onOpenBackgroundPermissions,
+                onOpenVolumeMusicPrompt = onOpenVolumeMusicPrompt
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            HomeDistanceSelector(
+                uiState = uiState,
+                isLocked = isLocked,
+                animationsEnabled = settings.animationsEnabled,
+                distanceLockedMsg = distanceLockedMsg,
+                onSelectDistance = onSelectDistance,
+                onOpenTargetConfig = { showTargetConfigSheet = true }
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            AnimatedContent(
+                targetState = uiState.isGpsActiveForCurrentRun,
+                transitionSpec = {
+                    if (settings.animationsEnabled) {
+                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f)) togetherWith
+                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.96f))
+                    } else {
+                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    }
+                },
+                label = "centerpiece_mode"
+            ) { isGpsMode ->
+                if (isGpsMode) {
+                    LongRunTelemetryDeck(
+                        uiState = uiState,
+                        gpsTelemetry = gpsTelemetry,
+                        showCentiseconds = settings.showCentiseconds,
+                        animationsEnabled = settings.animationsEnabled,
+                        backgroundReadiness = backgroundReadiness,
+                        offlineMapState = offlineMapState,
+                        onDownloadMap = onDownloadMap,
+                        onCancelMapDownload = onCancelMapDownload,
+                        onClearMapCache = onClearMapCache,
+                        onOpenBackgroundPermissions = onOpenBackgroundPermissions,
+                        onRequestPermission = { showLocationDisclosure = true },
+                        mapVisualStyle = settings.mapVisualStyle,
+                        onSelectMapStyle = onSelectMapStyle
+                    )
+                } else {
+                    StopwatchDial(
+                        uiState = uiState,
+                        showCentiseconds = settings.showCentiseconds,
+                        animationsEnabled = settings.animationsEnabled
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            VolumeFeedbackBanner(bannerType = uiState.volumeBanner?.type)
+
+            if (uiState.selectedDistance.supportsStartSequence &&
+                (uiState.status == StopwatchStatus.READY || uiState.status == StopwatchStatus.COMPLETED)
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
+                StartSequenceToggleChip(
+                    enabled = uiState.sprintStartSequenceEnabled,
+                    marksPauseSec = settings.sprintStartMarksPauseSec,
+                    locked = isLocked || uiState.isStartSequenceCountingDown,
+                    onToggle = onToggleStartSequence
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            StopwatchControls(
+                status = uiState.status,
+                animationsEnabled = settings.animationsEnabled,
+                onStartOrResume = onStartOrResume,
+                onPause = onPause,
+                onStop = onStop,
+                onNewRun = onNewRun,
+                onShareHighlight = { showShareHighlightDialog = true }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+
+    HomeDialogs(
+        uiState = uiState,
+        gpsTelemetry = gpsTelemetry,
+        settings = settings,
+        showTargetConfigSheet = showTargetConfigSheet,
+        showShareHighlightDialog = showShareHighlightDialog,
+        showLocationDisclosure = showLocationDisclosure,
+        unlockedTemplateIds = unlockedTemplateIds,
+        rewardedAdStatus = rewardedAdStatus,
+        isNetworkConnected = isNetworkConnected,
+        onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
+        onConfirmCustomRun = { meters, useGps, targetTimeSec ->
+            showTargetConfigSheet = false
+            onSelectCustomRun(meters, useGps, targetTimeSec, distanceLockedMsg)
+        },
+        onDismissTargetConfig = { showTargetConfigSheet = false },
+        onDismissShareHighlight = { showShareHighlightDialog = false },
+        onConfirmStop = onConfirmStop,
+        onDismissStopConfirmation = onDismissStopConfirmation,
+        onConfirmDiscard = onConfirmDiscard,
+        onDismissDiscard = onDismissDiscard,
+        onSaveInterrupted = onSaveInterrupted,
+        onResumeInterrupted = onResumeInterrupted,
+        onDiscardInterrupted = onDiscardInterrupted,
+        onContinueLocationDisclosure = {
+            showLocationDisclosure = false
+            permissionLauncher.launch(permissionsToRequest)
+        },
+        onDismissLocationDisclosure = { showLocationDisclosure = false }
+    )
+}

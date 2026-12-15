@@ -4,18 +4,28 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
 }
 
+val allowedDistributionChannels = setOf("oppo", "play", "github")
+val distributionChannel = providers.gradleProperty("distribution").orElse("oppo").get()
+if (distributionChannel !in allowedDistributionChannels) {
+  throw GradleException(
+    "Invalid Gradle property 'distribution'='$distributionChannel'. " +
+      "Allowed values are: ${allowedDistributionChannels.sorted().joinToString(", ")}."
+  )
+}
+
 android {
-  namespace = "com.luckydev.stopwatch"
+  namespace = "com.luckydev.deltarun"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.luckydev.stopwatch"
+    applicationId = "com.luckydev.deltarun"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "2.1.0"
+    versionCode = 7
+    versionName = "2.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("String", "DISTRIBUTION", "\"$distributionChannel\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -85,7 +95,7 @@ android {
     getByName("androidTest").assets.directories.add("$projectDir/schemas")
   }
   androidResources {
-    localeFilters += listOf("en", "hi")
+    localeFilters += listOf("en")
   }
   packaging {
     jniLibs {

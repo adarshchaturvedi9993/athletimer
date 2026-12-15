@@ -1,5 +1,5 @@
-<resources>
-    <string name="app_name">Athletimer</string>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="app_name">DeltaRun</string>
     <string name="brand_tagline">PRECISION IN EVERY SECOND</string>
     <string name="header_status_label">ATHLETIC PERFORMANCE</string>
     <string name="developer_brand">LuckyDev</string>
@@ -97,7 +97,7 @@
     <string name="settings_stop_confirmation">Stop Confirmation</string>
     <string name="settings_stop_confirmation_desc">Ask before finalizing and saving a run</string>
     <string name="settings_keep_awake">Keep Screen Awake</string>
-    <string name="settings_keep_awake_desc">Prevent screen from turning off while using Athletimer</string>
+    <string name="settings_keep_awake_desc">Prevent screen from turning off while using DeltaRun</string>
     <string name="settings_section_display">DISPLAY &amp; FEEDBACK</string>
     <string name="settings_show_hundredths">Show Centiseconds (.CC)</string>
     <string name="settings_show_hundredths_desc">Display hundredths of a second precision</string>
@@ -135,7 +135,7 @@
     <string name="connect_whatsapp_label">WhatsApp</string>
     <string name="connect_whatsapp_handle">wa.me/+919993510672</string>
     <string name="connect_open_error">No app available to open this link.</string>
-    <string name="settings_section_about">ABOUT ATHLETIMER</string>
+    <string name="settings_section_about">ABOUT DELTARUN</string>
     <string name="about_designed_by">Designed &amp; Developed by LuckyDev</string>
     <string name="about_privacy_statement">Your run, workout, and health data stays locally on your device (and in Android Health Connect if enabled). Ads are served by Google AdMob, which may collect device identifiers and ad interaction data.</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
@@ -147,17 +147,17 @@
     <string name="about_version_format">v%1$s (%2$d)</string>
     <string name="about_package_label">Package</string>
     <string name="widget_description">Quick-start 100M, 200M, 400M &amp; Long Run stopwatch widget with Start Run button.</string>
-    <string name="widget_compact_name">Athletimer Stopwatch</string>
-    <string name="widget_telemetry_name">Athletimer Live Run</string>
+    <string name="widget_compact_name">DeltaRun Stopwatch</string>
+    <string name="widget_telemetry_name">DeltaRun Live Run</string>
     <string name="widget_telemetry_description">Real-time metres, pace, duration &amp; elevation widget with Start Run.</string>
-    <string name="widget_pb_name">Athletimer Trophy Board</string>
+    <string name="widget_pb_name">DeltaRun Trophy Board</string>
     <string name="widget_pb_description">Personal Bests &amp; Long Run distance summary card with quick launch.</string>
     <string name="settings_section_widget">UNIQUE HOME WIDGETS</string>
     <string name="widget_studio_subtitle">Live burgundy &amp; cream instruments with instant home-screen telemetry</string>
     <string name="widget_size_4x2">4×2 WIDGET</string>
     <string name="widget_pin_cta">Pin</string>
     <string name="widget_pin_requested">Widget prompt sent — confirm on your home screen.</string>
-    <string name="widget_pin_manual">Long-press your home screen and choose Widgets → Athletimer.</string>
+    <string name="widget_pin_manual">Long-press your home screen and choose Widgets → DeltaRun.</string>
 
     <!-- GPS Long Run Tracking -->
     <string name="distance_long_run">LONG RUN</string>
@@ -175,8 +175,8 @@
     <string name="gps_grant_permission">Enable GPS</string>
     <string name="best_long_label">LONGEST RUN</string>
     <string name="notification_channel_tracking">Active Run GPS Tracking</string>
-    <string name="notification_tracking_title">Athletimer is tracking your run</string>
-    <string name="notification_tracking_paused">Run paused · Athletimer tracking</string>
+    <string name="notification_tracking_title">DeltaRun is tracking your run</string>
+    <string name="notification_tracking_paused">Run paused · DeltaRun tracking</string>
     <string name="notification_tracking_auto_paused">Run auto-paused · Move to resume tracking</string>
     <string name="notification_tracking_subtext">Live GPS run tracking</string>
 
@@ -337,9 +337,9 @@
     <string name="hc_syncing_cta">Syncing…</string>
     <string name="hc_open_settings_cta">Open Health Connect</string>
     <string name="hc_rationale_title">HEALTH CONNECT PRIVACY &amp; ACCESS</string>
-    <string name="hc_rationale_subtitle">Athletimer integrates securely with Android Health Connect so all your runs and sprints stay synced with your personal health dashboard.</string>
+    <string name="hc_rationale_subtitle">DeltaRun integrates securely with Android Health Connect so all your runs and sprints stay synced with your personal health dashboard.</string>
     <string name="hc_rationale_privacy_title">On-Device Control</string>
-    <string name="hc_rationale_privacy_desc">Your run and Health Connect records stay on your device and are never uploaded by Athletimer. Ads in the app are served by Google AdMob, which may collect device identifiers separately for advertising; you can revoke or edit permissions anytime inside Health Connect.</string>
+    <string name="hc_rationale_privacy_desc">Your run and Health Connect records stay on your device and are never uploaded by DeltaRun. Ads in the app are served by Google AdMob, which may collect device identifiers separately for advertising; you can revoke or edit permissions anytime inside Health Connect.</string>
 
     <!-- Fitness & Statistics Dashboard -->
     <string name="stats_screen_title">FITNESS &amp; STATS</string>
@@ -371,7 +371,7 @@
     <string name="stats_weight_kg_label">Weight (kg)</string>
     <string name="stats_readiness_title">READINESS &amp; PERSONAL BESTS</string>
     <string name="stats_synced_workouts_title">SYNCED WORKOUTS</string>
-    <string name="stats_synced_workouts_subtitle">Athletimer runs &amp; Health Connect sessions</string>
+    <string name="stats_synced_workouts_subtitle">DeltaRun runs &amp; Health Connect sessions</string>
     <string name="stats_sync_btn">Sync</string>
     <string name="stats_no_workouts_title">NO WORKOUTS RECORDED IN THIS PERIOD</string>
     <string name="stats_no_workouts_desc">Complete a sprint or GPS run, or connect Health Connect to import workouts from wearables and fitness apps.</string>
@@ -428,19 +428,19 @@
     <string name="share_headline_label">Highlight Title</string>
     <string name="share_headline_placeholder">e.g. MORNING TEMPO PUSH</string>
     <string name="share_toggle_metrics">Full Telemetry</string>
-    <string name="share_toggle_brand">Athletimer Badge</string>
+    <string name="share_toggle_brand">DeltaRun Badge</string>
     <string name="share_btn_ig_story">IG Story</string>
     <string name="share_btn_whatsapp">WhatsApp</string>
     <string name="share_btn_more">More Apps</string>
     <string name="share_btn_save">Save PNG</string>
     <string name="share_btn_copy_caption">Copy Caption</string>
-    <string name="share_saved_gallery_msg">Saved highlight card to Pictures/Athletimer!</string>
-    <string name="share_caption_copied_msg">Run caption &amp; #Athletimer hashtags copied!</string>
+    <string name="share_saved_gallery_msg">Saved highlight card to Pictures/DeltaRun!</string>
+    <string name="share_caption_copied_msg">Run caption &amp; #DeltaRun hashtags copied!</string>
     <string name="share_ig_fallback_msg">Instagram not found — opened system share sheet.</string>
     <string name="share_whatsapp_fallback_msg">WhatsApp not found — opened system share sheet.</string>
-    <string name="share_chooser_title">Share Athletimer Highlight</string>
+    <string name="share_chooser_title">Share DeltaRun Highlight</string>
     <string name="csv_export_empty_msg">Complete a workout first to export CSV training logs.</string>
-    <string name="csv_export_chooser_title">Export Athletimer Log (.csv)</string>
+    <string name="csv_export_chooser_title">Export DeltaRun Log (.csv)</string>
     <string name="share_reward_gate_banner">Watch 1 rewarded ad to unlock Save PNG, IG Story, WhatsApp, Copy Caption &amp; Share</string>
     <string name="share_reward_unlock_cta">Watch Ad to Unlock Share</string>
     <string name="share_reward_granted">Share &amp; Export unlocked! Choose any app or save PNG.</string>
@@ -537,7 +537,7 @@
     <string name="hc_perm_write_steps_title">Steps</string>
     <string name="hc_perm_write_steps_desc">Write access used when saving a run so your measured step count contributes accurately to your daily Health Connect step total.</string>
     <string name="hc_perm_read_distance_title">Distance</string>
-    <string name="hc_perm_read_distance_desc">Read access used by Stats and the Weekly Run Goal widget to combine your Health Connect distance with Athletimer training volume.</string>
+    <string name="hc_perm_read_distance_desc">Read access used by Stats and the Weekly Run Goal widget to combine your Health Connect distance with DeltaRun training volume.</string>
     <string name="hc_perm_write_distance_title">Distance</string>
     <string name="hc_perm_write_distance_desc">Write access used when finishing a sprint or GPS run so exact metres covered are recorded in Health Connect.</string>
     <string name="hc_perm_read_speed_title">Running Speed</string>
@@ -573,21 +573,21 @@
 
     <!-- Prominent Location Pre-Permission Disclosure -->
     <string name="location_disclosure_title">LOCATION ACCESS DISCLOSURE</string>
-    <string name="location_disclosure_subtitle">Before Android asks for location permission, here is how Athletimer uses GPS during your runs.</string>
+    <string name="location_disclosure_subtitle">Before Android asks for location permission, here is how DeltaRun uses GPS during your runs.</string>
     <string name="location_disclosure_fg_title">During Runs (Precise GPS Location)</string>
-    <string name="location_disclosure_fg_desc">Athletimer collects location data to measure centimeter-accurate outdoor distance, live running pace, elevation climb, 500m/1km splits, and to map your route on Home, Long Run, and GPS Target Run screens.</string>
+    <string name="location_disclosure_fg_desc">DeltaRun collects location data to measure centimeter-accurate outdoor distance, live running pace, elevation climb, 500m/1km splits, and to map your route on Home, Long Run, and GPS Target Run screens.</string>
     <string name="location_disclosure_bg_title">In the Background (Allow All The Time)</string>
-    <string name="location_disclosure_bg_desc">Athletimer uses location in the background so your GPS route, distance, and pace tracking continue without gaps even when your screen is off, your phone is in your pocket, or you switch apps during an active run.</string>
+    <string name="location_disclosure_bg_desc">DeltaRun uses location in the background so your GPS route, distance, and pace tracking continue without gaps even when your screen is off, your phone is in your pocket, or you switch apps during an active run.</string>
     <string name="location_disclosure_bg_focus_note">You are about to enable Background Location ("Allow all the time") so active runs keep recording when minimized or with the screen off.</string>
-    <string name="location_disclosure_privacy_note">Tracking starts only when you begin a GPS run, displays an ongoing notification ("Athletimer is tracking your run"), and stays on your device unless you sync to Health Connect.</string>
+    <string name="location_disclosure_privacy_note">Tracking starts only when you begin a GPS run, displays an ongoing notification ("DeltaRun is tracking your run"), and stays on your device unless you sync to Health Connect.</string>
     <string name="location_disclosure_continue">Continue</string>
     <string name="location_disclosure_not_now">Not Now</string>
 
     <!-- Settings App Permissions Screen -->
     <string name="settings_permissions_row_title">App Permissions</string>
-    <string name="settings_permissions_row_desc">Inspect every permission Athletimer uses, its current status, and open system settings</string>
+    <string name="settings_permissions_row_desc">Inspect every permission DeltaRun uses, its current status, and open system settings</string>
     <string name="permissions_screen_title">APP PERMISSIONS</string>
-    <string name="permissions_screen_subtitle">Every Android permission declared by Athletimer, why it is needed, its live status, and a direct link to system settings.</string>
+    <string name="permissions_screen_subtitle">Every Android permission declared by DeltaRun, why it is needed, its live status, and a direct link to system settings.</string>
     <string name="permissions_summary_badge">%1$d / %2$d GRANTED</string>
     <string name="permissions_status_granted">GRANTED</string>
     <string name="permissions_status_denied">DENIED</string>
@@ -764,7 +764,7 @@
     <string name="share_stats_preset_mileage_push">MILEAGE PUSH</string>
 
     <!-- Widget Preview Labels & Telemetry Strings -->
-    <string name="widget_preview_brand_upper">ATHLETIMER</string>
+    <string name="widget_preview_brand_upper">DELTARUN</string>
     <string name="widget_preview_track_chronograph">TRACK CHRONOGRAPH</string>
     <string name="widget_preview_action_stop">STOP</string>
     <string name="widget_preview_action_run">RUN</string>
@@ -773,7 +773,7 @@
     <string name="widget_preview_action_history">HISTORY</string>
     <string name="widget_preview_action_start">START</string>
     <string name="widget_preview_action_start_run">START RUN</string>
-    <string name="widget_preview_live_run_header">ATHLETIMER · LIVE RUN</string>
+    <string name="widget_preview_live_run_header">DELTARUN · LIVE RUN</string>
     <string name="widget_preview_trophy_board_header">TROPHY BOARD</string>
     <string name="widget_preview_elev_plus_m_format">+%1$d m</string>
     <string name="widget_preview_elev_plus_compact_format">+%1$dm</string>
@@ -1035,7 +1035,7 @@
     <string name="share_img_stats_headline_today">DAILY FITNESS SNAPSHOT</string>
     <string name="share_img_stats_headline_7d">7-DAY TRAINING PULSE</string>
     <string name="share_img_stats_headline_30d">30-DAY FITNESS REPORT</string>
-    <string name="share_img_brand_timeframe_format">ATHLETIMER · %1$s</string>
+    <string name="share_img_brand_timeframe_format">DELTARUN · %1$s</string>
     <string name="share_img_activity_trend_steps">ACTIVITY TREND (STEPS)</string>
     <string name="share_img_legend_steps_format">STEPS %1$s</string>
     <string name="share_img_legend_dist_km_format">DIST %1$.2f km</string>
@@ -1052,49 +1052,56 @@
     <string name="share_img_android_app">ANDROID APP</string>
 
     <!-- Built-in Legal Documents & First-Launch Consent -->
-    <string name="legal_contact_email">TODO-add-your-email@example.com</string>
+    <string name="legal_contact_email">manusforadarsh001@gmail.com</string>
+    <string name="legal_contact_email_cta">Email support</string>
+    <string name="legal_contact_copy_cta">Copy email</string>
+    <string name="legal_contact_copied_toast">Email copied to clipboard</string>
+    <string name="legal_privacy_email_subject">DeltaRun Privacy Inquiry</string>
     <string name="legal_section_title">LEGAL</string>
     <string name="legal_last_updated_format">Last updated: %1$s</string>
     <string name="legal_back_desc">Back</string>
     <string name="legal_read_privacy_policy">Read Privacy Policy</string>
 
-    <string name="legal_onboarding_title">WELCOME TO ATHLETIMER</string>
+    <string name="legal_onboarding_title">WELCOME TO DELTARUN</string>
     <string name="legal_onboarding_prefix">By continuing you agree to the</string>
     <string name="legal_onboarding_and">and</string>
 
     <string name="legal_privacy_title">Privacy Policy</string>
-    <string name="legal_privacy_subtitle">Built-in offline privacy notice for Athletimer</string>
+    <string name="legal_privacy_subtitle">Built-in offline privacy notice for DeltaRun</string>
     <string name="legal_privacy_row_desc">How run history, GPS routes, Health Connect, maps, and ads handle data</string>
-    <string name="legal_privacy_sec_data_heading">1. Data Athletimer Handles</string>
-    <string name="legal_privacy_sec_data_body">Athletimer handles your workout and run history (durations, sprint distances, timestamps, splits, pace, speed, elevation gain, estimated calories, cadence, steps, and notes), outdoor GPS routes, optional Android Health Connect records (workouts, routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and body weight), and your app preferences, daily/weekly goals, and unlocked widget states.</string>
+    <string name="legal_privacy_sec_data_heading">1. Data DeltaRun Handles</string>
+    <string name="legal_privacy_sec_data_body">DeltaRun handles your workout and run history (durations, sprint distances, timestamps, splits, pace, speed, elevation gain, estimated calories, cadence, steps, and notes), outdoor GPS routes, optional Android Health Connect records (workouts, routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and body weight), and your app preferences, daily/weekly goals, and unlocked widget states.</string>
     <string name="legal_privacy_sec_storage_heading">2. Stored Only on Your Device</string>
-    <string name="legal_privacy_sec_storage_body">Athletimer does not run a developer server or user account system. All run history, GPS route traces, settings, goals, optional offline map regions, and the local crash file (last_crash.txt) stay strictly on your device. Generated share images and temporary share CSVs are written to app cache only when you choose to share them. Exported GPX routes, CSV spreadsheets, and full backup files are written directly to the location you pick and go only where you save them; they are not sent anywhere by the app.</string>
+    <string name="legal_privacy_sec_storage_body">DeltaRun does not run a developer server or user account system. All run history, GPS route traces, settings, goals, optional offline map regions, and the local crash file (last_crash.txt) stay strictly on your device. Generated share images and temporary share CSVs are written to app cache only when you choose to share them. Exported GPX routes, CSV spreadsheets, and full backup files are written directly to the location you pick and go only where you save them; they are not sent anywhere by the app.</string>
     <string name="legal_privacy_sec_permissions_heading">3. Permissions &amp; Why They Are Used</string>
-    <string name="legal_privacy_sec_permissions_body">• Location (ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION): Measures real-time outdoor GPS distance, pace, speed, elevation, and route traces during Long Runs and GPS Target Runs, and centers optional offline map downloads.\n• Background Location (ACCESS_BACKGROUND_LOCATION): Continues GPS route and split tracking while your screen is off or you switch apps during an active run.\n• Foreground Service &amp; Notifications (FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS): Keeps the active run tracker running reliably with a visible ongoing notification.\n• Wake Lock &amp; Battery Exemption (WAKE_LOCK, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents Android power management from interrupting active GPS run timing.\n• Activity Recognition (ACTIVITY_RECOGNITION): Reads hardware step sensors for cadence, step counts, and auto-pause/auto-resume.\n• Vibrate (VIBRATE): Provides tactile stopwatch and target-pace haptics.\n• Network (INTERNET, ACCESS_NETWORK_STATE): Checks connectivity, loads OpenFreeMap map tiles when online, fetches Google UMP consent forms, loads Google AdMob ads, and runs optional GitHub release update checks only when requested.\n• Health Connect (android.permission.health.*): Optionally reads and writes workouts, GPS routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and weight locally with Android Health Connect.</string>
+    <string name="legal_privacy_sec_permissions_body">• Location (ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION): Measures real-time outdoor GPS distance, pace, speed, elevation, and route traces during Long Runs and GPS Target Runs, and centers optional offline map downloads.\n• Background Location (ACCESS_BACKGROUND_LOCATION): Continues GPS route and split tracking while your screen is off or you switch apps during an active run.\n• Foreground Service &amp; Notifications (FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS): Keeps the active run tracker running reliably with a visible ongoing notification.\n• Wake Lock &amp; Battery Exemption (WAKE_LOCK, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents Android power management from interrupting active GPS run timing.\n• Activity Recognition (ACTIVITY_RECOGNITION): Reads hardware step sensors for cadence, step counts, and auto-pause/auto-resume.\n• Vibrate (VIBRATE): Provides tactile stopwatch and target-pace haptics.\n• Network (INTERNET, ACCESS_NETWORK_STATE): Checks connectivity, loads OpenFreeMap map tiles when online, fetches Google UMP consent forms, and loads Google AdMob ads.\n• Health Connect (android.permission.health.*): Optionally reads and writes workouts, GPS routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and weight locally with Android Health Connect.</string>
+    <string name="legal_privacy_sec_permissions_body_github">• Location (ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION): Measures real-time outdoor GPS distance, pace, speed, elevation, and route traces during Long Runs and GPS Target Runs, and centers optional offline map downloads.\n• Background Location (ACCESS_BACKGROUND_LOCATION): Continues GPS route and split tracking while your screen is off or you switch apps during an active run.\n• Foreground Service &amp; Notifications (FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS): Keeps the active run tracker running reliably with a visible ongoing notification.\n• Wake Lock &amp; Battery Exemption (WAKE_LOCK, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents Android power management from interrupting active GPS run timing.\n• Activity Recognition (ACTIVITY_RECOGNITION): Reads hardware step sensors for cadence, step counts, and auto-pause/auto-resume.\n• Vibrate (VIBRATE): Provides tactile stopwatch and target-pace haptics.\n• Network (INTERNET, ACCESS_NETWORK_STATE): Checks connectivity, loads OpenFreeMap map tiles when online, fetches Google UMP consent forms, loads Google AdMob ads, and runs optional GitHub release update checks only when requested.\n• Health Connect (android.permission.health.*): Optionally reads and writes workouts, GPS routes, steps, distance, speed, elevation, calories, heart rate, resting heart rate, sleep, hydration, and weight locally with Android Health Connect.</string>
     <string name="legal_privacy_sec_admob_heading">4. Google AdMob &amp; Privacy Options</string>
-    <string name="legal_privacy_sec_admob_body">Athletimer uses Google AdMob to display ads and Google User Messaging Platform (UMP) to request consent before initializing ads where required. Google AdMob may collect device identifiers (such as the Android Advertising ID), IP address, app interaction events, and diagnostic data to serve, limit, and measure ads. Where consent applies, you can review or change your ad consent choices anytime in Settings → About Athletimer → Privacy Options.</string>
+    <string name="legal_privacy_sec_admob_body">DeltaRun uses Google AdMob to display ads and Google User Messaging Platform (UMP) to request consent before initializing ads where required. Google AdMob may collect device identifiers (such as the Android Advertising ID), IP address, app interaction events, and diagnostic data to serve, limit, and measure ads. Where consent applies, you can review or change your ad consent choices anytime in Settings → About DeltaRun → Privacy Options.</string>
     <string name="legal_privacy_sec_maps_heading">5. OpenFreeMap Map Tiles</string>
     <string name="legal_privacy_sec_maps_body">When you open the live terrain map or download an optional offline map area, map styles and vector tiles are fetched directly from OpenFreeMap (using OpenStreetMap data). As part of standard internet requests, the map tile provider can see your IP address and the geographic map area being requested.</string>
+    <string name="legal_privacy_sec_crash_reports_heading">6. Local Crash Reports</string>
+    <string name="legal_privacy_sec_crash_reports_body">If the app crashes, technical details are written only to the local last_crash.txt file on your device; the crash file stays on your device and is shared only if you choose to send it when sending feedback or sharing a report.</string>
     <string name="legal_privacy_sec_updates_heading">6. Update Checks &amp; Local Crash Reports</string>
     <string name="legal_privacy_sec_updates_body">Update checks contact api.github.com (so GitHub can see your IP address), only when you tap Check for updates or turn on the automatic daily check (which is off by default). If the app crashes, technical details are written only to the local last_crash.txt file on your device; the crash file stays on your device and is shared only if you choose to send it when sending feedback or sharing a report.</string>
     <string name="legal_privacy_sec_delete_heading">7. How to Delete All Your Data</string>
-    <string name="legal_privacy_sec_delete_body">You can permanently erase all locally stored runs, preferences, unlocked widgets, offline map caches, the local crash file (last_crash.txt), and cached share exports anytime using the Settings → Data → Delete All My Data button. Health Connect records can be managed or deleted in Android Health Connect settings, and uninstalling Athletimer removes all internal app files. Any GPX, CSV, or backup files you previously saved to external storage remain where you saved them until you delete them.</string>
+    <string name="legal_privacy_sec_delete_body">You can permanently erase all locally stored runs, preferences, unlocked widgets, offline map caches, the local crash file (last_crash.txt), and cached share exports anytime using the Settings → Data → Delete All My Data button. Health Connect records can be managed or deleted in Android Health Connect settings, and uninstalling DeltaRun removes all internal app files. Any GPX, CSV, or backup files you previously saved to external storage remain where you saved them until you delete them.</string>
     <string name="legal_privacy_sec_children_heading">8. Children\'s Privacy</string>
-    <string name="legal_privacy_sec_children_body">Athletimer is not directed at children under the age of 13 (or the minimum age required in your region) and does not knowingly collect personal information from children.</string>
+    <string name="legal_privacy_sec_children_body">DeltaRun is not directed at children under the age of 13 (or the minimum age required in your region) and does not knowingly collect personal information from children.</string>
     <string name="legal_privacy_sec_contact_heading">9. Contact</string>
     <string name="legal_privacy_sec_contact_body">If you have any questions about this Privacy Policy or your data, contact: %1$s</string>
 
     <string name="legal_terms_title">Terms of Use</string>
-    <string name="legal_terms_subtitle">Rules and conditions for using Athletimer</string>
+    <string name="legal_terms_subtitle">Rules and conditions for using DeltaRun</string>
     <string name="legal_terms_row_desc">Personal fitness use, no warranty, accuracy, liability, and third-party services</string>
     <string name="legal_terms_sec_use_heading">1. Personal, Non-Commercial Fitness Use</string>
-    <string name="legal_terms_sec_use_body">Athletimer is licensed to you for personal, non-commercial athletic timing, run tracking, and fitness record keeping. You agree not to misuse the application, interfere with its operation, or use it for unlawful or unsafe activities.</string>
+    <string name="legal_terms_sec_use_body">DeltaRun is licensed to you for personal, non-commercial athletic timing, run tracking, and fitness record keeping. You agree not to misuse the application, interfere with its operation, or use it for unlawful or unsafe activities.</string>
     <string name="legal_terms_sec_warranty_heading">2. No Warranty</string>
-    <string name="legal_terms_sec_warranty_body">Athletimer is provided on an \"AS IS\" and \"AS AVAILABLE\" basis without warranties of any kind, express or implied, including fitness for a particular purpose, uninterrupted availability, or error-free operation.</string>
+    <string name="legal_terms_sec_warranty_body">DeltaRun is provided on an \"AS IS\" and \"AS AVAILABLE\" basis without warranties of any kind, express or implied, including fitness for a particular purpose, uninterrupted availability, or error-free operation.</string>
     <string name="legal_terms_sec_accuracy_heading">3. Accuracy of GPS &amp; Timing Not Guaranteed</string>
-    <string name="legal_terms_sec_accuracy_body">Chronograph timing, GPS distance, route coordinates, pace, speed, elevation gain, calorie estimates, cadence, and race predictions depend on device hardware, sensor calibration, satellite reception, and operating system behavior. Accuracy is not guaranteed, and Athletimer must not be relied upon as official competition timing or precision surveying equipment.</string>
+    <string name="legal_terms_sec_accuracy_body">Chronograph timing, GPS distance, route coordinates, pace, speed, elevation gain, calorie estimates, cadence, and race predictions depend on device hardware, sensor calibration, satellite reception, and operating system behavior. Accuracy is not guaranteed, and DeltaRun must not be relied upon as official competition timing or precision surveying equipment.</string>
     <string name="legal_terms_sec_liability_heading">4. Limitation of Liability</string>
-    <string name="legal_terms_sec_liability_body">To the fullest extent permitted by applicable law, the developer of Athletimer shall not be liable for any direct, indirect, incidental, consequential, or special damages, data loss, or personal injury arising out of or related to your use of or inability to use the app.</string>
+    <string name="legal_terms_sec_liability_body">To the fullest extent permitted by applicable law, the developer of DeltaRun shall not be liable for any direct, indirect, incidental, consequential, or special damages, data loss, or personal injury arising out of or related to your use of or inability to use the app.</string>
     <string name="legal_terms_sec_third_party_heading">5. Third-Party Services</string>
     <string name="legal_terms_sec_third_party_body">Certain features rely on third-party or system services, including Google AdMob and UMP consent, OpenFreeMap / OpenStreetMap map tiles, Google Play Services Location, and Android Health Connect. Their availability and terms are governed by their respective providers.</string>
 
@@ -1102,7 +1109,7 @@
     <string name="legal_health_subtitle">Important exercise and safety notice</string>
     <string name="legal_health_row_desc">Not a medical device, consult a doctor, and stay aware of your surroundings</string>
     <string name="legal_health_sec_medical_heading">1. Not a Medical Device or Medical Advice</string>
-    <string name="legal_health_sec_medical_body">Athletimer is a general fitness and timing tool only. It is not a medical device and does not provide medical advice, diagnosis, treatment, or clinical monitoring. Metrics such as estimated VO2max, calories, recovery readiness, heart rate summaries, and race predictions are for informational purposes only.</string>
+    <string name="legal_health_sec_medical_body">DeltaRun is a general fitness and timing tool only. It is not a medical device and does not provide medical advice, diagnosis, treatment, or clinical monitoring. Metrics such as estimated VO2max, calories, recovery readiness, heart rate summaries, and race predictions are for informational purposes only.</string>
     <string name="legal_health_sec_doctor_heading">2. Consult a Doctor Before Intense Exercise</string>
     <string name="legal_health_sec_doctor_body">Talk to a physician or qualified healthcare professional before starting any new workout program, sprinting regimen, or intense endurance training—especially if you have a medical condition, cardiovascular concern, injury, or have been inactive. Stop exercising immediately if you feel dizzy, faint, short of breath, or in pain.</string>
     <string name="legal_health_sec_safety_heading">3. Stay Aware of Traffic &amp; Surroundings</string>
@@ -1111,7 +1118,7 @@
     <string name="legal_health_sec_responsible_body">Do not interact with the screen while running in hazardous areas, crossing streets, or operating any vehicle. Keep audio volumes low enough to hear approaching hazards and follow all local laws and track rules.</string>
 
     <string name="legal_licenses_title">Open-Source Licenses &amp; Attributions</string>
-    <string name="legal_licenses_subtitle">Libraries, map data, and services used by Athletimer</string>
+    <string name="legal_licenses_subtitle">Libraries, map data, and services used by DeltaRun</string>
     <string name="legal_licenses_row_desc">MapLibre, OpenFreeMap, OpenMapTiles, OpenStreetMap, AndroidX, Kotlin, Room, and Google SDKs</string>
     <string name="oss_maplibre_name">MapLibre Native Android SDK</string>
     <string name="oss_maplibre_license">BSD 2-Clause License</string>
@@ -1260,7 +1267,7 @@
     <string name="update_dialog_later">Later</string>
     <string name="update_dialog_ok">OK</string>
     <string name="update_dialog_uptodate_title">You\'re Up to Date</string>
-    <string name="update_dialog_uptodate_body">Athletimer v%1$s is the latest available version.</string>
+    <string name="update_dialog_uptodate_body">DeltaRun v%1$s is the latest available version.</string>
     <string name="update_dialog_error_title">Update Check Failed</string>
     <string name="update_error_not_configured">GitHub repository is not configured yet. Replace GITHUB_OWNER and GITHUB_REPO in UpdateConfig.kt.</string>
     <string name="update_error_offline">No internet connection. Check your network and try again.</string>
@@ -1268,6 +1275,7 @@
     <string name="update_error_rate_limited">GitHub API rate limit reached (HTTP 403). Please try again later.</string>
     <string name="update_error_http_format">GitHub returned an error (HTTP %1$d). Please verify the repository and release exist.</string>
     <string name="update_error_bad_response">Received invalid release details from GitHub.</string>
+    <string name="update_error_disabled_for_channel">In-app update checks are not enabled for this distribution channel.</string>
     <string name="update_snackbar_available_format">New update v%1$s available</string>
     <string name="update_snackbar_view_cta">View</string>
     <string name="whats_new_row_title">What\'s new</string>
@@ -1277,13 +1285,16 @@
     <string name="whats_new_dialog_cta">Got it</string>
     <string name="feedback_row_title">Send feedback</string>
     <string name="feedback_row_desc">Email device info and optional crash report</string>
+    <string name="feedback_row_desc_email">Email %1$s with device info and optional crash report</string>
     <string name="feedback_dialog_title">Send feedback</string>
     <string name="feedback_dialog_body">Opens your email app with your app version, Android version, and device model prefilled. Nothing is sent automatically.</string>
+    <string name="feedback_recipient_format">To: %1$s</string>
+    <string name="feedback_copy_email_desc">Copy support email address</string>
     <string name="feedback_include_crash_label">Include last crash report</string>
     <string name="feedback_no_crash_saved">No crash report saved on this device</string>
     <string name="feedback_send_cta">Open email app</string>
-    <string name="feedback_email_subject_format">Athletimer v%1$s Feedback</string>
-    <string name="feedback_clipboard_label">Athletimer Feedback</string>
+    <string name="feedback_email_subject_format">DeltaRun v%1$s Feedback</string>
+    <string name="feedback_clipboard_label">DeltaRun Feedback</string>
     <string name="feedback_no_email_app_copied">No email app found. Feedback text copied to clipboard.</string>
     <string name="crash_reports_row_title">Local Crash Report</string>
     <string name="crash_reports_row_empty">No crashes recorded on this device</string>
@@ -1294,7 +1305,7 @@
     <string name="crash_reports_send_cta">Send Report</string>
     <string name="crash_reports_clear_cta">Clear Log</string>
     <string name="crash_reports_close_cta">Close</string>
-    <string name="crash_reports_share_subject_format">Athletimer Crash Report (%1$s)</string>
+    <string name="crash_reports_share_subject_format">DeltaRun Crash Report (%1$s)</string>
     <string name="crash_reports_share_chooser">Send Crash Report</string>
     <string name="crash_reports_no_app">No app available to send the crash report.</string>
 
@@ -1333,7 +1344,7 @@
     <string name="transfer_progress_working">Working…</string>
     <string name="restore_preview_title">Restore From Backup</string>
     <string name="restore_preview_session_count_format">%1$d sessions found in backup</string>
-    <string name="restore_preview_meta_format">Athletimer v%1$s · Exported %2$s</string>
+    <string name="restore_preview_meta_format">DeltaRun v%1$s · Exported %2$s</string>
     <string name="restore_preview_merge_desc">Merge adds new runs and skips duplicates matched by timestamp and distance while keeping your current settings.</string>
     <string name="restore_preview_replace_desc">Replace deletes all current runs and restores all sessions and settings from the backup.</string>
     <string name="restore_action_merge">Merge</string>
@@ -1344,6 +1355,7 @@
     <string name="transfer_outcome_done_title">Completed</string>
     <string name="transfer_outcome_error_title">Unable to Complete</string>
     <string name="action_ok">OK</string>
+    <string name="history_runs_count_badge">%1$d logged</string>
     <string name="transfer_gpx_all_exported">Exported %1$d runs to GPX.</string>
     <string name="transfer_gpx_all_exported_with_skipped">Exported %1$d runs to GPX (%2$d runs without a route were skipped).</string>
     <string name="transfer_gpx_single_exported">Run route exported to GPX.</string>
@@ -1357,8 +1369,8 @@
     <string name="transfer_restore_replaced">Restore complete: replaced history with %1$d sessions and restored settings.</string>
     <string name="transfer_cancelled">Export cancelled.</string>
     <string name="transfer_error_file_too_large">Backup file exceeds the %1$d MB limit.</string>
-    <string name="transfer_error_newer_version">This backup uses format v%1$d, which is newer than this version supports (up to v%2$d). Please update Athletimer to restore it.</string>
-    <string name="transfer_error_corrupted">The selected file is corrupted, incomplete, or not a valid Athletimer backup. Existing data was not modified.</string>
+    <string name="transfer_error_newer_version">This backup uses format v%1$d, which is newer than this version supports (up to v%2$d). Please update DeltaRun to restore it.</string>
+    <string name="transfer_error_corrupted">The selected file is corrupted, incomplete, or not a valid DeltaRun backup. Existing data was not modified.</string>
     <string name="transfer_error_open_file">Unable to open the selected file.</string>
     <string name="transfer_error_failed">The operation could not be completed. Existing data was not modified.</string>
 </resources>

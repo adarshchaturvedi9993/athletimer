@@ -1,4 +1,3 @@
-
 name: Build Release APK
 
 on:
@@ -8,6 +7,12 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish_github_release:
+        description: 'Build GitHub-channel APK and publish a GitHub Release'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -98,7 +103,7 @@ jobs:
               -storepass "$EPHEMERAL_PASS" \
               -alias upload \
               -keypass "$EPHEMERAL_PASS" \
-              -dname "CN=Athletimer Release,O=LuckyDev,C=US" \
+              -dname "CN=DeltaRun Release,O=LuckyDev,C=US" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 365 >/dev/null 2>&1
@@ -116,61 +121,153 @@ jobs:
             exit 1
           fi
 
-      - name: Build release APK
-        shell: bash
-        run: ./gradlew :app:assembleRelease --stacktrace --no-daemon
-
-      - name: Clean up runner keystore
-        if: always()
-        shell: bash
-        run: rm -f "${RUNNER_TEMP}/upload-key.jks" ./my-upload-key.jks
-
-      - name: Verify release APK
-        id: verify_apk
+      - name: Build OPPO release APK
         shell: bash
         run: |
           set -euo pipefail
-          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          rm -f app-release-oppo.apk
+          ./gradlew :app:assembleRelease -Pdistribution=oppo --no-daemon
 
-          if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
-            echo "::error::Expected release APK not found at $APK_PATH"
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ] || [ ! -s "$APK_SRC" ]; then
+            echo "::error::Expected OPPO release APK not found at $APK_SRC"
             if [ -d "app/build/outputs/apk" ]; then
               find app/build/outputs/apk -type f -name '*.apk' || true
             fi
             exit 1
           fi
 
+          cp "$APK_SRC" "app-release-oppo.apk"
+
+      - name: Verify OPPO release APK
+        id: verify_oppo_apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="app-release-oppo.apk"
+
+          if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
+            echo "::error::Expected OPPO release APK not found at $APK_PATH"
+            exit 1
+          fi
+
           APK_BYTES=$(wc -c < "$APK_PATH" | tr -d '[:space:]')
           APK_HUMAN=$(ls -lh "$APK_PATH" | awk '{print $5}')
-          echo "Verified release APK: $APK_PATH ($APK_BYTES bytes / $APK_HUMAN)"
+          VERSION_CODE=$(python3 -c 'import json; d=json.load(open("app/build/outputs/apk/release/output-metadata.json")); print(d["elements"][0]["versionCode"])' 2>/dev/null || grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
 
-          echo "=== 25 largest entries inside release APK ==="
+          echo "Verified OPPO release APK: $APK_PATH ($APK_BYTES bytes / $APK_HUMAN, versionCode=$VERSION_CODE)"
+          echo "apk_bytes=$APK_BYTES" >> "$GITHUB_OUTPUT"
+          echo "apk_human=$APK_HUMAN" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+          echo "=== 25 largest entries inside OPPO release APK ==="
           unzip -lv "$APK_PATH" | awk 'NR>3 && NF>=8 && $3 ~ /^[0-9]+$/ {print}' | sort -k3 -rn | awk 'NR<=25'
 
           if ! unzip -Z1 "$APK_PATH" | grep -qx "lib/arm64-v8a/libmaplibre.so"; then
-            echo "::error::Missing required native library lib/arm64-v8a/libmaplibre.so inside release APK!"
+            echo "::error::Missing required native library lib/arm64-v8a/libmaplibre.so inside OPPO release APK!"
             exit 1
           fi
           echo "Verified native library present: lib/arm64-v8a/libmaplibre.so"
 
-      - name: Upload release APK artifact
+      - name: Upload OPPO release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: oppo-apk
+          path: app-release-oppo.apk
           if-no-files-found: error
 
-      - name: Prepare release APK asset
-        id: prepare_asset
+      - name: Clean app build before Play AAB build
+        shell: bash
+        run: ./gradlew :app:clean --no-daemon
+
+      - name: Build Play release AAB
         shell: bash
         run: |
           set -euo pipefail
+          rm -f app-release-play.aab
+          ./gradlew :app:bundleRelease -Pdistribution=play --no-daemon
+
+          AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB_SRC" ] || [ ! -s "$AAB_SRC" ]; then
+            echo "::error::Expected Play release AAB not found at $AAB_SRC"
+            if [ -d "app/build/outputs/bundle" ]; then
+              find app/build/outputs/bundle -type f -name '*.aab' || true
+            fi
+            exit 1
+          fi
+
+          cp "$AAB_SRC" "app-release-play.aab"
+
+      - name: Verify Play release AAB
+        id: verify_play_aab
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB_PATH="app-release-play.aab"
+
+          if [ ! -f "$AAB_PATH" ] || [ ! -s "$AAB_PATH" ]; then
+            echo "::error::Expected Play release AAB not found at $AAB_PATH"
+            exit 1
+          fi
+
+          AAB_BYTES=$(wc -c < "$AAB_PATH" | tr -d '[:space:]')
+          AAB_HUMAN=$(ls -lh "$AAB_PATH" | awk '{print $5}')
+          VERSION_CODE=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+
+          echo "Verified Play release AAB: $AAB_PATH ($AAB_BYTES bytes / $AAB_HUMAN, versionCode=$VERSION_CODE)"
+          echo "aab_bytes=$AAB_BYTES" >> "$GITHUB_OUTPUT"
+          echo "aab_human=$AAB_HUMAN" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+          if ! unzip -Z1 "$AAB_PATH" | grep -q '^base/' || ! unzip -Z1 "$AAB_PATH" | grep -qx 'base/manifest/AndroidManifest.xml'; then
+            echo "::error::Play release AAB is missing the required base module!"
+            exit 1
+          fi
+          echo "Verified base module present inside Play release AAB."
+
+      - name: Upload Play release AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-aab
+          path: app-release-play.aab
+          if-no-files-found: error
+
+      - name: Build GitHub release APK
+        id: build_github_apk
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_github_release == true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:clean --no-daemon
+          ./gradlew :app:assembleRelease -Pdistribution=github --no-daemon
+
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ] || [ ! -s "$APK_SRC" ]; then
+            echo "::error::Expected GitHub release APK not found at $APK_SRC"
+            exit 1
+          fi
+
+          if ! unzip -Z1 "$APK_SRC" | grep -qx "lib/arm64-v8a/libmaplibre.so"; then
+            echo "::error::Missing required native library lib/arm64-v8a/libmaplibre.so inside GitHub release APK!"
+            exit 1
+          fi
+
           RELEASE_DIR=$(mktemp -d)
-          cp "app/build/outputs/apk/release/app-release.apk" "${RELEASE_DIR}/app-release.apk"
+          cp "$APK_SRC" "${RELEASE_DIR}/app-release.apk"
+          GH_BYTES=$(wc -c < "${RELEASE_DIR}/app-release.apk" | tr -d '[:space:]')
+          GH_HUMAN=$(ls -lh "${RELEASE_DIR}/app-release.apk" | awk '{print $5}')
           echo "asset_path=${RELEASE_DIR}/app-release.apk" >> "$GITHUB_OUTPUT"
+          echo "apk_bytes=$GH_BYTES" >> "$GITHUB_OUTPUT"
+          echo "apk_human=$GH_HUMAN" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up runner keystore
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}/upload-key.jks" ./my-upload-key.jks
 
       - name: Publish APK to GitHub Releases
         id: publish_release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_github_release == true }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -179,10 +276,10 @@ jobs:
           set -euo pipefail
           gh --version
 
-          ASSET_PATH="${{ steps.prepare_asset.outputs.asset_path }}"
+          ASSET_PATH="${{ steps.build_github_apk.outputs.asset_path }}"
 
           if [ -z "$ASSET_PATH" ] || [ ! -f "$ASSET_PATH" ] || [ ! -s "$ASSET_PATH" ]; then
-            echo "::error::Prepared release APK is missing or empty."
+            echo "::error::Prepared GitHub release APK is missing or empty."
             exit 1
           fi
 
@@ -197,7 +294,7 @@ jobs:
           NOTES_FILE=$(mktemp)
 
           cat <<EOF > "$NOTES_FILE"
-          Athletimer Release APK built automatically by GitHub Actions.
+          DeltaRun Release APK built automatically by GitHub Actions.
 
           - GitHub Actions Run Number: ${GITHUB_RUN_NUMBER}
           - GitHub Actions Run Attempt: ${GITHUB_RUN_ATTEMPT}
@@ -212,7 +309,7 @@ jobs:
             --latest
 
       - name: Report release APK download result
-        if: always()
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.publish_github_release == true }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -230,12 +327,29 @@ jobs:
               echo "${DIRECT_URL}"
               echo ""
               echo "- **APK Filename:** \`app-release.apk\`"
-              echo "- **Backup Actions Artifact:** \`app-release-apk\` remains available."
+              echo "- **Distribution Channel:** \`github\`"
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::GitHub Release publishing failed."
-
-            if [ "${{ steps.verify_apk.outcome }}" = "success" ]; then
-              echo "The Actions artifact 'app-release-apk' remains available."
-            fi
           fi
+
+      - name: Write release artifacts summary table
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Release Build Summary"
+            echo ""
+            echo "| File Name | Channel | Size | versionCode |"
+            echo "| --- | --- | --- | --- |"
+            if [ "${{ steps.verify_oppo_apk.outcome }}" = "success" ]; then
+              echo "| \`app-release-oppo.apk\` | \`oppo\` | ${{ steps.verify_oppo_apk.outputs.apk_human }} (${{ steps.verify_oppo_apk.outputs.apk_bytes }} bytes) | ${{ steps.verify_oppo_apk.outputs.version_code }} |"
+            fi
+            if [ "${{ steps.verify_play_aab.outcome }}" = "success" ]; then
+              echo "| \`app-release-play.aab\` | \`play\` | ${{ steps.verify_play_aab.outputs.aab_human }} (${{ steps.verify_play_aab.outputs.aab_bytes }} bytes) | ${{ steps.verify_play_aab.outputs.version_code }} |"
+            fi
+            if [ "${{ steps.build_github_apk.outcome }}" = "success" ]; then
+              echo "| \`app-release.apk\` | \`github\` | ${{ steps.build_github_apk.outputs.apk_human }} (${{ steps.build_github_apk.outputs.apk_bytes }} bytes) | ${{ steps.verify_oppo_apk.outputs.version_code }} |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

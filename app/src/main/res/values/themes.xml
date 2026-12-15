@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Athletimer" parent="android:Theme.DeviceDefault.NoActionBar" />
+    <style name="Theme.DeltaRun" parent="android:Theme.DeviceDefault.NoActionBar" />
 
-    <style name="Theme.Athletimer.Splash" parent="Theme.SplashScreen">
+    <style name="Theme.DeltaRun.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#14070B</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="postSplashScreenTheme">@style/Theme.Athletimer</item>
+        <item name="postSplashScreenTheme">@style/Theme.DeltaRun</item>
     </style>
 </resources>

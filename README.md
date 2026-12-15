@@ -1,6 +1,6 @@
-# Athletimer
+# DeltaRun
 
-**Athletimer** is a native Android athletic stopwatch, sprint timer, and outdoor GPS run tracker built with Kotlin and Jetpack Compose. Designed for track sprinters, distance runners, and everyday athletes, it pairs physical volume-button timing controls with real-time GPS telemetry, 3D warm-up/cool-down coaching, Health Connect integration, and custom home-screen widgets—while keeping your performance history stored locally on your device.
+**DeltaRun** is a native Android athletic stopwatch, sprint timer, and outdoor GPS run tracker built with Kotlin and Jetpack Compose. Designed for track sprinters, distance runners, and everyday athletes, it pairs physical volume-button timing controls with real-time GPS telemetry, 3D warm-up/cool-down coaching, Health Connect integration, and custom home-screen widgets—while keeping your performance history stored locally on your device.
 
 ## Features
 
@@ -11,7 +11,7 @@
 - **Health Connect & Fitness Dashboard**: Reads/writes workouts, GPS routes, steps, distance, speed, calories, elevation, heart rate, resting heart rate, sleep, hydration, and weight alongside daily activity rings and trend charts.
 - **Home Screen Widgets**: 16 Burgundy & Cream widgets including quick-start stopwatch, live run telemetry, trophy board, weekly goal, daily steps, hydration tracker, race predictor, and recovery vitals.
 - **Pro Highlight Sharing & CSV Export**: Render shareable route posters, sprint cards, transparent Story stickers, and fitness stat highlights, or export training logs to CSV.
-- **Local-First Storage**: Room database (`athletimer_database`) and Jetpack DataStore (`athletimer_preferences`) with interrupted-session recovery.
+- **Local-First Storage**: Room database (`deltarun_database`) and Jetpack DataStore (`deltarun_preferences`) with interrupted-session recovery.
 
 ## Screenshots
 
@@ -38,8 +38,8 @@
    - Ensure `ANDROID_SDK_ROOT` / `ANDROID_HOME` is configured (or configure SDK path in Android Studio).
 2. **Clone & Open**:
    ```bash
-   git clone https://github.com/adarshchaturvedi9993/athletimer.git
-   cd athletimer
+   git clone https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPO_NAME.git
+   cd YOUR_REPO_NAME
    ```
 3. **Build Debug APK**:
    ```bash
@@ -51,6 +51,27 @@
    ./gradlew assembleRelease
    ```
    Release signing reads `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` environment variables (defaulting to `${rootDir}/my-upload-key.jks` with alias `upload`). No `PRIVACY_POLICY_URL` or website URL is required; Privacy Policy, Terms of Use, Health & Safety Disclaimer, and Open-Source Licenses are built into the app for offline reading.
+
+## Distribution channels
+
+DeltaRun is built with a `-Pdistribution` Gradle property (`oppo`, `play`, or `github`), with **`oppo` as the default**. GitHub is used only to build artifacts—store distribution happens through the OPPO developer console and Google Play.
+
+- **`oppo`** (default): Builds a release APK (`app-release-oppo.apk` in CI) for the OPPO developer console. GitHub update-checker UI, background checks, and `api.github.com` references are omitted.
+  ```bash
+  ./gradlew :app:assembleRelease -Pdistribution=oppo --no-daemon
+  ```
+- **`play`**: Builds an Android App Bundle (`app-release-play.aab` in CI) for Google Play. GitHub update-checker UI, background checks, and `api.github.com` references are omitted.
+  ```bash
+  ./gradlew :app:clean
+  ./gradlew :app:bundleRelease -Pdistribution=play --no-daemon
+  ```
+- **`github`**: Optional manual release APK (`app-release.apk`, only built and published when `workflow_dispatch` runs with `publish_github_release=true`) with in-app GitHub Releases update checking enabled.
+  ```bash
+  ./gradlew :app:clean
+  ./gradlew :app:assembleRelease -Pdistribution=github --no-daemon
+  ```
+
+All distribution channels use the same release keystore/signing secrets (`RELEASE_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`) and share a single monotonically increasing `versionCode` in `app/build.gradle.kts`.
 
 ## CI/CD Signing Secrets
 

@@ -20,7 +20,7 @@
             android:layout_weight="1"
             android:letterSpacing="0.12"
             android:maxLines="1"
-            android:text="ATHLETIMER PRO"
+            android:text="DELTARUN PRO"
             android:textColor="#E8899B"
             android:textSize="10sp"
             android:textStyle="bold" />

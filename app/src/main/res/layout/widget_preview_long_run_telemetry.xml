@@ -38,7 +38,7 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.12"
                 android:maxLines="1"
-                android:text="ATHLETIMER · LIVE RUN"
+                android:text="DELTARUN · LIVE RUN"
                 android:textColor="#6E0F1F"
                 android:textSize="11.5sp"
                 android:textStyle="bold" />
