@@ -84,8 +84,7 @@ internal fun SettingsAboutSection(
             label = stringResource(R.string.about_version_label),
             value = stringResource(
                 R.string.about_version_format,
-                BuildConfig.VERSION_NAME,
-                BuildConfig.VERSION_CODE
+                BuildConfig.VERSION_NAME
             )
         )
         Spacer(modifier = Modifier.height(6.dp))

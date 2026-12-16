@@ -81,7 +81,8 @@ fun CustomRunFullScreen(
         reportRunDialogOpen("custom_run", anyLocalDialogOpen)
         onDispose { reportRunDialogOpen("custom_run", false) }
     }
-    val targetMeters = uiState.customTargetMeters.coerceAtLeast(1)
+    val targetMeters = uiState.customTargetMeters
+    val targetTimeSeconds = uiState.customTargetTimeSeconds
 
     val permissionsToRequest = remember {
         buildList {
@@ -101,20 +102,32 @@ fun CustomRunFullScreen(
         onLocationPermissionResult()
     }
 
-    val subtitle = if (uiState.customTargetTimeSeconds > 0 && uiState.targetPaceSecPerKm > 0) {
-        stringResource(
+    val titleText = when {
+        targetMeters > 0 -> stringResource(R.string.distance_custom_title, targetMeters)
+        targetTimeSeconds > 0 -> stringResource(
+            R.string.distance_custom_time_title,
+            TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)
+        )
+        else -> stringResource(R.string.custom_run_screen_title)
+    }
+
+    val subtitle = when {
+        targetTimeSeconds > 0 && uiState.targetPaceSecPerKm > 0 -> stringResource(
             R.string.custom_run_goal_time_format,
-            "${TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)} · ${
+            "${TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)} · ${
                 TimeFormatter.formatPace(uiState.targetPaceSecPerKm)
             }/km"
         )
-    } else {
-        stringResource(R.string.custom_run_screen_title)
+        targetTimeSeconds > 0 -> stringResource(
+            R.string.custom_run_goal_time_format,
+            TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)
+        )
+        else -> stringResource(R.string.custom_run_screen_title)
     }
-    val bestGoalRightText = if (uiState.customTargetTimeSeconds > 0) {
+    val bestGoalRightText = if (targetTimeSeconds > 0) {
         stringResource(
             R.string.custom_run_goal_time_format,
-            TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)
+            TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)
         )
     } else {
         null
@@ -122,10 +135,10 @@ fun CustomRunFullScreen(
 
     UnifiedGpsRunScreen(
         tagPrefix = "custom_run",
-        screenTitle = stringResource(R.string.distance_custom_title, targetMeters),
+        screenTitle = titleText,
         screenSubtitle = subtitle,
-        distanceHeaderLabel = stringResource(R.string.distance_target_upper_format, targetMeters),
-        stopDialogModeName = stringResource(R.string.distance_custom_title, targetMeters),
+        distanceHeaderLabel = titleText,
+        stopDialogModeName = titleText,
         uiState = uiState,
         gpsTelemetry = gpsTelemetry,
         settings = settings,
@@ -158,7 +171,8 @@ fun CustomRunFullScreen(
         onResumeInterrupted = onResumeInterrupted,
         onDiscardInterrupted = onDiscardInterrupted,
         modifier = modifier,
-        targetMetersGoal = targetMeters,
+        targetMetersGoal = targetMeters.takeIf { it > 0 },
+        targetTimeSecondsGoal = targetTimeSeconds.takeIf { targetMeters <= 0 && it > 0 },
         bestRouteRightText = bestGoalRightText,
         showHydrationCue = false,
         unlockedTemplateIds = unlockedTemplateIds,

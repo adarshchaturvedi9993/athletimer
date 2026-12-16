@@ -99,11 +99,13 @@ class RunTrackingService : Service() {
             app.container.stopwatchCoordinator.state.value.autoPausedByInactivity
         if (snapStatus == StopwatchStatus.RUNNING || isAutoPaused) {
             acquireWakeLock()
+            app.container.stopwatchCoordinator.ensureGpsUpdatesStarted()
+            startNotificationUpdater(app)
         } else {
             releaseWakeLock()
+            tickerJob?.cancel()
+            tickerJob = null
         }
-        app.container.stopwatchCoordinator.ensureGpsUpdatesStarted()
-        startNotificationUpdater(app)
         return START_STICKY
     }
 
@@ -225,8 +227,14 @@ class RunTrackingService : Service() {
         val isPaused = snap.status == StopwatchStatus.PAUSED
         val isAutoPaused = isPaused && coordState.autoPausedByInactivity
 
-        val modeLabel = when (coordState.selectedDistance) {
-            SprintDistance.CUSTOM -> getString(R.string.distance_custom_title, coordState.customTargetMeters)
+        val modeLabel = when {
+            coordState.selectedDistance == SprintDistance.CUSTOM && coordState.customTargetMeters > 0 ->
+                getString(R.string.distance_custom_title, coordState.customTargetMeters)
+            coordState.selectedDistance == SprintDistance.CUSTOM && coordState.customTargetTimeSeconds > 0 ->
+                getString(
+                    R.string.distance_custom_time_title,
+                    TimeFormatter.formatDurationCompact(coordState.customTargetTimeSeconds * 1000L)
+                )
             else -> coordState.selectedDistance.title
         }
         val statusBadge = when {
@@ -260,22 +268,41 @@ class RunTrackingService : Service() {
         val speedText = TimeFormatter.formatSpeedKmh(telemetry.currentSpeedMps * 3.6f)
 
         val targetMeters = if (coordState.selectedDistance == SprintDistance.CUSTOM) {
-            coordState.customTargetMeters.coerceAtLeast(1)
+            coordState.customTargetMeters.coerceAtLeast(0)
+        } else {
+            0
+        }
+        val targetTimeSeconds = if (coordState.selectedDistance == SprintDistance.CUSTOM) {
+            coordState.customTargetTimeSeconds.coerceAtLeast(0)
         } else {
             0
         }
         val progressPercent: Int
         val progressLabel: String
-        if (targetMeters > 0) {
-            val targetCm = targetMeters.toLong() * 100L
-            progressPercent = ((telemetry.exactDistanceCm.toDouble() / targetCm.toDouble()) * 100.0)
-                .roundToInt()
-                .coerceIn(0, 100)
-            progressLabel = getString(R.string.notification_progress_target_format, targetMeters, progressPercent)
-        } else {
-            val splitRemainderM = (telemetry.exactMeters % 500).coerceIn(0, 499)
-            progressPercent = ((splitRemainderM / 500.0) * 100.0).roundToInt().coerceIn(0, 100)
-            progressLabel = getString(R.string.notification_progress_split_format, progressPercent)
+        when {
+            targetMeters > 0 -> {
+                val targetCm = targetMeters.toLong() * 100L
+                progressPercent = ((telemetry.exactDistanceCm.toDouble() / targetCm.toDouble()) * 100.0)
+                    .roundToInt()
+                    .coerceIn(0, 100)
+                progressLabel = getString(R.string.notification_progress_target_format, targetMeters, progressPercent)
+            }
+            targetTimeSeconds > 0 -> {
+                val targetMs = targetTimeSeconds.toLong() * 1000L
+                progressPercent = ((snap.elapsedMs.toDouble() / targetMs.toDouble()) * 100.0)
+                    .roundToInt()
+                    .coerceIn(0, 100)
+                progressLabel = getString(
+                    R.string.notification_progress_target_time_format,
+                    TimeFormatter.formatDurationCompact(targetMs),
+                    progressPercent
+                )
+            }
+            else -> {
+                val splitRemainderM = (telemetry.exactMeters % 500).coerceIn(0, 499)
+                progressPercent = ((splitRemainderM / 500.0) * 100.0).roundToInt().coerceIn(0, 100)
+                progressLabel = getString(R.string.notification_progress_split_format, progressPercent)
+            }
         }
 
         val compactView = RemoteViews(packageName, R.layout.notification_live_run_compact).apply {
@@ -342,8 +369,14 @@ class RunTrackingService : Service() {
         val isPaused = snap.status == StopwatchStatus.PAUSED
         val isAutoPaused = isPaused && coordState.autoPausedByInactivity
 
-        val modeLabel = when (coordState.selectedDistance) {
-            SprintDistance.CUSTOM -> getString(R.string.distance_custom_title, coordState.customTargetMeters)
+        val modeLabel = when {
+            coordState.selectedDistance == SprintDistance.CUSTOM && coordState.customTargetMeters > 0 ->
+                getString(R.string.distance_custom_title, coordState.customTargetMeters)
+            coordState.selectedDistance == SprintDistance.CUSTOM && coordState.customTargetTimeSeconds > 0 ->
+                getString(
+                    R.string.distance_custom_time_title,
+                    TimeFormatter.formatDurationCompact(coordState.customTargetTimeSeconds * 1000L)
+                )
             else -> coordState.selectedDistance.title
         }
         val title = getString(

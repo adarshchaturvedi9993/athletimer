@@ -31,6 +31,7 @@ internal object BackupSessionJsonCodec {
         out.name("distanceMeters").value(session.distanceMeters)
         out.name("distanceCm").value(session.distanceCm)
         out.name("targetMeters").value(session.targetMeters)
+        out.name("targetTimeSeconds").value(session.targetTimeSeconds)
         out.name("avgPaceSecPerKm").value(session.avgPaceSecPerKm)
         out.name("topSpeedKmh").value(session.topSpeedKmh.toDouble())
         out.name("elevationGainMeters").value(session.elevationGainMeters)
@@ -60,6 +61,7 @@ internal object BackupSessionJsonCodec {
         var distanceMeters = 0
         var distanceCm = 0L
         var targetMeters = 0
+        var targetTimeSeconds = 0
         var avgPaceSecPerKm = 0
         var topSpeedKmh = 0f
         var elevationGainMeters = 0
@@ -157,6 +159,15 @@ internal object BackupSessionJsonCodec {
                     }
                     targetMeters = t
                 }
+                "targetTimeSeconds" -> {
+                    val t = jr.nextInt()
+                    if (t !in 0..86_400) {
+                        throw BackupValidationException(
+                            BackupValidationError.InvalidFormat("targetTimeSeconds out of range: $t")
+                        )
+                    }
+                    targetTimeSeconds = t
+                }
                 "avgPaceSecPerKm" -> {
                     val p = jr.nextInt()
                     if (p !in 0..36_000) {
@@ -245,6 +256,7 @@ internal object BackupSessionJsonCodec {
             distanceMeters = distanceMeters,
             distanceCm = distanceCm,
             targetMeters = targetMeters,
+            targetTimeSeconds = targetTimeSeconds,
             avgPaceSecPerKm = avgPaceSecPerKm,
             topSpeedKmh = topSpeedKmh,
             elevationGainMeters = elevationGainMeters,

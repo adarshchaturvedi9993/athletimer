@@ -4,6 +4,7 @@ import com.luckydev.deltarun.domain.model.RoutePoint
 import com.luckydev.deltarun.domain.model.RunSplit
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -76,12 +77,22 @@ class GpsDistancePaceCalculator {
         fusedHighWaterMeters = maxOf(fusedHighWaterMeters, rawDistanceMeters + microImuOffsetMeters)
     }
 
+    fun restoreDistanceCm(distanceCm: Long) {
+        if (distanceCm <= 0L) return
+        val meters = distanceCm / 100.0
+        rawDistanceMeters = meters
+        microImuOffsetMeters = 0.0
+        fusedHighWaterMeters = maxOf(fusedHighWaterMeters, meters)
+        nextSplitTargetMeters = ((meters.toInt() / SPLIT_STEP_METERS) + 1) * SPLIT_STEP_METERS
+    }
+
     fun seedInitialAltitudeAndRoutePoint(
         latitude: Double,
         longitude: Double,
-        altitudeMeters: Double
+        altitudeMeters: Double,
+        hasAltitude: Boolean = altitudeMeters != 0.0
     ) {
-        if (altitudeMeters != 0.0) {
+        if (hasAltitude && altitudeMeters.isFinite()) {
             altitudeWindow.addLast(altitudeMeters)
             if (lastAnchorAltitude == null) {
                 lastAnchorAltitude = altitudeMeters
@@ -90,7 +101,7 @@ class GpsDistancePaceCalculator {
         val startPoint = RoutePoint(
             latitude = latitude,
             longitude = longitude,
-            altitudeMeters = altitudeMeters,
+            altitudeMeters = if (altitudeMeters.isFinite()) altitudeMeters else 0.0,
             cumulativeMeters = fusedHighWaterMeters
         )
         if (routePoints.isEmpty()) {
@@ -99,18 +110,26 @@ class GpsDistancePaceCalculator {
         }
     }
 
-    fun recordElevationSample(altitudeMeters: Double) {
-        if (altitudeMeters == 0.0) return
+    fun recordElevationSample(
+        altitudeMeters: Double,
+        hasAltitude: Boolean = altitudeMeters != 0.0
+    ) {
+        if (!hasAltitude || !altitudeMeters.isFinite()) return
+        val currentAnchor = lastAnchorAltitude
+        if (currentAnchor != null &&
+            abs(altitudeMeters - currentAnchor) > MAX_SINGLE_SAMPLE_ALTITUDE_JUMP_METERS
+        ) {
+            return
+        }
         altitudeWindow.addLast(altitudeMeters)
         if (altitudeWindow.size > 3) {
             altitudeWindow.removeFirst()
         }
         val smoothedAlt = altitudeWindow.average()
-        val anchorAlt = lastAnchorAltitude
-        if (anchorAlt == null) {
+        if (currentAnchor == null) {
             lastAnchorAltitude = smoothedAlt
         } else {
-            val altDiff = smoothedAlt - anchorAlt
+            val altDiff = smoothedAlt - currentAnchor
             if (altDiff >= ELEVATION_GAIN_HYSTERESIS_METERS) {
                 elevationGainMeters += altDiff
                 lastAnchorAltitude = smoothedAlt
@@ -228,6 +247,7 @@ class GpsDistancePaceCalculator {
         const val EARTH_RADIUS_METERS = 6_371_000.0
         const val MIN_RUNNING_SPEED_MPS = 0.60f
         const val ELEVATION_GAIN_HYSTERESIS_METERS = 2.5
+        const val MAX_SINGLE_SAMPLE_ALTITUDE_JUMP_METERS = 15.0
         const val ROUTE_POINT_MIN_SPACING_METERS = 3.0
         const val MAX_ROUTE_POINTS = 600
         const val SPLIT_STEP_METERS = 500
@@ -240,13 +260,17 @@ class GpsDistancePaceCalculator {
             lat2: Double,
             lon2: Double
         ): Double {
+            if (!lat1.isFinite() || !lon1.isFinite() || !lat2.isFinite() || !lon2.isFinite()) {
+                return 0.0
+            }
             val dLat = (lat2 - lat1) * PI / 180.0
             val dLon = (lon2 - lon1) * PI / 180.0
             val rLat1 = lat1 * PI / 180.0
             val rLat2 = lat2 * PI / 180.0
             val a = sin(dLat / 2.0) * sin(dLat / 2.0) +
                 cos(rLat1) * cos(rLat2) * sin(dLon / 2.0) * sin(dLon / 2.0)
-            val c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
+            val clampedA = a.coerceIn(0.0, 1.0)
+            val c = 2.0 * atan2(sqrt(clampedA), sqrt((1.0 - clampedA).coerceAtLeast(0.0)))
             return EARTH_RADIUS_METERS * c
         }
 

@@ -225,10 +225,15 @@ internal fun StopwatchDial(
                 modifier = Modifier.padding(horizontal = 24.dp)
             ) {
                 Text(
-                    text = if (uiState.selectedDistance == SprintDistance.CUSTOM) {
-                        stringResource(R.string.distance_custom_title, uiState.customTargetMeters)
-                    } else {
-                        uiState.selectedDistance.title
+                    text = when {
+                        uiState.selectedDistance == SprintDistance.CUSTOM && uiState.customTargetMeters > 0 ->
+                            stringResource(R.string.distance_custom_title, uiState.customTargetMeters)
+                        uiState.selectedDistance == SprintDistance.CUSTOM && uiState.customTargetTimeSeconds > 0 ->
+                            stringResource(
+                                R.string.distance_custom_time_title,
+                                TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)
+                            )
+                        else -> uiState.selectedDistance.title
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
                         color = colors.secondaryText,
@@ -296,6 +301,7 @@ internal fun StopwatchDial(
                     TargetGoalCompactChip(
                         targetTimeSeconds = uiState.customTargetTimeSeconds,
                         targetPaceSecPerKm = uiState.targetPaceSecPerKm,
+                        targetReached = uiState.targetReached,
                         elapsedMs = uiState.elapsedMs,
                         isRunning = isRunning,
                         animationsEnabled = animationsEnabled
@@ -310,33 +316,50 @@ internal fun StopwatchDial(
 private fun TargetGoalCompactChip(
     targetTimeSeconds: Int,
     targetPaceSecPerKm: Int,
+    targetReached: Boolean,
     elapsedMs: Long,
     isRunning: Boolean,
     animationsEnabled: Boolean
 ) {
     val colors = LocalDeltaRunColors.current
     val targetMs = targetTimeSeconds * 1000L
-    val overBudget = isRunning && elapsedMs > targetMs
+    val overBudget = isRunning && targetPaceSecPerKm > 0 && elapsedMs > targetMs
     val tint by animateColorAsState(
-        targetValue = if (overBudget) colors.danger else colors.secondaryAccent,
+        targetValue = when {
+            targetReached -> colors.success
+            overBudget -> colors.danger
+            else -> colors.secondaryAccent
+        },
         animationSpec = tween(if (animationsEnabled) 200 else 0),
         label = "target_goal_tint"
     )
     val textColor by animateColorAsState(
-        targetValue = if (overBudget) colors.danger else colors.primaryText,
+        targetValue = when {
+            targetReached -> colors.success
+            overBudget -> colors.danger
+            else -> colors.primaryText
+        },
         animationSpec = tween(if (animationsEnabled) 200 else 0),
         label = "target_goal_text"
     )
+    val chipText = when {
+        targetReached -> stringResource(R.string.target_reached_badge)
+        targetPaceSecPerKm > 0 -> stringResource(
+            R.string.target_goal_chip_format,
+            TimeFormatter.formatDurationCompact(targetMs),
+            TimeFormatter.formatPace(targetPaceSecPerKm)
+        )
+        else -> stringResource(
+            R.string.target_goal_time_only_chip_format,
+            TimeFormatter.formatDurationCompact(targetMs)
+        )
+    }
     Surface(
         color = tint.copy(alpha = 0.12f),
         shape = RoundedCornerShape(10.dp)
     ) {
         Text(
-            text = stringResource(
-                R.string.target_goal_chip_format,
-                TimeFormatter.formatDurationCompact(targetMs),
-                TimeFormatter.formatPace(targetPaceSecPerKm)
-            ),
+            text = chipText,
             style = TextStyle(
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Medium,

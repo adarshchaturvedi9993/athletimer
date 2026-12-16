@@ -36,15 +36,21 @@ class LocationTrackingClient(
     }
 
     private var isStarted = false
+    private var isPassiveMode = false
     private var usingFused = false
     private var fusedCallback: LocationCallback? = null
     private var managerListener: LocationListener? = null
+    private var lastDispatchedElapsedNanos: Long = 0L
 
-    fun hasLocationPermission(): Boolean {
-        val fine = ContextCompat.checkSelfPermission(
+    fun hasFineLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun hasLocationPermission(): Boolean {
+        val fine = hasFineLocationPermission()
         val coarse = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_COARSE_LOCATION
@@ -53,8 +59,14 @@ class LocationTrackingClient(
     }
 
     @SuppressLint("MissingPermission")
-    fun startUpdates() {
-        if (isStarted || !hasLocationPermission()) return
+    fun startUpdates(passive: Boolean = false) {
+        if (!hasLocationPermission()) return
+        if (isStarted && isPassiveMode == passive) return
+        if (isStarted) {
+            stopUpdates()
+        }
+        isPassiveMode = passive
+        lastDispatchedElapsedNanos = 0L
 
         val gmsAvailable = try {
             GoogleApiAvailability.getInstance()
@@ -66,7 +78,7 @@ class LocationTrackingClient(
 
         if (gmsAvailable) {
             try {
-                startFusedUpdates()
+                startFusedUpdates(passive)
                 usingFused = true
                 isStarted = true
                 return
@@ -75,7 +87,7 @@ class LocationTrackingClient(
             }
         }
 
-        startLocationManagerUpdates()
+        startLocationManagerUpdates(passive)
         usingFused = false
         isStarted = true
     }
@@ -83,6 +95,8 @@ class LocationTrackingClient(
     fun stopUpdates() {
         if (!isStarted) return
         isStarted = false
+        isPassiveMode = false
+        lastDispatchedElapsedNanos = 0L
 
         fusedCallback?.let { cb ->
             try {
@@ -104,12 +118,16 @@ class LocationTrackingClient(
     }
 
     @SuppressLint("MissingPermission")
-    private fun startFusedUpdates() {
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 500L)
+    private fun startFusedUpdates(passive: Boolean) {
+        val intervalMs = if (passive) PASSIVE_INTERVAL_MS else ACTIVE_INTERVAL_MS
+        val minIntervalMs = if (passive) PASSIVE_MIN_INTERVAL_MS else ACTIVE_MIN_INTERVAL_MS
+        val maxDelayMs = if (passive) PASSIVE_MAX_DELAY_MS else ACTIVE_MAX_DELAY_MS
+        val minDistanceMeters = if (passive) PASSIVE_MIN_DISTANCE_METERS else 0.0f
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
             .setGranularity(Granularity.GRANULARITY_FINE)
-            .setMinUpdateIntervalMillis(250L)
-            .setMaxUpdateDelayMillis(800L)
-            .setMinUpdateDistanceMeters(0.0f)
+            .setMinUpdateIntervalMillis(minIntervalMs)
+            .setMaxUpdateDelayMillis(maxDelayMs)
+            .setMinUpdateDistanceMeters(minDistanceMeters)
             .setWaitForAccurateLocation(false)
             .build()
 
@@ -123,7 +141,7 @@ class LocationTrackingClient(
         fusedCallback = callback
 
         fusedClient.lastLocation.addOnSuccessListener { last ->
-            if (last != null) {
+            if (last != null && isValidCoordinate(last.latitude, last.longitude)) {
                 onMapSeed?.invoke(last.latitude, last.longitude)
                 if (isLocationFresh(last)) {
                     dispatchLocation(last)
@@ -134,7 +152,7 @@ class LocationTrackingClient(
     }
 
     @SuppressLint("MissingPermission")
-    private fun startLocationManagerUpdates() {
+    private fun startLocationManagerUpdates(passive: Boolean) {
         val manager = locationManager ?: return
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
@@ -148,30 +166,46 @@ class LocationTrackingClient(
         }
         managerListener = listener
 
-        val providers = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER
-        )
-        providers.forEach { provider ->
-            try {
+        val gpsEnabled = hasFineLocationPermission() && runCatching {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        }.getOrDefault(false)
+
+        // Use GPS exclusively when available to eliminate cell/Wi-Fi drift spikes & extra radio drain;
+        // seed initial camera position from network last-known if GPS cache is empty.
+        val seedProviders = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        for (provider in seedProviders) {
+            runCatching {
                 if (manager.isProviderEnabled(provider)) {
-                    manager.getLastKnownLocation(provider)
-                        ?.let { last ->
+                    manager.getLastKnownLocation(provider)?.let { last ->
+                        if (isValidCoordinate(last.latitude, last.longitude)) {
                             onMapSeed?.invoke(last.latitude, last.longitude)
-                            if (isLocationFresh(last)) {
+                            if (provider == LocationManager.GPS_PROVIDER && isLocationFresh(last)) {
                                 dispatchLocation(last)
                             }
                         }
-                    manager.requestLocationUpdates(
-                        provider,
-                        500L,
-                        0.0f,
-                        listener,
-                        Looper.getMainLooper()
-                    )
+                    }
                 }
+            }
+        }
+
+        val activeProvider = when {
+            gpsEnabled -> LocationManager.GPS_PROVIDER
+            runCatching { manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false) ->
+                LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+
+        if (activeProvider != null) {
+            try {
+                manager.requestLocationUpdates(
+                    activeProvider,
+                    if (passive) PASSIVE_INTERVAL_MS else ACTIVE_LM_INTERVAL_MS,
+                    if (passive) PASSIVE_MIN_DISTANCE_METERS else 0.0f,
+                    listener,
+                    Looper.getMainLooper()
+                )
             } catch (t: Throwable) {
-                DeltaRunLog.w("LocationTrackingClient", "Failed registering LocationManager provider=$provider", t)
+                DeltaRunLog.w("LocationTrackingClient", "Failed registering LocationManager provider=$activeProvider", t)
             }
         }
     }
@@ -184,7 +218,7 @@ class LocationTrackingClient(
     }
 
     private fun dispatchLocation(location: Location) {
-        val validBearing = if (location.hasBearing()) {
+        val validBearing = if (location.hasBearing() && location.bearing.isFinite()) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasBearingAccuracy()) {
                 if (location.bearingAccuracyDegrees <= 45f) location.bearing else null
             } else {
@@ -193,24 +227,89 @@ class LocationTrackingClient(
         } else {
             null
         }
-        val sample = GpsSample(
+        val sampleElapsedNanos = if (location.elapsedRealtimeNanos > 0L) {
+            location.elapsedRealtimeNanos
+        } else {
+            SystemClock.elapsedRealtimeNanos()
+        }
+        val sample = toValidatedSampleOrNull(
             latitude = location.latitude,
             longitude = location.longitude,
-            altitudeMeters = if (location.hasAltitude()) location.altitude else 0.0,
-            accuracyMeters = if (location.hasAccuracy()) location.accuracy else 25f,
-            speedMps = if (location.hasSpeed()) location.speed else null,
+            hasAltitude = location.hasAltitude(),
+            altitudeMeters = location.altitude,
+            hasAccuracy = location.hasAccuracy(),
+            accuracyMeters = location.accuracy,
+            hasSpeed = location.hasSpeed(),
+            speedMps = location.speed,
             bearingDeg = validBearing,
-            elapsedRealtimeNanos = if (location.elapsedRealtimeNanos > 0L) {
-                location.elapsedRealtimeNanos
-            } else {
-                SystemClock.elapsedRealtimeNanos()
-            },
+            elapsedRealtimeNanos = sampleElapsedNanos,
+            lastAcceptedElapsedNanos = lastDispatchedElapsedNanos,
             timestampMs = System.currentTimeMillis()
-        )
+        ) ?: return
+        lastDispatchedElapsedNanos = sample.elapsedRealtimeNanos
         onSample(sample)
     }
 
     companion object {
         private const val MAX_CACHED_LOCATION_AGE_NANOS = 2_500_000_000L
+        private const val ACTIVE_INTERVAL_MS = 1_000L
+        private const val ACTIVE_MIN_INTERVAL_MS = 500L
+        private const val ACTIVE_MAX_DELAY_MS = 1_000L
+        private const val ACTIVE_LM_INTERVAL_MS = 500L
+        private const val PASSIVE_INTERVAL_MS = 2_500L
+        private const val PASSIVE_MIN_INTERVAL_MS = 1_200L
+        private const val PASSIVE_MAX_DELAY_MS = 3_000L
+        private const val PASSIVE_MIN_DISTANCE_METERS = 1.0f
+        const val UNCALIBRATED_ACCURACY_METERS = 999f
+
+        fun isValidCoordinate(latitude: Double, longitude: Double): Boolean {
+            return latitude.isFinite() &&
+                longitude.isFinite() &&
+                latitude in -90.0..90.0 &&
+                longitude in -180.0..180.0 &&
+                !(latitude == 0.0 && longitude == 0.0)
+        }
+
+        fun toValidatedSampleOrNull(
+            latitude: Double,
+            longitude: Double,
+            hasAltitude: Boolean,
+            altitudeMeters: Double,
+            hasAccuracy: Boolean,
+            accuracyMeters: Float,
+            hasSpeed: Boolean,
+            speedMps: Float,
+            bearingDeg: Float?,
+            elapsedRealtimeNanos: Long,
+            lastAcceptedElapsedNanos: Long,
+            timestampMs: Long
+        ): GpsSample? {
+            if (!isValidCoordinate(latitude, longitude)) return null
+            if (lastAcceptedElapsedNanos > 0L && elapsedRealtimeNanos > 0L &&
+                elapsedRealtimeNanos < lastAcceptedElapsedNanos
+            ) {
+                return null
+            }
+            val safeAccuracy = if (hasAccuracy && accuracyMeters.isFinite() && accuracyMeters > 0f) {
+                accuracyMeters
+            } else {
+                UNCALIBRATED_ACCURACY_METERS
+            }
+            val validAlt = hasAltitude && altitudeMeters.isFinite()
+            val safeAlt = if (validAlt) altitudeMeters else 0.0
+            val safeSpeed = if (hasSpeed && speedMps.isFinite() && speedMps >= 0f) speedMps else null
+            val safeBearing = bearingDeg?.takeIf { it.isFinite() }
+            return GpsSample(
+                latitude = latitude,
+                longitude = longitude,
+                altitudeMeters = safeAlt,
+                accuracyMeters = safeAccuracy,
+                speedMps = safeSpeed,
+                bearingDeg = safeBearing,
+                elapsedRealtimeNanos = elapsedRealtimeNanos,
+                timestampMs = timestampMs,
+                hasAltitude = validAlt
+            )
+        }
     }
 }

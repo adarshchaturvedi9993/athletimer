@@ -161,7 +161,7 @@ fun SendFeedbackDialog(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${LocalCrashReporter.currentAndroidVersionLabel()}",
+                            text = "v${BuildConfig.VERSION_NAME} · ${LocalCrashReporter.currentAndroidVersionLabel()}",
                             style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
                         )
                         Text(

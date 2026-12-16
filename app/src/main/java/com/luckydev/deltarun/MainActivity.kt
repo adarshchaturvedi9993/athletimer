@@ -106,6 +106,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+    private var interceptedVolumeUpKey: Boolean = false
+    private var interceptedVolumeDownKey: Boolean = false
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val isHomeActive = currentRoute == ROUTE_HOME
@@ -120,11 +122,12 @@ class MainActivity : ComponentActivity() {
                 readiness = readiness
             )
         ) {
-            if (event.repeatCount == 0) {
-                when (keyCode) {
-                    KeyEvent.KEYCODE_VOLUME_UP -> viewModel.onVolumeUpPressed()
-                    KeyEvent.KEYCODE_VOLUME_DOWN -> viewModel.onVolumeDownPressed()
-                }
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                interceptedVolumeUpKey = true
+                if (event.repeatCount == 0) viewModel.onVolumeUpPressed(readiness)
+            } else {
+                interceptedVolumeDownKey = true
+                if (event.repeatCount == 0) viewModel.onVolumeDownPressed()
             }
             return true
         }
@@ -132,6 +135,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP && interceptedVolumeUpKey) {
+            interceptedVolumeUpKey = false
+            return true
+        }
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && interceptedVolumeDownKey) {
+            interceptedVolumeDownKey = false
+            return true
+        }
         val isHomeActive = currentRoute == ROUTE_HOME
         val isMusicPlaying = audioManager?.isMusicActive == true
         val readiness = BackgroundPowerHelper.readState(this)

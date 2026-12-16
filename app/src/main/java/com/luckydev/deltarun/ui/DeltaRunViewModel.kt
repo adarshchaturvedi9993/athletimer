@@ -299,6 +299,9 @@ class DeltaRunViewModel(
     fun resumeInterruptedSession() = coordinator.resumeInterruptedSession()
     fun discardInterruptedSession() = coordinator.discardInterruptedSession()
 
+    fun onAppBackgrounded() = coordinator.onAppBackgrounded()
+    fun onAppForegrounded() = coordinator.onAppForegrounded()
+
     fun isMandatorySetupComplete(
         readiness: BackgroundReadinessState = backgroundReadiness.value
     ): Boolean = isMandatoryRunSetupComplete(readiness, healthConnectState.value)
@@ -312,30 +315,47 @@ class DeltaRunViewModel(
         if (isSplashVisible || !isOnHomeScreen) return false
         val cfg = settings.value
         if (!cfg.volumeControlsEnabled) return false
-        if (isMusicPlaying && !cfg.volumeAllowWhenMusicPlaying) return false
         val state = stopwatchState.value
-        if (state.selectedDistance !in SprintDistance.sprintDistances) return false
-        if (state.pendingStopConfirmation || state.pendingDiscardConfirmation || state.interruptedSession != null) {
+        if (state.pendingDiscardConfirmation || state.interruptedSession != null) {
             return false
         }
-        if (state.status == StopwatchStatus.READY && !isMandatorySetupComplete(readiness)) {
+        if (state.pendingStopConfirmation) {
+            return true
+        }
+        if (!state.isTimerOrSequenceActive && isMusicPlaying && !cfg.volumeAllowWhenMusicPlaying) {
+            return false
+        }
+        if (state.status == StopwatchStatus.COMPLETED) {
+            return false
+        }
+        if (state.status == StopwatchStatus.READY &&
+            !state.isStartSequenceCountingDown &&
+            state.isGpsActiveForCurrentRun &&
+            !readiness.hasFineLocation
+        ) {
             return false
         }
         return true
     }
 
-    fun onVolumeUpPressed() {
+    fun onVolumeUpPressed(readiness: BackgroundReadinessState = backgroundReadiness.value) {
         if (!settings.value.volumeControlsEnabled) return
-        val snap = coordinator.engine.snapshot()
-        if (snap.distance !in SprintDistance.sprintDistances) return
-        if (stopwatchState.value.isStartSequenceCountingDown) return
+        val uiState = stopwatchState.value
+        if (uiState.isStartSequenceCountingDown) return
         val now = clock.elapsedMillis()
         if (now - lastVolumeUpAtMs < 140L) return
         lastVolumeUpAtMs = now
 
+        if (uiState.pendingStopConfirmation) {
+            coordinator.dismissStopConfirmation()
+            coordinator.startOrResume(fromVolume = true)
+            return
+        }
+        val snap = coordinator.engine.snapshot()
         when (snap.status) {
             StopwatchStatus.READY -> {
-                if (isMandatorySetupComplete()) coordinator.startOrResume(fromVolume = true)
+                val gpsReady = !uiState.isGpsActiveForCurrentRun || readiness.hasFineLocation
+                if (gpsReady) coordinator.startOrResume(fromVolume = true)
             }
             StopwatchStatus.RUNNING -> coordinator.pause(fromVolume = true)
             StopwatchStatus.PAUSED -> coordinator.startOrResume(fromVolume = true)
@@ -345,13 +365,17 @@ class DeltaRunViewModel(
 
     fun onVolumeDownPressed() {
         if (!settings.value.volumeControlsEnabled) return
+        val uiState = stopwatchState.value
         val snap = coordinator.engine.snapshot()
-        if (snap.distance !in SprintDistance.sprintDistances) return
         val now = clock.elapsedMillis()
         if (now - lastVolumeDownAtMs < 140L) return
         lastVolumeDownAtMs = now
 
-        if (stopwatchState.value.isStartSequenceCountingDown) {
+        if (uiState.pendingStopConfirmation) {
+            coordinator.confirmStop()
+            return
+        }
+        if (uiState.isStartSequenceCountingDown) {
             coordinator.cancelStartSequence(fromVolume = true)
             return
         }

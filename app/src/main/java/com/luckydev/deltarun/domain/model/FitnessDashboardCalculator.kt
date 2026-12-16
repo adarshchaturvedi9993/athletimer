@@ -300,7 +300,11 @@ object FitnessDashboardCalculator {
             val m = effectiveMetersOf(s)
             val title = when (s.distance) {
                 SprintDistance.LONG_RUN -> "Long Run"
-                SprintDistance.CUSTOM -> "Target ${s.targetMeters}m Run"
+                SprintDistance.CUSTOM -> when {
+                    s.targetMeters > 0 -> "Target ${s.targetMeters}m Run"
+                    s.targetTimeSeconds > 0 -> "Target ${com.luckydev.deltarun.util.TimeFormatter.formatDurationCompact(s.targetTimeSeconds * 1000L)} Run"
+                    else -> "Target Run"
+                }
                 else -> "${s.distance.code} Sprint"
             }
             UnifiedWorkoutItem(

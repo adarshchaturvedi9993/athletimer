@@ -90,8 +90,37 @@ class DeltaRunDatabaseMigrationTest {
     }
 
     @Test
-    fun `migrate all 1 to 3 works end-to-end and opens cleanly with Room DAO`() = runTest {
-        val dbName = "migration-test-1-to-3.db"
+    fun `migrate 3 to 4 preserves sessions and adds target_time_seconds column`() {
+        val dbName = "migration-test-3-to-4.db"
+        helper.createDatabase(dbName, 3).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO stopwatch_sessions (
+                    id, distance, elapsed_time_ms, session_date, session_timestamp, notes, created_at,
+                    distance_meters, avg_pace_sec_per_km, top_speed_kmh, elevation_gain_m, calories_kcal,
+                    distance_cm, target_meters, cadence_spm, steps_count, route_points_json
+                ) VALUES (
+                    31, 'custom', 300000, '2026-12-01', 1733011200000, '1K track', 1733011200000,
+                    1000, 300, 14.0, 5, 65, 100000, 1000, 178, 950, '[]'
+                )
+                """.trimIndent()
+            )
+        }
+
+        helper.runMigrationsAndValidate(dbName, 4, true, DeltaRunDatabase.MIGRATION_3_4).use { migratedDb ->
+            migratedDb.query("SELECT * FROM stopwatch_sessions WHERE id = 31").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("custom", cursor.getString(cursor.getColumnIndexOrThrow("distance")))
+                assertEquals(1000, cursor.getInt(cursor.getColumnIndexOrThrow("target_meters")))
+                assertEquals(0, cursor.getInt(cursor.getColumnIndexOrThrow("target_time_seconds")))
+            }
+        }
+    }
+
+    @Test
+    fun `migrate all 1 to 4 works end-to-end and opens cleanly with Room DAO`() = runTest {
+        val dbName = "migration-test-1-to-4.db"
         helper.createDatabase(dbName, 1).use { db ->
             db.execSQL(
                 """
@@ -103,10 +132,11 @@ class DeltaRunDatabaseMigrationTest {
 
         helper.runMigrationsAndValidate(
             dbName,
-            3,
+            4,
             true,
             DeltaRunDatabase.MIGRATION_1_2,
-            DeltaRunDatabase.MIGRATION_2_3
+            DeltaRunDatabase.MIGRATION_2_3,
+            DeltaRunDatabase.MIGRATION_3_4
         ).close()
 
         val roomDb = Room.databaseBuilder(
@@ -114,7 +144,11 @@ class DeltaRunDatabaseMigrationTest {
             DeltaRunDatabase::class.java,
             dbName
         )
-            .addMigrations(DeltaRunDatabase.MIGRATION_1_2, DeltaRunDatabase.MIGRATION_2_3)
+            .addMigrations(
+                DeltaRunDatabase.MIGRATION_1_2,
+                DeltaRunDatabase.MIGRATION_2_3,
+                DeltaRunDatabase.MIGRATION_3_4
+            )
             .allowMainThreadQueries()
             .build()
         try {
@@ -124,6 +158,7 @@ class DeltaRunDatabaseMigrationTest {
             assertEquals(23540L, sessions.first().elapsedTimeMs)
             assertEquals(0L, sessions.first().distanceCm)
             assertEquals(0, sessions.first().stepsCount)
+            assertEquals(0, sessions.first().targetTimeSeconds)
         } finally {
             roomDb.close()
         }

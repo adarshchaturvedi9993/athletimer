@@ -132,9 +132,10 @@ class UpdateDataStoreAndLocalizationTest {
 
         val enChangelog = WhatsNewTracker.loadChangelog(context)
         val fallbackChangelog = WhatsNewTracker.loadChangelog(fallbackContext)
-        assertTrue(enChangelog.size >= 2)
+        assertEquals(1, enChangelog.size)
         assertEquals(enChangelog, fallbackChangelog)
-        assertTrue(enChangelog[0].versionCode > enChangelog[1].versionCode)
+        assertEquals("1.0.0", enChangelog.first().versionName)
+        assertTrue(enChangelog.first().highlights.isNotEmpty())
 
         val keysToVerify = listOf(
             R.string.update_check_row_title,

@@ -413,5 +413,84 @@ class GpsRunTrackerTest {
         assertEquals(lastTrackedLat, finalized.routePoints.last().latitude, 0.000001)
         assertEquals(77.20900, finalized.routePoints.last().longitude, 0.000001)
     }
+
+    @Test
+    fun `rejects uncalibrated missing accuracy invalid coords stale timestamps and extreme altitude spikes`() {
+        // Missing accuracy defaults to 999f (fails accuracy gate), invalid/0-0 coords rejected, backwards nanos rejected
+        assertEquals(
+            null,
+            com.luckydev.deltarun.location.LocationTrackingClient.toValidatedSampleOrNull(
+                latitude = 0.0,
+                longitude = 0.0,
+                hasAltitude = true,
+                altitudeMeters = 200.0,
+                hasAccuracy = true,
+                accuracyMeters = 4f,
+                hasSpeed = true,
+                speedMps = 3f,
+                bearingDeg = null,
+                elapsedRealtimeNanos = 1_000_000_000L,
+                lastAcceptedElapsedNanos = 0L,
+                timestampMs = 1_000L
+            )
+        )
+        assertEquals(
+            null,
+            com.luckydev.deltarun.location.LocationTrackingClient.toValidatedSampleOrNull(
+                latitude = 28.6139,
+                longitude = 77.2090,
+                hasAltitude = true,
+                altitudeMeters = 200.0,
+                hasAccuracy = true,
+                accuracyMeters = 4f,
+                hasSpeed = true,
+                speedMps = 3f,
+                bearingDeg = null,
+                elapsedRealtimeNanos = 1_000_000_000L,
+                lastAcceptedElapsedNanos = 2_000_000_000L,
+                timestampMs = 1_000L
+            )
+        )
+        val noAccuracySample = com.luckydev.deltarun.location.LocationTrackingClient.toValidatedSampleOrNull(
+            latitude = 28.6139,
+            longitude = 77.2090,
+            hasAltitude = false,
+            altitudeMeters = 0.0,
+            hasAccuracy = false,
+            accuracyMeters = 0f,
+            hasSpeed = false,
+            speedMps = 0f,
+            bearingDeg = null,
+            elapsedRealtimeNanos = 2_000_000_000L,
+            lastAcceptedElapsedNanos = 1_000_000_000L,
+            timestampMs = 2_000L
+        )
+        org.junit.Assert.assertNotNull(noAccuracySample)
+        org.junit.Assert.assertFalse(
+            com.luckydev.deltarun.location.GpsSensorFusionFilter.isAcceptableAccuracy(noAccuracySample!!.accuracyMeters)
+        )
+
+        // Single-sample extreme vertical GPS altitude spike (+65m) does not inflate elevationGainMeters
+        val tracker = GpsRunTracker()
+        tracker.setPermissionState(true)
+        tracker.startNewSession()
+        tracker.onActiveSample(
+            GpsSample(28.6139, 77.2090, 200.0, 4f, 3.2f, 1_000_000_000L, 1_000L, hasAltitude = true),
+            elapsedRunMs = 1_000L
+        )
+        tracker.onActiveSample(
+            GpsSample(28.6141, 77.2090, 265.0, 4f, 3.2f, 6_000_000_000L, 6_000L, hasAltitude = true),
+            elapsedRunMs = 6_000L
+        )
+        assertEquals(0, tracker.snapshot().elevationGainMeters)
+
+        // Sub-deadband tick while running with valid Doppler speed preserves pace instead of collapsing to 0
+        val dopplerMove = tracker.onActiveSample(
+            GpsSample(28.614102, 77.2090, 201.0, 4f, 3.5f, 6_500_000_000L, 6_500L, hasAltitude = true),
+            elapsedRunMs = 6_500L
+        )
+        assertTrue("Expected smoothed running speed > 2.0 m/s, got ${dopplerMove.currentSpeedMps}", dopplerMove.currentSpeedMps > 2.0f)
+        assertTrue("Expected valid current pace, got ${dopplerMove.currentPaceSecPerKm}", dopplerMove.currentPaceSecPerKm in 200..450)
+    }
 }
 

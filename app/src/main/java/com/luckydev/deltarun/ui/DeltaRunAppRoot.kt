@@ -131,11 +131,6 @@ fun DeltaRunAppRoot(
         }
     }
 
-    SideEffect {
-        onSplashVisibilityChanged(showSplash)
-        onWarmUpVisibilityChanged(showWarmUpGuide || showCoolDownGuide)
-    }
-
     LaunchedEffect(
         showSplash,
         needsLegalConsent,
@@ -300,6 +295,24 @@ fun DeltaRunAppRoot(
             activeWorkspace == Stage2Workspace.CUSTOM_RUN ||
             (activeWorkspace == Stage2Workspace.MAIN_SCAFFOLD && currentTrackedRoute == ROUTE_HOME))
     val hasAnyRunDialogOpen = hasActiveModal || onboardingLegalDoc != null || localRunDialogs.values.any { it }
+    val hasBlockingNonStopModal = needsLegalConsent ||
+        showWarmUpGuide ||
+        showCoolDownGuide ||
+        stopwatchState.pendingDiscardConfirmation ||
+        stopwatchState.interruptedSession != null ||
+        showBackgroundPermissionsDialog ||
+        pendingLocationDisclosure != null ||
+        unlockWidgetPromptId != null ||
+        showVolumeMusicDialog ||
+        showWhatsNewDialog ||
+        (supportsSelfUpdateCheck && autoUpdateDialogRelease != null) ||
+        onboardingLegalDoc != null ||
+        localRunDialogs.values.any { it }
+
+    SideEffect {
+        onSplashVisibilityChanged(showSplash)
+        onWarmUpVisibilityChanged(hasBlockingNonStopModal)
+    }
 
     DeltaRunRootLifecycleEffects(
         activity = activity,

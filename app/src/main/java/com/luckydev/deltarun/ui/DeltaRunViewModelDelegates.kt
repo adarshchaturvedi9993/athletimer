@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal class DeltaRunReleaseUpdateDelegate(
@@ -51,12 +50,10 @@ internal class DeltaRunReleaseUpdateDelegate(
         hasEvaluatedWhatsNew = true
         scope.launch {
             val lastSeen = preferencesRepository.getLastSeenVersionCode()
-            val legalVersion = preferencesRepository.acceptedLegalVersionFlow.first()
-            val promptedPerms = preferencesRepository.hasPromptedInitialPermissionsFlow.first()
             val decision = WhatsNewTracker.evaluateOnLaunch(
                 lastSeenVersionCode = lastSeen,
                 currentVersionCode = currentVersionCode,
-                hasPriorInstallEvidence = legalVersion > 0 || promptedPerms
+                hasPriorInstallEvidence = false
             )
             decision.versionCodeToPersist?.let { versionToPersist ->
                 preferencesRepository.setLastSeenVersionCode(versionToPersist)

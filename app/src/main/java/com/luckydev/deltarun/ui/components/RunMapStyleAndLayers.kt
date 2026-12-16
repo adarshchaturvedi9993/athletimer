@@ -106,6 +106,8 @@ internal fun RunMapStyleSwitcherEffect(
     bridge: MapViewLifecycleBridge,
     styleKey: String,
     styleBuilderProvider: () -> Style.Builder,
+    offlineFallbackStyleBuilderProvider: () -> Style.Builder,
+    isOfflineWithoutCache: Boolean,
     useDarkCasing: Boolean,
     points: List<RoutePoint>,
     historicalSessions: List<StopwatchSession>,
@@ -117,15 +119,16 @@ internal fun RunMapStyleSwitcherEffect(
     mapTerrain: MapTerrainOption,
     mapReadyTick: Int
 ) {
-    LaunchedEffect(styleKey, mapReadyTick) {
+    LaunchedEffect(styleKey, mapReadyTick, isOfflineWithoutCache) {
         val map = bridge.mapLibreMap ?: return@LaunchedEffect
         if (bridge.isDestroyed) return@LaunchedEffect
-        if (bridge.loadedStyleUri == styleKey && bridge.styleReady) return@LaunchedEffect
-        bridge.loadedStyleUri = styleKey
+        val effectiveStyleKey = if (isOfflineWithoutCache) "offline:$styleKey" else styleKey
+        if (bridge.loadedStyleUri == effectiveStyleKey && bridge.styleReady) return@LaunchedEffect
+        bridge.loadedStyleUri = effectiveStyleKey
         bridge.styleReady = false
-        runCatching {
-            map.setStyle(styleBuilderProvider()) { style ->
-                if (bridge.isDestroyed || !style.isFullyLoaded) return@setStyle
+
+        val applyLoadedStyle: (Style) -> Unit = { style ->
+            if (!bridge.isDestroyed && style.isFullyLoaded) {
                 runCatching {
                     bridge.styleReady = true
                     ensureRouteAndMarkerLayers(style, useDarkCasing)
@@ -145,6 +148,16 @@ internal fun RunMapStyleSwitcherEffect(
                         currentLon = currentLon
                     )
                 }
+            }
+        }
+
+        if (isOfflineWithoutCache) {
+            runCatching {
+                map.setStyle(offlineFallbackStyleBuilderProvider(), applyLoadedStyle)
+            }
+        } else {
+            runCatching {
+                map.setStyle(styleBuilderProvider(), applyLoadedStyle)
             }
         }
     }

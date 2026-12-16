@@ -118,7 +118,7 @@ internal object BackupSettingsJsonCodec {
                 "showCentiseconds" -> showCentiseconds = jr.nextBoolean()
                 "animationsEnabled" -> animationsEnabled = jr.nextBoolean()
                 "hapticFeedbackEnabled" -> hapticFeedbackEnabled = jr.nextBoolean()
-                "customTargetMeters" -> customTargetMeters = readIntRange(jr, "customTargetMeters", 1, 100_000)
+                "customTargetMeters" -> customTargetMeters = readIntRange(jr, "customTargetMeters", 0, 100_000)
                 "customTargetTimeSeconds" -> customTargetTimeSeconds = readIntRange(jr, "customTargetTimeSeconds", 0, 86_400)
                 "customGpsEnabled" -> customGpsEnabled = jr.nextBoolean()
                 "autoPauseEnabled" -> autoPauseEnabled = jr.nextBoolean()
@@ -153,6 +153,11 @@ internal object BackupSettingsJsonCodec {
             }
         }
         jr.endObject()
+        if (customTargetMeters <= 0 && customTargetTimeSeconds <= 0) {
+            throw BackupValidationException(
+                BackupValidationError.InvalidFormat("Custom run requires target meters or target time.")
+            )
+        }
 
         return AppSettings(
             themeMode = themeMode,

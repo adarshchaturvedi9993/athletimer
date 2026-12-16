@@ -259,12 +259,21 @@ fun RunMapView(
         }
     }
 
+    val isOfflineWithoutCache =
+        !mapState.isOnline &&
+            mapState.regions.none { it.isComplete }
+
     RunMapStyleSwitcherEffect(
         bridge = bridge,
         styleKey = styleKey,
         styleBuilderProvider = {
             MapStyleProvider.buildStyleBuilder(mapType, activeStyle, colors.isDark)
         },
+        offlineFallbackStyleBuilderProvider = {
+            org.maplibre.android.maps.Style.Builder()
+                .fromJson(MapStyleProvider.offlineFallbackStyleJson(useDarkCasing))
+        },
+        isOfflineWithoutCache = isOfflineWithoutCache,
         useDarkCasing = useDarkCasing,
         points = points,
         historicalSessions = historicalSessions,

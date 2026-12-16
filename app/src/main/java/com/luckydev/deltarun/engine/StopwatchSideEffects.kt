@@ -76,18 +76,18 @@ internal class StopwatchSideEffects(
         WidgetUpdater.updateAll(appContext)
     }
 
-    fun ensureGpsUpdatesStarted() {
+    fun ensureGpsUpdatesStarted(passive: Boolean = false) {
         val granted = locationClient.hasLocationPermission()
         gpsRunTracker.setPermissionState(granted)
         motionSensorClient.startCompass()
         if (granted) {
-            locationClient.startUpdates()
+            locationClient.startUpdates(passive = passive)
         }
     }
 
     fun applyGpsMode(useGps: Boolean) {
         if (useGps) {
-            ensureGpsUpdatesStarted()
+            ensureGpsUpdatesStarted(passive = true)
         } else {
             locationClient.stopUpdates()
             motionSensorClient.stopCompass()
@@ -95,12 +95,18 @@ internal class StopwatchSideEffects(
         }
     }
 
+    fun pausePassiveSensorsForBackground() {
+        locationClient.stopUpdates()
+        motionSensorClient.stopCompass()
+        motionSensorClient.stop()
+    }
+
     fun onRunStarted(useGps: Boolean) {
         if (useGps) {
             gpsRunTracker.startNewSession()
             val sensorStarted = motionSensorClient.start()
             gpsRunTracker.setSensorFusionActive(sensorStarted)
-            ensureGpsUpdatesStarted()
+            ensureGpsUpdatesStarted(passive = false)
             if (locationClient.hasLocationPermission()) {
                 RunTrackingService.startOrUpdate(appContext)
             }
@@ -115,10 +121,15 @@ internal class StopwatchSideEffects(
             motionSensorClient.start()
         } else {
             motionSensorClient.stop()
+            motionSensorClient.stopCompass()
         }
         if (gpsTracked) {
             gpsRunTracker.pauseSession(monitorForAutoResume = monitorForAutoResume)
-            ensureGpsUpdatesStarted()
+            if (monitorForAutoResume) {
+                ensureGpsUpdatesStarted(passive = true)
+            } else {
+                locationClient.stopUpdates()
+            }
             if (locationClient.hasLocationPermission()) {
                 RunTrackingService.startOrUpdate(appContext)
             }
@@ -130,7 +141,7 @@ internal class StopwatchSideEffects(
             gpsRunTracker.resumeSession()
             val sensorStarted = motionSensorClient.start()
             gpsRunTracker.setSensorFusionActive(sensorStarted)
-            ensureGpsUpdatesStarted()
+            ensureGpsUpdatesStarted(passive = false)
             if (locationClient.hasLocationPermission()) {
                 RunTrackingService.startOrUpdate(appContext)
             }
@@ -143,6 +154,7 @@ internal class StopwatchSideEffects(
             RunTrackingService.stop(appContext)
             gpsRunTracker.finalizeSessionRoute()
             gpsRunTracker.pauseSession()
+            ensureGpsUpdatesStarted(passive = true)
             gpsRunTracker.snapshot()
         } else {
             null
@@ -154,7 +166,7 @@ internal class StopwatchSideEffects(
         RunTrackingService.stop(appContext)
         gpsRunTracker.reset()
         if (useGps) {
-            ensureGpsUpdatesStarted()
+            ensureGpsUpdatesStarted(passive = true)
         } else {
             locationClient.stopUpdates()
             motionSensorClient.stopCompass()
@@ -187,14 +199,26 @@ internal class StopwatchSideEffects(
         WidgetUpdater.updateAll(appContext)
     }
 
-    fun persistCheckpoint(distance: SprintDistance, accumulatedMs: Long, isRunning: Boolean) {
+    fun persistCheckpoint(
+        distance: SprintDistance,
+        accumulatedMs: Long,
+        isRunning: Boolean,
+        customTargetMeters: Int = 0,
+        customTargetTimeSeconds: Int = 0,
+        customGpsEnabled: Boolean = false,
+        distanceCm: Long = 0L
+    ) {
         val startedRealtimeMs = if (isRunning) clock.elapsedMillis() else 0L
         scope.launch {
             preferencesRepository.saveActiveSessionCheckpoint(
                 distance = distance,
                 accumulatedMs = accumulatedMs,
                 startedElapsedRealtimeMs = startedRealtimeMs,
-                isRunning = isRunning
+                isRunning = isRunning,
+                customTargetMeters = customTargetMeters,
+                customTargetTimeSeconds = customTargetTimeSeconds,
+                customGpsEnabled = customGpsEnabled,
+                distanceCm = distanceCm
             )
         }
     }
@@ -205,12 +229,32 @@ internal class StopwatchSideEffects(
         }
     }
 
-    fun saveInterruptedSession(snapshot: InterruptedSessionSnapshot, customTargetMeters: Int) {
+    fun saveInterruptedSession(
+        snapshot: InterruptedSessionSnapshot,
+        fallbackCustomTargetMeters: Int,
+        fallbackCustomTargetTimeSeconds: Int = 0
+    ) {
+        val hasSnapshotGoal = snapshot.customTargetMeters > 0 || snapshot.customTargetTimeSeconds > 0
+        val resolvedTargetMeters = if (snapshot.distance == SprintDistance.CUSTOM) {
+            if (hasSnapshotGoal) snapshot.customTargetMeters else fallbackCustomTargetMeters
+        } else {
+            0
+        }
+        val resolvedTargetTimeSec = if (snapshot.distance == SprintDistance.CUSTOM) {
+            if (hasSnapshotGoal) snapshot.customTargetTimeSeconds else fallbackCustomTargetTimeSeconds
+        } else {
+            0
+        }
+        val savedCm = snapshot.distanceCm.coerceAtLeast(0L)
+        val savedMeters = (savedCm / 100L).toInt()
         scope.launch {
             historyRepository.saveSession(
                 distance = snapshot.distance,
                 elapsedTimeMs = snapshot.elapsedMs,
-                targetMeters = if (snapshot.distance == SprintDistance.CUSTOM) customTargetMeters else 0
+                distanceMeters = savedMeters,
+                distanceCm = savedCm,
+                targetMeters = resolvedTargetMeters,
+                targetTimeSeconds = resolvedTargetTimeSec
             )
             preferencesRepository.clearActiveSessionCheckpoint()
             WidgetUpdater.updateAll(appContext)
@@ -223,7 +267,11 @@ internal class StopwatchSideEffects(
                 distance = snapshot.distance,
                 accumulatedMs = snapshot.elapsedMs,
                 startedElapsedRealtimeMs = 0L,
-                isRunning = false
+                isRunning = false,
+                customTargetMeters = snapshot.customTargetMeters,
+                customTargetTimeSeconds = snapshot.customTargetTimeSeconds,
+                customGpsEnabled = snapshot.customGpsEnabled,
+                distanceCm = snapshot.distanceCm
             )
             WidgetUpdater.updateAll(appContext)
         }
@@ -233,6 +281,7 @@ internal class StopwatchSideEffects(
         distance: SprintDistance,
         useGps: Boolean,
         targetMetersToSave: Int,
+        targetTimeSecondsToSave: Int = 0,
         finalMs: Long,
         finalGps: GpsRunTelemetry?
     ): Boolean {
@@ -250,7 +299,8 @@ internal class StopwatchSideEffects(
             finalMs = finalMs,
             finalCm = finalCm,
             previousBest = previousBest,
-            allSessions = allSessions
+            allSessions = allSessions,
+            targetTimeSecondsToSave = targetTimeSecondsToSave
         )
 
         val nowTs = System.currentTimeMillis()
@@ -261,6 +311,7 @@ internal class StopwatchSideEffects(
             distanceMeters = finalGps?.exactMeters ?: 0,
             distanceCm = finalCm,
             targetMeters = targetMetersToSave,
+            targetTimeSeconds = targetTimeSecondsToSave,
             avgPaceSecPerKm = finalGps?.avgPaceSecPerKm ?: 0,
             topSpeedKmh = finalGps?.topSpeedKmh ?: 0f,
             elevationGainMeters = finalGps?.elevationGainMeters ?: 0,
@@ -276,7 +327,8 @@ internal class StopwatchSideEffects(
                 elapsedTimeMs = finalMs,
                 timestampMs = nowTs,
                 targetMeters = targetMetersToSave,
-                gps = finalGps
+                gps = finalGps,
+                targetTimeSeconds = targetTimeSecondsToSave
             )
         )
         preferencesRepository.clearActiveSessionCheckpoint()

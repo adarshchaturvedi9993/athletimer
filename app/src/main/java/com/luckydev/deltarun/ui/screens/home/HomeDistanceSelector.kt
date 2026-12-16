@@ -105,14 +105,21 @@ internal fun HomeDistanceSelector(
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val pillWidth = (maxWidth - 10.dp) / 2f
             val isCompact = pillWidth < 164.dp
-            val targetSubtitle = if (uiState.customTargetTimeSeconds > 0) {
-                stringResource(
+            val targetSubtitle = when {
+                uiState.customTargetMeters > 0 && uiState.customTargetTimeSeconds > 0 -> stringResource(
                     R.string.home_target_pill_time_format,
                     uiState.customTargetMeters,
                     TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)
                 )
-            } else {
-                stringResource(R.string.home_target_meters_goal_format, uiState.customTargetMeters)
+                uiState.customTargetMeters > 0 -> stringResource(
+                    R.string.home_target_meters_goal_format,
+                    uiState.customTargetMeters
+                )
+                uiState.customTargetTimeSeconds > 0 -> stringResource(
+                    R.string.home_target_time_goal_format,
+                    TimeFormatter.formatDurationCompact(uiState.customTargetTimeSeconds * 1000L)
+                )
+                else -> stringResource(R.string.custom_run_screen_title)
             }
 
             Row(

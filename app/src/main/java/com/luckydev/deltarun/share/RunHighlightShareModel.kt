@@ -92,6 +92,7 @@ data class HighlightShareData(
     val distanceMeters: Int = 0,
     val distanceCm: Long = 0L,
     val targetMeters: Int = 0,
+    val targetTimeSeconds: Int = 0,
     val avgPaceSecPerKm: Int = 0,
     val topSpeedKmh: Float = 0f,
     val elevationGainMeters: Int = 0,
@@ -112,6 +113,8 @@ data class HighlightShareData(
     val modeBadgeLabel: String
         get() = when {
             distance == SprintDistance.CUSTOM && targetMeters > 0 -> "TARGET ${targetMeters}M"
+            distance == SprintDistance.CUSTOM && targetTimeSeconds > 0 ->
+                "TARGET ${TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)}"
             else -> distance.title
         }
 
@@ -119,10 +122,13 @@ data class HighlightShareData(
         SprintDistance.D100M -> context.getString(R.string.distance_100m_title)
         SprintDistance.D200M -> context.getString(R.string.distance_200m_title)
         SprintDistance.D400M -> context.getString(R.string.distance_400m_title)
-        SprintDistance.CUSTOM -> if (targetMeters > 0) {
-            context.getString(R.string.distance_target_upper_format, targetMeters)
-        } else {
-            context.getString(R.string.distance_custom)
+        SprintDistance.CUSTOM -> when {
+            targetMeters > 0 -> context.getString(R.string.distance_target_upper_format, targetMeters)
+            targetTimeSeconds > 0 -> context.getString(
+                R.string.distance_custom_time_title,
+                TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)
+            )
+            else -> context.getString(R.string.distance_custom)
         }
         SprintDistance.LONG_RUN -> context.getString(R.string.distance_long_run_title)
     }
@@ -132,7 +138,10 @@ data class HighlightShareData(
         distance == SprintDistance.LONG_RUN && effectiveDistanceCm >= 1_000_000L -> "10K+ ENDURANCE PUSH"
         distance == SprintDistance.LONG_RUN && effectiveDistanceCm >= 500_000L -> "5K+ ROAD SESSION"
         distance == SprintDistance.LONG_RUN -> "OUTDOOR GPS RUN"
-        distance == SprintDistance.CUSTOM -> "TARGET ${targetMeters.coerceAtLeast(1)}M PUSH"
+        distance == SprintDistance.CUSTOM && targetMeters > 0 -> "TARGET ${targetMeters}M PUSH"
+        distance == SprintDistance.CUSTOM && targetTimeSeconds > 0 ->
+            "TIMED ${TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L)} PUSH"
+        distance == SprintDistance.CUSTOM -> "TARGET RUN"
         else -> "${distance.code} TRACK SPRINT"
     }
 
@@ -144,8 +153,10 @@ data class HighlightShareData(
             context.getString(R.string.share_img_headline_5k_session)
         distance == SprintDistance.LONG_RUN ->
             context.getString(R.string.share_img_headline_outdoor_gps)
+        distance == SprintDistance.CUSTOM && targetMeters > 0 ->
+            context.getString(R.string.share_img_headline_target_push_format, targetMeters)
         distance == SprintDistance.CUSTOM ->
-            context.getString(R.string.share_img_headline_target_push_format, targetMeters.coerceAtLeast(1))
+            context.getString(R.string.custom_run_screen_title)
         else -> context.getString(R.string.share_img_headline_track_sprint_upper_format, distance.code)
     }
 
@@ -162,6 +173,7 @@ data class HighlightShareData(
                 distanceMeters = session.distanceMeters,
                 distanceCm = session.distanceCm,
                 targetMeters = session.targetMeters,
+                targetTimeSeconds = session.targetTimeSeconds,
                 avgPaceSecPerKm = session.avgPaceSecPerKm,
                 topSpeedKmh = session.topSpeedKmh,
                 elevationGainMeters = session.elevationGainMeters,
@@ -205,6 +217,7 @@ data class HighlightShareData(
                 distanceMeters = effectiveMeters,
                 distanceCm = effectiveCm,
                 targetMeters = if (uiState.selectedDistance == SprintDistance.CUSTOM) uiState.customTargetMeters else 0,
+                targetTimeSeconds = if (uiState.selectedDistance == SprintDistance.CUSTOM) uiState.customTargetTimeSeconds else 0,
                 avgPaceSecPerKm = gpsTelemetry.avgPaceSecPerKm,
                 topSpeedKmh = gpsTelemetry.topSpeedKmh,
                 elevationGainMeters = gpsTelemetry.elevationGainMeters,

@@ -51,6 +51,7 @@ data class StopwatchSession(
     val distanceMeters: Int = 0,
     val distanceCm: Long = 0L,
     val targetMeters: Int = 0,
+    val targetTimeSeconds: Int = 0,
     val avgPaceSecPerKm: Int = 0,
     val topSpeedKmh: Float = 0f,
     val elevationGainMeters: Int = 0,
@@ -61,4 +62,7 @@ data class StopwatchSession(
 ) {
     val effectiveDistanceCm: Long
         get() = if (distanceCm > 0L) distanceCm else distanceMeters.toLong() * 100L
+
+    val isTargetTimeOnly: Boolean
+        get() = distance == SprintDistance.CUSTOM && targetMeters <= 0 && targetTimeSeconds > 0
 }

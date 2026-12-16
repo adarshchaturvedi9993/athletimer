@@ -99,10 +99,15 @@ internal object TemplateDrawingUtils {
             }
         }
         val locSub = config.locationSubtitle.trim().ifEmpty {
-            if (data.distance == SprintDistance.CUSTOM && data.targetMeters > 0) {
-                context.getString(R.string.distance_target_upper_format, data.targetMeters)
-            } else {
-                context.getString(R.string.share_img_gps_telemetry)
+            when {
+                data.distance == SprintDistance.CUSTOM && data.targetMeters > 0 ->
+                    context.getString(R.string.distance_target_upper_format, data.targetMeters)
+                data.distance == SprintDistance.CUSTOM && data.targetTimeSeconds > 0 ->
+                    context.getString(
+                        R.string.distance_custom_time_title,
+                        TimeFormatter.formatDurationCompact(data.targetTimeSeconds * 1000L)
+                    )
+                else -> context.getString(R.string.share_img_gps_telemetry)
             }
         }
 
@@ -110,8 +115,10 @@ internal object TemplateDrawingUtils {
             when {
                 data.isPersonalBest -> context.getString(R.string.share_img_headline_personal_best_run)
                 data.distance == SprintDistance.LONG_RUN -> context.getString(R.string.share_preset_morning_run)
-                data.distance == SprintDistance.CUSTOM ->
+                data.distance == SprintDistance.CUSTOM && data.targetMeters > 0 ->
                     context.getString(R.string.share_img_headline_target_run_format, data.targetMeters)
+                data.distance == SprintDistance.CUSTOM ->
+                    context.getString(R.string.custom_run_screen_title)
                 else -> context.getString(R.string.share_img_headline_track_sprint_format, data.distance.code)
             }
         }

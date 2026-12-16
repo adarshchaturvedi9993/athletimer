@@ -34,6 +34,8 @@ data class StopwatchSessionEntity(
     val distanceCm: Long = 0L,
     @ColumnInfo(name = "target_meters", defaultValue = "0")
     val targetMeters: Int = 0,
+    @ColumnInfo(name = "target_time_seconds", defaultValue = "0")
+    val targetTimeSeconds: Int = 0,
     @ColumnInfo(name = "cadence_spm", defaultValue = "0")
     val cadenceSpm: Int = 0,
     @ColumnInfo(name = "steps_count", defaultValue = "0")

@@ -4,6 +4,7 @@ import com.luckydev.deltarun.data.local.InterruptedSessionSnapshot
 import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.domain.model.StopwatchStatus
+import kotlin.math.roundToInt
 
 enum class HistoryFilter(val label: String, val distance: SprintDistance?) {
     ALL("ALL", null),
@@ -75,7 +76,7 @@ data class StopwatchUiState(
 
     val targetPaceSecPerKm: Int
         get() = if (customTargetTimeSeconds > 0 && customTargetMeters > 0) {
-            ((customTargetTimeSeconds * 1000.0) / customTargetMeters).toInt().coerceIn(60, 3599)
+            ((customTargetTimeSeconds * 1000.0) / customTargetMeters).roundToInt().coerceIn(60, 3599)
         } else {
             0
         }

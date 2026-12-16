@@ -102,8 +102,15 @@ internal fun DeltaRunRootLifecycleEffects(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && latestIsCountingDown) {
-                viewModel.cancelStartSequence(fromVolume = false)
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onAppForegrounded()
+                Lifecycle.Event.ON_STOP -> {
+                    if (latestIsCountingDown) {
+                        viewModel.cancelStartSequence(fromVolume = false)
+                    }
+                    viewModel.onAppBackgrounded()
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

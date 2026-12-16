@@ -26,7 +26,7 @@ object FeedbackComposer {
     ): String = "DeltaRun v$versionName Feedback"
 
     fun buildFeedbackBody(
-        appVersion: String = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        appVersion: String = "v${BuildConfig.VERSION_NAME}",
         androidVersion: String = LocalCrashReporter.currentAndroidVersionLabel(),
         deviceModel: String = LocalCrashReporter.currentDeviceModelLabel(),
         includeCrashReport: Boolean,

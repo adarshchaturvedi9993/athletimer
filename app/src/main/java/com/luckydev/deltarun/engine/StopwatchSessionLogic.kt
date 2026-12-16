@@ -25,6 +25,16 @@ internal object StopwatchSessionLogic {
 
     fun clampCustomTargetTimeSeconds(targetTimeSeconds: Int): Int = targetTimeSeconds.coerceIn(0, 86_400)
 
+    fun normalizeCustomTarget(targetMeters: Int, targetTimeSeconds: Int): Pair<Int, Int> {
+        val clampedTime = clampCustomTargetTimeSeconds(targetTimeSeconds)
+        val clampedMeters = if (clampedTime > 0) {
+            targetMeters.coerceIn(0, 100_000)
+        } else {
+            targetMeters.coerceIn(1, 100_000)
+        }
+        return clampedMeters to clampedTime
+    }
+
     fun clampHydrationMl(amountMl: Int): Int = amountMl.coerceIn(50, 5_000)
 
     fun nextCycleDistance(current: SprintDistance): SprintDistance {
@@ -57,13 +67,16 @@ internal object StopwatchSessionLogic {
     fun isCustomTargetReached(
         distance: SprintDistance,
         ui: StopwatchUiState,
-        telemetry: GpsRunTelemetry
+        telemetry: GpsRunTelemetry,
+        elapsedRunMs: Long = ui.elapsedMs
     ): Boolean {
+        if (distance != SprintDistance.CUSTOM || ui.targetReached) return false
         val targetCm = ui.customTargetMeters.toLong() * 100L
-        return distance == SprintDistance.CUSTOM &&
-            !ui.targetReached &&
-            targetCm > 0L &&
-            telemetry.exactDistanceCm >= targetCm
+        if (targetCm > 0L) {
+            return ui.customGpsEnabled && telemetry.exactDistanceCm >= targetCm
+        }
+        val targetTimeMs = ui.customTargetTimeSeconds.toLong() * 1000L
+        return targetTimeMs > 0L && elapsedRunMs >= targetTimeMs
     }
 
     fun findNewAnnouncedKm(
@@ -83,24 +96,115 @@ internal object StopwatchSessionLogic {
         finalMs: Long,
         finalCm: Long,
         previousBest: StopwatchSession?,
-        allSessions: List<StopwatchSession>
+        allSessions: List<StopwatchSession>,
+        targetTimeSecondsToSave: Int = 0
     ): Boolean = when {
         distance == SprintDistance.LONG_RUN -> {
             finalCm > 0L && (previousBest == null || finalCm > previousBest.effectiveDistanceCm)
         }
         distance == SprintDistance.CUSTOM -> {
-            val matchingRuns = allSessions
-                .filter { it.distance == SprintDistance.CUSTOM && it.targetMeters == targetMetersToSave }
-            if (useGps && targetMetersToSave > 0) {
-                val targetCm = targetMetersToSave * 100L
-                val qualifiedRuns = matchingRuns.filter { it.effectiveDistanceCm >= targetCm }
-                finalCm >= targetCm &&
-                    (qualifiedRuns.isEmpty() || finalMs < qualifiedRuns.minOf { it.elapsedTimeMs })
-            } else {
-                matchingRuns.isEmpty() || finalMs < matchingRuns.minOf { it.elapsedTimeMs }
+            when {
+                targetMetersToSave > 0 -> {
+                    val matchingRuns = allSessions.filter {
+                        it.distance == SprintDistance.CUSTOM && it.targetMeters == targetMetersToSave
+                    }
+                    if (useGps) {
+                        val targetCm = targetMetersToSave * 100L
+                        val qualifiedRuns = matchingRuns.filter { it.effectiveDistanceCm >= targetCm }
+                        finalCm >= targetCm &&
+                            (qualifiedRuns.isEmpty() || finalMs < qualifiedRuns.minOf { it.elapsedTimeMs })
+                    } else {
+                        val timedCompleted = if (targetTimeSecondsToSave > 0) {
+                            matchingRuns.filter { it.elapsedTimeMs >= targetTimeSecondsToSave.toLong() * 1000L }
+                        } else {
+                            matchingRuns
+                        }
+                        val targetMs = targetTimeSecondsToSave.toLong() * 1000L
+                        if (targetMs > 0L && finalMs < targetMs && timedCompleted.isNotEmpty()) {
+                            false
+                        } else {
+                            val pool = if (matchingRuns.any { it.effectiveDistanceCm > 0L }) {
+                                matchingRuns.filter { it.effectiveDistanceCm == 0L }
+                            } else {
+                                matchingRuns
+                            }
+                            pool.isEmpty() || finalMs < pool.minOf { it.elapsedTimeMs }
+                        }
+                    }
+                }
+                targetTimeSecondsToSave > 0 -> {
+                    val targetTimeMs = targetTimeSecondsToSave.toLong() * 1000L
+                    if (finalMs < targetTimeMs) {
+                        false
+                    } else {
+                        val matchingCompleted = allSessions.filter {
+                            it.distance == SprintDistance.CUSTOM &&
+                                it.targetMeters == 0 &&
+                                it.targetTimeSeconds == targetTimeSecondsToSave &&
+                                it.elapsedTimeMs >= targetTimeMs
+                        }
+                        if (useGps) {
+                            val gpsRuns = matchingCompleted.filter { it.effectiveDistanceCm > 0L }
+                            finalCm > 0L && (gpsRuns.isEmpty() || finalCm > gpsRuns.maxOf { it.effectiveDistanceCm })
+                        } else {
+                            matchingCompleted.isEmpty()
+                        }
+                    }
+                }
+                else -> false
             }
         }
         else -> previousBest == null || finalMs < previousBest.elapsedTimeMs
+    }
+
+    fun findCustomPersonalBestIds(sessions: List<StopwatchSession>): Set<Long> {
+        val customRuns = sessions.filter { it.distance == SprintDistance.CUSTOM }
+        if (customRuns.isEmpty()) return emptySet()
+        val bestIds = HashSet<Long>()
+
+        customRuns
+            .filter { it.targetMeters > 0 }
+            .groupBy { it.targetMeters }
+            .forEach { (targetMeters, runs) ->
+                val targetCm = targetMeters.toLong() * 100L
+                val gpsQualified = runs.filter { it.effectiveDistanceCm >= targetCm }
+                val winner = if (gpsQualified.isNotEmpty()) {
+                    gpsQualified.minWithOrNull(
+                        compareBy<StopwatchSession> { it.elapsedTimeMs }
+                            .thenBy { it.sessionTimestamp }
+                            .thenBy { it.id }
+                    )
+                } else {
+                    runs.filter { it.effectiveDistanceCm == 0L }.minWithOrNull(
+                        compareBy<StopwatchSession> { it.elapsedTimeMs }
+                            .thenBy { it.sessionTimestamp }
+                            .thenBy { it.id }
+                    )
+                }
+                if (winner != null) bestIds.add(winner.id)
+            }
+
+        customRuns
+            .filter { it.targetMeters <= 0 && it.targetTimeSeconds > 0 }
+            .groupBy { it.targetTimeSeconds }
+            .forEach { (targetSec, runs) ->
+                val completed = runs.filter { it.elapsedTimeMs >= targetSec.toLong() * 1000L }
+                val gpsCompleted = completed.filter { it.effectiveDistanceCm > 0L }
+                val winner = if (gpsCompleted.isNotEmpty()) {
+                    gpsCompleted.maxWithOrNull(
+                        compareBy<StopwatchSession> { it.effectiveDistanceCm }
+                            .thenByDescending { it.elapsedTimeMs }
+                    )
+                } else {
+                    completed.minWithOrNull(
+                        compareBy<StopwatchSession> { it.sessionTimestamp }
+                            .thenBy { it.id }
+                    )
+                }
+                if (winner != null) bestIds.add(winner.id)
+            }
+
+        return bestIds
     }
 
     fun buildCompletedSession(
@@ -109,7 +213,8 @@ internal object StopwatchSessionLogic {
         elapsedTimeMs: Long,
         timestampMs: Long,
         targetMeters: Int,
-        gps: GpsRunTelemetry?
+        gps: GpsRunTelemetry?,
+        targetTimeSeconds: Int = 0
     ): StopwatchSession = StopwatchSession(
         id = id,
         distance = distance,
@@ -120,6 +225,7 @@ internal object StopwatchSessionLogic {
         distanceMeters = gps?.exactMeters ?: 0,
         distanceCm = gps?.exactDistanceCm ?: 0L,
         targetMeters = targetMeters,
+        targetTimeSeconds = targetTimeSeconds,
         avgPaceSecPerKm = gps?.avgPaceSecPerKm ?: 0,
         topSpeedKmh = gps?.topSpeedKmh ?: 0f,
         elevationGainMeters = gps?.elevationGainMeters ?: 0,

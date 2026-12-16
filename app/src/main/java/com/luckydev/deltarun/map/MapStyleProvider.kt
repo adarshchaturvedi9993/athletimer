@@ -129,6 +129,26 @@ object MapStyleProvider {
         MapTypeOption.WINTER -> Style.Builder().fromUri(POSITRON_STYLE_URL)
     }
 
+    fun offlineFallbackStyleJson(isDarkTheme: Boolean): String {
+        val bgColor = if (isDarkTheme) "#0F172A" else "#F1F5F9"
+        return """
+            {
+              "version": 8,
+              "name": "DeltaRun Offline Grid",
+              "sources": {},
+              "layers": [
+                {
+                  "id": "offline-background",
+                  "type": "background",
+                  "paint": {
+                    "background-color": "$bgColor"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+    }
+
     fun satelliteStyleJson(): String = """
         {
           "version": 8,

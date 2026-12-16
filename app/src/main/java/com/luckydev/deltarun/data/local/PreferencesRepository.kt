@@ -23,7 +23,11 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 data class InterruptedSessionSnapshot(
     val distance: SprintDistance,
     val elapsedMs: Long,
-    val wasRunning: Boolean
+    val wasRunning: Boolean,
+    val customTargetMeters: Int = 0,
+    val customTargetTimeSeconds: Int = 0,
+    val customGpsEnabled: Boolean = false,
+    val distanceCm: Long = 0L
 )
 
 interface UserPreferencesRepository {
@@ -99,7 +103,11 @@ interface UserPreferencesRepository {
         distance: SprintDistance,
         accumulatedMs: Long,
         startedElapsedRealtimeMs: Long,
-        isRunning: Boolean
+        isRunning: Boolean,
+        customTargetMeters: Int = 0,
+        customTargetTimeSeconds: Int = 0,
+        customGpsEnabled: Boolean = false,
+        distanceCm: Long = 0L
     )
     suspend fun clearActiveSessionCheckpoint()
     suspend fun readInterruptedSession(currentElapsedRealtimeMs: Long): InterruptedSessionSnapshot?
@@ -121,8 +129,11 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             showCentiseconds = prefs[Keys.SHOW_CENTISECONDS] ?: true,
             animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK_ENABLED] ?: true,
-            customTargetMeters = (prefs[Keys.CUSTOM_TARGET_METERS] ?: 800).coerceIn(1, 100_000),
             customTargetTimeSeconds = (prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] ?: 0).coerceIn(0, 86_400),
+            customTargetMeters = normalizeCustomMeters(
+                rawMeters = prefs[Keys.CUSTOM_TARGET_METERS] ?: 800,
+                clampedTimeSec = (prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] ?: 0).coerceIn(0, 86_400)
+            ),
             customGpsEnabled = prefs[Keys.CUSTOM_GPS_ENABLED] ?: true,
             autoPauseEnabled = prefs[Keys.AUTO_PAUSE_ENABLED] ?: true,
             warmUpGuideEnabled = prefs[Keys.WARM_UP_GUIDE_ENABLED] ?: true,
@@ -342,9 +353,11 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         gpsEnabled: Boolean,
         targetTimeSeconds: Int
     ) {
+        val clampedTime = targetTimeSeconds.coerceIn(0, 86_400)
+        val clampedMeters = normalizeCustomMeters(targetMeters, clampedTime)
         context.dataStore.edit { prefs ->
-            prefs[Keys.CUSTOM_TARGET_METERS] = targetMeters.coerceIn(1, 100_000)
-            prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] = targetTimeSeconds.coerceIn(0, 86_400)
+            prefs[Keys.CUSTOM_TARGET_METERS] = clampedMeters
+            prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] = clampedTime
             prefs[Keys.CUSTOM_GPS_ENABLED] = gpsEnabled
         }
     }
@@ -490,8 +503,9 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs[Keys.SHOW_CENTISECONDS] = settings.showCentiseconds
             prefs[Keys.ANIMATIONS_ENABLED] = settings.animationsEnabled
             prefs[Keys.HAPTIC_FEEDBACK_ENABLED] = settings.hapticFeedbackEnabled
-            prefs[Keys.CUSTOM_TARGET_METERS] = settings.customTargetMeters.coerceIn(1, 100_000)
-            prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] = settings.customTargetTimeSeconds.coerceIn(0, 86_400)
+            val restoredTime = settings.customTargetTimeSeconds.coerceIn(0, 86_400)
+            prefs[Keys.CUSTOM_TARGET_TIME_SECONDS] = restoredTime
+            prefs[Keys.CUSTOM_TARGET_METERS] = normalizeCustomMeters(settings.customTargetMeters, restoredTime)
             prefs[Keys.CUSTOM_GPS_ENABLED] = settings.customGpsEnabled
             prefs[Keys.AUTO_PAUSE_ENABLED] = settings.autoPauseEnabled
             prefs[Keys.WARM_UP_GUIDE_ENABLED] = settings.warmUpGuideEnabled
@@ -531,7 +545,11 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         distance: SprintDistance,
         accumulatedMs: Long,
         startedElapsedRealtimeMs: Long,
-        isRunning: Boolean
+        isRunning: Boolean,
+        customTargetMeters: Int,
+        customTargetTimeSeconds: Int,
+        customGpsEnabled: Boolean,
+        distanceCm: Long
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.HAS_ACTIVE_SESSION] = true
@@ -539,6 +557,10 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs[Keys.ACTIVE_ACCUMULATED_MS] = accumulatedMs
             prefs[Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS] = startedElapsedRealtimeMs
             prefs[Keys.ACTIVE_WAS_RUNNING] = isRunning
+            prefs[Keys.ACTIVE_CUSTOM_TARGET_METERS] = customTargetMeters.coerceAtLeast(0)
+            prefs[Keys.ACTIVE_CUSTOM_TARGET_TIME_SECONDS] = customTargetTimeSeconds.coerceAtLeast(0)
+            prefs[Keys.ACTIVE_CUSTOM_GPS_ENABLED] = customGpsEnabled
+            prefs[Keys.ACTIVE_DISTANCE_CM] = distanceCm.coerceAtLeast(0L)
         }
     }
 
@@ -549,6 +571,10 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             prefs.remove(Keys.ACTIVE_ACCUMULATED_MS)
             prefs.remove(Keys.ACTIVE_STARTED_ELAPSED_REALTIME_MS)
             prefs.remove(Keys.ACTIVE_WAS_RUNNING)
+            prefs.remove(Keys.ACTIVE_CUSTOM_TARGET_METERS)
+            prefs.remove(Keys.ACTIVE_CUSTOM_TARGET_TIME_SECONDS)
+            prefs.remove(Keys.ACTIVE_CUSTOM_GPS_ENABLED)
+            prefs.remove(Keys.ACTIVE_DISTANCE_CM)
         }
     }
 
@@ -568,11 +594,23 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
             InterruptedSessionSnapshot(
                 distance = distance,
                 elapsedMs = totalMs,
-                wasRunning = wasRunning
+                wasRunning = wasRunning,
+                customTargetMeters = (prefs[Keys.ACTIVE_CUSTOM_TARGET_METERS] ?: 0).coerceAtLeast(0),
+                customTargetTimeSeconds = (prefs[Keys.ACTIVE_CUSTOM_TARGET_TIME_SECONDS] ?: 0).coerceAtLeast(0),
+                customGpsEnabled = prefs[Keys.ACTIVE_CUSTOM_GPS_ENABLED] ?: false,
+                distanceCm = (prefs[Keys.ACTIVE_DISTANCE_CM] ?: 0L).coerceAtLeast(0L)
             )
         } else {
             clearActiveSessionCheckpoint()
             null
+        }
+    }
+
+    private fun normalizeCustomMeters(rawMeters: Int, clampedTimeSec: Int): Int {
+        return if (clampedTimeSec > 0) {
+            rawMeters.coerceIn(0, 100_000)
+        } else {
+            rawMeters.coerceIn(1, 100_000)
         }
     }
 }

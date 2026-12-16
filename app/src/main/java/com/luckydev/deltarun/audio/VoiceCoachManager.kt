@@ -32,6 +32,9 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
     @Volatile
     private var released: Boolean = false
 
+    @Volatile
+    private var lastConfiguredLocale: Locale? = null
+
     init {
         initTts()
     }
@@ -41,9 +44,10 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
         return if (!locales.isEmpty) locales[0] else Locale.getDefault()
     }
 
-    private fun configureLanguage(engine: TextToSpeech?) {
+    private fun configureLanguage(engine: TextToSpeech?, force: Boolean = false) {
         engine ?: return
         val targetLocale = resolveAppLocale()
+        if (!force && lastConfiguredLocale == targetLocale) return
         val langRes = engine.setLanguage(targetLocale)
         if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
             val fallbackRes = engine.setLanguage(Locale.US)
@@ -51,6 +55,7 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
                 engine.setLanguage(Locale.getDefault())
             }
         }
+        lastConfiguredLocale = targetLocale
     }
 
     private fun initTts() {
@@ -68,7 +73,7 @@ class VoiceCoachManager(context: Context) : VoiceCoach {
                 if (status == TextToSpeech.SUCCESS) {
                     try {
                         val engine = tts
-                        configureLanguage(engine)
+                        configureLanguage(engine, force = true)
                         engine?.setPitch(1.0f)
                         engine?.setSpeechRate(0.92f)
                         isReadyFlag = true

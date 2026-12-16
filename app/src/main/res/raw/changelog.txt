@@ -1,15 +1,5 @@
 ## 7 | v1.0.0
-- Unified the centered DeltaRun emblem across app icons, splash screen, navigation rail, widgets, notifications, and share cards.
-- Refined responsive motion and micro-animations across stopwatch, distance selector, and training tabs.
-- Expanded Settings controls for animations, warm-up stretch guides, and cool-down stretch guides.
-
-## 6 | v2.1.0
-- Check for app updates from GitHub Releases in Settings, or turn on a once-a-day check.
-- See what changed after an update or read the full changelog anytime in Settings under About.
-- Uncaught crashes save only to a local file on your device and are shared only if you choose to send feedback.
-- Improved the live GPS running notification and start-to-finish route share templates.
-
-## 5 | v2.0.0
-- Sync workouts, heart rate, sleep, and hydration with Android Health Connect.
-- Save offline terrain maps and switch map types, heatmaps, and layers.
-- Added home screen fitness widgets and target pace voice cues.
+- Precision 100m, 200m, 400m sprint stopwatch with competition "On your marks, set, go" sequence and volume-button controls.
+- Custom Target Run with configurable distance and time goals, pace feedback, and optional GPS or indoor mode.
+- Outdoor Long Run tracking with GPS and sensor fusion, elevation gain, splits, and downloadable offline terrain maps.
+- Health Connect sync, daily activity widgets, local crash reporting, JSON/CSV/GPX export, and warm-up/cool-down stretch guides.

@@ -105,6 +105,7 @@ fun UnifiedGpsRunScreen(
     onDiscardInterrupted: () -> Unit,
     modifier: Modifier = Modifier,
     targetMetersGoal: Int? = null,
+    targetTimeSecondsGoal: Int? = null,
     @Suppress("UNUSED_PARAMETER") bestRouteRightText: String? = null,
     showHydrationCue: Boolean = false,
     unlockedTemplateIds: Set<String> = emptySet(),
@@ -140,10 +141,11 @@ fun UnifiedGpsRunScreen(
 
     val targetMeters = targetMetersGoal?.coerceAtLeast(1)
     val targetCm = targetMeters?.let { it.toLong() * 100L } ?: 0L
-    val progressFraction = if (targetCm > 0L) {
-        (gpsTelemetry.exactDistanceCm.toFloat() / targetCm.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
+    val targetTimeMs = targetTimeSecondsGoal?.takeIf { it > 0 }?.let { it.toLong() * 1000L } ?: 0L
+    val progressFraction = when {
+        targetCm > 0L -> (gpsTelemetry.exactDistanceCm.toFloat() / targetCm.toFloat()).coerceIn(0f, 1f)
+        targetTimeMs > 0L -> (uiState.elapsedMs.toFloat() / targetTimeMs.toFloat()).coerceIn(0f, 1f)
+        else -> 0f
     }
     val remainingCm = (targetCm - gpsTelemetry.exactDistanceCm).coerceAtLeast(0L)
 
@@ -312,6 +314,7 @@ fun UnifiedGpsRunScreen(
                     gpsTelemetry = gpsTelemetry,
                     settings = settings,
                     targetMeters = targetMeters,
+                    targetTimeSecondsGoal = targetTimeSecondsGoal,
                     progressFraction = progressFraction,
                     remainingCm = remainingCm,
                     isRunning = isRunning,

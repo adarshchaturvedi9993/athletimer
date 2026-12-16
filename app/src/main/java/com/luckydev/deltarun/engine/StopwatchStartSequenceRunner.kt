@@ -87,8 +87,8 @@ internal class StopwatchStartSequenceRunner(
                 }
             },
             onGoSignal = {
-                sideEffects.playStartSequenceCue(StartSequencePhase.GO, settings.value)
                 onStartRunOnGo(fromVolume)
+                sideEffects.playStartSequenceCue(StartSequencePhase.GO, settings.value)
             },
             onGoVisualFinished = {
                 state.update { current ->

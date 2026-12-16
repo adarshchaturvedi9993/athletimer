@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [StopwatchSessionEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class DeltaRunDatabase : RoomDatabase() {
@@ -39,6 +39,12 @@ abstract class DeltaRunDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE stopwatch_sessions ADD COLUMN target_time_seconds INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): DeltaRunDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -46,7 +52,7 @@ abstract class DeltaRunDatabase : RoomDatabase() {
                     DeltaRunDatabase::class.java,
                     "deltarun_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

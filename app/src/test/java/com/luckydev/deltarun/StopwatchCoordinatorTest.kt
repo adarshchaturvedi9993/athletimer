@@ -245,11 +245,12 @@ class StopwatchCoordinatorTest {
     }
 
     @Test
-    fun `volume keys apply strictly to sprint PBs respect music playback toggle and require setup completion`() = runBlocking {
+    fun `volume keys reliably start pause resume and stop across Sprints Target Run and Long Run`() = runBlocking {
         prefsRepo = FakePreferencesRepository(
             initialSettings = AppSettings(
                 volumeControlsEnabled = true,
-                volumeAllowWhenMusicPlaying = false
+                volumeAllowWhenMusicPlaying = false,
+                stopConfirmation = false
             )
         )
         val coord = buildCoordinator()
@@ -259,55 +260,57 @@ class StopwatchCoordinatorTest {
             preferencesRepository = prefsRepo,
             clock = clock
         )
-        val ready = BackgroundReadinessState(
-            hasFineLocation = true,
-            hasBackgroundLocation = true,
-            hasActivityRecognition = true,
-            hasNotifications = true,
-            isIgnoringBatteryOptimizations = true
-        )
+        val noLocation = BackgroundReadinessState()
+        val fineOnly = BackgroundReadinessState(hasFineLocation = true)
 
-        // Sprint PB (100M) works when setup is complete and music is not playing
+        // Offline 100M Sprint works even without background location / Health Connect
         assertTrue(
             vm.canInterceptVolumeKeys(
                 isOnHomeScreen = true,
                 isSplashVisible = false,
                 isMusicPlaying = false,
-                readiness = ready
+                readiness = noLocation
             )
         )
 
-        // Blocked when required permissions are incomplete
-        assertFalse(
-            vm.canInterceptVolumeKeys(
-                isOnHomeScreen = true,
-                isSplashVisible = false,
-                isMusicPlaying = false,
-                readiness = ready.copy(hasBackgroundLocation = false)
-            )
-        )
-
-        // Blocked during music playback unless user explicitly enables volumeAllowWhenMusicPlaying
+        // Idle sprint start respects media playback toggle
         assertFalse(
             vm.canInterceptVolumeKeys(
                 isOnHomeScreen = true,
                 isSplashVisible = false,
                 isMusicPlaying = true,
-                readiness = ready
+                readiness = noLocation
             )
         )
-        vm.setVolumeAllowWhenMusicPlaying(true)
+        vm.onVolumeUpPressed(noLocation)
         drainMainLooper()
+        assertEquals(StopwatchStatus.RUNNING, coord.state.value.status)
+
+        // While active, audio/TTS isMusicActive MUST NOT block pause or stop
         assertTrue(
             vm.canInterceptVolumeKeys(
                 isOnHomeScreen = true,
                 isSplashVisible = false,
                 isMusicPlaying = true,
-                readiness = ready
+                readiness = noLocation
             )
         )
+        clock.advanceMs(1_500L)
+        vm.onVolumeUpPressed(noLocation)
+        drainMainLooper()
+        assertEquals(StopwatchStatus.PAUSED, coord.state.value.status)
 
-        // Volume keys NEVER intercept for Long Run or Target Run (Custom)
+        clock.advanceMs(500L)
+        vm.onVolumeUpPressed(noLocation)
+        drainMainLooper()
+        assertEquals(StopwatchStatus.RUNNING, coord.state.value.status)
+
+        clock.advanceMs(1_000L)
+        vm.onVolumeDownPressed()
+        drainMainLooper()
+        assertEquals(StopwatchStatus.COMPLETED, coord.state.value.status)
+
+        // Long Run requires foreground location before READY start, then works reliably
         vm.selectDistance(SprintDistance.LONG_RUN, "Locked")
         drainMainLooper()
         assertFalse(
@@ -315,25 +318,90 @@ class StopwatchCoordinatorTest {
                 isOnHomeScreen = true,
                 isSplashVisible = false,
                 isMusicPlaying = false,
-                readiness = ready
+                readiness = noLocation
             )
         )
-        vm.onVolumeUpPressed()
-        drainMainLooper()
-        assertEquals(StopwatchStatus.READY, coord.state.value.status)
-
-        vm.selectCustomRun(targetMeters = 1000, useGps = true, lockedMessage = "Locked")
-        drainMainLooper()
-        assertFalse(
+        assertTrue(
             vm.canInterceptVolumeKeys(
                 isOnHomeScreen = true,
                 isSplashVisible = false,
                 isMusicPlaying = false,
-                readiness = ready
+                readiness = fineOnly
             )
         )
-        vm.onVolumeUpPressed()
+        vm.onVolumeUpPressed(fineOnly)
         drainMainLooper()
-        assertEquals(StopwatchStatus.READY, coord.state.value.status)
+        assertEquals(StopwatchStatus.RUNNING, coord.state.value.status)
+        clock.advanceMs(500L)
+        vm.onVolumeDownPressed()
+        drainMainLooper()
+        assertEquals(StopwatchStatus.COMPLETED, coord.state.value.status)
+
+        // Target Run (indoor time-only) works offline and supports Stop Confirmation via Vol-
+        vm.setStopConfirmation(true)
+        vm.selectCustomRun(targetMeters = 0, targetTimeSeconds = 120, useGps = false, lockedMessage = "Locked")
+        drainMainLooper()
+        vm.onVolumeUpPressed(noLocation)
+        drainMainLooper()
+        assertEquals(StopwatchStatus.RUNNING, coord.state.value.status)
+
+        clock.advanceMs(3_000L)
+        vm.onVolumeDownPressed()
+        drainMainLooper()
+        assertTrue(coord.state.value.pendingStopConfirmation)
+        assertEquals(StopwatchStatus.PAUSED, coord.state.value.status)
+
+        clock.advanceMs(300L)
+        vm.onVolumeDownPressed()
+        drainMainLooper()
+        assertFalse(coord.state.value.pendingStopConfirmation)
+        assertEquals(StopwatchStatus.COMPLETED, coord.state.value.status)
+    }
+
+    @Test
+    fun `target run supports time-only indoor goals milestone detection and personal best consistency`() = runBlocking {
+        prefsRepo = FakePreferencesRepository(
+            initialSettings = AppSettings(
+                stopConfirmation = false,
+                showCentiseconds = false
+            )
+        )
+        val coord = buildCoordinator()
+        coord.selectCustomRun(
+            targetMeters = 0,
+            useGps = false,
+            lockedMessage = "Locked",
+            targetTimeSeconds = 5
+        )
+        drainMainLooper()
+        assertEquals(0, coord.state.value.customTargetMeters)
+        assertEquals(5, coord.state.value.customTargetTimeSeconds)
+        assertFalse(coord.state.value.isGpsActiveForCurrentRun)
+
+        coord.startOrResume()
+        drainMainLooper()
+        assertEquals(StopwatchStatus.RUNNING, coord.state.value.status)
+
+        // Advance past 5s target time and let loop tick evaluate milestone
+        clock.advanceMs(5_200L)
+        coord.onAppBackgrounded()
+        assertEquals(StopwatchStatus.RUNNING, coord.state.value.status)
+
+        val stopJob = coord.requestStop(respectConfirmation = false)
+        stopJob?.join()
+        drainMainLooper()
+
+        assertEquals(StopwatchStatus.COMPLETED, coord.state.value.status)
+        assertEquals(5_200L, coord.state.value.elapsedMs)
+        assertTrue(coord.state.value.lastCompletedIsPersonalBest)
+
+        val saved = historyRepo.allSessions.first()
+        assertEquals(1, saved.size)
+        assertEquals(0, saved.first().targetMeters)
+        assertEquals(5, saved.first().targetTimeSeconds)
+        assertTrue(
+            com.luckydev.deltarun.engine.StopwatchSessionLogic.findCustomPersonalBestIds(saved)
+                .contains(saved.first().id)
+        )
     }
 }

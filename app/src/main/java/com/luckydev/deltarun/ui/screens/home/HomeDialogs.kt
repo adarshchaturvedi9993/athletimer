@@ -13,6 +13,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +26,7 @@ import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.CustomTargetConfigModalSheet
 import com.luckydev.deltarun.ui.components.LocationDisclosureMode
@@ -60,6 +62,12 @@ internal fun HomeDialogs(
     onDismissLocationDisclosure: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
+    val reportRunDialogOpen = LocalReportRunDialogOpen.current
+    val anyHomeModalOpen = showTargetConfigSheet || showShareHighlightDialog || showLocationDisclosure
+    DisposableEffect(anyHomeModalOpen) {
+        reportRunDialogOpen("home_dialogs", anyHomeModalOpen)
+        onDispose { reportRunDialogOpen("home_dialogs", false) }
+    }
 
     if (showTargetConfigSheet) {
         CustomTargetConfigModalSheet(

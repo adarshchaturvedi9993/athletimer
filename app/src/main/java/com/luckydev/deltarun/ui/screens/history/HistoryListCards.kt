@@ -94,10 +94,15 @@ internal fun HistoryRecordCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (session.distance == SprintDistance.CUSTOM && session.targetMeters > 0) {
-                            stringResource(R.string.distance_target_upper_format, session.targetMeters)
-                        } else {
-                            session.distance.title
+                        text = when {
+                            session.distance == SprintDistance.CUSTOM && session.targetMeters > 0 ->
+                                stringResource(R.string.distance_target_upper_format, session.targetMeters)
+                            session.distance == SprintDistance.CUSTOM && session.targetTimeSeconds > 0 ->
+                                stringResource(
+                                    R.string.distance_custom_time_title,
+                                    TimeFormatter.formatDurationCompact(session.targetTimeSeconds * 1000L)
+                                )
+                            else -> session.distance.title
                         },
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = colors.secondaryAccent,

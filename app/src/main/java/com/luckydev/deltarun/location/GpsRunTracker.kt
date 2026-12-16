@@ -14,7 +14,8 @@ data class GpsSample(
     val speedMps: Float?,
     val elapsedRealtimeNanos: Long,
     val timestampMs: Long,
-    val bearingDeg: Float? = null
+    val bearingDeg: Float? = null,
+    val hasAltitude: Boolean = altitudeMeters != 0.0
 )
 
 /**
@@ -99,6 +100,23 @@ class GpsRunTracker {
         }
     }
 
+    fun restoreAccumulatedDistanceCm(distanceCm: Long) {
+        synchronized(lock) {
+            if (distanceCm <= 0L) return
+            distanceCalculator.restoreDistanceCm(distanceCm)
+            val current = _telemetry.value
+            val restoredCm = distanceCalculator.exactDistanceCm()
+            val restoredMeters = distanceCalculator.exactMeters()
+            val restoredDouble = distanceCalculator.fusedHighWaterMeters
+            _telemetry.value = current.copy(
+                exactDistanceCm = restoredCm,
+                exactMeters = restoredMeters,
+                rawDistanceMeters = restoredDouble,
+                caloriesKcal = GpsDistancePaceCalculator.computeCaloriesKcal(restoredDouble)
+            )
+        }
+    }
+
     fun finalizeSessionRoute() {
         synchronized(lock) {
             val endLat = fusionFilter.currentLat ?: fusionFilter.smoothedLat ?: lastAcceptedSample?.latitude
@@ -155,7 +173,7 @@ class GpsRunTracker {
      */
     fun onPassiveSignalSample(sample: GpsSample) {
         synchronized(lock) {
-            if (isTrackingActive) return
+            if (isTrackingActive || !LocationTrackingClient.isValidCoordinate(sample.latitude, sample.longitude)) return
             fusionFilter.updatePassiveOrPausedMarker(sample)
             val current = _telemetry.value
             _telemetry.value = current.copy(
@@ -278,6 +296,9 @@ class GpsRunTracker {
     fun onActiveSample(sample: GpsSample, elapsedRunMs: Long): GpsRunTelemetry {
         synchronized(lock) {
             val current = _telemetry.value
+            if (!LocationTrackingClient.isValidCoordinate(sample.latitude, sample.longitude)) {
+                return current
+            }
             if (!GpsSensorFusionFilter.isAcceptableAccuracy(sample.accuracyMeters)) {
                 val updated = current.copy(
                     accuracyMeters = sample.accuracyMeters,
@@ -299,7 +320,8 @@ class GpsRunTracker {
                 distanceCalculator.seedInitialAltitudeAndRoutePoint(
                     latitude = sample.latitude,
                     longitude = sample.longitude,
-                    altitudeMeters = sample.altitudeMeters
+                    altitudeMeters = sample.altitudeMeters,
+                    hasAltitude = sample.hasAltitude
                 )
                 val speedMps = (sample.speedMps ?: 0f).coerceIn(0f, GpsSensorFusionFilter.MAX_HUMAN_SPEED_MPS)
                 if (sample.bearingDeg != null && speedMps >= GpsSensorFusionFilter.COMPASS_HANDOFF_SPEED_MPS) {
@@ -320,6 +342,13 @@ class GpsRunTracker {
                     elapsedRunMs = elapsedRunMs,
                     timestampMs = sample.timestampMs
                 )
+            }
+
+            if (sample.elapsedRealtimeNanos > 0L &&
+                previous.elapsedRealtimeNanos > 0L &&
+                sample.elapsedRealtimeNanos < previous.elapsedRealtimeNanos
+            ) {
+                return current
             }
 
             val deltaTimeSec = ((sample.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1_000_000_000.0)
@@ -398,7 +427,10 @@ class GpsRunTracker {
                     fusionFilter.stationaryDurationMs = 0L
                 }
 
-                distanceCalculator.recordElevationSample(sample.altitudeMeters)
+                distanceCalculator.recordElevationSample(
+                    altitudeMeters = sample.altitudeMeters,
+                    hasAltitude = sample.hasAltitude
+                )
                 distanceCalculator.maybeAppendRoutePoint(filteredLat, filteredLon, sample.altitudeMeters)
                 distanceCalculator.captureSplits(elapsedRunMs)
 
@@ -410,6 +442,8 @@ class GpsRunTracker {
             } else {
                 val prevVisLat = fusionFilter.currentLat
                 val prevVisLon = fusionFilter.currentLon
+                val isMovingSubDeadband = (reportedSpeed != null && reportedSpeed >= GpsSensorFusionFilter.MIN_RUNNING_SPEED_MPS) ||
+                    fusionFilter.imuVelocityMps >= GpsSensorFusionFilter.MIN_RUNNING_SPEED_MPS
                 if (prevVisLat != null && prevVisLon != null &&
                     ((reportedSpeed != null && reportedSpeed >= 0.8f) || fusionFilter.imuVelocityMps >= 0.8f)
                 ) {
@@ -425,8 +459,15 @@ class GpsRunTracker {
                         0.35f
                     )
                 }
-                fusionFilter.smoothedSpeedMps = (fusionFilter.smoothedSpeedMps * 0.6f)
-                    .let { if (it < 0.25f) 0f else it }
+                fusionFilter.smoothedSpeedMps = if (isMovingSubDeadband) {
+                    val activeSpeed = maxOf(
+                        reportedSpeed ?: 0f,
+                        fusionFilter.imuVelocityMps
+                    ).coerceIn(0f, GpsSensorFusionFilter.MAX_HUMAN_SPEED_MPS)
+                    fusionFilter.smoothedSpeedMps * 0.70f + activeSpeed * 0.30f
+                } else {
+                    (fusionFilter.smoothedSpeedMps * 0.6f).let { if (it < 0.25f) 0f else it }
+                }
 
                 val imuSilent = !fusionFilter.sensorFusionActive ||
                     fusionFilter.lastMotionSampleAtMs == 0L ||
@@ -453,6 +494,9 @@ class GpsRunTracker {
      */
     fun onPausedGpsSample(sample: GpsSample): GpsRunTelemetry {
         synchronized(lock) {
+            if (!LocationTrackingClient.isValidCoordinate(sample.latitude, sample.longitude)) {
+                return _telemetry.value
+            }
             fusionFilter.updatePassiveOrPausedMarker(sample)
             fusionFilter.evaluatePausedGpsAutoResume(sample)
 

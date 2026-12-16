@@ -7,6 +7,8 @@ import android.media.AudioTrack
 import android.media.SoundPool
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.util.DeltaRunLog
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -45,6 +47,10 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
 
     @Volatile
     private var sfxTrack: AudioTrack? = null
+
+    private val audioExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "DeltaRunAudio").apply { isDaemon = true }
+    }
 
     private val milestonePcm: ShortArray by lazy { generateMilestoneChimePcm() }
     private val startWhistlePcm: ShortArray by lazy { generateStartWhistlePcm() }
@@ -115,83 +121,93 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     override fun playMilestoneChime(volume: Float) {
         val level = volume.coerceIn(0.3f, 1f)
         if (!tryPlayPool(idTargetReached, level)) {
-            playPcmOnTrack(milestonePcm, level)
+            playPcmAsync(level) { milestonePcm }
         }
     }
 
     override fun playStartWhistle(volume: Float) {
         val level = volume.coerceIn(0.3f, 1f)
         if (!tryPlayPool(idStart, level)) {
-            playPcmOnTrack(startWhistlePcm, level)
+            playPcmAsync(level) { startWhistlePcm }
         }
     }
 
     override fun playPauseTone(volume: Float) {
         val level = volume.coerceIn(0.25f, 1f)
         if (!tryPlayPool(idPause, level)) {
-            playPcmOnTrack(pauseTonePcm, level)
+            playPcmAsync(level) { pauseTonePcm }
         }
     }
 
     override fun playFinishFanfare(volume: Float) {
         val level = volume.coerceIn(0.4f, 1f)
         if (!tryPlayPool(idComplete, level)) {
-            playPcmOnTrack(finishFanfarePcm, level)
+            playPcmAsync(level) { finishFanfarePcm }
         }
     }
 
     override fun playPaceGoodCue(volume: Float) {
         val level = (volume * 0.78f).coerceIn(0.25f, 0.9f)
         if (!tryPlayPool(idPaceGood, level)) {
-            playPcmOnTrack(milestonePcm, level * 0.7f)
+            playPcmAsync(level * 0.7f) { milestonePcm }
         }
     }
 
     override fun playPaceSlowCue(volume: Float) {
         val level = volume.coerceIn(0.35f, 1f)
         if (!tryPlayPool(idPaceSlow, level)) {
-            playPcmOnTrack(pauseTonePcm, level)
+            playPcmAsync(level) { pauseTonePcm }
         }
     }
 
     override fun playStretchTransition(volume: Float) {
         val level = volume.coerceIn(0.25f, 1f)
         if (!tryPlayPool(idTargetReached, level * 0.85f)) {
-            playPcmOnTrack(stretchTransitionPcm, level)
+            playPcmAsync(level) { stretchTransitionPcm }
         }
     }
 
     override fun playCountdownPip(volume: Float, urgent: Boolean) {
-        val pcm = if (urgent) countdownUrgentPcm else countdownSoftPcm
         val level = if (urgent) volume.coerceIn(0.25f, 0.9f) else (volume * 0.55f).coerceIn(0.14f, 0.65f)
-        playPcmOnTrack(pcm, level)
+        playPcmAsync(level) { if (urgent) countdownUrgentPcm else countdownSoftPcm }
     }
 
     override fun playUiClick(volume: Float) {
         val level = (volume * 0.6f).coerceIn(0.15f, 0.7f)
         if (!tryPlayPool(idUiTap, level)) {
-            playPcmOnTrack(uiClickPcm, level)
+            playPcmAsync(level) { uiClickPcm }
         }
     }
 
     override fun playStartSequenceMarks(volume: Float) {
         val level = volume.coerceIn(0.3f, 0.95f)
         if (!tryPlayPool(idPause, level * 0.85f)) {
-            playPcmOnTrack(sequenceMarksPcm, level)
+            playPcmAsync(level) { sequenceMarksPcm }
         }
     }
 
     override fun playStartSequenceSet(volume: Float) {
         val level = volume.coerceIn(0.35f, 1f)
         if (!tryPlayPool(idTargetReached, level * 0.9f)) {
-            playPcmOnTrack(sequenceSetPcm, level)
+            playPcmAsync(level) { sequenceSetPcm }
         }
     }
 
     override fun playStartSequenceGo(volume: Float) {
         val loud = volume.coerceIn(0.75f, 1f)
         if (!tryPlayPool(idStart, loud)) {
-            playPcmOnTrack(sequenceGoPcm, loud)
+            playPcmAsync(loud) { sequenceGoPcm }
+        }
+    }
+
+    private inline fun playPcmAsync(volume: Float, crossinline pcmProvider: () -> ShortArray) {
+        if (audioExecutor.isShutdown) return
+        try {
+            audioExecutor.execute {
+                playPcmOnTrack(pcmProvider(), volume)
+            }
+        } catch (t: Throwable) {
+            DeltaRunLog.w("TickSoundPlayer", "Failed scheduling audio playback", t)
         }
     }
 
@@ -238,28 +254,44 @@ class SoundPoolTickPlayer(context: Context) : TickSoundPlayer {
     }
 
     override fun stopAll() {
+        if (audioExecutor.isShutdown) return
         try {
-            sfxTrack?.let { track ->
-                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                    track.stop()
+            audioExecutor.execute {
+                synchronized(audioLock) {
+                    try {
+                        sfxTrack?.let { track ->
+                            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                                track.stop()
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        DeltaRunLog.w("TickSoundPlayer", "Failed stopping AudioTrack", t)
+                    }
                 }
             }
         } catch (t: Throwable) {
-            DeltaRunLog.w("TickSoundPlayer", "Failed stopping AudioTrack", t)
+            DeltaRunLog.w("TickSoundPlayer", "Failed scheduling stopAll", t)
         }
     }
 
     override fun release() {
         try {
-            stopAll()
+            audioExecutor.shutdownNow()
+            synchronized(audioLock) {
+                sfxTrack?.let { track ->
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        track.stop()
+                    }
+                    track.release()
+                }
+                sfxTrack = null
+                loadedIds.clear()
+            }
             soundPool?.release()
-            sfxTrack?.release()
         } catch (t: Throwable) {
             DeltaRunLog.w("TickSoundPlayer", "Failed releasing TickSoundPlayer resources", t)
         } finally {
             soundPool = null
-            sfxTrack = null
-            synchronized(audioLock) { loadedIds.clear() }
         }
     }
 

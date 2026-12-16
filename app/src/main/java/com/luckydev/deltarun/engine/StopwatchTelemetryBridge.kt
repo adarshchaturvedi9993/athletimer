@@ -112,14 +112,23 @@ internal class StopwatchTelemetryBridge(
         }
 
         val currentUi = state.value
-        if (StopwatchSessionLogic.isCustomTargetReached(distance, currentUi, telemetry)) {
+        if (StopwatchSessionLogic.isCustomTargetReached(distance, currentUi, telemetry, elapsedRunMs)) {
             state.update { it.copy(targetReached = true) }
-            sideEffects.playMilestoneCue(settings.value, "Target distance reached")
+            val reachedCue = if (currentUi.customTargetMeters > 0) {
+                "Target distance reached"
+            } else {
+                "Target time reached"
+            }
+            sideEffects.playMilestoneCue(settings.value, reachedCue)
             onEmitHaptic(HapticPattern.SWITCH_TRIPLE)
             onShowBanner(VolumeBannerType.TARGET_REACHED)
         }
 
-        if (distance == SprintDistance.CUSTOM && currentUi.customGpsEnabled) {
+        if (distance == SprintDistance.CUSTOM &&
+            currentUi.customGpsEnabled &&
+            currentUi.customTargetMeters > 0 &&
+            currentUi.customTargetTimeSeconds > 0
+        ) {
             val eval = TargetPaceEvaluator.evaluate(
                 targetMeters = currentUi.customTargetMeters,
                 targetTimeSeconds = currentUi.customTargetTimeSeconds,
@@ -155,7 +164,8 @@ internal class StopwatchTelemetryBridge(
             onEmitHaptic(HapticPattern.SWITCH_TRIPLE)
         }
 
-        if (StopwatchSessionLogic.shouldTriggerAutoPause(
+        if (StopwatchSessionLogic.isGpsEnabledFor(distance, currentUi.customGpsEnabled) &&
+            StopwatchSessionLogic.shouldTriggerAutoPause(
                 autoPauseEnabled = settings.value.autoPauseEnabled,
                 ui = currentUi,
                 elapsedRunMs = elapsedRunMs,

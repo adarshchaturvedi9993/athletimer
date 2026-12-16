@@ -146,7 +146,7 @@ class StopwatchCoordinator(
             _state.update { StopwatchSessionLogic.applyInitialLoad(it, initialSettings, interrupted) }
             if (initialSettings.sprintStartSequenceEnabled) sideEffects.prepareVoiceCoach()
             if (StopwatchSessionLogic.isGpsEnabledFor(initialSettings.defaultDistance, initialSettings.customGpsEnabled)) {
-                ensureGpsUpdatesStarted()
+                sideEffects.ensureGpsUpdatesStarted(passive = true)
             }
             _isReady.value = true
             sideEffects.updateWidgets()
@@ -218,7 +218,11 @@ class StopwatchCoordinator(
         sideEffects.wipeAllData()
     }
 
-    fun ensureGpsUpdatesStarted() = sideEffects.ensureGpsUpdatesStarted()
+    fun ensureGpsUpdatesStarted() {
+        val status = engine.snapshot().status
+        val passive = status != StopwatchStatus.RUNNING
+        sideEffects.ensureGpsUpdatesStarted(passive = passive)
+    }
 
     fun selectDistance(distance: SprintDistance, lockedMessage: String? = null) {
         val snap = engine.snapshot()
@@ -256,8 +260,10 @@ class StopwatchCoordinator(
             if (lockedMessage != null) _feedbackEvents.tryEmit(UiFeedbackEvent.ShowMessage(lockedMessage))
             return
         }
-        val clampedMeters = StopwatchSessionLogic.clampCustomTargetMeters(targetMeters)
-        val clampedTimeSec = StopwatchSessionLogic.clampCustomTargetTimeSeconds(targetTimeSeconds)
+        val (clampedMeters, clampedTimeSec) = StopwatchSessionLogic.normalizeCustomTarget(
+            targetMeters = targetMeters,
+            targetTimeSeconds = targetTimeSeconds
+        )
         scope.launch { preferencesRepository.setCustomRunConfig(clampedMeters, useGps, clampedTimeSec) }
         if (snap.status == StopwatchStatus.COMPLETED) {
             engine.reset()
@@ -359,11 +365,31 @@ class StopwatchCoordinator(
     fun saveInterruptedSession() {
         val snapshot = _state.value.interruptedSession ?: return
         _state.update { it.copy(interruptedSession = null) }
-        sideEffects.saveInterruptedSession(snapshot, _state.value.customTargetMeters)
+        sideEffects.saveInterruptedSession(
+            snapshot = snapshot,
+            fallbackCustomTargetMeters = _state.value.customTargetMeters,
+            fallbackCustomTargetTimeSeconds = _state.value.customTargetTimeSeconds
+        )
     }
 
     fun resumeInterruptedSession() {
         val snapshot = _state.value.interruptedSession ?: return
+        val hasSnapshotGoal = snapshot.customTargetMeters > 0 || snapshot.customTargetTimeSeconds > 0
+        val restoredTargetMeters = if (snapshot.distance == SprintDistance.CUSTOM && hasSnapshotGoal) {
+            snapshot.customTargetMeters
+        } else {
+            _state.value.customTargetMeters
+        }
+        val restoredTargetTimeSec = if (snapshot.distance == SprintDistance.CUSTOM && hasSnapshotGoal) {
+            snapshot.customTargetTimeSeconds
+        } else {
+            _state.value.customTargetTimeSeconds
+        }
+        val restoredCustomGps = if (snapshot.distance == SprintDistance.CUSTOM && hasSnapshotGoal) {
+            snapshot.customGpsEnabled
+        } else {
+            _state.value.customGpsEnabled
+        }
         engine.restorePaused(snapshot.distance, snapshot.elapsedMs)
         _state.update {
             it.copy(
@@ -371,15 +397,39 @@ class StopwatchCoordinator(
                 status = StopwatchStatus.PAUSED,
                 selectedDistance = snapshot.distance,
                 elapsedMs = snapshot.elapsedMs,
+                customTargetMeters = restoredTargetMeters,
+                customTargetTimeSeconds = restoredTargetTimeSec,
+                customGpsEnabled = restoredCustomGps,
                 lastCompletedIsPersonalBest = false
             )
         }
-        if (StopwatchSessionLogic.isGpsEnabledFor(snapshot.distance, _state.value.customGpsEnabled)) {
+        if (StopwatchSessionLogic.isGpsEnabledFor(snapshot.distance, restoredCustomGps)) {
             gpsRunTracker.startNewSession()
-            gpsRunTracker.pauseSession()
-            ensureGpsUpdatesStarted()
+            if (snapshot.distanceCm > 0L) {
+                gpsRunTracker.restoreAccumulatedDistanceCm(snapshot.distanceCm)
+            }
+            gpsRunTracker.pauseSession(monitorForAutoResume = false)
         }
         sideEffects.restoreInterruptedCheckpoint(snapshot)
+    }
+
+    fun onAppBackgrounded() {
+        val status = engine.snapshot().status
+        if ((status == StopwatchStatus.READY || status == StopwatchStatus.COMPLETED) &&
+            !startSequenceRunner.isCountingDown
+        ) {
+            sideEffects.pausePassiveSensorsForBackground()
+        }
+    }
+
+    fun onAppForegrounded() {
+        offlineMapRepository.refreshNetworkState()
+        val status = engine.snapshot().status
+        if ((status == StopwatchStatus.READY || status == StopwatchStatus.COMPLETED) &&
+            isCurrentSessionGpsTracked()
+        ) {
+            sideEffects.ensureGpsUpdatesStarted(passive = true)
+        }
     }
 
     fun discardInterruptedSession() {
@@ -438,7 +488,7 @@ class StopwatchCoordinator(
         if (fromVolume) showVolumeBanner(VolumeBannerType.STARTED)
         if (playDefaultStartCue) sideEffects.playStartCue(settings.value, useGps, "Run started")
         startLoops()
-        sideEffects.persistCheckpoint(snap.distance, 0L, true)
+        persistActiveCheckpoint(snap.distance, 0L, isRunning = true)
         sideEffects.updateWidgets()
     }
 
@@ -456,7 +506,7 @@ class StopwatchCoordinator(
             autoPaused -> showVolumeBanner(VolumeBannerType.AUTO_PAUSED)
             fromVolume -> showVolumeBanner(VolumeBannerType.PAUSED)
         }
-        sideEffects.persistCheckpoint(snap.distance, snap.elapsedMs, false)
+        persistActiveCheckpoint(snap.distance, snap.elapsedMs, isRunning = false)
         sideEffects.updateWidgets()
     }
 
@@ -473,13 +523,13 @@ class StopwatchCoordinator(
         }
         sideEffects.playStartCue(settings.value, gpsTracked, if (autoResumed) "Auto resumed" else "Resumed")
         startLoops()
-        sideEffects.persistCheckpoint(snap.distance, snap.elapsedMs, true)
+        persistActiveCheckpoint(snap.distance, snap.elapsedMs, isRunning = true)
         sideEffects.updateWidgets()
     }
 
     private fun finalizeStop(fromVolume: Boolean): Job? {
-        stopLoops()
         val finalMs = engine.stop() ?: return null
+        stopLoops()
         val distance = engine.snapshot().distance
         val useGps = StopwatchSessionLogic.isGpsEnabledFor(distance, _state.value.customGpsEnabled)
         val finalGps = sideEffects.onRunStopped(useGps)
@@ -491,11 +541,13 @@ class StopwatchCoordinator(
         sideEffects.updateWidgets()
 
         val targetMetersToSave = if (distance == SprintDistance.CUSTOM) _state.value.customTargetMeters else 0
+        val targetTimeSecToSave = if (distance == SprintDistance.CUSTOM) _state.value.customTargetTimeSeconds else 0
         return scope.launch {
             val isNewBest = sideEffects.persistAndSyncCompletedRun(
                 distance = distance,
                 useGps = useGps,
                 targetMetersToSave = targetMetersToSave,
+                targetTimeSecondsToSave = targetTimeSecToSave,
                 finalMs = finalMs,
                 finalGps = finalGps
             )
@@ -521,10 +573,29 @@ class StopwatchCoordinator(
         _state.update { StopwatchSessionLogic.applyReset(it, settings.value.sprintStartSequenceEnabled) }
     }
 
+    private fun persistActiveCheckpoint(distance: SprintDistance, accumulatedMs: Long, isRunning: Boolean) {
+        val ui = _state.value
+        val distCm = if (StopwatchSessionLogic.isGpsEnabledFor(distance, ui.customGpsEnabled)) {
+            gpsTelemetry.value.exactDistanceCm
+        } else {
+            0L
+        }
+        sideEffects.persistCheckpoint(
+            distance = distance,
+            accumulatedMs = accumulatedMs,
+            isRunning = isRunning,
+            customTargetMeters = ui.customTargetMeters,
+            customTargetTimeSeconds = ui.customTargetTimeSeconds,
+            customGpsEnabled = ui.customGpsEnabled,
+            distanceCm = distCm
+        )
+    }
+
     private fun startLoops() {
         timerLoopJob?.cancel()
         timerLoopJob = scope.launch {
             var lastIdleCheckAtMs = clock.elapsedMillis()
+            var lastCheckpointAtMs = lastIdleCheckAtMs
             while (isActive) {
                 val currentMs = engine.currentElapsedMs()
                 _state.update { if (it.status == StopwatchStatus.RUNNING) it.copy(elapsedMs = currentMs) else it }
@@ -532,18 +603,37 @@ class StopwatchCoordinator(
                 if (nowRealtime - lastIdleCheckAtMs >= 500L) {
                     lastIdleCheckAtMs = nowRealtime
                     val snap = engine.snapshot()
-                    if (snap.status == StopwatchStatus.RUNNING &&
-                        StopwatchSessionLogic.isGpsEnabledFor(snap.distance, _state.value.customGpsEnabled) &&
-                        settings.value.autoPauseEnabled
-                    ) {
-                        telemetryBridge.checkTelemetryMilestonesAndAutoPause(
-                            gpsRunTracker.advanceStationaryClockIfIdle(System.currentTimeMillis()),
-                            snap.distance,
-                            currentMs
-                        )
+                    if (snap.status == StopwatchStatus.RUNNING) {
+                        val ui = _state.value
+                        if (StopwatchSessionLogic.isGpsEnabledFor(snap.distance, ui.customGpsEnabled)) {
+                            val telemetry = if (settings.value.autoPauseEnabled) {
+                                gpsRunTracker.advanceStationaryClockIfIdle(System.currentTimeMillis())
+                            } else {
+                                gpsTelemetry.value
+                            }
+                            telemetryBridge.checkTelemetryMilestonesAndAutoPause(
+                                telemetry = telemetry,
+                                distance = snap.distance,
+                                elapsedRunMs = currentMs
+                            )
+                        } else if (snap.distance == SprintDistance.CUSTOM) {
+                            telemetryBridge.checkTelemetryMilestonesAndAutoPause(
+                                telemetry = gpsTelemetry.value,
+                                distance = snap.distance,
+                                elapsedRunMs = currentMs
+                            )
+                        }
                     }
                 }
-                delay(16L)
+                if (nowRealtime - lastCheckpointAtMs >= 15_000L) {
+                    lastCheckpointAtMs = nowRealtime
+                    val snap = engine.snapshot()
+                    if (snap.status == StopwatchStatus.RUNNING) {
+                        persistActiveCheckpoint(snap.distance, currentMs, isRunning = true)
+                    }
+                }
+                val loopDelayMs = if (settings.value.showCentiseconds) 10L else 100L
+                delay(loopDelayMs)
             }
         }
     }

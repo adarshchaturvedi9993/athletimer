@@ -491,7 +491,8 @@ fun StatsScreen(
                     shareWorkoutHighlight = if (match != null) {
                         val isPb = match.id == best100m?.id ||
                             match.id == best200m?.id ||
-                            match.id == best400m?.id
+                            match.id == best400m?.id ||
+                            match.id in com.luckydev.deltarun.engine.StopwatchSessionLogic.findCustomPersonalBestIds(allSessions)
                         HighlightShareData.fromSession(match, isPersonalBest = isPb)
                     } else {
                         HighlightShareData(

@@ -72,14 +72,20 @@ internal fun LongRunTelemetryDeck(
     val isRunning = uiState.status == StopwatchStatus.RUNNING
     val isCompleted = uiState.status == StopwatchStatus.COMPLETED
     val isCustomTarget = uiState.selectedDistance == SprintDistance.CUSTOM
-    val targetMeters = uiState.customTargetMeters.coerceAtLeast(1)
+    val hasDistanceGoal = isCustomTarget && uiState.customTargetMeters > 0
+    val hasTimeOnlyGoal = isCustomTarget && uiState.customTargetMeters <= 0 && uiState.customTargetTimeSeconds > 0
+    val targetMeters = uiState.customTargetMeters.coerceAtLeast(0)
     val targetCm = targetMeters.toLong() * 100L
-    val progressFraction = if (isCustomTarget && targetCm > 0L) {
-        (gpsTelemetry.exactDistanceCm.toFloat() / targetCm.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
+    val targetTimeMs = uiState.customTargetTimeSeconds.toLong() * 1000L
+    val progressFraction = when {
+        hasDistanceGoal && targetCm > 0L ->
+            (gpsTelemetry.exactDistanceCm.toFloat() / targetCm.toFloat()).coerceIn(0f, 1f)
+        hasTimeOnlyGoal && targetTimeMs > 0L ->
+            (uiState.elapsedMs.toFloat() / targetTimeMs.toFloat()).coerceIn(0f, 1f)
+        else -> 0f
     }
     val remainingCm = (targetCm - gpsTelemetry.exactDistanceCm).coerceAtLeast(0L)
+    val remainingTimeMs = (targetTimeMs - uiState.elapsedMs).coerceAtLeast(0L)
     var showFullScreenMap by remember { mutableStateOf(false) }
 
     Column(
@@ -110,10 +116,15 @@ internal fun LongRunTelemetryDeck(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isCustomTarget) {
-                            stringResource(R.string.distance_target_upper_format, targetMeters)
-                        } else {
-                            stringResource(R.string.gps_distance_label)
+                        text = when {
+                            hasDistanceGoal ->
+                                stringResource(R.string.distance_target_upper_format, targetMeters)
+                            hasTimeOnlyGoal ->
+                                stringResource(
+                                    R.string.distance_custom_time_title,
+                                    TimeFormatter.formatDurationCompact(targetTimeMs)
+                                )
+                            else -> stringResource(R.string.gps_distance_label)
                         },
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
@@ -189,7 +200,7 @@ internal fun LongRunTelemetryDeck(
                     }
                 }
 
-                if (isCustomTarget) {
+                if (hasDistanceGoal || hasTimeOnlyGoal) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -202,12 +213,15 @@ internal fun LongRunTelemetryDeck(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (uiState.targetReached) {
-                                    stringResource(R.string.target_reached_badge)
-                                } else {
-                                    stringResource(
+                                text = when {
+                                    uiState.targetReached -> stringResource(R.string.target_reached_badge)
+                                    hasDistanceGoal -> stringResource(
                                         R.string.distance_remaining_format,
                                         TimeFormatter.formatCentimeterDistance(remainingCm)
+                                    )
+                                    else -> stringResource(
+                                        R.string.target_time_remaining_format,
+                                        TimeFormatter.formatDurationCompact(remainingTimeMs)
                                     )
                                 },
                                 style = MaterialTheme.typography.labelMedium.copy(
@@ -233,7 +247,7 @@ internal fun LongRunTelemetryDeck(
                             trackColor = colors.surfaceSubtle
                         )
 
-                        if (uiState.customTargetTimeSeconds > 0) {
+                        if (hasDistanceGoal && uiState.customTargetTimeSeconds > 0 && uiState.targetPaceSecPerKm > 0) {
                             Spacer(modifier = Modifier.height(2.dp))
                             TargetPaceStatusBar(
                                 targetTimeSeconds = uiState.customTargetTimeSeconds,

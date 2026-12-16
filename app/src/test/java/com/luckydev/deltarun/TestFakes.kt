@@ -83,7 +83,11 @@ class FakePreferencesRepository(
         val distance: SprintDistance,
         val accumulatedMs: Long,
         val startedElapsedRealtimeMs: Long,
-        val isRunning: Boolean
+        val isRunning: Boolean,
+        val customTargetMeters: Int = 0,
+        val customTargetTimeSeconds: Int = 0,
+        val customGpsEnabled: Boolean = false,
+        val distanceCm: Long = 0L
     )
 
     override suspend fun getInitialSettings(): AppSettings = _settings.value
@@ -309,13 +313,21 @@ class FakePreferencesRepository(
         distance: SprintDistance,
         accumulatedMs: Long,
         startedElapsedRealtimeMs: Long,
-        isRunning: Boolean
+        isRunning: Boolean,
+        customTargetMeters: Int,
+        customTargetTimeSeconds: Int,
+        customGpsEnabled: Boolean,
+        distanceCm: Long
     ) {
         lastSavedCheckpoint = ActiveCheckpoint(
             distance = distance,
             accumulatedMs = accumulatedMs,
             startedElapsedRealtimeMs = startedElapsedRealtimeMs,
-            isRunning = isRunning
+            isRunning = isRunning,
+            customTargetMeters = customTargetMeters,
+            customTargetTimeSeconds = customTargetTimeSeconds,
+            customGpsEnabled = customGpsEnabled,
+            distanceCm = distanceCm
         )
     }
 
@@ -366,6 +378,7 @@ class FakeHistoryRepository(
         distanceMeters: Int,
         distanceCm: Long,
         targetMeters: Int,
+        targetTimeSeconds: Int,
         avgPaceSecPerKm: Int,
         topSpeedKmh: Float,
         elevationGainMeters: Int,
@@ -386,6 +399,7 @@ class FakeHistoryRepository(
             distanceMeters = distanceMeters,
             distanceCm = distanceCm,
             targetMeters = targetMeters,
+            targetTimeSeconds = targetTimeSeconds,
             avgPaceSecPerKm = avgPaceSecPerKm,
             topSpeedKmh = topSpeedKmh,
             elevationGainMeters = elevationGainMeters,

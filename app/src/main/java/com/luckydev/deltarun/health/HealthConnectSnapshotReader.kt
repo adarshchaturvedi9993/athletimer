@@ -351,7 +351,12 @@ internal suspend fun insertHealthConnectSessionRecords(
 
     val sessionTitle = when (session.distance) {
         SprintDistance.LONG_RUN -> "DeltaRun Long Run"
-        SprintDistance.CUSTOM -> "DeltaRun ${session.targetMeters}m Run"
+        SprintDistance.CUSTOM -> when {
+            session.targetMeters > 0 -> "DeltaRun ${session.targetMeters}m Run"
+            session.targetTimeSeconds > 0 ->
+                "DeltaRun ${com.luckydev.deltarun.util.TimeFormatter.formatDurationCompact(session.targetTimeSeconds * 1000L)} Run"
+            else -> "DeltaRun Target Run"
+        }
         else -> "DeltaRun ${session.distance.code} Sprint"
     }
 

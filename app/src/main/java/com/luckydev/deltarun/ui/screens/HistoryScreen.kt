@@ -52,6 +52,7 @@ import com.luckydev.deltarun.config.LocalFeatureFlagsProvider
 import com.luckydev.deltarun.data.transfer.DataTransferModalState
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.StopwatchSession
+import com.luckydev.deltarun.engine.StopwatchSessionLogic
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.share.HighlightTemplateStyle
@@ -145,8 +146,9 @@ fun HistoryScreen(
         }
     }
 
-    val bestIds = remember(best100m, best200m, best400m, longestRunSession) {
-        setOfNotNull(best100m?.id, best200m?.id, best400m?.id, longestRunSession?.id)
+    val bestIds = remember(best100m, best200m, best400m, longestRunSession, allSessions) {
+        setOfNotNull(best100m?.id, best200m?.id, best400m?.id, longestRunSession?.id) +
+            StopwatchSessionLogic.findCustomPersonalBestIds(allSessions)
     }
 
     Box(

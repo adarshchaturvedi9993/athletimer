@@ -140,7 +140,7 @@
     <string name="settings_privacy_options_desc">Manage or update your ad consent preferences</string>
     <string name="privacy_options_unavailable">Privacy options are currently unavailable.</string>
     <string name="about_version_label">Version</string>
-    <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_version_format">%1$s</string>
     <string name="about_package_label">Package</string>
     <string name="widget_description">Quick-start 100M, 200M, 400M &amp; Long Run stopwatch widget with Start Run button.</string>
     <string name="widget_compact_name">DeltaRun Stopwatch</string>
@@ -178,9 +178,14 @@
     <!-- Target Run (Distance & Time) -->
     <string name="distance_custom">TARGET RUN</string>
     <string name="distance_custom_title">TARGET %1$dM</string>
+    <string name="distance_custom_time_title">TARGET %1$s</string>
     <string name="custom_meters_label">Distance (metres)</string>
-    <string name="custom_meters_placeholder">e.g. 800</string>
+    <string name="custom_meters_placeholder">e.g. 800 (optional if timed)</string>
     <string name="action_set_custom_run">START TARGET %1$dM</string>
+    <string name="action_set_custom_time_run">START %1$s TARGET</string>
+    <string name="action_set_custom_combo_run">START %1$dM · %2$s</string>
+    <string name="custom_target_clear">Clear</string>
+    <string name="custom_target_validation_hint">Enter a distance goal, a target time, or both.</string>
     <string name="target_reached_badge">TARGET REACHED!</string>
     <string name="auto_paused_notice">AUTO-PAUSED · MOVE TO RESUME</string>
     <string name="auto_resumed_notice">AUTO-RESUMED · RUNNING</string>
@@ -925,14 +930,22 @@
     <string name="custom_preset_1k">1K</string>
     <string name="custom_preset_5k">5K</string>
     <string name="custom_preset_10k">10K</string>
+    <string name="custom_time_preset_3m">3m</string>
+    <string name="custom_time_preset_5m">5m</string>
+    <string name="custom_time_preset_10m">10m</string>
+    <string name="custom_time_preset_15m">15m</string>
+    <string name="custom_time_preset_30m">30m</string>
     <string name="goal_preset_5k_starter">5K Starter</string>
     <string name="goal_preset_10k_fit">10K Fit</string>
     <string name="goal_preset_athlete">Athlete</string>
     <string name="long_run_best_distance_format">Best %1$s</string>
     <string name="custom_run_goal_time_format">Goal %1$s</string>
+    <string name="target_goal_time_only_chip_format">Goal %1$s</string>
+    <string name="target_time_remaining_format">%1$s left</string>
 
     <string name="home_locked_while_running">Locked while running</string>
     <string name="home_target_meters_goal_format">%1$dm Goal</string>
+    <string name="home_target_time_goal_format">%1$s Goal</string>
     <string name="home_target_pill_time_format">%1$dm · %2$s</string>
 
     <string name="run_tracking_warmup_short">WarmUp</string>
@@ -1139,8 +1152,8 @@
     <!-- Permission Start Gate & Music Volume Dialog -->
     <string name="bg_perm_later">Later</string>
     <string name="bg_perm_blocked_start_banner">Enable all required permissions below before starting any sprint or run.</string>
-    <string name="volume_music_dialog_title">Sprint Volume Keys &amp; Music</string>
-    <string name="volume_music_dialog_body">Allow Volume + / - to start, pause, or stop Sprint PB (100M, 200M, 400M) even while music or media is playing? Long Run and Target Run always keep normal media volume.</string>
+    <string name="volume_music_dialog_title">Volume Keys &amp; Music</string>
+    <string name="volume_music_dialog_body">Allow Volume + / - to start any run even while music or media is playing? Once a run is active, Volume + pauses or resumes and Volume - stops.</string>
     <string name="volume_music_allow_cta">Enable During Music</string>
     <string name="volume_music_keep_media_cta">Music Volume Only</string>
 
@@ -1185,8 +1198,8 @@
     <string name="home_sprint_vol_active">VOL +/- SPRINT PB</string>
     <string name="home_sprint_vol_paused_music">VOL OFF IN MUSIC</string>
     <string name="home_sprint_vol_off">VOL KEYS OFF</string>
-    <string name="settings_volume_music_title">Sprint Volume Keys During Music</string>
-    <string name="settings_volume_music_desc">Allow Vol+ / Vol- to control 100M, 200M &amp; 400M Sprint PB even while music plays</string>
+    <string name="settings_volume_music_title">Volume Start During Music</string>
+    <string name="settings_volume_music_desc">Allow Vol+ to start a run while music plays; active runs always obey Vol+ / Vol-</string>
     <string name="settings_map_theme_label">Live Map Theme</string>
     <string name="settings_map_theme_desc">Pick from 5 OpenFreeMap styles or follow app theme</string>
     <string name="notification_tracking_detail_format">%1$s · %2$s · %3$s\nPace %4$s/km · Avg %5$s/km · %6$s · %7$d kcal · %8$d steps</string>
@@ -1214,6 +1227,7 @@
     <string name="notification_metric_avg_pace">AVG PACE</string>
     <string name="notification_compact_secondary_format">Avg %1$s/km · %2$s</string>
     <string name="notification_progress_target_format">Target %1$dm · %2$d%%</string>
+    <string name="notification_progress_target_time_format">Goal %1$s · %2$d%%</string>
     <string name="notification_progress_split_format">Next 500m · %1$d%%</string>
     <string name="notification_biomechanics_format">%1$s · %2$d spm · %3$d kcal · %4$d steps</string>
 
@@ -1273,7 +1287,7 @@
     <string name="update_snackbar_available_format">New update v%1$s available</string>
     <string name="update_snackbar_view_cta">View</string>
     <string name="whats_new_row_title">What\'s new</string>
-    <string name="whats_new_row_desc">View changelog for v%1$s and earlier releases</string>
+    <string name="whats_new_row_desc">View release highlights for v%1$s</string>
     <string name="whats_new_dialog_title">What\'s new in v%1$s</string>
     <string name="whats_new_full_title">What\'s new</string>
     <string name="whats_new_dialog_cta">Got it</string>

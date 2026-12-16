@@ -76,6 +76,7 @@ internal fun RunTrackingDockedTelemetryPanel(
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
     targetMeters: Int?,
+    targetTimeSecondsGoal: Int? = null,
     progressFraction: Float,
     remainingCm: Long,
     isRunning: Boolean,
@@ -249,7 +250,13 @@ internal fun RunTrackingDockedTelemetryPanel(
                 }
             }
 
-            if (targetMeters != null) {
+            val hasTimeOnlyTarget = targetMeters == null && targetTimeSecondsGoal != null && targetTimeSecondsGoal > 0
+            val remainingTimeMs = if (hasTimeOnlyTarget) {
+                (targetTimeSecondsGoal.toLong() * 1000L - uiState.elapsedMs).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            if (targetMeters != null || hasTimeOnlyTarget) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -271,12 +278,15 @@ internal fun RunTrackingDockedTelemetryPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (uiState.targetReached) {
-                                stringResource(R.string.target_reached_badge)
-                            } else {
-                                stringResource(
+                            text = when {
+                                uiState.targetReached -> stringResource(R.string.target_reached_badge)
+                                targetMeters != null -> stringResource(
                                     R.string.distance_remaining_format,
                                     TimeFormatter.formatCentimeterDistance(remainingCm)
+                                )
+                                else -> stringResource(
+                                    R.string.target_time_remaining_format,
+                                    TimeFormatter.formatDurationCompact(remainingTimeMs)
                                 )
                             },
                             style = MaterialTheme.typography.labelSmall.copy(

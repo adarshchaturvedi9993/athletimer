@@ -51,6 +51,10 @@ internal object PreferencesKeys {
     val ACTIVE_ACCUMULATED_MS = longPreferencesKey("active_session_accumulated_ms")
     val ACTIVE_STARTED_ELAPSED_REALTIME_MS = longPreferencesKey("active_session_started_realtime_ms")
     val ACTIVE_WAS_RUNNING = booleanPreferencesKey("active_session_was_running")
+    val ACTIVE_CUSTOM_TARGET_METERS = intPreferencesKey("active_session_custom_target_meters")
+    val ACTIVE_CUSTOM_TARGET_TIME_SECONDS = intPreferencesKey("active_session_custom_target_time_seconds")
+    val ACTIVE_CUSTOM_GPS_ENABLED = booleanPreferencesKey("active_session_custom_gps_enabled")
+    val ACTIVE_DISTANCE_CM = longPreferencesKey("active_session_distance_cm")
     val HAS_ACTIVE_SESSION = booleanPreferencesKey("has_active_session")
 
     val UNLOCKED_PRO_WIDGETS = stringSetPreferencesKey("unlocked_pro_widgets")
