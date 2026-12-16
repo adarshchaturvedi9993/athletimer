@@ -43,35 +43,51 @@ internal fun RunMapCameraFollowEffect(
         points.size,
         mapReadyTick
     ) {
+        if (bridge.isDestroyed) return@LaunchedEffect
         val map = bridge.mapLibreMap ?: return@LaunchedEffect
         if (!followRunner) return@LaunchedEffect
 
         if (!isActive && points.size >= 2 && currentLat == null && currentLon == null) {
-            val boundsBuilder = LatLngBounds.Builder()
-            points.forEach { boundsBuilder.include(LatLng(it.latitude, it.longitude)) }
-            val padPx = (48 * context.resources.displayMetrics.density).roundToInt()
-            runCatching {
-                val update = CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), padPx)
-                if (animationsEnabled) {
-                    map.animateCamera(update, 450)
-                } else {
-                    map.moveCamera(update)
+            val validPoints = points.filter {
+                it.latitude.isFinite() && it.longitude.isFinite() &&
+                    it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0
+            }
+            if (validPoints.size >= 2) {
+                val padPx = (48 * context.resources.displayMetrics.density).roundToInt()
+                runCatching {
+                    val boundsBuilder = LatLngBounds.Builder()
+                    validPoints.forEach { boundsBuilder.include(LatLng(it.latitude, it.longitude)) }
+                    val update = CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), padPx)
+                    if (animationsEnabled) {
+                        map.animateCamera(update, 450)
+                    } else {
+                        map.moveCamera(update)
+                    }
                 }
             }
             return@LaunchedEffect
         }
 
-        val cameraPos = CameraPosition.Builder()
-            .target(LatLng(targetLat, targetLon))
-            .zoom(if (hasRealGeoFix) DEFAULT_DRONE_ZOOM else 12.0)
-            .tilt(animatedPitch.toDouble())
-            .bearing(cameraBearingDeg.toDouble())
-            .build()
-        val update = CameraUpdateFactory.newCameraPosition(cameraPos)
-        if (animationsEnabled && hasRealGeoFix) {
-            map.animateCamera(update, 480)
-        } else {
-            map.moveCamera(update)
+        if (!targetLat.isFinite() || !targetLon.isFinite() ||
+            targetLat !in -90.0..90.0 || targetLon !in -180.0..180.0 ||
+            !animatedPitch.isFinite() || !cameraBearingDeg.isFinite()
+        ) {
+            return@LaunchedEffect
+        }
+
+        runCatching {
+            val cameraPos = CameraPosition.Builder()
+                .target(LatLng(targetLat, targetLon))
+                .zoom(if (hasRealGeoFix) DEFAULT_DRONE_ZOOM else 12.0)
+                .tilt(animatedPitch.toDouble())
+                .bearing(cameraBearingDeg.toDouble())
+                .build()
+            val update = CameraUpdateFactory.newCameraPosition(cameraPos)
+            if (animationsEnabled && hasRealGeoFix) {
+                map.animateCamera(update, 480)
+            } else {
+                map.moveCamera(update)
+            }
         }
     }
 }
@@ -83,19 +99,24 @@ internal fun RunMapGestureSettingsEffect(
     mapReadyTick: Int
 ) {
     LaunchedEffect(interactiveGestures, mapReadyTick) {
+        if (bridge.isDestroyed) return@LaunchedEffect
         val ui = bridge.mapLibreMap?.uiSettings ?: return@LaunchedEffect
-        ui.isScrollGesturesEnabled = interactiveGestures
-        ui.isZoomGesturesEnabled = interactiveGestures
-        ui.isRotateGesturesEnabled = interactiveGestures
-        ui.isTiltGesturesEnabled = interactiveGestures
-        ui.isDoubleTapGesturesEnabled = interactiveGestures
+        runCatching {
+            ui.isScrollGesturesEnabled = interactiveGestures
+            ui.isZoomGesturesEnabled = interactiveGestures
+            ui.isRotateGesturesEnabled = interactiveGestures
+            ui.isTiltGesturesEnabled = interactiveGestures
+            ui.isDoubleTapGesturesEnabled = interactiveGestures
+        }
     }
 }
 
 internal fun resetCameraBearingToNorth(map: MapLibreMap?) {
     map ?: return
-    val pos = CameraPosition.Builder(map.cameraPosition)
-        .bearing(0.0)
-        .build()
-    map.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 280)
+    runCatching {
+        val pos = CameraPosition.Builder(map.cameraPosition)
+            .bearing(0.0)
+            .build()
+        map.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 280)
+    }
 }

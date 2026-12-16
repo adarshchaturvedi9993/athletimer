@@ -55,14 +55,16 @@ internal class FullScreenAdPresenter(
 
     fun onUiSurfaceUnblocked(activeActivityProvider: () -> Activity?) {
         if (featureFlags.enableAppOpenAds && hasCompletedColdStart && !hasShownColdStartAppOpen) {
-            pendingColdStartShowUntilMs = maxOf(
-                pendingColdStartShowUntilMs,
-                clockMs() + AdShowRules.COLD_START_APP_OPEN_WINDOW_MS
-            )
-            if (loader.isAppOpenAdAvailable()) {
-                onAppOpenAdReady(activeActivityProvider)
-            } else if (consent.canRequestAdsNow() && loader.isMobileAdsInitialized) {
-                loader.loadAppOpenAd()
+            val now = clockMs()
+            if (pendingColdStartShowUntilMs > 0L && now <= pendingColdStartShowUntilMs) {
+                if (loader.isAppOpenAdAvailable()) {
+                    onAppOpenAdReady(activeActivityProvider)
+                } else if (consent.canRequestAdsNow() && loader.isMobileAdsInitialized) {
+                    loader.loadAppOpenAd()
+                }
+            } else if (pendingColdStartShowUntilMs > 0L && now > pendingColdStartShowUntilMs) {
+                hasShownColdStartAppOpen = true
+                pendingColdStartShowUntilMs = 0L
             }
         }
     }
@@ -76,11 +78,14 @@ internal class FullScreenAdPresenter(
         val now = clockMs()
         if (isFirstColdStartCompletion && !hasShownColdStartAppOpen && pendingColdStartShowUntilMs == 0L) {
             pendingColdStartShowUntilMs = now + AdShowRules.COLD_START_APP_OPEN_WINDOW_MS
+        } else if (!hasShownColdStartAppOpen && pendingColdStartShowUntilMs > 0L && now > pendingColdStartShowUntilMs) {
+            hasShownColdStartAppOpen = true
+            pendingColdStartShowUntilMs = 0L
         }
         if (!consent.canRequestAdsNow() || !loader.isMobileAdsInitialized) {
             return
         }
-        if (loader.isAppOpenAdAvailable() && !hasShownColdStartAppOpen) {
+        if (loader.isAppOpenAdAvailable() && !hasShownColdStartAppOpen && now <= pendingColdStartShowUntilMs) {
             if (rules.canShowAppOpen(now, isShowingFullScreenAd, consent.isConsentFlowInProgress)) {
                 pendingColdStartShowUntilMs = 0L
                 showAppOpenIfAvailable(activity)
@@ -329,6 +334,7 @@ internal class FullScreenAdPresenter(
             override fun onAdDismissedFullScreenContent() {
                 loader.setRewardedState(null, ready = false, status = AdLoadStatus.IDLE)
                 isShowingFullScreenAd = false
+                rules.recordRewardedShown()
                 loader.loadRewardedAd()
                 if (rewardEarned) {
                     onUnlockProAndShare()
@@ -540,6 +546,7 @@ internal class FullScreenAdPresenter(
             override fun onAdDismissedFullScreenContent() {
                 loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.IDLE)
                 isShowingFullScreenAd = false
+                rules.recordRewardedShown()
                 loader.loadRewardedInterstitialAd()
                 if (rewardEarned) {
                     rules.grantFocusWindow(AdShowRules.FOCUS_WINDOW_MINUTES)

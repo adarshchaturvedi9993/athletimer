@@ -45,9 +45,11 @@ fun KineticExerciseCanvas(
     val anatomyRendererEnabled = LocalFeatureFlagsProvider.current.enableHumanAnatomyRenderer
 
     Canvas(modifier = modifier) {
+        if (size.width <= 2f || size.height <= 2f) return@Canvas
         val cx = size.width * 0.50f
         val groundY = size.height * 0.85f
         val unit = size.minDimension * 0.242f
+        if (unit <= 0.5f) return@Canvas
         val activeGlow = if (isCoolDown) secondaryColor else accentColor
         val partnerGlow = if (isCoolDown) accentColor else secondaryColor
 
@@ -104,8 +106,8 @@ fun KineticExerciseCanvas(
         )
 
         // 3. Dynamic soft ground contact shadow oval
-        val shadowWidth = unit * 1.12f * pose.shadowSpread
-        val shadowHeight = unit * 0.20f
+        val shadowWidth = (unit * 1.12f * pose.shadowSpread).coerceAtLeast(2f)
+        val shadowHeight = (unit * 0.20f).coerceAtLeast(1f)
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -114,7 +116,7 @@ fun KineticExerciseCanvas(
                     Color.Transparent
                 ),
                 center = Offset(pose.shadowCenter.x, pose.shadowCenter.y + shadowHeight * 0.25f),
-                radius = shadowWidth * 0.72f
+                radius = (shadowWidth * 0.72f).coerceAtLeast(1f)
             ),
             topLeft = Offset(pose.shadowCenter.x - shadowWidth * 0.5f, pose.shadowCenter.y - shadowHeight * 0.25f),
             size = Size(shadowWidth, shadowHeight)
@@ -164,7 +166,7 @@ fun KineticExerciseCanvas(
 
         // 5. Breathing chest halo (for cool-down recovery breath exercises)
         pose.breathingProgress?.let { breath ->
-            val haloRadius = unit * (0.36f + breath * 0.28f)
+            val haloRadius = (unit * (0.36f + breath * 0.28f)).coerceAtLeast(1f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -172,7 +174,7 @@ fun KineticExerciseCanvas(
                         Color.Transparent
                     ),
                     center = pose.chestCenter,
-                    radius = haloRadius * 1.45f
+                    radius = (haloRadius * 1.45f).coerceAtLeast(1f)
                 ),
                 radius = haloRadius * 1.45f,
                 center = pose.chestCenter

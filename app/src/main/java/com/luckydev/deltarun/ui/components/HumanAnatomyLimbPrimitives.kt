@@ -6,12 +6,40 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.sqrt
+
+internal fun safeLinearBrush(colors: List<Color>, start: Offset, end: Offset): Brush {
+    val dx = end.x - start.x
+    val dy = end.y - start.y
+    val distSq = dx * dx + dy * dy
+    return if (!start.x.isFinite() || !start.y.isFinite() || !end.x.isFinite() || !end.y.isFinite() || distSq < 1f) {
+        SolidColor(colors[1.coerceAtMost(colors.lastIndex)])
+    } else {
+        Brush.linearGradient(colors = colors, start = start, end = end)
+    }
+}
+
+internal fun safeVerticalBrush(colors: List<Color>, startY: Float, endY: Float): Brush {
+    return if (!startY.isFinite() || !endY.isFinite() || abs(endY - startY) < 1f) {
+        SolidColor(colors[1.coerceAtMost(colors.lastIndex)])
+    } else {
+        Brush.verticalGradient(colors = colors, startY = startY, endY = endY)
+    }
+}
+
+internal fun safeRadialBrush(colors: List<Color>, center: Offset, radius: Float): Brush {
+    return if (!center.x.isFinite() || !center.y.isFinite() || !radius.isFinite() || radius < 1f) {
+        SolidColor(colors.first())
+    } else {
+        Brush.radialGradient(colors = colors, center = center, radius = radius)
+    }
+}
 
 internal fun DrawScope.drawPhotorealHand(
     path: Path,
@@ -68,10 +96,10 @@ internal fun DrawScope.drawPhotorealHand(
 
     drawPath(
         path = path,
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(skinHi, skinLight, skinMid, skinShadow),
             center = hPt(0.42f, 0.15f),
-            radius = handLen * 1.15f
+            radius = (handLen * 1.15f).coerceAtLeast(1f)
         )
     )
 
@@ -143,7 +171,7 @@ internal fun DrawScope.drawPhotorealSneaker(
         val shoeTop = Offset(ankle.x, ankle.y - unit * 0.015f)
         val shoeBottom = Offset(toe.x, maxOf(toe.y, ankle.y + unit * 0.055f))
         drawRoundRect(
-            brush = Brush.verticalGradient(
+            brush = safeVerticalBrush(
                 colors = listOf(shoeUpper.scaleLum(1.10f), shoeUpper, shoeUpper.scaleLum(0.62f)),
                 startY = shoeTop.y,
                 endY = shoeBottom.y
@@ -209,7 +237,7 @@ internal fun DrawScope.drawPhotorealSneaker(
 
     drawPath(
         path = path,
-        brush = Brush.linearGradient(
+        brush = safeLinearBrush(
             colors = listOf(shoeUpper.scaleLum(1.12f), shoeUpper, shoeUpper.scaleLum(0.62f)),
             start = tongueTop,
             end = soleHeel
@@ -245,7 +273,7 @@ internal fun DrawScope.drawPhotorealSneaker(
     path.close()
     drawPath(
         path = path,
-        brush = Brush.linearGradient(
+        brush = safeLinearBrush(
             colors = listOf(HumanAnatomyPalette.ShoeMidsoleLight, HumanAnatomyPalette.ShoeMidsoleShade),
             start = midTopHeel,
             end = soleToe
@@ -323,7 +351,7 @@ internal fun DrawScope.drawAnatomicalLimbSegment(
 
     val midPt = Offset(start.x + dx * 0.45f, start.y + dy * 0.45f)
     val maxR = maxOf(frontStartR, frontMidR, backStartR, backMidR)
-    val brush = Brush.linearGradient(
+    val brush = safeLinearBrush(
         colors = listOf(lightColor, midColor, shadowColor),
         start = Offset(midPt.x + nx * maxR, midPt.y + ny * maxR),
         end = Offset(midPt.x - nx * maxR, midPt.y - ny * maxR)

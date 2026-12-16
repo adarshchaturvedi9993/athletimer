@@ -65,7 +65,8 @@ internal fun LongRunTelemetryDeck(
     @Suppress("UNUSED_PARAMETER") onOpenBackgroundPermissions: () -> Unit,
     onRequestPermission: () -> Unit,
     mapVisualStyle: MapVisualStyle = MapVisualStyle.AUTO,
-    onSelectMapStyle: (MapVisualStyle) -> Unit = {}
+    onSelectMapStyle: (MapVisualStyle) -> Unit = {},
+    showLiveMapPreview: Boolean = true
 ) {
     val colors = LocalDeltaRunColors.current
     val isRunning = uiState.status == StopwatchStatus.RUNNING
@@ -259,16 +260,18 @@ internal fun LongRunTelemetryDeck(
             isRunning = isRunning
         )
 
-        HomeLiveMapCard(
-            gpsTelemetry = gpsTelemetry,
-            isRunning = isRunning,
-            animationsEnabled = animationsEnabled,
-            offlineMapState = offlineMapState,
-            mapVisualStyle = mapVisualStyle,
-            onDownloadMap = onDownloadMap,
-            onCancelMapDownload = onCancelMapDownload,
-            onExpandMap = { showFullScreenMap = true }
-        )
+        if (showLiveMapPreview) {
+            HomeLiveMapCard(
+                gpsTelemetry = gpsTelemetry,
+                isRunning = isRunning,
+                animationsEnabled = animationsEnabled,
+                offlineMapState = offlineMapState,
+                mapVisualStyle = mapVisualStyle,
+                onDownloadMap = onDownloadMap,
+                onCancelMapDownload = onCancelMapDownload,
+                onExpandMap = { showFullScreenMap = true }
+            )
+        }
     }
 
     if (showFullScreenMap) {

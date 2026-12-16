@@ -47,81 +47,90 @@ internal fun HomeTelemetryMetricsCard(
     isRunning: Boolean
 ) {
     val colors = LocalDeltaRunColors.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-            ) {
-                TelemetryStatCell(
-                    label = stringResource(R.string.telemetry_duration_label),
-                    value = TimeFormatter.formatStopwatch(uiState.elapsedMs, showCentiseconds),
-                    highlight = isRunning,
-                    modifier = Modifier.weight(1f)
-                )
-                VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
-                TelemetryStatCell(
-                    label = stringResource(R.string.gps_pace_label),
-                    value = stringResource(
-                        R.string.pace_per_km_spaced_format,
-                        TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)
-                    ),
-                    highlight = gpsTelemetry.currentPaceSecPerKm > 0,
-                    modifier = Modifier.weight(1f)
-                )
-                VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
-                TelemetryStatCell(
-                    label = stringResource(R.string.gps_avg_pace_label),
-                    value = stringResource(
-                        R.string.pace_per_km_spaced_format,
-                        TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)
-                    ),
-                    highlight = false,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isTight = (maxWidth / 3f) < 106.dp
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = colors.cardBackground,
+            border = BorderStroke(0.5.dp, colors.hairline)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                ) {
+                    TelemetryStatCell(
+                        label = stringResource(R.string.telemetry_duration_label),
+                        value = TimeFormatter.formatStopwatch(uiState.elapsedMs, showCentiseconds),
+                        highlight = isRunning,
+                        isTight = isTight,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    TelemetryStatCell(
+                        label = stringResource(R.string.gps_pace_label),
+                        value = stringResource(
+                            R.string.pace_per_km_spaced_format,
+                            TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)
+                        ),
+                        highlight = gpsTelemetry.currentPaceSecPerKm > 0,
+                        isTight = isTight,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    TelemetryStatCell(
+                        label = stringResource(R.string.gps_avg_pace_label),
+                        value = stringResource(
+                            R.string.pace_per_km_spaced_format,
+                            TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)
+                        ),
+                        highlight = false,
+                        isTight = isTight,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-            HorizontalDivider(color = colors.hairline, thickness = 0.5.dp)
+                HorizontalDivider(color = colors.hairline, thickness = 0.5.dp)
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-            ) {
-                TelemetryStatCell(
-                    label = stringResource(R.string.gps_speed_label),
-                    value = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
-                    highlight = false,
-                    modifier = Modifier.weight(1f)
-                )
-                VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
-                TelemetryStatCell(
-                    label = if (gpsTelemetry.stepsCount > 0) {
-                        stringResource(R.string.telemetry_cadence_steps_format, gpsTelemetry.stepsCount)
-                    } else {
-                        stringResource(R.string.gps_cadence_label)
-                    },
-                    value = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm),
-                    highlight = gpsTelemetry.cadenceSpm > 0,
-                    modifier = Modifier.weight(1f)
-                )
-                VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
-                TelemetryStatCell(
-                    label = stringResource(R.string.telemetry_elev_kcal_label),
-                    value = stringResource(
-                        R.string.telemetry_elev_kcal_value_format,
-                        gpsTelemetry.elevationGainMeters,
-                        gpsTelemetry.caloriesKcal
-                    ),
-                    highlight = false,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                ) {
+                    TelemetryStatCell(
+                        label = stringResource(R.string.gps_speed_label),
+                        value = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
+                        highlight = false,
+                        isTight = isTight,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    TelemetryStatCell(
+                        label = if (gpsTelemetry.stepsCount > 0) {
+                            stringResource(R.string.telemetry_cadence_steps_format, gpsTelemetry.stepsCount)
+                        } else {
+                            stringResource(R.string.gps_cadence_label)
+                        },
+                        value = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm),
+                        highlight = gpsTelemetry.cadenceSpm > 0,
+                        isTight = isTight,
+                        modifier = Modifier.weight(1f)
+                    )
+                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    TelemetryStatCell(
+                        label = stringResource(R.string.telemetry_elev_kcal_label),
+                        value = stringResource(
+                            R.string.telemetry_elev_kcal_value_format,
+                            gpsTelemetry.elevationGainMeters,
+                            gpsTelemetry.caloriesKcal
+                        ),
+                        highlight = false,
+                        isTight = isTight,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -132,44 +141,41 @@ private fun TelemetryStatCell(
     label: String,
     value: String,
     highlight: Boolean,
+    isTight: Boolean,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
-    BoxWithConstraints(modifier = modifier) {
-        val isTight = maxWidth < 106.dp
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 11.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = label,
-                style = TextStyle(
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.secondaryText,
-                    fontSize = if (isTight) 8.5.sp else 9.5.sp,
-                    letterSpacing = 0.6.sp
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = value,
-                style = TextStyle(
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = if (isTight) 13.sp else 15.sp,
-                    letterSpacing = (-0.2).sp,
-                    fontFeatureSettings = "tnum",
-                    color = if (highlight && colors.isDark) colors.accent else colors.primaryText
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+    Column(
+        modifier = modifier
+            .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 11.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(
+                fontFamily = PlusJakartaFontFamily,
+                fontWeight = FontWeight.Medium,
+                color = colors.secondaryText,
+                fontSize = if (isTight) 8.5.sp else 9.5.sp,
+                letterSpacing = 0.6.sp
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = TextStyle(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (isTight) 13.sp else 15.sp,
+                letterSpacing = (-0.2).sp,
+                fontFeatureSettings = "tnum",
+                color = if (highlight && colors.isDark) colors.accent else colors.primaryText
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -6,8 +6,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -51,8 +49,7 @@ internal fun AnimatedContentTransitionScope<Stage2Workspace>.workspaceTransition
         (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 8 } + fadeIn(tween(240))) togetherWith
             (slideOutVertically(tween(220)) { it / 10 } + fadeOut(tween(180)))
     } else {
-        (fadeIn(tween(240)) + scaleIn(initialScale = 0.96f, animationSpec = tween(260))) togetherWith
-            (fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(200)))
+        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
     }
 }
 

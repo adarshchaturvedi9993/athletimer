@@ -65,7 +65,7 @@ internal fun DrawScope.drawPhotorealTorso(
     path.close()
     drawPath(
         path = path,
-        brush = Brush.linearGradient(
+        brush = safeLinearBrush(
             colors = listOf(
                 HumanAnatomyPalette.SkinShadow,
                 HumanAnatomyPalette.SkinMid,
@@ -127,7 +127,7 @@ internal fun DrawScope.drawPhotorealTorso(
 
     drawPath(
         path = path,
-        brush = Brush.linearGradient(
+        brush = safeLinearBrush(
             colors = listOf(
                 HumanAnatomyPalette.SingletShadow,
                 HumanAnatomyPalette.SingletMid,
@@ -171,7 +171,7 @@ internal fun DrawScope.drawPhotorealTorso(
             cap = StrokeCap.Round
         )
         drawCircle(
-            brush = Brush.radialGradient(
+            brush = safeRadialBrush(
                 colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = 0.34f), Color.Transparent),
                 center = Offset(pose.neckBase.x, pose.neckBase.y + u * 0.048f),
                 radius = u * 0.042f
@@ -216,7 +216,7 @@ internal fun DrawScope.drawPhotorealTorso(
     path.close()
     drawPath(
         path = path,
-        brush = Brush.linearGradient(
+        brush = safeLinearBrush(
             colors = listOf(
                 HumanAnatomyPalette.ShortsShadow,
                 HumanAnatomyPalette.ShortsMid,
@@ -247,7 +247,7 @@ internal fun DrawScope.drawPhotorealTorso(
     // Subtle breathing ribcage expansion highlight
     pose.breathingProgress?.let { b ->
         drawCircle(
-            brush = Brush.radialGradient(
+            brush = safeRadialBrush(
                 colors = listOf(Color.White.copy(alpha = 0.09f + b * 0.09f), Color.Transparent),
                 center = chest,
                 radius = chestW * 1.15f

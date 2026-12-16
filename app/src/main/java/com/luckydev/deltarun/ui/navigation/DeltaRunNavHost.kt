@@ -96,6 +96,7 @@ fun DeltaRunNavHost(
     isDarkTheme: Boolean = false,
     onOpenBackgroundPermissions: () -> Unit,
     onBypassFullScreenWorkspaceChanged: (Boolean) -> Unit,
+    showHomeLiveMapPreview: Boolean = true,
     onWarmUpCompletedReset: () -> Unit,
     onOpenWarmUpGuide: () -> Unit,
     onGpsStartOrResume: () -> Unit,
@@ -268,6 +269,7 @@ fun DeltaRunNavHost(
                 rewardedAdStatus = adsUiState.rewardedStatus,
                 isNetworkConnected = adsUiState.isNetworkConnected,
                 onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
+                showLiveMapPreview = showHomeLiveMapPreview,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }

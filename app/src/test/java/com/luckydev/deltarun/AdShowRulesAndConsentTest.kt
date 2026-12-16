@@ -613,7 +613,33 @@ class AdShowRulesAndConsentTest {
             )
         )
 
+        // Post-fullscreen gap blocks App Open immediately after an interstitial or rewarded ad
+        assertFalse(
+            rules.canShowAppOpen(
+                nowMs = now + AdShowRules.APP_OPEN_POST_FULLSCREEN_GAP_MS - 1L,
+                isShowingFullScreenAd = false,
+                isConsentFlowInProgress = false
+            )
+        )
+        assertTrue(
+            rules.canShowAppOpen(
+                nowMs = now + AdShowRules.APP_OPEN_POST_FULLSCREEN_GAP_MS,
+                isShowingFullScreenAd = false,
+                isConsentFlowInProgress = false
+            )
+        )
+
+        rules.recordRewardedShown(now)
+        assertFalse(
+            rules.canShowAppOpen(
+                nowMs = now + AdShowRules.APP_OPEN_POST_FULLSCREEN_GAP_MS - 1L,
+                isShowingFullScreenAd = false,
+                isConsentFlowInProgress = false
+            )
+        )
+
         rules.recordAppOpenShown(now)
+        assertEquals(900_000L, AdShowRules.APP_OPEN_COOLDOWN_MS)
         assertFalse(
             rules.canShowAppOpen(
                 nowMs = now + AdShowRules.APP_OPEN_COOLDOWN_MS - 500L,
@@ -784,9 +810,17 @@ class AdShowRulesAndConsentTest {
             scheduler.runCurrent()
             assertEquals(0, blockChecks)
 
-            // Genuine return from background: MUST attempt App Open show
+            // Brief <30s return (e.g., returning from OS permission/settings dialog): must NOT show App Open
             activity.fakeChangingConfigurations = false
             adManager.onActivityStopped(activity)
+            scheduler.advanceTimeBy(AdShowRules.MIN_BACKGROUND_MS_FOR_APP_OPEN - 1_000L)
+            adManager.onActivityStarted(activity)
+            scheduler.runCurrent()
+            assertEquals(0, blockChecks)
+
+            // Genuine return after >=30s in background: MUST attempt App Open show
+            adManager.onActivityStopped(activity)
+            scheduler.advanceTimeBy(AdShowRules.MIN_BACKGROUND_MS_FOR_APP_OPEN)
             adManager.onActivityStarted(activity)
             scheduler.runCurrent()
             assertEquals(1, blockChecks)
@@ -796,7 +830,7 @@ class AdShowRulesAndConsentTest {
     }
 
     @Test
-    fun `unblocking surface after initial cold start window extends window and reloads unavailable app open ad`() {
+    fun `unblocking surface after initial cold start window expires cleanly without retriggering app open`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
         val scheduler = TestCoroutineScheduler()
@@ -829,7 +863,8 @@ class AdShowRulesAndConsentTest {
 
             assertEquals(AdLoadStatus.UNAVAILABLE, adManager.appOpenStatus.value)
 
-            // Spend >7s inside an onboarding/permission dialog, then allow App Open reload
+            // Spend >7s inside an onboarding/permission dialog, then unblock UI surface:
+            // cold-start window must NOT extend indefinitely into active session use.
             scheduler.advanceTimeBy(AdShowRules.COLD_START_APP_OPEN_WINDOW_MS + 1_000L)
             scheduler.runCurrent()
             val loadsBeforeUnblock = adSdkGateway.appOpenLoadCalls
@@ -838,8 +873,8 @@ class AdShowRulesAndConsentTest {
             adManager.setUiSurfaceBlocked(false)
             scheduler.runCurrent()
 
-            assertEquals(loadsBeforeUnblock + 1, adSdkGateway.appOpenLoadCalls)
-            assertEquals(AdLoadStatus.LOADING, adManager.appOpenStatus.value)
+            assertEquals(loadsBeforeUnblock, adSdkGateway.appOpenLoadCalls)
+            assertEquals(AdLoadStatus.UNAVAILABLE, adManager.appOpenStatus.value)
         } finally {
             adManager.release()
         }

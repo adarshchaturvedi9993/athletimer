@@ -293,9 +293,11 @@ fun RealisticRunnerCanvas(
     val anatomyRendererEnabled = LocalFeatureFlagsProvider.current.enableHumanAnatomyRenderer
 
     Canvas(modifier = modifier) {
+        if (size.width <= 2f || size.height <= 2f) return@Canvas
         val cx = size.width * 0.50f
         val groundY = size.height * 0.89f
         val unit = size.minDimension * 0.34f
+        if (unit <= 0.5f) return@Canvas
         val activeRun = isRunning && !isAutoPaused
 
         if (!anatomyRendererEnabled) {
@@ -358,17 +360,19 @@ fun RealisticRunnerCanvas(
                 val y = size.height * yFrac
                 val xStart = cx + dir * unit * (0.45f + idx * 0.08f)
                 val xEnd = xStart + dir * size.width * lenFrac * 0.55f
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(accentColor.copy(alpha = streakAlpha), Color.Transparent),
-                        startX = xStart,
-                        endX = xEnd
-                    ),
-                    start = Offset(xStart, y),
-                    end = Offset(xEnd, y),
-                    strokeWidth = 1.6.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+                if (abs(xEnd - xStart) >= 1f) {
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(accentColor.copy(alpha = streakAlpha), Color.Transparent),
+                            startX = xStart,
+                            endX = xEnd
+                        ),
+                        start = Offset(xStart, y),
+                        end = Offset(xEnd, y),
+                        strokeWidth = 1.6.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
             }
         }
 

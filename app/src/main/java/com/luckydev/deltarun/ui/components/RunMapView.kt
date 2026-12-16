@@ -2,7 +2,6 @@ package com.luckydev.deltarun.ui.components
 
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
-import android.os.Bundle
 import android.view.Gravity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -22,7 +21,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +46,7 @@ import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.ui.theme.MapCanvasDarkBg
 import com.luckydev.deltarun.ui.theme.MapCanvasLightBg
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import kotlin.math.roundToInt
 
@@ -104,13 +103,10 @@ internal class MapViewLifecycleBridge {
         }
     }
 
-    fun dispatchDestroy(savedState: Bundle? = null) {
+    fun dispatchDestroy() {
         val mv = mapView ?: return
         if (!isDestroyed) {
             isDestroyed = true
-            if (savedState != null) {
-                runCatching { mv.onSaveInstanceState(savedState) }
-            }
             if (isResumed) {
                 runCatching { mv.onPause() }
                 isResumed = false
@@ -215,7 +211,6 @@ fun RunMapView(
 
     val mapLibreReady = remember { MapLibreInitializer.ensureInitialized(context) }
     val bridge = remember { MapViewLifecycleBridge() }
-    val savedMapState = rememberSaveable { Bundle() }
     var mapReadyTick by remember { mutableIntStateOf(0) }
 
     // Wire full Activity/Fragment lifecycle & low-memory callbacks for MapLibre MapView
@@ -227,19 +222,9 @@ fun RunMapView(
                 when (event) {
                     Lifecycle.Event.ON_START -> bridge.dispatchStart()
                     Lifecycle.Event.ON_RESUME -> bridge.dispatchResume()
-                    Lifecycle.Event.ON_PAUSE -> {
-                        bridge.mapView?.let { mv ->
-                            runCatching { mv.onSaveInstanceState(savedMapState) }
-                        }
-                        bridge.dispatchPause()
-                    }
-                    Lifecycle.Event.ON_STOP -> {
-                        bridge.mapView?.let { mv ->
-                            runCatching { mv.onSaveInstanceState(savedMapState) }
-                        }
-                        bridge.dispatchStop()
-                    }
-                    Lifecycle.Event.ON_DESTROY -> bridge.dispatchDestroy(savedMapState)
+                    Lifecycle.Event.ON_PAUSE -> bridge.dispatchPause()
+                    Lifecycle.Event.ON_STOP -> bridge.dispatchStop()
+                    Lifecycle.Event.ON_DESTROY -> bridge.dispatchDestroy()
                     else -> Unit
                 }
             }
@@ -269,7 +254,7 @@ fun RunMapView(
             onDispose {
                 appCtx.unregisterComponentCallbacks(memoryCallback)
                 lifecycleOwner.lifecycle.removeObserver(observer)
-                bridge.dispatchDestroy(savedMapState)
+                bridge.dispatchDestroy()
             }
         }
     }
@@ -340,9 +325,15 @@ fun RunMapView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     val density = ctx.resources.displayMetrics.density
-                    val mv = MapView(ctx).apply {
-                        onCreate(if (savedMapState.isEmpty) null else savedMapState)
+                    val options = runCatching {
+                        MapLibreMapOptions.createFromAttributes(ctx).textureMode(true)
+                    }.getOrNull()
+                    val mv = if (options != null) {
+                        MapView(ctx, options)
+                    } else {
+                        MapView(ctx)
                     }
+                    runCatching { mv.onCreate(null) }
                     bridge.mapView = mv
                     val stateNow = lifecycleOwner.lifecycle.currentState
                     if (stateNow.isAtLeast(Lifecycle.State.STARTED)) {

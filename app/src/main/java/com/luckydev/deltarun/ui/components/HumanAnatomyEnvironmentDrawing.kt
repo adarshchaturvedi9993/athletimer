@@ -29,6 +29,8 @@ internal fun DrawScope.drawStudioEnvironment(
     guideColor: Color,
     pose: HumanAvatarPose
 ) {
+    if (size.width <= 2f || size.height <= 2f || unit <= 0.5f) return
+
     // 1. Deep studio wall & overhead softbox spotlight cone
     drawRect(
         brush = Brush.verticalGradient(
@@ -38,12 +40,13 @@ internal fun DrawScope.drawStudioEnvironment(
                 Color.Black.copy(alpha = 0.24f)
             ),
             startY = 0f,
-            endY = size.height
+            endY = size.height.coerceAtLeast(1f)
         )
     )
 
     // Top studio key-light beam shifting subtly with camera orbit
     val lightShiftX = -pose.forwardCamX * unit * 0.24f
+    val keyLightRadius = (unit * 2.55f).coerceAtLeast(1f)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
@@ -53,9 +56,9 @@ internal fun DrawScope.drawStudioEnvironment(
                 Color.Transparent
             ),
             center = Offset(cx + lightShiftX + unit * 0.16f, groundY - unit * 1.55f),
-            radius = unit * 2.55f
+            radius = keyLightRadius
         ),
-        radius = unit * 2.55f,
+        radius = keyLightRadius,
         center = Offset(cx + lightShiftX + unit * 0.16f, groundY - unit * 1.55f)
     )
 
@@ -76,7 +79,7 @@ internal fun DrawScope.drawStudioEnvironment(
                 Color.Black.copy(alpha = 0.20f)
             ),
             startY = horizonY,
-            endY = size.height
+            endY = maxOf(size.height, horizonY + 1f)
         ),
         topLeft = Offset(0f, horizonY),
         size = Size(size.width, (size.height - horizonY).coerceAtLeast(0f))
@@ -184,7 +187,8 @@ internal fun DrawScope.drawMuscleFocus(
     unit: Float,
     pulse: Float
 ) {
-    val glowRadius = unit * (0.34f + pulse * 0.14f)
+    if (unit <= 0.5f) return
+    val glowRadius = (unit * (0.34f + pulse * 0.14f)).coerceAtLeast(1f)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
@@ -200,7 +204,7 @@ internal fun DrawScope.drawMuscleFocus(
     )
     drawCircle(
         color = accentColor.copy(alpha = 0.72f - pulse * 0.22f),
-        radius = unit * (0.14f + pulse * 0.08f),
+        radius = (unit * (0.14f + pulse * 0.08f)).coerceAtLeast(0.5f),
         center = center,
         style = Stroke(width = 1.9.dp.toPx())
     )
@@ -286,6 +290,7 @@ internal fun DrawScope.drawLimbCalloutBadge(
     surfaceColor: Color,
     paint: Paint
 ) {
+    if (size.width <= 2f || size.height <= 2f) return
     val badgeBg = if (isPrimary) accentColor else partnerColor
     val textSizePx = 10.sp.toPx()
     paint.textSize = textSizePx
@@ -294,8 +299,12 @@ internal fun DrawScope.drawLimbCalloutBadge(
     val w = textWidth + padH * 2f
     val h = 20.dp.toPx()
 
-    val clampedX = anchor.x.coerceIn(w * 0.5f + 4.dp.toPx(), size.width - w * 0.5f - 4.dp.toPx())
-    val clampedY = anchor.y.coerceIn(h * 0.5f + 4.dp.toPx(), size.height - h * 0.5f - 4.dp.toPx())
+    val minX = w * 0.5f + 4.dp.toPx()
+    val maxX = size.width - minX
+    val minY = h * 0.5f + 4.dp.toPx()
+    val maxY = size.height - minY
+    val clampedX = if (maxX >= minX) anchor.x.coerceIn(minX, maxX) else size.width * 0.5f
+    val clampedY = if (maxY >= minY) anchor.y.coerceIn(minY, maxY) else size.height * 0.5f
     val topLeft = Offset(clampedX - w * 0.5f, clampedY - h * 0.5f)
 
     drawRoundRect(

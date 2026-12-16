@@ -60,6 +60,7 @@ class MotionSensorClient(
                 onHardwareStep?.invoke()
                 return
             }
+            if (event.values.size < 3) return
 
             val nowNanos = if (event.timestamp > 0L) event.timestamp else SystemClock.elapsedRealtimeNanos()
             val dtSec = if (lastEventNanos > 0L && nowNanos > lastEventNanos) {
@@ -110,8 +111,13 @@ class MotionSensorClient(
                 return
             }
             if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) return
+            if (event.values.size < 3) return
 
-            SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+            val matrixOk = runCatching {
+                SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+            }.isSuccess
+            if (!matrixOk) return
+
             // Hysteresis switch between flat-in-palm and upright runner viewing angle without 180-deg flip
             val absZWorld = abs(rotMatrix[8])
             if (!useUprightCompassRemap && absZWorld < 0.45f) {
@@ -134,6 +140,7 @@ class MotionSensorClient(
 
             SensorManager.getOrientation(matrixForOrientation, orientationAngles)
             val rawDeg = ((Math.toDegrees(orientationAngles[0].toDouble()) % 360.0) + 360.0) % 360.0
+            if (rawDeg.isNaN() || rawDeg.isInfinite()) return
             val azimuthDeg = rawDeg.toFloat()
 
             val nowMs = SystemClock.elapsedRealtime()

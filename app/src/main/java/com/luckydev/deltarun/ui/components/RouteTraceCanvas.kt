@@ -92,7 +92,7 @@ fun RouteTraceCanvas(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            if (w <= 0f || h <= 0f) return@Canvas
+            if (!w.isFinite() || !h.isFinite() || w <= 2f || h <= 2f) return@Canvas
 
             // Subtle architectural coordinate grid + crosshairs + smooth contour curve
             val gridSteps = if (compact) 4 else 6
@@ -132,17 +132,18 @@ fun RouteTraceCanvas(
                 }
             }
 
-            if (points.isEmpty()) return@Canvas
+            val finitePoints = points.filter { it.latitude.isFinite() && it.longitude.isFinite() }
+            if (finitePoints.isEmpty()) return@Canvas
 
             val pad = if (compact) 10.dp.toPx() else 18.dp.toPx()
             val usableW = (w - pad * 2f).coerceAtLeast(1f)
             val usableH = (h - pad * 2f).coerceAtLeast(1f)
 
-            val centerLat = points.map { it.latitude }.average()
+            val centerLat = finitePoints.map { it.latitude }.average()
             val lonScale = cos(Math.toRadians(centerLat)).coerceIn(0.2, 1.0)
 
-            val xs = points.map { it.longitude * lonScale }
-            val ys = points.map { it.latitude }
+            val xs = finitePoints.map { it.longitude * lonScale }
+            val ys = finitePoints.map { it.latitude }
 
             val minX = xs.minOrNull() ?: 0.0
             val maxX = xs.maxOrNull() ?: 0.0
@@ -157,7 +158,7 @@ fun RouteTraceCanvas(
             val offsetX = pad + (usableW - drawnW) / 2f
             val offsetY = pad + (usableH - drawnH) / 2f
 
-            val mapped = points.indices.map { i ->
+            val mapped = finitePoints.indices.map { i ->
                 val px = offsetX + ((xs[i] - minX).toFloat() * scale)
                 val py = offsetY + drawnH - ((ys[i] - minY).toFloat() * scale)
                 Offset(px, py)

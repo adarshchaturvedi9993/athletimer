@@ -155,6 +155,7 @@ class DeltaRunAdManager internal constructor(
     private var currentActivityRef: WeakReference<Activity>? = null
     private var startedActivityCount = 0
     private var returningFromConfigChange = false
+    private var lastBackgroundedAtMs = 0L
 
     @Volatile
     private var isAppInForeground = false
@@ -527,6 +528,14 @@ class DeltaRunAdManager internal constructor(
     override fun onActivityStarted(activity: Activity) {
         val wasInBackground = startedActivityCount == 0
         val isRealBackgroundReturn = wasInBackground && !returningFromConfigChange
+        val backgroundDurationMs = if (wasInBackground && lastBackgroundedAtMs > 0L) {
+            (clockMs() - lastBackgroundedAtMs).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        if (wasInBackground) {
+            lastBackgroundedAtMs = 0L
+        }
         returningFromConfigChange = false
         startedActivityCount++
         if (!presenter.isShowingFullScreenAd) {
@@ -542,7 +551,10 @@ class DeltaRunAdManager internal constructor(
             val connected = checkNetworkConnected()
             _isNetworkConnected.value = connected
             if (consent.canRequestAdsNow()) {
-                if (isRealBackgroundReturn && presenter.hasCompletedColdStart) {
+                if (isRealBackgroundReturn &&
+                    presenter.hasCompletedColdStart &&
+                    backgroundDurationMs >= AdShowRules.MIN_BACKGROUND_MS_FOR_APP_OPEN
+                ) {
                     showAppOpenIfAvailable(activity)
                 }
                 if (connected) {
@@ -562,7 +574,13 @@ class DeltaRunAdManager internal constructor(
 
     override fun onActivityStopped(activity: Activity) {
         startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
-        returningFromConfigChange = startedActivityCount == 0 && activity.isChangingConfigurations
+        val atBackground = startedActivityCount == 0
+        returningFromConfigChange = atBackground && activity.isChangingConfigurations
+        lastBackgroundedAtMs = if (atBackground && !returningFromConfigChange && !presenter.isShowingFullScreenAd) {
+            clockMs()
+        } else {
+            0L
+        }
     }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}

@@ -479,6 +479,7 @@ fun DeltaRunAppRoot(
                                     onRouteChanged = onRouteChanged,
                                     onOpenBackgroundPermissions = { showBackgroundPermissionsDialog = true },
                                     onBypassFullScreenWorkspaceChanged = { bypassFullScreenWorkspace = it },
+                                    showHomeLiveMapPreview = bypassFullScreenWorkspace,
                                     onWarmUpCompletedReset = { warmUpCompletedForSelection = false },
                                     onOpenWarmUpGuide = { showWarmUpGuide = true },
                                     onGpsStartOrResume = onGpsStartOrResume,

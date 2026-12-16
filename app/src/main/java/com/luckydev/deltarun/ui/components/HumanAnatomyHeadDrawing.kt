@@ -110,7 +110,7 @@ internal fun DrawScope.drawPhotorealHead(
 
     drawPath(
         path = path,
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(
                 HumanAnatomyPalette.SkinHighlight,
                 HumanAnatomyPalette.SkinLight,
@@ -123,7 +123,7 @@ internal fun DrawScope.drawPhotorealHead(
     )
 
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(HumanAnatomyPalette.SkinWarm.copy(alpha = 0.28f), Color.Transparent),
             center = headPt(forwardX * 0.44f, 0.22f),
             radius = headR * 0.42f
@@ -132,7 +132,7 @@ internal fun DrawScope.drawPhotorealHead(
         center = headPt(forwardX * 0.44f, 0.22f)
     )
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = 0.36f), Color.Transparent),
             center = headPt(-facing * 0.22f, 0.88f),
             radius = headR * 0.56f
@@ -217,7 +217,7 @@ internal fun DrawScope.drawPhotorealHead(
         val eyeRy = headR * 0.068f * eyeOpenScale
 
         drawCircle(
-            brush = Brush.radialGradient(
+            brush = safeRadialBrush(
                 colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = 0.22f), Color.Transparent),
                 center = headPt(ex, -0.09f),
                 radius = headR * 0.19f
@@ -312,7 +312,7 @@ internal fun DrawScope.drawPhotorealHead(
         cap = StrokeCap.Round
     )
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = 0.25f), Color.Transparent),
             center = headPt(forwardX * 0.40f, 0.72f),
             radius = headR * 0.18f
@@ -350,7 +350,7 @@ internal fun DrawScope.drawPhotorealHead(
 
     drawPath(
         path = path,
-        brush = Brush.linearGradient(
+        brush = safeLinearBrush(
             colors = listOf(
                 HumanAnatomyPalette.HairBase,
                 HumanAnatomyPalette.HairSheen,
@@ -401,7 +401,7 @@ private fun DrawScope.drawBackViewHead(
     }
 
     drawOval(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(
                 HumanAnatomyPalette.SkinMid,
                 HumanAnatomyPalette.SkinShadow,
@@ -437,7 +437,7 @@ private fun DrawScope.drawBackViewHead(
     path.close()
     drawPath(
         path = path,
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(
                 HumanAnatomyPalette.HairSheen,
                 HumanAnatomyPalette.HairMid,

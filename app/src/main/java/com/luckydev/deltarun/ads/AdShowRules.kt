@@ -30,6 +30,8 @@ internal class AdShowRules(
         private set
     var lastAutoRunAdShownAtMs = 0L
         private set
+    var lastFullScreenAdShownAtMs = 0L
+        private set
 
     fun setUiSurfaceBlocked(blocked: Boolean) {
         uiSurfaceBlocked = blocked
@@ -70,6 +72,7 @@ internal class AdShowRules(
         lastAutoRunAdShownAtMs = 0L
         lastInterstitialShownAtMs = 0L
         lastAppOpenShownAtMs = 0L
+        lastFullScreenAdShownAtMs = 0L
     }
 
     fun canShowAppOpen(
@@ -82,6 +85,9 @@ internal class AdShowRules(
             return false
         }
         if (lastAppOpenShownAtMs > 0L && nowMs - lastAppOpenShownAtMs < APP_OPEN_COOLDOWN_MS) {
+            return false
+        }
+        if (lastFullScreenAdShownAtMs > 0L && nowMs - lastFullScreenAdShownAtMs < APP_OPEN_POST_FULLSCREEN_GAP_MS) {
             return false
         }
         return true
@@ -138,21 +144,30 @@ internal class AdShowRules(
 
     fun recordAppOpenShown(nowMs: Long = clockMs()) {
         lastAppOpenShownAtMs = nowMs
+        lastFullScreenAdShownAtMs = nowMs
     }
 
     fun recordInterstitialShown(nowMs: Long = clockMs()) {
         lastInterstitialShownAtMs = nowMs
         lastAutoRunAdShownAtMs = nowMs
+        lastFullScreenAdShownAtMs = nowMs
     }
 
     fun recordAutoRunAdShown(nowMs: Long = clockMs()) {
         lastAutoRunAdShownAtMs = nowMs
+        lastFullScreenAdShownAtMs = nowMs
+    }
+
+    fun recordRewardedShown(nowMs: Long = clockMs()) {
+        lastFullScreenAdShownAtMs = nowMs
     }
 
     companion object {
         const val INTERSTITIAL_COOLDOWN_MS = 120_000L
         const val AUTO_RUN_AD_COOLDOWN_MS = 120_000L
-        const val APP_OPEN_COOLDOWN_MS = 180_000L
+        const val APP_OPEN_COOLDOWN_MS = 900_000L
+        const val APP_OPEN_POST_FULLSCREEN_GAP_MS = 180_000L
+        const val MIN_BACKGROUND_MS_FOR_APP_OPEN = 30_000L
         const val COLD_START_APP_OPEN_WINDOW_MS = 7_000L
         const val MIN_ELAPSED_FOR_POST_RUN_AD_MS = 1_000L
         const val FOCUS_WINDOW_MINUTES = 15

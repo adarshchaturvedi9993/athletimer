@@ -179,7 +179,7 @@ internal fun DrawScope.drawPhotorealLeg(
         knee.y + shinDy * 0.28f - shinNy * shinFrontSign * u * 0.055f
     )
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(skin.shadow.copy(alpha = 0.24f), Color.Transparent),
             center = calfCenter,
             radius = u * 0.11f
@@ -194,7 +194,7 @@ internal fun DrawScope.drawPhotorealLeg(
         knee.y - u * 0.015f
     )
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(skin.highlight.copy(alpha = 0.42f), skin.light.copy(alpha = 0.15f), Color.Transparent),
             center = patellaCenter,
             radius = u * 0.078f
@@ -203,7 +203,7 @@ internal fun DrawScope.drawPhotorealLeg(
         center = patellaCenter
     )
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(skin.shadow.copy(alpha = 0.26f), Color.Transparent),
             center = Offset(patellaCenter.x, patellaCenter.y + u * 0.048f),
             radius = u * 0.052f
@@ -338,7 +338,7 @@ internal fun DrawScope.drawPhotorealArm(
     )
 
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(skin.highlight.copy(alpha = 0.48f), skin.light.copy(alpha = 0.18f), Color.Transparent),
             center = Offset(shoulder.x + upperFrontSign * u * 0.02f, shoulder.y - u * 0.02f),
             radius = u * 0.11f
@@ -369,7 +369,7 @@ internal fun DrawScope.drawPhotorealArm(
     )
 
     drawCircle(
-        brush = Brush.radialGradient(
+        brush = safeRadialBrush(
             colors = listOf(skin.shadow.copy(alpha = 0.30f), Color.Transparent),
             center = elbow,
             radius = u * 0.055f

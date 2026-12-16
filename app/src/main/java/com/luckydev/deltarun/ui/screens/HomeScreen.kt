@@ -10,8 +10,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -89,6 +87,7 @@ fun HomeScreen(
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
     onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
+    showLiveMapPreview: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
@@ -159,8 +158,7 @@ fun HomeScreen(
                 targetState = uiState.isGpsActiveForCurrentRun,
                 transitionSpec = {
                     if (settings.animationsEnabled) {
-                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f)) togetherWith
-                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.96f))
+                        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
                     } else {
                         fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                     }
@@ -181,7 +179,8 @@ fun HomeScreen(
                         onOpenBackgroundPermissions = onOpenBackgroundPermissions,
                         onRequestPermission = { showLocationDisclosure = true },
                         mapVisualStyle = settings.mapVisualStyle,
-                        onSelectMapStyle = onSelectMapStyle
+                        onSelectMapStyle = onSelectMapStyle,
+                        showLiveMapPreview = showLiveMapPreview
                     )
                 } else {
                     StopwatchDial(

@@ -352,10 +352,18 @@ internal fun applyMapOverlayOptions(
                     add(currentPoints)
                 }
             }
-            val features = candidateRoutes.map { route ->
-                Feature.fromGeometry(
-                    LineString.fromLngLats(route.map { Point.fromLngLat(it.longitude, it.latitude) })
-                )
+            val features = candidateRoutes.mapNotNull { route ->
+                val validRoute = route.filter {
+                    it.latitude.isFinite() && it.longitude.isFinite() &&
+                        it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0
+                }
+                if (validRoute.size >= 2) {
+                    Feature.fromGeometry(
+                        LineString.fromLngLats(validRoute.map { Point.fromLngLat(it.longitude, it.latitude) })
+                    )
+                } else {
+                    null
+                }
             }
             heatmapSource.setGeoJson(FeatureCollection.fromFeatures(features))
         }
@@ -441,10 +449,14 @@ internal fun updateRouteAndMarkerData(
     currentLat: Double?,
     currentLon: Double?
 ) {
+    val validPoints = points.filter {
+        it.latitude.isFinite() && it.longitude.isFinite() &&
+            it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0
+    }
     val routeSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID)
     if (routeSource != null) {
-        if (points.size >= 2) {
-            val coords = points.map { Point.fromLngLat(it.longitude, it.latitude) }
+        if (validPoints.size >= 2) {
+            val coords = validPoints.map { Point.fromLngLat(it.longitude, it.latitude) }
             val feature = Feature.fromGeometry(LineString.fromLngLats(coords))
             routeSource.setGeoJson(FeatureCollection.fromFeature(feature))
         } else {
@@ -455,16 +467,19 @@ internal fun updateRouteAndMarkerData(
     val markersSource = style.getSourceAs<GeoJsonSource>(MARKERS_SOURCE_ID)
     if (markersSource != null) {
         val markerFeatures = buildList {
-            points.firstOrNull()?.let { start ->
+            validPoints.firstOrNull()?.let { start ->
                 add(
                     Feature.fromGeometry(Point.fromLngLat(start.longitude, start.latitude)).apply {
                         addStringProperty("kind", "start")
                     }
                 )
             }
-            val endLat = currentLat ?: points.lastOrNull()?.latitude
-            val endLon = currentLon ?: points.lastOrNull()?.longitude
-            if (endLat != null && endLon != null) {
+            val endLat = currentLat ?: validPoints.lastOrNull()?.latitude
+            val endLon = currentLon ?: validPoints.lastOrNull()?.longitude
+            if (endLat != null && endLon != null &&
+                endLat.isFinite() && endLon.isFinite() &&
+                endLat in -90.0..90.0 && endLon in -180.0..180.0
+            ) {
                 add(
                     Feature.fromGeometry(Point.fromLngLat(endLon, endLat)).apply {
                         addStringProperty("kind", "runner")
