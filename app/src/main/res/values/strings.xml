@@ -130,11 +130,6 @@
     <string name="dialog_delete_all_data_message">This will permanently delete all recorded runs, reset your preferences, clear offline map cache, and remove saved share images. Health Connect records are managed separately in Health Connect. Continue?</string>
     <string name="dialog_delete_all_data_confirm">Delete Everything</string>
     <string name="delete_all_data_done">All local data deleted. App reset to first-launch state.</string>
-    <string name="settings_section_connect">CONNECT US</string>
-    <string name="connect_instagram_label">Instagram</string>
-    <string name="connect_instagram_handle">instagram.com/@adarshchaturvedi9_</string>
-    <string name="connect_whatsapp_label">WhatsApp</string>
-    <string name="connect_whatsapp_handle">wa.me/+919993510672</string>
     <string name="connect_open_error">No app available to open this link.</string>
     <string name="settings_section_about">ABOUT DELTARUN</string>
     <string name="about_designed_by">Designed &amp; Developed by LuckyDev</string>
@@ -179,7 +174,6 @@
     <string name="notification_tracking_title">DeltaRun is tracking your run</string>
     <string name="notification_tracking_paused">Run paused · DeltaRun tracking</string>
     <string name="notification_tracking_auto_paused">Run auto-paused · Move to resume tracking</string>
-    <string name="notification_tracking_subtext">Live GPS run tracking</string>
 
     <!-- Target Run (Distance & Time) -->
     <string name="distance_custom">TARGET RUN</string>
@@ -207,7 +201,6 @@
     <string name="reward_export_unlocked_desc">Pro Export unlocked · Tap to share your CSV training log</string>
     <string name="reward_export_cta">Unlock</string>
     <string name="reward_export_share_cta">Export CSV</string>
-    <string name="ad_loading_try_again">Ad is still loading — please try again in a moment.</string>
     <string name="ad_unavailable_retry_msg">Rewarded ad is currently unavailable — please try again.</string>
     <string name="reward_focus_granted">15-minute Ad-Free Track Focus activated!</string>
     <string name="ad_status_ready">Ad Ready</string>
@@ -938,7 +931,6 @@
     <string name="long_run_best_distance_format">Best %1$s</string>
     <string name="custom_run_goal_time_format">Goal %1$s</string>
 
-    <string name="home_selected_distance_format">%1$s selected</string>
     <string name="home_locked_while_running">Locked while running</string>
     <string name="home_target_meters_goal_format">%1$dm Goal</string>
     <string name="home_target_pill_time_format">%1$dm · %2$s</string>
@@ -1244,7 +1236,6 @@
     <string name="map_options_terrain_title">Terrain</string>
     <string name="map_terrain_aspect">Aspect</string>
     <string name="map_terrain_avalanche">Avalanche\nGradient</string>
-    <string name="map_terrain_avalanche_single">Avalanche Gradient</string>
     <string name="map_terrain_gradient">Gradient</string>
     <string name="map_options_info_heatmaps_title">Running Heatmaps</string>
     <string name="map_options_info_heatmaps_body">Visualizes your recorded running trails on the live map. Choose Global or Personal to see all saved runs, Weekly for the last 7 days, or Night for high-contrast twilight glow.</string>
@@ -1254,7 +1245,6 @@
     <string name="map_options_info_terrain_body">Applies slope, aspect, and gradient overlays with elevated 3D perspective to help evaluate hills and trail incline before you run.</string>
     <string name="map_options_info_desc">About %1$s</string>
     <string name="map_options_got_it">Got it</string>
-    <string name="map_hud_compass_desc">Compass · Reset north</string>
     <string name="map_hud_compass_north">N</string>
 
     <!-- GitHub Release Update Checker, What's New & Local Crash Reports -->

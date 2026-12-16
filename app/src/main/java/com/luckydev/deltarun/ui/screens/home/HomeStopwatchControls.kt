@@ -226,13 +226,13 @@ internal fun StopwatchControls(
                         }
                     }
 
-                    OutlinedButton(
+                    ScalePressOutlinedButton(
                         onClick = onNewRun,
+                        animationsEnabled = animationsEnabled,
                         border = BorderStroke(0.75.dp, colors.hairline),
-                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .height(48.dp)
                             .testTag("discard_paused_button")
                     ) {
                         Icon(
@@ -275,10 +275,10 @@ internal fun StopwatchControls(
                         )
                     }
 
-                    OutlinedButton(
+                    ScalePressOutlinedButton(
                         onClick = onShareHighlight,
+                        animationsEnabled = animationsEnabled,
                         border = BorderStroke(0.75.dp, colors.accent.copy(alpha = 0.45f)),
-                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -334,6 +334,35 @@ private fun ScalePressButton(
         ),
         border = border,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier
+            .scale(scale)
+            .minimumInteractiveComponentSize()
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun ScalePressOutlinedButton(
+    onClick: () -> Unit,
+    animationsEnabled: Boolean,
+    border: BorderStroke,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && animationsEnabled) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "outlined_btn_scale"
+    )
+
+    OutlinedButton(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        border = border,
+        shape = RoundedCornerShape(14.dp),
         modifier = modifier
             .scale(scale)
             .minimumInteractiveComponentSize()

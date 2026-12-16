@@ -1,5 +1,12 @@
 package com.luckydev.deltarun.ui.screens.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -52,14 +60,46 @@ internal fun StopwatchDial(
     val isPaused = uiState.status == StopwatchStatus.PAUSED
     val isCompleted = uiState.status == StopwatchStatus.COMPLETED
 
-    val ringAccent = when {
+    val targetRingAccent = when {
         isRunning -> colors.accent
         isPaused -> colors.warning
         isCompleted -> colors.accent
         else -> colors.hairline
     }
+    val ringAccent by animateColorAsState(
+        targetValue = targetRingAccent,
+        animationSpec = tween(if (animationsEnabled) 220 else 0),
+        label = "dial_ring_accent"
+    )
+    val runningHaloAlpha = if (isRunning && animationsEnabled) {
+        val infiniteTransition = rememberInfiniteTransition(label = "dial_running_halo")
+        val animAlpha by infiniteTransition.animateFloat(
+            initialValue = 0.14f,
+            targetValue = 0.38f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dial_halo_alpha"
+        )
+        animAlpha
+    } else {
+        0f
+    }
 
     val secondsFraction = ((uiState.elapsedMs % 60_000L) / 60_000f)
+    val rawSweep = when {
+        isCompleted -> 360f
+        uiState.elapsedMs > 0L -> (secondsFraction * 360f).coerceAtLeast(3f)
+        else -> 0f
+    }
+    val animatedSweep by animateFloatAsState(
+        targetValue = rawSweep,
+        animationSpec = tween(
+            durationMillis = if (animationsEnabled && (isCompleted || uiState.elapsedMs == 0L)) 240 else 0
+        ),
+        label = "dial_sweep_angle"
+    )
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth(),
@@ -136,12 +176,19 @@ internal fun StopwatchDial(
                     style = Stroke(width = 5.dp.toPx())
                 )
 
-                val sweep = when {
-                    isCompleted -> 360f
-                    uiState.elapsedMs > 0L -> (secondsFraction * 360f).coerceAtLeast(3f)
-                    else -> 0f
-                }
+                val sweep = animatedSweep
                 if (sweep > 0f) {
+                    if (runningHaloAlpha > 0f) {
+                        drawArc(
+                            color = ringAccent.copy(alpha = runningHaloAlpha * 0.45f),
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = Offset(center.x - trackRadius, center.y - trackRadius),
+                            size = Size(trackRadius * 2f, trackRadius * 2f),
+                            style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
                     drawArc(
                         color = ringAccent,
                         startAngle = -90f,
@@ -159,8 +206,8 @@ internal fun StopwatchDial(
                             center.y + (trackRadius * sin(tipAngleRad)).toFloat()
                         )
                         drawCircle(
-                            color = ringAccent.copy(alpha = 0.25f),
-                            radius = 7.dp.toPx(),
+                            color = ringAccent.copy(alpha = if (runningHaloAlpha > 0f) runningHaloAlpha else 0.25f),
+                            radius = if (runningHaloAlpha > 0f) 8.5.dp.toPx() else 7.dp.toPx(),
                             center = tipOffset
                         )
                         drawCircle(
@@ -211,6 +258,15 @@ internal fun StopwatchDial(
                         maxLines = 1
                     )
                     if (showCentiseconds) {
+                        val centisecondsColor by animateColorAsState(
+                            targetValue = if (isRunning || isCompleted) {
+                                if (colors.isDark) colors.accent else colors.primaryText
+                            } else {
+                                colors.secondaryText
+                            },
+                            animationSpec = tween(if (animationsEnabled) 220 else 0),
+                            label = "dial_centiseconds_color"
+                        )
                         Text(
                             text = TimeFormatter.formatCentiseconds(uiState.elapsedMs),
                             style = TextStyle(
@@ -219,11 +275,7 @@ internal fun StopwatchDial(
                                 lineHeight = (42f * dialScale).sp,
                                 letterSpacing = 1.sp,
                                 fontFeatureSettings = "tnum",
-                                color = if (isRunning || isCompleted) {
-                                    if (colors.isDark) colors.accent else colors.primaryText
-                                } else {
-                                    colors.secondaryText
-                                }
+                                color = centisecondsColor
                             ),
                             maxLines = 1,
                             modifier = Modifier.padding(bottom = (6f * dialScale).dp)
@@ -245,7 +297,8 @@ internal fun StopwatchDial(
                         targetTimeSeconds = uiState.customTargetTimeSeconds,
                         targetPaceSecPerKm = uiState.targetPaceSecPerKm,
                         elapsedMs = uiState.elapsedMs,
-                        isRunning = isRunning
+                        isRunning = isRunning,
+                        animationsEnabled = animationsEnabled
                     )
                 }
             }
@@ -258,12 +311,22 @@ private fun TargetGoalCompactChip(
     targetTimeSeconds: Int,
     targetPaceSecPerKm: Int,
     elapsedMs: Long,
-    isRunning: Boolean
+    isRunning: Boolean,
+    animationsEnabled: Boolean
 ) {
     val colors = LocalDeltaRunColors.current
     val targetMs = targetTimeSeconds * 1000L
     val overBudget = isRunning && elapsedMs > targetMs
-    val tint = if (overBudget) colors.danger else colors.secondaryAccent
+    val tint by animateColorAsState(
+        targetValue = if (overBudget) colors.danger else colors.secondaryAccent,
+        animationSpec = tween(if (animationsEnabled) 200 else 0),
+        label = "target_goal_tint"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (overBudget) colors.danger else colors.primaryText,
+        animationSpec = tween(if (animationsEnabled) 200 else 0),
+        label = "target_goal_text"
+    )
     Surface(
         color = tint.copy(alpha = 0.12f),
         shape = RoundedCornerShape(10.dp)
@@ -279,7 +342,7 @@ private fun TargetGoalCompactChip(
                 fontWeight = FontWeight.Medium,
                 fontSize = 10.sp,
                 fontFeatureSettings = "tnum",
-                color = if (overBudget) colors.danger else colors.primaryText
+                color = textColor
             ),
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )

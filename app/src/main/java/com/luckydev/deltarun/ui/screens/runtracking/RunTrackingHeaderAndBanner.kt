@@ -232,6 +232,7 @@ internal fun HeaderActionPill(
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(0.5.dp, colors.hairline),
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .testTag(testTag)
@@ -285,6 +286,7 @@ internal fun UnifiedGpsChip(
             color = if (!gpsTelemetry.hasPermission) colors.danger.copy(alpha = 0.6f) else colors.hairline
         ),
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = !gpsTelemetry.hasPermission, onClick = onRequestPermission)
     ) {

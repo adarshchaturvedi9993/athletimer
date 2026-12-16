@@ -60,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
@@ -377,7 +378,7 @@ fun SplashScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .alpha(textAlpha.value)
-                    .offset(y = textSlide.value.dp)
+                    .offset { IntOffset(0, textSlide.value.dp.roundToPx()) }
             ) {
                 Text(
                     text = stringResource(R.string.app_name).uppercase(),
@@ -429,7 +430,7 @@ fun SplashScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 24.dp)
                 .alpha(footerAlpha.value)
-                .offset(y = footerSlide.value.dp)
+                .offset { IntOffset(0, footerSlide.value.dp.roundToPx()) }
                 .testTag("splash_branding_footer")
         ) {
             Row(

@@ -1,5 +1,11 @@
 package com.luckydev.deltarun.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,7 +83,9 @@ internal fun SettingsStopwatchControlsSection(
     onSetVolumeAllowWhenMusicPlaying: (Boolean) -> Unit,
     onSetStopConfirmation: (Boolean) -> Unit,
     onSetKeepScreenAwake: (Boolean) -> Unit,
-    onSetAutoPauseEnabled: (Boolean) -> Unit
+    onSetAutoPauseEnabled: (Boolean) -> Unit,
+    onSetWarmUpGuideEnabled: (Boolean) -> Unit = {},
+    onSetCoolDownGuideEnabled: (Boolean) -> Unit = {}
 ) {
     val colors = LocalDeltaRunColors.current
     SettingsSection(title = stringResource(R.string.settings_section_stopwatch)) {
@@ -105,15 +113,23 @@ internal fun SettingsStopwatchControlsSection(
             onCheckedChange = onSetVolumeControlsEnabled,
             testTag = "switch_volume_controls"
         )
-        if (settings.volumeControlsEnabled) {
-            HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
-            SettingsToggleRow(
-                title = stringResource(R.string.settings_volume_music_title),
-                subtitle = stringResource(R.string.settings_volume_music_desc),
-                checked = settings.volumeAllowWhenMusicPlaying,
-                onCheckedChange = onSetVolumeAllowWhenMusicPlaying,
-                testTag = "switch_volume_music"
-            )
+        AnimatedVisibility(
+            visible = settings.volumeControlsEnabled,
+            enter = fadeIn(tween(if (settings.animationsEnabled) 180 else 0)) +
+                expandVertically(tween(if (settings.animationsEnabled) 200 else 0)),
+            exit = fadeOut(tween(if (settings.animationsEnabled) 150 else 0)) +
+                shrinkVertically(tween(if (settings.animationsEnabled) 180 else 0))
+        ) {
+            Column {
+                HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_volume_music_title),
+                    subtitle = stringResource(R.string.settings_volume_music_desc),
+                    checked = settings.volumeAllowWhenMusicPlaying,
+                    onCheckedChange = onSetVolumeAllowWhenMusicPlaying,
+                    testTag = "switch_volume_music"
+                )
+            }
         }
         HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
         SettingsToggleRow(
@@ -156,6 +172,22 @@ internal fun SettingsStopwatchControlsSection(
             onIncrease = {
                 onSetSprintStartMarksPauseSec(settings.sprintStartMarksPauseSec + 1)
             }
+        )
+        HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+        SettingsToggleRow(
+            title = stringResource(R.string.settings_warm_up_guide),
+            subtitle = stringResource(R.string.settings_warm_up_guide_desc),
+            checked = settings.warmUpGuideEnabled,
+            onCheckedChange = onSetWarmUpGuideEnabled,
+            testTag = "switch_warm_up_guide"
+        )
+        HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+        SettingsToggleRow(
+            title = stringResource(R.string.settings_cool_down_guide),
+            subtitle = stringResource(R.string.settings_cool_down_guide_desc),
+            checked = settings.coolDownGuideEnabled,
+            onCheckedChange = onSetCoolDownGuideEnabled,
+            testTag = "switch_cool_down_guide"
         )
     }
 }
@@ -249,7 +281,8 @@ private fun MarksPauseStepperRow(
 internal fun SettingsDisplayFeedbackSection(
     settings: AppSettings,
     onSetShowCentiseconds: (Boolean) -> Unit,
-    onSetHapticFeedbackEnabled: (Boolean) -> Unit
+    onSetHapticFeedbackEnabled: (Boolean) -> Unit,
+    onSetAnimationsEnabled: (Boolean) -> Unit = {}
 ) {
     val colors = LocalDeltaRunColors.current
     SettingsSection(title = stringResource(R.string.settings_section_display)) {
@@ -267,6 +300,14 @@ internal fun SettingsDisplayFeedbackSection(
             checked = settings.hapticFeedbackEnabled,
             onCheckedChange = onSetHapticFeedbackEnabled,
             testTag = "switch_haptics"
+        )
+        HorizontalDivider(thickness = 0.5.dp, color = colors.hairline, modifier = Modifier.padding(vertical = 10.dp))
+        SettingsToggleRow(
+            title = stringResource(R.string.settings_animation),
+            subtitle = stringResource(R.string.settings_animation_desc),
+            checked = settings.animationsEnabled,
+            onCheckedChange = onSetAnimationsEnabled,
+            testTag = "switch_animations"
         )
     }
 }

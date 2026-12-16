@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -556,6 +557,7 @@ fun PermissionActionRow(
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(0.5.dp, if (enabled) colors.accent.copy(alpha = 0.6f) else colors.hairline),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .height(34.dp)
                     .testTag(testTag)
             ) {

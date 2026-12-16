@@ -1,7 +1,12 @@
 package com.luckydev.deltarun.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -287,7 +292,12 @@ fun StatsScreen(
             }
 
             // 2. Health Connect CTA Banner when disconnected / needs permissions / update
-            if (!healthConnectState.hasAllPermissions) {
+            val hcBannerAnimMs = if (settings.animationsEnabled) 220 else 0
+            AnimatedVisibility(
+                visible = !healthConnectState.hasAllPermissions,
+                enter = fadeIn(tween(hcBannerAnimMs)) + expandVertically(tween(hcBannerAnimMs)),
+                exit = fadeOut(tween(hcBannerAnimMs)) + shrinkVertically(tween(hcBannerAnimMs))
+            ) {
                 HealthConnectBannerCard(
                     healthState = healthConnectState,
                     onConnectClick = onRequestHealthConnectPermissions,

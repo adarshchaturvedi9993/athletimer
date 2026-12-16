@@ -1,3 +1,8 @@
+## 7 | v1.0.0
+- Unified the centered DeltaRun emblem across app icons, splash screen, navigation rail, widgets, notifications, and share cards.
+- Refined responsive motion and micro-animations across stopwatch, distance selector, and training tabs.
+- Expanded Settings controls for animations, warm-up stretch guides, and cool-down stretch guides.
+
 ## 6 | v2.1.0
 - Check for app updates from GitHub Releases in Settings, or turn on a once-a-day check.
 - See what changed after an update or read the full changelog anytime in Settings under About.

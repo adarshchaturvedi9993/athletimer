@@ -1,6 +1,7 @@
 package com.luckydev.deltarun.ui.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -73,6 +74,7 @@ internal fun HomeHeaderBar(
     backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
     healthConnectState: HealthConnectUiState = HealthConnectUiState(),
     isMusicPlaying: Boolean = false,
+    isRunning: Boolean = false,
     onOpenBackgroundPermissions: () -> Unit = {},
     onOpenVolumeMusicPrompt: () -> Unit = onNavigateToSettings
 ) {
@@ -125,6 +127,8 @@ internal fun HomeHeaderBar(
                 DeltaRunMark(
                     accentColor = colors.accent,
                     secondaryColor = colors.secondaryAccent,
+                    isActive = isRunning,
+                    animationsEnabled = settings.animationsEnabled,
                     modifier = Modifier.size(40.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -150,14 +154,12 @@ internal fun HomeHeaderBar(
 
             Surface(
                 color = colors.surfaceSubtle,
-                shape = CircleShape
+                shape = CircleShape,
+                modifier = Modifier.minimumInteractiveComponentSize()
             ) {
                 IconButton(
                     onClick = onNavigateToSettings,
-                    modifier = Modifier
-                        .size(42.dp)
-                        .minimumInteractiveComponentSize()
-                        .testTag("header_settings_button")
+                    modifier = Modifier.testTag("header_settings_button")
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
@@ -169,6 +171,17 @@ internal fun HomeHeaderBar(
             }
         }
 
+        val animatedPermTint by animateColorAsState(
+            targetValue = permTint,
+            animationSpec = tween(if (settings.animationsEnabled) 220 else 0),
+            label = "perm_pill_tint"
+        )
+        val animatedVolTint by animateColorAsState(
+            targetValue = volTint,
+            animationSpec = tween(if (settings.animationsEnabled) 220 else 0),
+            label = "vol_pill_tint"
+        )
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -177,9 +190,10 @@ internal fun HomeHeaderBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                color = permTint.copy(alpha = if (colors.isDark) 0.13f else 0.10f),
+                color = animatedPermTint.copy(alpha = if (colors.isDark) 0.13f else 0.10f),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onOpenBackgroundPermissions)
                     .testTag("home_permission_status_pill")
@@ -192,13 +206,13 @@ internal fun HomeHeaderBar(
                     Icon(
                         imageVector = if (allReady) Icons.Filled.GppGood else Icons.Filled.SecurityUpdateWarning,
                         contentDescription = permLabel,
-                        tint = permTint,
+                        tint = animatedPermTint,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = permLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (allReady && !colors.isDark) colors.primaryText else permTint,
+                            color = if (allReady && !colors.isDark) colors.primaryText else animatedPermTint,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 10.sp,
                             letterSpacing = 0.4.sp
@@ -212,6 +226,7 @@ internal fun HomeHeaderBar(
                 color = colors.surfaceSubtle,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onOpenVolumeMusicPrompt)
                     .testTag("home_volume_status_pill")
@@ -224,7 +239,7 @@ internal fun HomeHeaderBar(
                     Icon(
                         imageVector = volIcon,
                         contentDescription = volLabel,
-                        tint = volTint,
+                        tint = animatedVolTint,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(

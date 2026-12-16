@@ -1,10 +1,14 @@
 package com.luckydev.deltarun.ui.screens.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,9 +35,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -204,11 +210,24 @@ private fun SprintSegmentTab(
         label = "sprint_segment_sub"
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && animationsEnabled) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "sprint_segment_scale"
+    )
+
     Surface(
         modifier = modifier
+            .scale(scale)
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(12.dp),
         color = containerColor
     ) {
@@ -297,11 +316,24 @@ private fun RunModeCard(
         label = "mode_card_icon_tint"
     )
 
+    val modeInteractionSource = remember { MutableInteractionSource() }
+    val modePressed by modeInteractionSource.collectIsPressedAsState()
+    val modeScale by animateFloatAsState(
+        targetValue = if (modePressed && animationsEnabled) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "mode_card_scale"
+    )
+
     Surface(
         modifier = modifier
+            .scale(modeScale)
             .defaultMinSize(minHeight = 60.dp)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = modeInteractionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(16.dp),
         color = bgColor,
         border = BorderStroke(if (isSelected) 1.25.dp else 0.5.dp, borderColor)

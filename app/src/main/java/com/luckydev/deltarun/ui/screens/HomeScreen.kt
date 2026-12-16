@@ -145,6 +145,7 @@ fun HomeScreen(
                 backgroundReadiness = backgroundReadiness,
                 healthConnectState = healthConnectState,
                 isMusicPlaying = isMusicPlaying,
+                isRunning = uiState.status == StopwatchStatus.RUNNING,
                 onOpenBackgroundPermissions = onOpenBackgroundPermissions,
                 onOpenVolumeMusicPrompt = onOpenVolumeMusicPrompt
             )

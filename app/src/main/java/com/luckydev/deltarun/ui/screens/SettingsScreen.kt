@@ -212,13 +212,16 @@ fun SettingsScreen(
                 onSetVolumeAllowWhenMusicPlaying = settingsViewModel::setVolumeAllowWhenMusicPlaying,
                 onSetStopConfirmation = settingsViewModel::setStopConfirmation,
                 onSetKeepScreenAwake = settingsViewModel::setKeepScreenAwake,
-                onSetAutoPauseEnabled = settingsViewModel::setAutoPauseEnabled
+                onSetAutoPauseEnabled = settingsViewModel::setAutoPauseEnabled,
+                onSetWarmUpGuideEnabled = settingsViewModel::setWarmUpGuideEnabled,
+                onSetCoolDownGuideEnabled = settingsViewModel::setCoolDownGuideEnabled
             )
 
             SettingsDisplayFeedbackSection(
                 settings = settings,
                 onSetShowCentiseconds = settingsViewModel::setShowCentiseconds,
-                onSetHapticFeedbackEnabled = settingsViewModel::setHapticFeedbackEnabled
+                onSetHapticFeedbackEnabled = settingsViewModel::setHapticFeedbackEnabled,
+                onSetAnimationsEnabled = settingsViewModel::setAnimationsEnabled
             )
 
             SettingsPermissionsSection(

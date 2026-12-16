@@ -54,11 +54,11 @@ class AppPrivacyAndWipeTest {
     }
 
     @Test
-    fun `app identity matches DeltaRun, com luckydev deltarun and version 2_2_0`() {
+    fun `app identity matches DeltaRun, com luckydev deltarun and version 1_0_0`() {
         assertEquals("DeltaRun", context.getString(R.string.app_name))
         assertEquals("com.luckydev.deltarun", BuildConfig.APPLICATION_ID)
         assertEquals(7, BuildConfig.VERSION_CODE)
-        assertEquals("2.2.0", BuildConfig.VERSION_NAME)
+        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
 
         val loadingState: HistoryUiState = HistoryUiState.Loading
         val emptyState: HistoryUiState = HistoryUiState.Empty(hasAnySessions = false)

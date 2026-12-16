@@ -208,6 +208,7 @@ internal fun RewardUnlockInlineBar(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .height(40.dp)
                 .testTag("share_unlock_rewarded_button")
         ) {

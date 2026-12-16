@@ -3,6 +3,15 @@ package com.luckydev.deltarun.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -154,7 +163,12 @@ fun HistoryScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.animateContentSize(
+                        animationSpec = if (settings.animationsEnabled) spring() else snap()
+                    )
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -166,7 +180,13 @@ fun HistoryScreen(
                                 color = colors.primaryText
                             )
                         )
-                        if (allSessionsCount > 0) {
+                        AnimatedVisibility(
+                            visible = allSessionsCount > 0,
+                            enter = fadeIn(tween(if (settings.animationsEnabled) 200 else 0)) +
+                                scaleIn(initialScale = if (settings.animationsEnabled) 0.9f else 1f),
+                            exit = fadeOut(tween(if (settings.animationsEnabled) 150 else 0)) +
+                                scaleOut(targetScale = if (settings.animationsEnabled) 0.9f else 1f)
+                        ) {
                             Surface(
                                 color = colors.surfaceSubtle,
                                 shape = RoundedCornerShape(50),
