@@ -26,10 +26,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.BuildConfig
 import com.luckydev.deltarun.R
+import com.luckydev.deltarun.ui.components.DeltaRunMark
 import com.luckydev.deltarun.ui.legal.LegalConfig
 import com.luckydev.deltarun.ui.legal.LegalDocumentType
+import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -49,6 +52,34 @@ internal fun SettingsAboutSection(
 ) {
     val colors = LocalDeltaRunColors.current
     SettingsSection(title = stringResource(R.string.settings_section_about)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+        ) {
+            DeltaRunMark(
+                accentColor = colors.accent,
+                secondaryColor = colors.secondaryAccent,
+                modifier = Modifier.size(44.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.app_name).uppercase(),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = BebasNeueFontFamily,
+                        fontSize = 22.sp,
+                        letterSpacing = 1.8.sp,
+                        color = colors.primaryText
+                    )
+                )
+                Text(
+                    text = stringResource(R.string.about_designed_by),
+                    style = MaterialTheme.typography.labelLarge.copy(color = colors.secondaryAccent)
+                )
+            }
+        }
         AboutInfoRow(
             label = stringResource(R.string.about_version_label),
             value = stringResource(
@@ -59,11 +90,6 @@ internal fun SettingsAboutSection(
         )
         Spacer(modifier = Modifier.height(6.dp))
         AboutInfoRow(label = stringResource(R.string.about_package_label), value = BuildConfig.APPLICATION_ID)
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.about_designed_by),
-            style = MaterialTheme.typography.titleMedium.copy(color = colors.secondaryAccent)
-        )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.about_privacy_statement),

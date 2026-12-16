@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,12 +16,18 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -30,6 +37,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdLoadStatus
 import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.LocalRewardUnavailableNotice
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -51,16 +59,36 @@ fun ShareHighlightStudioDialog(
     val colors = LocalDeltaRunColors.current
     var pendingUnlockTemplate by remember { mutableStateOf<HighlightTemplateStyle?>(null) }
     val isSelectedUnlocked = HighlightTemplateStyle.isTemplateUnlocked(state.selectedStyle, unlockedTemplateIds)
+    val dialogSnackbarHostState = remember { SnackbarHostState() }
+    val rewardUnavailableNotice = LocalRewardUnavailableNotice.current
+
+    LaunchedEffect(rewardUnavailableNotice?.id) {
+        val notice = rewardUnavailableNotice
+        if (notice == null) {
+            dialogSnackbarHostState.currentSnackbarData?.dismiss()
+        } else {
+            dialogSnackbarHostState.currentSnackbarData?.dismiss()
+            val result = dialogSnackbarHostState.showSnackbar(
+                message = notice.message,
+                actionLabel = notice.retryLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                notice.onRetry()
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = colors.background
-        ) {
-            Column(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = colors.background
+            ) {
+                Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -140,6 +168,15 @@ fun ShareHighlightStudioDialog(
                     )
                 }
             }
+        }
+
+            SnackbarHost(
+                hostState = dialogSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            )
         }
     }
 

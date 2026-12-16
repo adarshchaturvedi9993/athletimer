@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import com.luckydev.deltarun.map.MapTypeOption
 import com.luckydev.deltarun.map.MapVisualStyle
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.CustomTargetConfigModalSheet
 import com.luckydev.deltarun.ui.components.LocationDisclosureMode
@@ -73,6 +75,12 @@ fun CustomRunFullScreen(
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
     var showEditTargetSheet by remember { mutableStateOf(false) }
     var showLocationDisclosure by remember { mutableStateOf(false) }
+    val reportRunDialogOpen = LocalReportRunDialogOpen.current
+    val anyLocalDialogOpen = showEditTargetSheet || showLocationDisclosure
+    DisposableEffect(anyLocalDialogOpen) {
+        reportRunDialogOpen("custom_run", anyLocalDialogOpen)
+        onDispose { reportRunDialogOpen("custom_run", false) }
+    }
     val targetMeters = uiState.customTargetMeters.coerceAtLeast(1)
 
     val permissionsToRequest = remember {

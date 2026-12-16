@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -202,7 +203,8 @@ fun ProWidgetsCatalogList(
                 ctaLabel = ctaLabel,
                 onActionClick = onClickAction,
                 buttonTestTag = "${spec.testTag}_cta",
-                accentColor = colors.accent
+                accentColor = colors.accent,
+                isAdLoading = !isUnlocked && adsUiState.isNetworkConnected && adsUiState.rewardedStatus == AdLoadStatus.LOADING
             )
         }
 
@@ -226,7 +228,8 @@ private fun WidgetCatalogFooterRow(
     ctaLabel: String,
     onActionClick: () -> Unit,
     buttonTestTag: String,
-    accentColor: Color
+    accentColor: Color,
+    isAdLoading: Boolean = false
 ) {
     val colors = LocalDeltaRunColors.current
     val badgeBg = when {
@@ -352,11 +355,19 @@ private fun WidgetCatalogFooterRow(
                 ),
                 modifier = Modifier.testTag(buttonTestTag)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = "$ctaLabel $title",
-                    modifier = Modifier.size(15.dp)
-                )
+                if (isAdLoading) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = if (colors.isDark) colors.background else Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = "$ctaLabel $title",
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = ctaLabel,

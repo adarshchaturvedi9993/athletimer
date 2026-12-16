@@ -40,6 +40,16 @@ val DeltaRunAmberGold = Color(0xFFF59E0B)
 val DeltaRunAmberGoldLight = Color(0xFFB45309)
 val DeltaRunGoldPeak = Color(0xFFFDE68A)
 
+// Splash Screen Light Brand Canvas Tokens
+val SplashWhiteCanvas = Color(0xFFFFFFFF)
+val SplashWarmMist = Color(0xFFFFF6F5)
+val SplashCrimsonMist = Color(0xFFFCEAEB)
+val SplashInkPrimary = Color(0xFF1E0B0F)
+val SplashInkSecondary = Color(0xFF703B44)
+val SplashTrackCrimson = Color(0xFFD91826)
+val SplashTrackDeep = Color(0xFF9E0B1A)
+val SplashSwooshGold = Color(0xFFF5A623)
+
 // Semantic Status & Analytics Tokens
 val EmeraldSuccess = Color(0xFF22C55E)
 val EmeraldSuccessDark = Color(0xFF15803D)

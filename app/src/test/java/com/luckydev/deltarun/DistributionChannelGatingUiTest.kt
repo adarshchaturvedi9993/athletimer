@@ -153,7 +153,6 @@ class DistributionChannelGatingUiTest {
         override val nativeStatus: StateFlow<AdLoadStatus> = MutableStateFlow(AdLoadStatus.IDLE)
         override val nativeAd: StateFlow<com.google.android.gms.ads.nativead.NativeAd?> = MutableStateFlow(null)
         override val isRewardedReady: StateFlow<Boolean> = MutableStateFlow(false)
-        override val isRewardedInterstitialReady: StateFlow<Boolean> = MutableStateFlow(false)
         override val isInterstitialReady: StateFlow<Boolean> = MutableStateFlow(false)
         override val proInsightsUnlocked: StateFlow<Boolean> = MutableStateFlow(false)
         override val shareAndExportUnlocked: StateFlow<Boolean> = MutableStateFlow(false)
@@ -170,14 +169,17 @@ class DistributionChannelGatingUiTest {
         override fun retryAllAds() = Unit
         override fun markColdStartSplashFinished(activity: android.app.Activity) = Unit
         override fun enableForegroundAppOpenOnly() = Unit
+        override fun suppressNextAppOpen() = Unit
         override fun isAdFreeFocusActive(): Boolean = false
         override fun canShowAutoRunAd(runElapsedMs: Long, nowMs: Long): Boolean = false
+        override fun grantFocusWindow(minutes: Int) = Unit
         override fun remainingFocusMinutes(): Int = 0
         override fun loadAppOpenAd() = Unit
         override fun showAppOpenIfAvailable(activity: android.app.Activity, onComplete: () -> Unit) = onComplete()
         override fun loadInterstitialAd() = Unit
         override fun showInterstitialAfterRun(activity: android.app.Activity, onComplete: () -> Unit) = onComplete()
         override fun loadRewardedAd(forceRetry: Boolean) = Unit
+        override fun loadRewardedInterstitialAd(forceRetry: Boolean) = Unit
         override fun showRewardedAd(
             activity: android.app.Activity,
             onRewardEarned: () -> Unit,
@@ -189,13 +191,6 @@ class DistributionChannelGatingUiTest {
             runElapsedMs: Long,
             onComplete: () -> Unit
         ) = onComplete()
-        override fun loadRewardedInterstitialAd(forceRetry: Boolean) = Unit
-        override fun showRewardedInterstitialAd(
-            activity: android.app.Activity,
-            onRewardEarned: () -> Unit,
-            onUnavailable: () -> Unit,
-            onDismissed: () -> Unit
-        ) = Unit
         override fun loadNativeAd(forceRetry: Boolean) = Unit
     }
 

@@ -163,7 +163,7 @@ internal fun DeltaRunRootLongRunWorkspace(
         onResumeInterrupted = viewModel::resumeInterruptedSession,
         onDiscardInterrupted = viewModel::discardInterruptedSession,
         unlockedTemplateIds = unlockedShareTemplates,
-        rewardedAdStatus = adsUiState.rewardedStatus,
+        rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
         isNetworkConnected = adsUiState.isNetworkConnected,
         onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate
     )
@@ -232,7 +232,7 @@ internal fun DeltaRunRootCustomRunWorkspace(
         onResumeInterrupted = viewModel::resumeInterruptedSession,
         onDiscardInterrupted = viewModel::discardInterruptedSession,
         unlockedTemplateIds = unlockedShareTemplates,
-        rewardedAdStatus = adsUiState.rewardedStatus,
+        rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
         isNetworkConnected = adsUiState.isNetworkConnected,
         onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
         onToggleStartSequence = viewModel::toggleRunStartSequence

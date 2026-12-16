@@ -8,8 +8,8 @@ import com.luckydev.deltarun.widget.DeltaRunWidgetCatalog
  * without deleting implementation code.
  *
  * Default ad setup enables Banner, post-run Interstitial, Rewarded, App-Open,
- * and Native ads, while keeping Rewarded Interstitial and automatic post-run
- * Rewarded priority disabled by default.
+ * and Native ads, while keeping automatic post-run Rewarded priority disabled
+ * by default.
  */
 object FeatureFlags {
     const val enableHumanAnatomyRenderer: Boolean = true
@@ -18,8 +18,8 @@ object FeatureFlags {
     const val enableBannerAds: Boolean = true
     const val enablePostRunInterstitialAds: Boolean = true
     const val enableRewardedAds: Boolean = true
+    const val enableRewardedInterstitialAds: Boolean = true
     const val enableAppOpenAds: Boolean = true
-    const val enableRewardedInterstitialAds: Boolean = false
     const val enableNativeAds: Boolean = true
     const val preferRewardedOnRunCompleted: Boolean = false
 
@@ -47,8 +47,8 @@ interface FeatureFlagsProvider {
     val enableBannerAds: Boolean
     val enablePostRunInterstitialAds: Boolean
     val enableRewardedAds: Boolean
-    val enableAppOpenAds: Boolean
     val enableRewardedInterstitialAds: Boolean
+    val enableAppOpenAds: Boolean
     val enableNativeAds: Boolean
     val preferRewardedOnRunCompleted: Boolean
 
@@ -100,8 +100,8 @@ object DefaultFeatureFlagsProvider : FeatureFlagsProvider {
     override val enableBannerAds: Boolean = FeatureFlags.enableBannerAds
     override val enablePostRunInterstitialAds: Boolean = FeatureFlags.enablePostRunInterstitialAds
     override val enableRewardedAds: Boolean = FeatureFlags.enableRewardedAds
-    override val enableAppOpenAds: Boolean = FeatureFlags.enableAppOpenAds
     override val enableRewardedInterstitialAds: Boolean = FeatureFlags.enableRewardedInterstitialAds
+    override val enableAppOpenAds: Boolean = FeatureFlags.enableAppOpenAds
     override val enableNativeAds: Boolean = FeatureFlags.enableNativeAds
     override val preferRewardedOnRunCompleted: Boolean = FeatureFlags.preferRewardedOnRunCompleted
 

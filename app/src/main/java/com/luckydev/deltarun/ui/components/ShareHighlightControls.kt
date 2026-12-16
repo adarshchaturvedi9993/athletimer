@@ -287,11 +287,19 @@ internal fun ShareTemplateUnlockDialog(
                 ),
                 modifier = Modifier.testTag("confirm_unlock_share_template")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayCircleFilled,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
+                if (rewardedAdStatus == AdLoadStatus.LOADING && isNetworkConnected) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.PlayCircleFilled,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = ctaText,

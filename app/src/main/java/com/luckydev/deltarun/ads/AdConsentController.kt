@@ -158,11 +158,19 @@ internal class AdConsentController(
     var lastConsentUpdateSucceeded: Boolean = false
         private set
 
+    private val _isConsentFlowInProgressFlow = MutableStateFlow(false)
+    val isConsentFlowInProgressFlow: StateFlow<Boolean> = _isConsentFlowInProgressFlow.asStateFlow()
+
     private val _canRequestAdsFlow = MutableStateFlow(false)
     val canRequestAdsFlow: StateFlow<Boolean> = _canRequestAdsFlow.asStateFlow()
 
     private val _isPrivacyOptionsRequired = MutableStateFlow(false)
     val isPrivacyOptionsRequired: StateFlow<Boolean> = _isPrivacyOptionsRequired.asStateFlow()
+
+    private fun setConsentFlowInProgress(inProgress: Boolean) {
+        isConsentFlowInProgress = inProgress
+        _isConsentFlowInProgressFlow.value = inProgress
+    }
 
     fun initializeConsentInfo() {
         consentGateway.getSnapshot()?.let { snapshot ->
@@ -184,7 +192,7 @@ internal class AdConsentController(
             return
         }
 
-        isConsentFlowInProgress = true
+        setConsentFlowInProgress(true)
         consentGateway.requestConsentInfoAndForm(
             activity = activity,
             onUpdateSucceeded = { snapshot ->
@@ -193,7 +201,7 @@ internal class AdConsentController(
             },
             onCompleted = { updateSucceeded, errorMessage, snapshot ->
                 lastConsentUpdateSucceeded = updateSucceeded
-                isConsentFlowInProgress = false
+                setConsentFlowInProgress(false)
                 hasCompletedConsentCheck = true
                 if (errorMessage != null) {
                     onError(errorMessage)
@@ -217,9 +225,9 @@ internal class AdConsentController(
             return
         }
         consentGateway.getSnapshot()
-        isConsentFlowInProgress = true
+        setConsentFlowInProgress(true)
         consentGateway.showPrivacyOptionsForm(activity) { errorMessage, snapshot ->
-            isConsentFlowInProgress = false
+            setConsentFlowInProgress(false)
             hasCompletedConsentCheck = true
             val allowed = syncConsentStatesFromSnapshot(snapshot)
             if (allowed) {

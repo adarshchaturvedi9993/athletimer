@@ -49,8 +49,8 @@ class AdShowRulesAndConsentTest {
         override var enableBannerAds: Boolean = DefaultFeatureFlagsProvider.enableBannerAds,
         override var enablePostRunInterstitialAds: Boolean = DefaultFeatureFlagsProvider.enablePostRunInterstitialAds,
         override var enableRewardedAds: Boolean = DefaultFeatureFlagsProvider.enableRewardedAds,
-        override var enableAppOpenAds: Boolean = DefaultFeatureFlagsProvider.enableAppOpenAds,
         override var enableRewardedInterstitialAds: Boolean = DefaultFeatureFlagsProvider.enableRewardedInterstitialAds,
+        override var enableAppOpenAds: Boolean = DefaultFeatureFlagsProvider.enableAppOpenAds,
         override var enableNativeAds: Boolean = DefaultFeatureFlagsProvider.enableNativeAds,
         override var preferRewardedOnRunCompleted: Boolean = DefaultFeatureFlagsProvider.preferRewardedOnRunCompleted,
         override var enableWidgetTodaySummary: Boolean = DefaultFeatureFlagsProvider.enableWidgetTodaySummary,
@@ -71,7 +71,6 @@ class AdShowRulesAndConsentTest {
     ) : FeatureFlagsProvider {
         fun enableAll() {
             enableAppOpenAds = true
-            enableRewardedInterstitialAds = true
             enableNativeAds = true
             preferRewardedOnRunCompleted = true
         }
@@ -220,7 +219,6 @@ class AdShowRulesAndConsentTest {
             assertEquals(AdLoadStatus.IDLE, state.appOpenStatus)
             assertEquals(AdLoadStatus.IDLE, state.interstitialStatus)
             assertEquals(AdLoadStatus.IDLE, state.rewardedStatus)
-            assertEquals(AdLoadStatus.IDLE, state.rewardedInterstitialStatus)
             assertEquals(AdLoadStatus.IDLE, state.nativeStatus)
 
             // Full-screen callbacks execute immediately without showing any ad before consent
@@ -534,7 +532,7 @@ class AdShowRulesAndConsentTest {
 
         try {
             adManager.initialize()
-            adManager.grantAdFreeFocusWindow(minutes = 15)
+            adManager.grantFocusWindow(minutes = 15)
             scheduler.runCurrent()
 
             assertTrue(adManager.isFocusModeActive.value)
@@ -639,7 +637,7 @@ class AdShowRulesAndConsentTest {
         )
 
         rules.recordAppOpenShown(now)
-        assertEquals(900_000L, AdShowRules.APP_OPEN_COOLDOWN_MS)
+        assertEquals(10_800_000L, AdShowRules.APP_OPEN_COOLDOWN_MS)
         assertFalse(
             rules.canShowAppOpen(
                 nowMs = now + AdShowRules.APP_OPEN_COOLDOWN_MS - 500L,

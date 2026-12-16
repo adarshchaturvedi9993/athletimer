@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import com.luckydev.deltarun.health.StatsTimeframe
 import com.luckydev.deltarun.share.FitnessStatsShareData
 import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.components.BestEffortsAndAchievementsCard
 import com.luckydev.deltarun.ui.components.BodyAndWellnessCard
 import com.luckydev.deltarun.ui.components.CategoryBreakdownCard
@@ -499,6 +501,16 @@ fun StatsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+
+    val reportDialogOpen = LocalReportRunDialogOpen.current
+    val anyStatsModalOpen = showGoalsSheet ||
+        showWeightDialog ||
+        showShareStatsDialog ||
+        shareWorkoutHighlight != null
+    DisposableEffect(anyStatsModalOpen) {
+        reportDialogOpen("stats_dialogs", anyStatsModalOpen)
+        onDispose { reportDialogOpen("stats_dialogs", false) }
     }
 
     if (showGoalsSheet) {

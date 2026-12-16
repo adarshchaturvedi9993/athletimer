@@ -174,16 +174,14 @@ object FitnessStatsHighlightRenderer {
         s: Float
     ) {
         val cy = (top + bottom) / 2f
-        val markSize = 46f * s
+        val markSize = 48f * s
         val markRect = RectF(left, cy - markSize / 2f, left + markSize, cy + markSize / 2f)
-        val markBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent }
-        canvas.drawRoundRect(markRect, 12f * s, 12f * s, markBg)
-
         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = markRect.centerX(),
             cy = markRect.centerY(),
-            sizePx = markSize * 0.78f,
+            sizePx = markSize,
             accentColor = palette.badgeTextOnAccent,
             secondaryColor = adjustAlpha(palette.badgeTextOnAccent, 0.78f),
             handColor = palette.badgeTextOnAccent

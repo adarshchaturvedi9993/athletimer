@@ -3,6 +3,8 @@ package com.luckydev.deltarun.di
 import android.app.Application
 import androidx.lifecycle.ViewModelProvider
 import com.luckydev.deltarun.ads.AdManager
+import com.luckydev.deltarun.ads.AppOpenTimestampStorage
+import com.luckydev.deltarun.ads.BannerAdHolder
 import com.luckydev.deltarun.ads.DeltaRunAdManager
 import com.luckydev.deltarun.audio.SoundPoolTickPlayer
 import com.luckydev.deltarun.audio.TickSoundPlayer
@@ -67,9 +69,19 @@ class AppContainer(
         clock = monotonicClock
     )
 
+    private val appOpenTimestampStorage: AppOpenTimestampStorage = object : AppOpenTimestampStorage {
+        override suspend fun getLastAppOpenShownAtMs(): Long =
+            preferencesRepository.getLastAppOpenShownAtMs()
+
+        override suspend fun setLastAppOpenShownAtMs(timestampMs: Long) {
+            preferencesRepository.setLastAppOpenShownAtMs(timestampMs)
+        }
+    }
+
     val adManager: AdManager = DeltaRunAdManager(
         application = application,
         featureFlags = featureFlagsProvider,
+        appOpenStorage = appOpenTimestampStorage,
         shouldBlockInterruptiveAd = {
             val state = stopwatchCoordinator.state.value
             state.isTimerOrSequenceActive ||
@@ -80,6 +92,11 @@ class AppContainer(
     ).apply {
         initialize()
     }
+
+    val bannerAdHolder: BannerAdHolder = BannerAdHolder(
+        application = application,
+        featureFlags = featureFlagsProvider
+    )
 
     val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker(
         distributionChannel = distributionChannel
@@ -107,6 +124,7 @@ class AppContainer(
     }
 
     fun release() {
+        bannerAdHolder.release()
         adManager.release()
         healthConnectManager.release()
         offlineMapRepository.release()

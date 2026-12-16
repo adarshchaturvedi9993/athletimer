@@ -308,7 +308,17 @@ fun DeltaRunNavigationRail(
     Row(modifier = Modifier.fillMaxHeight()) {
         NavigationRail(
             containerColor = colors.secondaryBackground,
-            contentColor = colors.primaryText
+            contentColor = colors.primaryText,
+            header = {
+                DeltaRunMark(
+                    accentColor = colors.accent,
+                    secondaryColor = colors.secondaryAccent,
+                    modifier = Modifier
+                        .padding(top = 8.dp, bottom = 10.dp)
+                        .size(36.dp)
+                        .testTag("rail_brand_logo")
+                )
+            }
         ) {
             tabs.forEach { tab ->
                 val isSelected = currentRoute == tab.route

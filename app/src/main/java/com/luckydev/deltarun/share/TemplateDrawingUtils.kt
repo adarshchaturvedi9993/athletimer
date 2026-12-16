@@ -135,6 +135,7 @@ internal object TemplateDrawingUtils {
     }
 
     fun drawDeltaRunLockup(
+        context: Context,
         canvas: Canvas,
         cx: Float,
         cy: Float,
@@ -159,6 +160,7 @@ internal object TemplateDrawingUtils {
         val startX = cx - totalW * 0.5f
 
         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = startX + markSizePx * 0.5f,
             cy = cy - wordmarkSizePx * 0.34f,
@@ -185,6 +187,7 @@ internal object TemplateDrawingUtils {
         var y = startY
         if (showBrand) {
             drawDeltaRunLockup(
+                context = context,
                 canvas = canvas,
                 cx = cx,
                 cy = y,

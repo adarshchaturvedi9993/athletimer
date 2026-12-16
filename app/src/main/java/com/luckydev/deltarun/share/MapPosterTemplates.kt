@@ -60,6 +60,7 @@ internal object MapPosterTemplates {
         val rowTop = height - 228f * s
 
         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = pad + 24f * s,
             cy = rowTop + 14f * s,
@@ -291,6 +292,7 @@ internal object MapPosterTemplates {
 
         if (config.showPromoFooter) {
             TemplateDrawingUtils.drawDeltaRunLockup(
+                context = context,
                 canvas = canvas,
                 cx = width * 0.5f,
                 cy = pillRect.bottom + 94f * s,
@@ -385,6 +387,7 @@ internal object MapPosterTemplates {
 
         if (config.showPromoFooter) {
             TemplateDrawingUtils.drawDeltaRunLockup(
+                context = context,
                 canvas = canvas,
                 cx = width * 0.5f,
                 cy = height - 68f * s,
@@ -469,6 +472,7 @@ internal object MapPosterTemplates {
 
         if (config.showPromoFooter) {
             TemplateDrawingUtils.drawDeltaRunLockup(
+                context = context,
                 canvas = canvas,
                 cx = width * 0.5f,
                 cy = height - 68f * s,

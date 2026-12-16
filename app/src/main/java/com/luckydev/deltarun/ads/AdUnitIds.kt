@@ -7,5 +7,6 @@ object AdUnitIds {
     const val INTERSTITIAL = "ca-app-pub-3093045675277628/4488752682"
     const val NATIVE = "ca-app-pub-3093045675277628/4161449620"
     const val REWARDED = "ca-app-pub-3093045675277628/3565894110"
-    const val REWARDED_INTERSTITIAL = "ca-app-pub-3093045675277628/4687404096"
+    // Replace with your production AdMob Rewarded Interstitial unit ID before Play/OPPO release
+    const val REWARDED_INTERSTITIAL = "ca-app-pub-3940256099942544/5354046379"
 }

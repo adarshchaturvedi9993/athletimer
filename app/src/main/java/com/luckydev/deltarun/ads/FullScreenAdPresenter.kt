@@ -9,11 +9,12 @@ import com.luckydev.deltarun.config.DefaultFeatureFlagsProvider
 import com.luckydev.deltarun.config.FeatureFlagsProvider
 import com.luckydev.deltarun.util.DeltaRunLog
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Coordinates full-screen ad presentation (App Open, Interstitial, Rewarded, Rewarded Interstitial)
+ * Coordinates full-screen ad presentation (App Open, Interstitial, Rewarded)
  * strictly enforcing [AdShowRules] and [FeatureFlagsProvider].
  */
 internal class FullScreenAdPresenter(
@@ -25,16 +26,66 @@ internal class FullScreenAdPresenter(
     private val onNetworkConnectedUpdated: (Boolean) -> Unit,
     private val onUnlockProAndShare: () -> Unit,
     private val onUnlockProOnly: () -> Unit,
+    private val activeActivityProvider: () -> Activity? = { null },
     private val clockMs: () -> Long = { System.currentTimeMillis() },
     private val featureFlags: FeatureFlagsProvider = DefaultFeatureFlagsProvider
 ) {
     var isShowingFullScreenAd = false
         private set
+    private var fullScreenAdStartedAtMs = 0L
     private var isWaitingForFullScreenLoad = false
+    private var delayedInterstitialReloadJob: Job? = null
 
     var hasCompletedColdStart = false
     var hasShownColdStartAppOpen = false
     var pendingColdStartShowUntilMs = 0L
+
+    private fun setShowingFullScreen(showing: Boolean) {
+        isShowingFullScreenAd = showing
+        fullScreenAdStartedAtMs = if (showing) clockMs() else 0L
+    }
+
+    private fun resolveLiveActivity(fallback: Activity): Activity? {
+        val current = activeActivityProvider()
+        if (current != null && !current.isFinishing && !current.isDestroyed) {
+            return current
+        }
+        return fallback.takeIf { !it.isFinishing && !it.isDestroyed }
+    }
+
+    fun resetIfStuckShowingFullScreenAd(nowMs: Long = clockMs()): Boolean {
+        if (!isShowingFullScreenAd || fullScreenAdStartedAtMs <= 0L) return false
+        if (nowMs - fullScreenAdStartedAtMs < STUCK_FULLSCREEN_AD_TIMEOUT_MS) return false
+        setShowingFullScreen(false)
+        if (loader.appOpenStatus.value == AdLoadStatus.SHOWING) {
+            loader.appOpenAd = null
+            loader.setAppOpenStatus(AdLoadStatus.IDLE)
+        }
+        if (loader.interstitialStatus.value == AdLoadStatus.SHOWING) {
+            loader.setInterstitialState(null, ready = false, status = AdLoadStatus.IDLE)
+        }
+        if (loader.rewardedStatus.value == AdLoadStatus.SHOWING) {
+            loader.setRewardedState(null, ready = false, status = AdLoadStatus.IDLE)
+        }
+        if (loader.rewardedInterstitialStatus.value == AdLoadStatus.SHOWING) {
+            loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.IDLE)
+        }
+        DeltaRunLog.w(TAG, "Reset stuck isShowingFullScreenAd flag after 2-minute timeout")
+        return true
+    }
+
+    fun cancelPendingJobs() {
+        delayedInterstitialReloadJob?.cancel()
+        delayedInterstitialReloadJob = null
+    }
+
+    private fun scheduleDelayedInterstitialPreload() {
+        delayedInterstitialReloadJob?.cancel()
+        delayedInterstitialReloadJob = scope.launch {
+            delay(INTERSTITIAL_RELOAD_DELAY_MS)
+            loader.loadInterstitialAd()
+        }
+    }
 
     fun onAppOpenAdReady(activeActivityProvider: () -> Activity?) {
         val now = clockMs()
@@ -116,18 +167,19 @@ internal class FullScreenAdPresenter(
             onComplete()
             return
         }
-        if (activity.isFinishing || activity.isDestroyed) {
+        val liveActivity = resolveLiveActivity(activity)
+        if (liveActivity == null) {
             onComplete()
             return
         }
-        isShowingFullScreenAd = true
+        setShowingFullScreen(true)
         hasShownColdStartAppOpen = true
         pendingColdStartShowUntilMs = 0L
         loader.setAppOpenStatus(AdLoadStatus.SHOWING)
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 loader.appOpenAd = null
-                isShowingFullScreenAd = false
+                setShowingFullScreen(false)
                 loader.setAppOpenStatus(AdLoadStatus.IDLE)
                 rules.recordAppOpenShown()
                 loader.loadAppOpenAd()
@@ -136,7 +188,7 @@ internal class FullScreenAdPresenter(
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
                 loader.appOpenAd = null
-                isShowingFullScreenAd = false
+                setShowingFullScreen(false)
                 loader.setAppOpenStatus(AdLoadStatus.UNAVAILABLE)
                 loader.lastAdError.value = "AppOpen show(${adError.code}): ${adError.message}"
                 loader.loadAppOpenAd()
@@ -148,11 +200,11 @@ internal class FullScreenAdPresenter(
             }
         }
         try {
-            ad.show(activity)
+            ad.show(liveActivity)
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "AppOpen show error", t)
             loader.appOpenAd = null
-            isShowingFullScreenAd = false
+            setShowingFullScreen(false)
             loader.setAppOpenStatus(AdLoadStatus.UNAVAILABLE)
             loader.lastAdError.value = "AppOpen show error: ${t.message}"
             loader.loadAppOpenAd()
@@ -161,27 +213,34 @@ internal class FullScreenAdPresenter(
     }
 
     fun showInterstitialAfterRun(activity: Activity, onComplete: () -> Unit = {}) {
+        var completed = false
+        val completeOnce: () -> Unit = {
+            if (!completed) {
+                completed = true
+                onComplete()
+            }
+        }
         val now = clockMs()
         if (!rules.canShowInterstitialAfterRun(now, isShowingFullScreenAd, consent.isConsentFlowInProgress)) {
-            onComplete()
+            completeOnce()
             return
         }
-        val readyAd = loader.interstitialAd
+        val readyAd = if (loader.isInterstitialAdAvailable()) loader.interstitialAd else null
         if (readyAd != null) {
-            presentInterstitialAd(readyAd, activity, onComplete)
+            presentInterstitialAd(readyAd, activity, completeOnce)
             return
         }
-        if (activity.isFinishing || activity.isDestroyed || isWaitingForFullScreenLoad) {
-            onComplete()
+        if (isWaitingForFullScreenLoad) {
+            completeOnce()
             return
         }
         if (!checkNetworkConnected()) {
             onNetworkConnectedUpdated(false)
-            onComplete()
+            completeOnce()
             return
         }
         if (!consent.canRequestAdsNow()) {
-            onComplete()
+            completeOnce()
             return
         }
         if (!loader.isMobileAdsInitialized) {
@@ -193,27 +252,31 @@ internal class FullScreenAdPresenter(
         scope.launch {
             try {
                 var waited = 0L
-                while (waited < INTERSTITIAL_WAIT_TIMEOUT_MS) {
-                    val loaded = loader.interstitialAd
+                while (true) {
+                    val loaded = if (loader.isInterstitialAdAvailable()) loader.interstitialAd else null
+                    val liveActivity = resolveLiveActivity(activity)
                     if (loaded != null &&
-                        !activity.isFinishing &&
-                        !activity.isDestroyed &&
+                        liveActivity != null &&
                         rules.canShowInterstitialAfterRun(
                             clockMs(),
                             isShowingFullScreenAd,
                             consent.isConsentFlowInProgress
                         )
                     ) {
-                        presentInterstitialAd(loaded, activity, onComplete)
+                        isWaitingForFullScreenLoad = false
+                        presentInterstitialAd(loaded, liveActivity, completeOnce)
                         return@launch
+                    }
+                    if (waited >= INTERSTITIAL_WAIT_TIMEOUT_MS) {
+                        break
                     }
                     if (waited >= 300L && loader.interstitialStatus.value == AdLoadStatus.UNAVAILABLE) {
                         break
                     }
-                    delay(150L)
-                    waited += 150L
+                    delay(INTERSTITIAL_WAIT_POLL_MS)
+                    waited += INTERSTITIAL_WAIT_POLL_MS
                 }
-                onComplete()
+                completeOnce()
             } finally {
                 isWaitingForFullScreenLoad = false
             }
@@ -225,37 +288,38 @@ internal class FullScreenAdPresenter(
         activity: Activity,
         onComplete: () -> Unit
     ) {
-        if (isShowingFullScreenAd || activity.isFinishing || activity.isDestroyed) {
+        val liveActivity = resolveLiveActivity(activity)
+        if (isShowingFullScreenAd || liveActivity == null) {
             onComplete()
             return
         }
-        isShowingFullScreenAd = true
+        setShowingFullScreen(true)
         loader.setInterstitialState(ad, ready = true, status = AdLoadStatus.SHOWING)
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 loader.setInterstitialState(null, ready = false, status = AdLoadStatus.IDLE)
-                isShowingFullScreenAd = false
+                setShowingFullScreen(false)
                 rules.recordInterstitialShown()
-                loader.loadInterstitialAd()
+                scheduleDelayedInterstitialPreload()
                 onComplete()
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
                 loader.setInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-                isShowingFullScreenAd = false
+                setShowingFullScreen(false)
                 loader.lastAdError.value = "Interstitial show(${adError.code}): ${adError.message}"
-                loader.loadInterstitialAd()
+                scheduleDelayedInterstitialPreload()
                 onComplete()
             }
         }
         try {
-            ad.show(activity)
+            ad.show(liveActivity)
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "Interstitial show error", t)
             loader.setInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-            isShowingFullScreenAd = false
+            setShowingFullScreen(false)
             loader.lastAdError.value = "Interstitial show error: ${t.message}"
-            loader.loadInterstitialAd()
+            scheduleDelayedInterstitialPreload()
             onComplete()
         }
     }
@@ -266,17 +330,28 @@ internal class FullScreenAdPresenter(
         onUnavailable: () -> Unit,
         onDismissed: () -> Unit = {}
     ) {
-        if (!rules.canShowRewardedForUnlock(isShowingFullScreenAd, isWaitingForFullScreenLoad)) {
+        val canPrimary = rules.canShowRewardedForUnlock(isShowingFullScreenAd, isWaitingForFullScreenLoad)
+        val canBackup = rules.canShowRewardedInterstitialBackup(isShowingFullScreenAd, isWaitingForFullScreenLoad)
+        if (!canPrimary && !canBackup) {
             onUnavailable()
             return
         }
-        val readyAd = loader.rewardedAd
-        if (readyAd != null) {
-            presentRewardedAd(readyAd, activity, onRewardEarned, onUnavailable, onDismissed)
+        if (resolveLiveActivity(activity) == null) {
+            onUnavailable()
             return
         }
-        if (activity.isFinishing || activity.isDestroyed) {
-            onUnavailable()
+        val readyPrimary = if (canPrimary && loader.isRewardedAdAvailable()) loader.rewardedAd else null
+        if (readyPrimary != null) {
+            presentRewardedAd(readyPrimary, activity, onRewardEarned, onUnavailable, onDismissed)
+            return
+        }
+        // Primary Rewarded is not loaded right now -> fall back to ready Rewarded Interstitial immediately
+        val readyBackup = if (canBackup && loader.isRewardedInterstitialAdAvailable()) loader.rewardedInterstitialAd else null
+        if (readyBackup != null) {
+            if (canPrimary && checkNetworkConnected() && consent.canRequestAdsNow() && loader.isMobileAdsInitialized) {
+                loader.loadRewardedAd()
+            }
+            presentRewardedInterstitialAd(readyBackup, activity, onRewardEarned, onUnavailable, onDismissed)
             return
         }
         if (!checkNetworkConnected()) {
@@ -291,23 +366,54 @@ internal class FullScreenAdPresenter(
         if (!loader.isMobileAdsInitialized) {
             loader.initializeMobileAdsSdk()
         } else {
-            loader.loadRewardedAd(forceRetry = true)
+            if (canPrimary) loader.loadRewardedAd(forceRetry = true)
+            if (canBackup) loader.loadRewardedInterstitialAd(forceRetry = true)
         }
         isWaitingForFullScreenLoad = true
         scope.launch {
             try {
                 var waited = 0L
-                while (waited < REWARD_WAIT_TIMEOUT_MS) {
-                    val loaded = loader.rewardedAd
-                    if (loaded != null && !isShowingFullScreenAd && !activity.isFinishing && !activity.isDestroyed) {
-                        presentRewardedAd(loaded, activity, onRewardEarned, onUnavailable, onDismissed)
+                while (true) {
+                    val loadedPrimary = if (canPrimary && loader.isRewardedAdAvailable()) loader.rewardedAd else null
+                    val liveActivity = resolveLiveActivity(activity)
+                    if (loadedPrimary != null && !isShowingFullScreenAd && liveActivity != null) {
+                        isWaitingForFullScreenLoad = false
+                        presentRewardedAd(loadedPrimary, liveActivity, onRewardEarned, onUnavailable, onDismissed)
                         return@launch
                     }
-                    if (waited >= 300L && loader.rewardedStatus.value == AdLoadStatus.UNAVAILABLE) {
+                    val loadedBackup = if (canBackup && loader.isRewardedInterstitialAdAvailable()) {
+                        loader.rewardedInterstitialAd
+                    } else {
+                        null
+                    }
+                    val primaryUnavailableOrGraceElapsed =
+                        !canPrimary ||
+                            loader.rewardedStatus.value == AdLoadStatus.UNAVAILABLE ||
+                            waited >= REWARD_BACKUP_GRACE_MS
+                    if (loadedBackup != null &&
+                        primaryUnavailableOrGraceElapsed &&
+                        !isShowingFullScreenAd &&
+                        liveActivity != null
+                    ) {
+                        isWaitingForFullScreenLoad = false
+                        presentRewardedInterstitialAd(loadedBackup, liveActivity, onRewardEarned, onUnavailable, onDismissed)
+                        return@launch
+                    }
+                    if (waited >= REWARD_WAIT_TIMEOUT_MS) {
+                        if (loadedBackup != null && !isShowingFullScreenAd && liveActivity != null) {
+                            isWaitingForFullScreenLoad = false
+                            presentRewardedInterstitialAd(loadedBackup, liveActivity, onRewardEarned, onUnavailable, onDismissed)
+                            return@launch
+                        }
                         break
                     }
-                    delay(150L)
-                    waited += 150L
+                    val primaryDoneFailed = !canPrimary || loader.rewardedStatus.value == AdLoadStatus.UNAVAILABLE
+                    val backupDoneFailed = !canBackup || loader.rewardedInterstitialStatus.value == AdLoadStatus.UNAVAILABLE
+                    if (waited >= 300L && primaryDoneFailed && backupDoneFailed) {
+                        break
+                    }
+                    delay(REWARD_WAIT_POLL_MS)
+                    waited += REWARD_WAIT_POLL_MS
                 }
                 onUnavailable()
             } finally {
@@ -323,208 +429,51 @@ internal class FullScreenAdPresenter(
         onUnavailable: () -> Unit,
         onDismissed: () -> Unit
     ) {
-        if (isShowingFullScreenAd || activity.isFinishing || activity.isDestroyed) {
+        val liveActivity = resolveLiveActivity(activity)
+        if (isShowingFullScreenAd || liveActivity == null) {
             onUnavailable()
             return
         }
-        isShowingFullScreenAd = true
+        setShowingFullScreen(true)
         loader.setRewardedState(ad, ready = true, status = AdLoadStatus.SHOWING)
         var rewardEarned = false
+        var rewardGranted = false
+        fun grantEarnedRewardOnce() {
+            if (rewardEarned && !rewardGranted) {
+                rewardGranted = true
+                onUnlockProAndShare()
+                onRewardEarned()
+            }
+        }
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 loader.setRewardedState(null, ready = false, status = AdLoadStatus.IDLE)
-                isShowingFullScreenAd = false
+                setShowingFullScreen(false)
                 rules.recordRewardedShown()
-                loader.loadRewardedAd()
-                if (rewardEarned) {
-                    onUnlockProAndShare()
-                    onRewardEarned()
-                }
+                loader.loadRewardedAd(forceRetry = true)
+                grantEarnedRewardOnce()
                 onDismissed()
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
                 loader.setRewardedState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-                isShowingFullScreenAd = false
-                loader.loadRewardedAd()
+                setShowingFullScreen(false)
+                loader.lastAdError.value = "Rewarded show(${adError.code}): ${adError.message}"
+                loader.loadRewardedAd(forceRetry = true)
                 onUnavailable()
             }
         }
         try {
-            ad.show(activity) {
+            ad.show(liveActivity) {
                 rewardEarned = true
-                onUnlockProAndShare()
             }
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "Rewarded show error", t)
             loader.setRewardedState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-            isShowingFullScreenAd = false
+            setShowingFullScreen(false)
             loader.lastAdError.value = "Rewarded show error: ${t.message}"
-            loader.loadRewardedAd()
+            loader.loadRewardedAd(forceRetry = true)
             onUnavailable()
-        }
-    }
-
-    fun showRewardedOnRunCompleted(
-        activity: Activity,
-        runElapsedMs: Long,
-        onComplete: () -> Unit = {}
-    ) {
-        if (isShowingFullScreenAd ||
-            activity.isFinishing ||
-            activity.isDestroyed ||
-            !rules.canShowAutoRunAd(runElapsedMs, isConsentFlowInProgress = consent.isConsentFlowInProgress)
-        ) {
-            onComplete()
-            return
-        }
-
-        // Default setup: show post-run Interstitial directly after a completed run
-        if (!featureFlags.preferRewardedOnRunCompleted) {
-            showInterstitialAfterRun(activity, onComplete)
-            return
-        }
-
-        // Full legacy waterfall when preferRewardedOnRunCompleted = true
-        val rAd = loader.rewardedAd
-        if (featureFlags.enableRewardedAds && rAd != null) {
-            showAutoCompletedRewarded(rAd, activity, onComplete)
-            return
-        }
-        loader.loadRewardedAd()
-
-        val riAd = loader.rewardedInterstitialAd
-        if (featureFlags.enableRewardedInterstitialAds && riAd != null) {
-            showAutoCompletedRewardedInterstitial(riAd, activity, onComplete)
-            return
-        }
-        loader.loadRewardedInterstitialAd()
-        showInterstitialAfterRun(activity, onComplete)
-    }
-
-    private fun showAutoCompletedRewarded(
-        ad: RewardedAd,
-        activity: Activity,
-        onComplete: () -> Unit
-    ) {
-        isShowingFullScreenAd = true
-        loader.setRewardedState(ad, ready = true, status = AdLoadStatus.SHOWING)
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                loader.setRewardedState(null, ready = false, status = AdLoadStatus.IDLE)
-                isShowingFullScreenAd = false
-                rules.recordAutoRunAdShown()
-                loader.loadRewardedAd()
-                onComplete()
-            }
-
-            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                loader.setRewardedState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-                isShowingFullScreenAd = false
-                loader.loadRewardedAd()
-                onComplete()
-            }
-        }
-        try {
-            ad.show(activity) { onUnlockProOnly() }
-        } catch (t: Throwable) {
-            DeltaRunLog.w(TAG, "Rewarded run-completed show error", t)
-            loader.setRewardedState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-            isShowingFullScreenAd = false
-            loader.lastAdError.value = "Rewarded show error: ${t.message}"
-            loader.loadRewardedAd()
-            onComplete()
-        }
-    }
-
-    private fun showAutoCompletedRewardedInterstitial(
-        ad: RewardedInterstitialAd,
-        activity: Activity,
-        onComplete: () -> Unit
-    ) {
-        isShowingFullScreenAd = true
-        loader.setRewardedInterstitialState(ad, ready = true, status = AdLoadStatus.SHOWING)
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.IDLE)
-                isShowingFullScreenAd = false
-                rules.recordAutoRunAdShown()
-                loader.loadRewardedInterstitialAd()
-                onComplete()
-            }
-
-            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-                isShowingFullScreenAd = false
-                loader.loadRewardedInterstitialAd()
-                onComplete()
-            }
-        }
-        try {
-            ad.show(activity) { onUnlockProOnly() }
-        } catch (t: Throwable) {
-            DeltaRunLog.w(TAG, "RewardedInterstitial run-completed show error", t)
-            loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-            isShowingFullScreenAd = false
-            loader.lastAdError.value = "RewardedInt show error: ${t.message}"
-            loader.loadRewardedInterstitialAd()
-            onComplete()
-        }
-    }
-
-    fun showRewardedInterstitialAd(
-        activity: Activity,
-        onRewardEarned: () -> Unit,
-        onUnavailable: () -> Unit,
-        onDismissed: () -> Unit = {}
-    ) {
-        if (!rules.canShowRewardedInterstitial(isShowingFullScreenAd, isWaitingForFullScreenLoad)) {
-            onUnavailable()
-            return
-        }
-        val readyAd = loader.rewardedInterstitialAd
-        if (readyAd != null) {
-            presentRewardedInterstitialAd(readyAd, activity, onRewardEarned, onUnavailable, onDismissed)
-            return
-        }
-        if (activity.isFinishing || activity.isDestroyed) {
-            onUnavailable()
-            return
-        }
-        if (!checkNetworkConnected()) {
-            onNetworkConnectedUpdated(false)
-            onUnavailable()
-            return
-        }
-        if (!consent.canRequestAdsNow()) {
-            onUnavailable()
-            return
-        }
-        if (!loader.isMobileAdsInitialized) {
-            loader.initializeMobileAdsSdk()
-        } else {
-            loader.loadRewardedInterstitialAd(forceRetry = true)
-        }
-        isWaitingForFullScreenLoad = true
-        scope.launch {
-            try {
-                var waited = 0L
-                while (waited < REWARD_WAIT_TIMEOUT_MS) {
-                    val loaded = loader.rewardedInterstitialAd
-                    if (loaded != null && !isShowingFullScreenAd && !activity.isFinishing && !activity.isDestroyed) {
-                        presentRewardedInterstitialAd(loaded, activity, onRewardEarned, onUnavailable, onDismissed)
-                        return@launch
-                    }
-                    if (waited >= 300L && loader.rewardedInterstitialStatus.value == AdLoadStatus.UNAVAILABLE) {
-                        break
-                    }
-                    delay(150L)
-                    waited += 150L
-                }
-                onUnavailable()
-            } finally {
-                isWaitingForFullScreenLoad = false
-            }
         }
     }
 
@@ -535,51 +484,210 @@ internal class FullScreenAdPresenter(
         onUnavailable: () -> Unit,
         onDismissed: () -> Unit
     ) {
-        if (isShowingFullScreenAd || activity.isFinishing || activity.isDestroyed) {
+        val liveActivity = resolveLiveActivity(activity)
+        if (isShowingFullScreenAd || liveActivity == null) {
             onUnavailable()
             return
         }
-        isShowingFullScreenAd = true
+        setShowingFullScreen(true)
         loader.setRewardedInterstitialState(ad, ready = true, status = AdLoadStatus.SHOWING)
         var rewardEarned = false
+        var rewardGranted = false
+        fun grantEarnedRewardOnce() {
+            if (rewardEarned && !rewardGranted) {
+                rewardGranted = true
+                onUnlockProAndShare()
+                onRewardEarned()
+            }
+        }
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.IDLE)
-                isShowingFullScreenAd = false
-                rules.recordRewardedShown()
-                loader.loadRewardedInterstitialAd()
-                if (rewardEarned) {
-                    rules.grantFocusWindow(AdShowRules.FOCUS_WINDOW_MINUTES)
-                    onRewardEarned()
+                setShowingFullScreen(false)
+                rules.recordRewardedInterstitialShown()
+                loader.loadRewardedInterstitialAd(forceRetry = true)
+                if (featureFlags.enableRewardedAds) {
+                    loader.loadRewardedAd()
                 }
+                grantEarnedRewardOnce()
                 onDismissed()
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
                 loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-                isShowingFullScreenAd = false
-                loader.loadRewardedInterstitialAd()
+                setShowingFullScreen(false)
+                loader.lastAdError.value = "RewardedInterstitial show(${adError.code}): ${adError.message}"
+                loader.loadRewardedInterstitialAd(forceRetry = true)
                 onUnavailable()
             }
         }
         try {
-            ad.show(activity) {
+            ad.show(liveActivity) {
                 rewardEarned = true
-                rules.grantFocusWindow(AdShowRules.FOCUS_WINDOW_MINUTES)
             }
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "RewardedInterstitial show error", t)
             loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
-            isShowingFullScreenAd = false
-            loader.lastAdError.value = "RewardedInt show error: ${t.message}"
-            loader.loadRewardedInterstitialAd()
+            setShowingFullScreen(false)
+            loader.lastAdError.value = "RewardedInterstitial show error: ${t.message}"
+            loader.loadRewardedInterstitialAd(forceRetry = true)
             onUnavailable()
+        }
+    }
+
+    fun showRewardedOnRunCompleted(
+        activity: Activity,
+        runElapsedMs: Long,
+        onComplete: () -> Unit = {}
+    ) {
+        var completed = false
+        val completeOnce: () -> Unit = {
+            if (!completed) {
+                completed = true
+                onComplete()
+            }
+        }
+        val liveActivity = resolveLiveActivity(activity)
+        if (isShowingFullScreenAd ||
+            liveActivity == null ||
+            !rules.canShowAutoRunAd(runElapsedMs, isConsentFlowInProgress = consent.isConsentFlowInProgress)
+        ) {
+            completeOnce()
+            return
+        }
+
+        // Default setup: show post-run Interstitial directly after a completed run
+        if (!featureFlags.preferRewardedOnRunCompleted) {
+            showInterstitialAfterRun(liveActivity, completeOnce)
+            return
+        }
+
+        if (featureFlags.enableRewardedAds && loader.isRewardedAdAvailable()) {
+            val rAd = loader.rewardedAd
+            if (rAd != null) {
+                showAutoCompletedRewarded(rAd, liveActivity, completeOnce)
+                return
+            }
+        }
+        if (featureFlags.enableRewardedInterstitialAds && loader.isRewardedInterstitialAdAvailable()) {
+            val backupAd = loader.rewardedInterstitialAd
+            if (backupAd != null) {
+                loader.loadRewardedAd()
+                showAutoCompletedRewardedInterstitial(backupAd, liveActivity, completeOnce)
+                return
+            }
+        }
+        loader.loadRewardedAd()
+        loader.loadRewardedInterstitialAd()
+        showInterstitialAfterRun(liveActivity, completeOnce)
+    }
+
+    private fun showAutoCompletedRewarded(
+        ad: RewardedAd,
+        activity: Activity,
+        onComplete: () -> Unit
+    ) {
+        val liveActivity = resolveLiveActivity(activity)
+        if (isShowingFullScreenAd || liveActivity == null) {
+            onComplete()
+            return
+        }
+        setShowingFullScreen(true)
+        loader.setRewardedState(ad, ready = true, status = AdLoadStatus.SHOWING)
+        var rewardEarned = false
+        var rewardGranted = false
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                loader.setRewardedState(null, ready = false, status = AdLoadStatus.IDLE)
+                setShowingFullScreen(false)
+                rules.recordAutoRunAdShown()
+                loader.loadRewardedAd(forceRetry = true)
+                if (rewardEarned && !rewardGranted) {
+                    rewardGranted = true
+                    onUnlockProOnly()
+                }
+                onComplete()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+                loader.setRewardedState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
+                setShowingFullScreen(false)
+                loader.lastAdError.value = "Rewarded show(${adError.code}): ${adError.message}"
+                loader.loadRewardedAd(forceRetry = true)
+                onComplete()
+            }
+        }
+        try {
+            ad.show(liveActivity) {
+                rewardEarned = true
+            }
+        } catch (t: Throwable) {
+            DeltaRunLog.w(TAG, "Rewarded run-completed show error", t)
+            loader.setRewardedState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
+            setShowingFullScreen(false)
+            loader.lastAdError.value = "Rewarded show error: ${t.message}"
+            loader.loadRewardedAd(forceRetry = true)
+            onComplete()
+        }
+    }
+
+    private fun showAutoCompletedRewardedInterstitial(
+        ad: RewardedInterstitialAd,
+        activity: Activity,
+        onComplete: () -> Unit
+    ) {
+        val liveActivity = resolveLiveActivity(activity)
+        if (isShowingFullScreenAd || liveActivity == null) {
+            onComplete()
+            return
+        }
+        setShowingFullScreen(true)
+        loader.setRewardedInterstitialState(ad, ready = true, status = AdLoadStatus.SHOWING)
+        var rewardEarned = false
+        var rewardGranted = false
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.IDLE)
+                setShowingFullScreen(false)
+                rules.recordAutoRunAdShown()
+                loader.loadRewardedInterstitialAd(forceRetry = true)
+                if (rewardEarned && !rewardGranted) {
+                    rewardGranted = true
+                    onUnlockProOnly()
+                }
+                onComplete()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+                loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
+                setShowingFullScreen(false)
+                loader.lastAdError.value = "RewardedInterstitial show(${adError.code}): ${adError.message}"
+                loader.loadRewardedInterstitialAd(forceRetry = true)
+                onComplete()
+            }
+        }
+        try {
+            ad.show(liveActivity) {
+                rewardEarned = true
+            }
+        } catch (t: Throwable) {
+            DeltaRunLog.w(TAG, "RewardedInterstitial run-completed show error", t)
+            loader.setRewardedInterstitialState(null, ready = false, status = AdLoadStatus.UNAVAILABLE)
+            setShowingFullScreen(false)
+            loader.lastAdError.value = "RewardedInterstitial show error: ${t.message}"
+            loader.loadRewardedInterstitialAd(forceRetry = true)
+            onComplete()
         }
     }
 
     companion object {
         private const val TAG = "FullScreenAdPresenter"
-        private const val INTERSTITIAL_WAIT_TIMEOUT_MS = 2_500L
-        private const val REWARD_WAIT_TIMEOUT_MS = 4_500L
+        internal const val INTERSTITIAL_WAIT_TIMEOUT_MS = 3_000L
+        private const val INTERSTITIAL_WAIT_POLL_MS = 150L
+        internal const val INTERSTITIAL_RELOAD_DELAY_MS = 5_000L
+        internal const val STUCK_FULLSCREEN_AD_TIMEOUT_MS = 120_000L
+        internal const val REWARD_WAIT_TIMEOUT_MS = 4_000L
+        internal const val REWARD_BACKUP_GRACE_MS = 1_500L
+        private const val REWARD_WAIT_POLL_MS = 100L
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +52,7 @@ import com.luckydev.deltarun.map.MapTypeOption
 import com.luckydev.deltarun.map.MapVisualStyle
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.MapOptionsBottomSheet
 import com.luckydev.deltarun.ui.components.RunMapView
@@ -123,6 +125,12 @@ fun UnifiedGpsRunScreen(
     var showFullScreenMap by remember { mutableStateOf(false) }
     var showMapThemeSheet by remember { mutableStateOf(false) }
     var showShareHighlightDialog by remember { mutableStateOf(false) }
+    val reportRunDialogOpen = LocalReportRunDialogOpen.current
+    val anyLocalDialogOpen = showFullScreenMap || showMapThemeSheet || showShareHighlightDialog
+    DisposableEffect(anyLocalDialogOpen) {
+        reportRunDialogOpen("run_tracking", anyLocalDialogOpen)
+        onDispose { reportRunDialogOpen("run_tracking", false) }
+    }
     var metricsExpanded by remember { mutableStateOf(false) }
     var is3DMode by remember { mutableStateOf(featureFlags.enable3DMapView) }
     var followRunner by remember { mutableStateOf(true) }

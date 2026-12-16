@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 viewModel = viewModel,
                 settingsViewModel = settingsViewModel,
                 adManager = appContainer.adManager,
+                bannerAdHolder = appContainer.bannerAdHolder,
                 featureFlagsProvider = appContainer.featureFlagsProvider,
                 distributionChannel = appContainer.distributionChannel,
                 pendingUnlockWidgetId = pendingUnlockWidgetId,
@@ -72,6 +73,13 @@ class MainActivity : ComponentActivity() {
         viewModel.onLocationPermissionResult()
         viewModel.refreshBackgroundReadiness()
         viewModel.refreshHealthConnectStatus()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            appContainer.bannerAdHolder.destroy()
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -45,6 +45,8 @@ interface UserPreferencesRepository {
     suspend fun setLastUpdateCheckEpochMs(epochMs: Long)
     suspend fun getLastSeenVersionCode(): Int
     suspend fun setLastSeenVersionCode(versionCode: Int)
+    suspend fun getLastAppOpenShownAtMs(): Long
+    suspend fun setLastAppOpenShownAtMs(timestampMs: Long)
     suspend fun unlockProWidget(widgetId: String)
     suspend fun getUnlockedProWidgets(): Set<String>
     suspend fun unlockShareTemplate(templateId: String)
@@ -215,6 +217,15 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
     override suspend fun setLastSeenVersionCode(versionCode: Int) {
         context.dataStore.edit { prefs ->
             prefs[Keys.LAST_SEEN_VERSION_CODE] = versionCode.coerceAtLeast(0)
+        }
+    }
+
+    override suspend fun getLastAppOpenShownAtMs(): Long =
+        context.dataStore.data.first()[Keys.LAST_APP_OPEN_SHOWN_AT_MS] ?: 0L
+
+    override suspend fun setLastAppOpenShownAtMs(timestampMs: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_APP_OPEN_SHOWN_AT_MS] = timestampMs.coerceAtLeast(0L)
         }
     }
 

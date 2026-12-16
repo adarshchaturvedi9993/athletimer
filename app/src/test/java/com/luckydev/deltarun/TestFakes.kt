@@ -72,6 +72,8 @@ class FakePreferencesRepository(
     private val _lastSeenVersionCode = MutableStateFlow(0)
     override val lastSeenVersionCodeFlow: Flow<Int> = _lastSeenVersionCode
 
+    private val _lastAppOpenShownAtMs = MutableStateFlow(0L)
+
     var lastSavedCheckpoint: ActiveCheckpoint? = null
         private set
     var clearedCheckpointCount: Int = 0
@@ -104,6 +106,12 @@ class FakePreferencesRepository(
 
     override suspend fun setLastSeenVersionCode(versionCode: Int) {
         _lastSeenVersionCode.value = versionCode.coerceAtLeast(0)
+    }
+
+    override suspend fun getLastAppOpenShownAtMs(): Long = _lastAppOpenShownAtMs.value
+
+    override suspend fun setLastAppOpenShownAtMs(timestampMs: Long) {
+        _lastAppOpenShownAtMs.value = timestampMs.coerceAtLeast(0L)
     }
 
     override suspend fun unlockProWidget(widgetId: String) {
@@ -292,6 +300,7 @@ class FakePreferencesRepository(
         _acceptedLegalVersion.value = 0
         _lastUpdateCheckEpochMs.value = 0L
         _lastSeenVersionCode.value = 0
+        _lastAppOpenShownAtMs.value = 0L
         interruptedSnapshot = null
         lastSavedCheckpoint = null
     }

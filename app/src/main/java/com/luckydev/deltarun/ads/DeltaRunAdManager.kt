@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.nativead.NativeAd
+import com.luckydev.deltarun.DeltaRunApp
 import com.luckydev.deltarun.config.DefaultFeatureFlagsProvider
 import com.luckydev.deltarun.config.FeatureFlagsProvider
 import com.luckydev.deltarun.util.DeltaRunLog
@@ -41,6 +42,7 @@ enum class AdLoadStatus {
 data class AdsUiState(
     val isSdkInitialized: Boolean = false,
     val canRequestAds: Boolean = false,
+    val isConsentFlowInProgress: Boolean = false,
     val isPrivacyOptionsRequired: Boolean = false,
     val isNetworkConnected: Boolean = true,
     val appOpenStatus: AdLoadStatus = AdLoadStatus.IDLE,
@@ -53,7 +55,20 @@ data class AdsUiState(
     val remainingFocusMinutes: Int = 0,
     val proInsightsUnlocked: Boolean = false,
     val shareAndExportUnlocked: Boolean = false
-)
+) {
+    fun effectiveRewardedStatus(): AdLoadStatus = when {
+        rewardedStatus == AdLoadStatus.READY || rewardedInterstitialStatus == AdLoadStatus.READY -> AdLoadStatus.READY
+        rewardedStatus == AdLoadStatus.SHOWING || rewardedInterstitialStatus == AdLoadStatus.SHOWING -> AdLoadStatus.SHOWING
+        rewardedStatus == AdLoadStatus.LOADING || rewardedInterstitialStatus == AdLoadStatus.LOADING -> AdLoadStatus.LOADING
+        rewardedStatus == AdLoadStatus.UNAVAILABLE &&
+            (rewardedInterstitialStatus == AdLoadStatus.UNAVAILABLE || rewardedInterstitialStatus == AdLoadStatus.IDLE) ->
+            AdLoadStatus.UNAVAILABLE
+        rewardedInterstitialStatus == AdLoadStatus.UNAVAILABLE &&
+            (rewardedStatus == AdLoadStatus.UNAVAILABLE || rewardedStatus == AdLoadStatus.IDLE) ->
+            AdLoadStatus.UNAVAILABLE
+        else -> rewardedStatus
+    }
+}
 
 interface AdManager {
     val canRequestAdsFlow: StateFlow<Boolean>
@@ -66,7 +81,6 @@ interface AdManager {
     val nativeStatus: StateFlow<AdLoadStatus>
     val nativeAd: StateFlow<NativeAd?>
     val isRewardedReady: StateFlow<Boolean>
-    val isRewardedInterstitialReady: StateFlow<Boolean>
     val isInterstitialReady: StateFlow<Boolean>
     val proInsightsUnlocked: StateFlow<Boolean>
     val shareAndExportUnlocked: StateFlow<Boolean>
@@ -84,14 +98,17 @@ interface AdManager {
     fun retryAllAds()
     fun markColdStartSplashFinished(activity: Activity)
     fun enableForegroundAppOpenOnly()
+    fun suppressNextAppOpen()
     fun isAdFreeFocusActive(): Boolean
     fun canShowAutoRunAd(runElapsedMs: Long, nowMs: Long = System.currentTimeMillis()): Boolean
     fun remainingFocusMinutes(): Int
+    fun grantFocusWindow(minutes: Int = AdShowRules.FOCUS_WINDOW_MINUTES)
     fun loadAppOpenAd()
     fun showAppOpenIfAvailable(activity: Activity, onComplete: () -> Unit = {})
     fun loadInterstitialAd()
     fun showInterstitialAfterRun(activity: Activity, onComplete: () -> Unit = {})
     fun loadRewardedAd(forceRetry: Boolean = false)
+    fun loadRewardedInterstitialAd(forceRetry: Boolean = false)
     fun showRewardedAd(
         activity: Activity,
         onRewardEarned: () -> Unit,
@@ -103,14 +120,12 @@ interface AdManager {
         runElapsedMs: Long = 5_000L,
         onComplete: () -> Unit = {}
     )
-    fun loadRewardedInterstitialAd(forceRetry: Boolean = false)
-    fun showRewardedInterstitialAd(
-        activity: Activity,
-        onRewardEarned: () -> Unit,
-        onUnavailable: () -> Unit,
-        onDismissed: () -> Unit = {}
-    )
     fun loadNativeAd(forceRetry: Boolean = false)
+}
+
+internal fun suppressNextAppOpenFromContext(context: Context) {
+    val app = context.applicationContext as? DeltaRunApp ?: return
+    app.container.adManager.suppressNextAppOpen()
 }
 
 class DeltaRunAdManager internal constructor(
@@ -122,7 +137,8 @@ class DeltaRunAdManager internal constructor(
     private val networkChecker: () -> Boolean,
     private val clockMs: () -> Long,
     mainDispatcher: CoroutineDispatcher,
-    private val featureFlags: FeatureFlagsProvider = DefaultFeatureFlagsProvider
+    private val featureFlags: FeatureFlagsProvider = DefaultFeatureFlagsProvider,
+    private val appOpenStorage: AppOpenTimestampStorage = InMemoryAppOpenTimestampStorage()
 ) : AdManager, Application.ActivityLifecycleCallbacks {
 
     constructor(
@@ -137,6 +153,7 @@ class DeltaRunAdManager internal constructor(
     constructor(
         application: Application,
         featureFlags: FeatureFlagsProvider,
+        appOpenStorage: AppOpenTimestampStorage = InMemoryAppOpenTimestampStorage(),
         shouldBlockInterruptiveAd: () -> Boolean
     ) : this(
         application = application,
@@ -147,12 +164,14 @@ class DeltaRunAdManager internal constructor(
         networkChecker = { isDefaultNetworkConnected(application) },
         clockMs = { System.currentTimeMillis() },
         mainDispatcher = Dispatchers.Main.immediate,
-        featureFlags = featureFlags
+        featureFlags = featureFlags,
+        appOpenStorage = appOpenStorage
     )
 
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
 
     private var currentActivityRef: WeakReference<Activity>? = null
+    private var resumedActivityRef: WeakReference<Activity>? = null
     private var startedActivityCount = 0
     private var returningFromConfigChange = false
     private var lastBackgroundedAtMs = 0L
@@ -177,6 +196,15 @@ class DeltaRunAdManager internal constructor(
         shouldBlockInterruptiveAd = shouldBlockInterruptiveAd,
         clockMs = clockMs,
         onFocusWindowUpdated = ::scheduleFocusExpiration,
+        onAppOpenShown = { timestampMs ->
+            scope.launch {
+                try {
+                    appOpenStorage.setLastAppOpenShownAtMs(timestampMs)
+                } catch (t: Throwable) {
+                    DeltaRunLog.w(TAG, "Failed persisting app-open timestamp", t)
+                }
+            }
+        },
         featureFlags = featureFlags
     )
 
@@ -191,9 +219,21 @@ class DeltaRunAdManager internal constructor(
                 loader.preloadUnloadedAds()
             }
         },
-        onConsentRevoked = { loader.clearAdsAfterConsentRevoked() },
+        onConsentRevoked = {
+            presenter.cancelPendingJobs()
+            loader.clearAdsAfterConsentRevoked()
+        },
         consentGateway = consentGateway
     )
+
+    private fun liveActivity(): Activity? {
+        val resumed = resumedActivityRef?.get()
+        if (resumed != null && !resumed.isFinishing && !resumed.isDestroyed) {
+            return resumed
+        }
+        val current = currentActivityRef?.get()
+        return current?.takeIf { !it.isFinishing && !it.isDestroyed }
+    }
 
     private val loader: AdLoaderController = AdLoaderController(
         application = application,
@@ -201,7 +241,7 @@ class DeltaRunAdManager internal constructor(
         consent = consent,
         checkNetworkConnected = ::checkNetworkConnected,
         onNetworkConnectedUpdated = { connected -> _isNetworkConnected.value = connected },
-        onAppOpenLoaded = { presenter.onAppOpenAdReady { currentActivityRef?.get() } },
+        onAppOpenLoaded = { presenter.onAppOpenAdReady(::liveActivity) },
         isAppInForeground = { isAppInForeground },
         clockMs = clockMs,
         adSdkGateway = adSdkGateway,
@@ -220,6 +260,7 @@ class DeltaRunAdManager internal constructor(
             _shareAndExportUnlocked.value = true
         },
         onUnlockProOnly = { _proInsightsUnlocked.value = true },
+        activeActivityProvider = ::liveActivity,
         clockMs = clockMs,
         featureFlags = featureFlags
     )
@@ -227,7 +268,9 @@ class DeltaRunAdManager internal constructor(
     private val processLifecycleObserver = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) {
             isAppInForeground = true
-            showRules.isAdFreeFocusActive(clockMs())
+            val now = clockMs()
+            presenter.resetIfStuckShowingFullScreenAd(now)
+            showRules.isAdFreeFocusActive(now)
             val connected = checkNetworkConnected()
             _isNetworkConnected.value = connected
             if (connected) {
@@ -249,8 +292,16 @@ class DeltaRunAdManager internal constructor(
     override val rewardedInterstitialStatus: StateFlow<AdLoadStatus> = loader.rewardedInterstitialStatus
     override val nativeStatus: StateFlow<AdLoadStatus> = loader.nativeStatus
     override val nativeAd: StateFlow<NativeAd?> = loader.nativeAd
-    override val isRewardedReady: StateFlow<Boolean> = loader.isRewardedReady
-    override val isRewardedInterstitialReady: StateFlow<Boolean> = loader.isRewardedInterstitialReady
+    override val isRewardedReady: StateFlow<Boolean> = combine(
+        loader.isRewardedReady,
+        loader.isRewardedInterstitialReady
+    ) { primaryReady, backupReady ->
+        primaryReady || backupReady
+    }.stateIn(
+        scope = scope,
+        started = SharingStarted.Eagerly,
+        initialValue = loader.isRewardedReady.value || loader.isRewardedInterstitialReady.value
+    )
     override val isInterstitialReady: StateFlow<Boolean> = loader.isInterstitialReady
     override val focusModeUntilMs: StateFlow<Long> = showRules.focusModeUntilMs
     override val isFocusModeActive: StateFlow<Boolean> = showRules.isFocusModeActive
@@ -263,14 +314,20 @@ class DeltaRunAdManager internal constructor(
         val lastAdError: String?
     )
 
+    private data class ConsentStateTriple(
+        val canRequestAds: Boolean,
+        val privacyRequired: Boolean,
+        val consentFlowInProgress: Boolean
+    )
+
     private val adStatusesFlow = combine(
         appOpenStatus,
         interstitialStatus,
         rewardedStatus,
         rewardedInterstitialStatus,
         nativeStatus
-    ) { appOpen, interstitial, rewarded, rewardedInter, native ->
-        listOf(appOpen, interstitial, rewarded, rewardedInter, native)
+    ) { appOpen, interstitial, rewarded, rewardedInterstitial, native ->
+        listOf(appOpen, interstitial, rewarded, rewardedInterstitial, native)
     }
 
     private val flagsAndMetaFlow = combine(
@@ -297,9 +354,10 @@ class DeltaRunAdManager internal constructor(
 
     private val consentAndPrivacyFlow = combine(
         canRequestAdsFlow,
-        isPrivacyOptionsRequired
-    ) { canRequest, privacyRequired ->
-        canRequest to privacyRequired
+        isPrivacyOptionsRequired,
+        consent.isConsentFlowInProgressFlow
+    ) { canRequest, privacyRequired, inProgress ->
+        ConsentStateTriple(canRequest, privacyRequired, inProgress)
     }
 
     override val adsUiState: StateFlow<AdsUiState> = combine(
@@ -308,11 +366,12 @@ class DeltaRunAdManager internal constructor(
         consentAndPrivacyFlow,
         adStatusesFlow,
         flagsAndMetaFlow
-    ) { sdkReady, netConnected, consentPair, statuses, meta ->
+    ) { sdkReady, netConnected, consentTriple, statuses, meta ->
         AdsUiState(
             isSdkInitialized = sdkReady,
-            canRequestAds = consentPair.first,
-            isPrivacyOptionsRequired = consentPair.second,
+            canRequestAds = consentTriple.canRequestAds,
+            isConsentFlowInProgress = consentTriple.consentFlowInProgress,
+            isPrivacyOptionsRequired = consentTriple.privacyRequired,
             isNetworkConnected = netConnected,
             appOpenStatus = statuses[0],
             interstitialStatus = statuses[1],
@@ -330,6 +389,14 @@ class DeltaRunAdManager internal constructor(
     override fun initialize() {
         application.registerActivityLifecycleCallbacks(this)
         _isNetworkConnected.value = checkNetworkConnected()
+        scope.launch {
+            try {
+                val savedMs = appOpenStorage.getLastAppOpenShownAtMs()
+                showRules.restoreLastAppOpenShownAt(savedMs, clockMs())
+            } catch (t: Throwable) {
+                DeltaRunLog.w(TAG, "Failed restoring persisted app-open timestamp", t)
+            }
+        }
         consent.initializeConsentInfo()
         registerNetworkMonitor()
         isAppInForeground = processLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -339,6 +406,7 @@ class DeltaRunAdManager internal constructor(
     override fun release() {
         focusExpirationJob?.cancel()
         focusExpirationJob = null
+        presenter.cancelPendingJobs()
         loader.release()
         try {
             processLifecycleOwner.lifecycle.removeObserver(processLifecycleObserver)
@@ -401,8 +469,12 @@ class DeltaRunAdManager internal constructor(
 
     internal fun hasPendingRetries(): Boolean = loader.hasPendingRetries()
 
-    internal fun grantAdFreeFocusWindow(minutes: Int = FOCUS_WINDOW_MINUTES) {
+    override fun grantFocusWindow(minutes: Int) {
         showRules.grantFocusWindow(minutes = minutes, nowMs = clockMs())
+    }
+
+    internal fun grantAdFreeFocusWindow(minutes: Int = FOCUS_WINDOW_MINUTES) {
+        grantFocusWindow(minutes)
     }
 
     override fun requestConsentAndInitializeAds(activity: Activity) =
@@ -415,12 +487,19 @@ class DeltaRunAdManager internal constructor(
         _proInsightsUnlocked.value = false
         _shareAndExportUnlocked.value = false
         showRules.resetCooldownsAndFocus()
+        scope.launch {
+            try {
+                appOpenStorage.clear()
+            } catch (t: Throwable) {
+                DeltaRunLog.w(TAG, "Failed clearing persisted app-open timestamp", t)
+            }
+        }
     }
 
     override fun setUiSurfaceBlocked(blocked: Boolean) {
         showRules.setUiSurfaceBlocked(blocked)
         if (!blocked) {
-            presenter.onUiSurfaceUnblocked { currentActivityRef?.get() }
+            presenter.onUiSurfaceUnblocked(::liveActivity)
         }
     }
 
@@ -447,6 +526,13 @@ class DeltaRunAdManager internal constructor(
     override fun enableForegroundAppOpenOnly() =
         presenter.enableForegroundAppOpenOnly()
 
+    override fun suppressNextAppOpen() {
+        showRules.suppressNextAppOpen(clockMs())
+    }
+
+    internal fun lastAppOpenShownAtMs(): Long = showRules.lastAppOpenShownAtMs
+    internal fun isShowingFullScreenAd(): Boolean = presenter.isShowingFullScreenAd
+
     override fun isAdFreeFocusActive(): Boolean = showRules.isAdFreeFocusActive(clockMs())
 
     override fun canShowAutoRunAd(runElapsedMs: Long, nowMs: Long): Boolean =
@@ -466,6 +552,9 @@ class DeltaRunAdManager internal constructor(
 
     override fun loadRewardedAd(forceRetry: Boolean) = loader.loadRewardedAd(forceRetry)
 
+    override fun loadRewardedInterstitialAd(forceRetry: Boolean) =
+        loader.loadRewardedInterstitialAd(forceRetry)
+
     override fun showRewardedAd(
         activity: Activity,
         onRewardEarned: () -> Unit,
@@ -478,16 +567,6 @@ class DeltaRunAdManager internal constructor(
         runElapsedMs: Long,
         onComplete: () -> Unit
     ) = presenter.showRewardedOnRunCompleted(activity, runElapsedMs, onComplete)
-
-    override fun loadRewardedInterstitialAd(forceRetry: Boolean) =
-        loader.loadRewardedInterstitialAd(forceRetry)
-
-    override fun showRewardedInterstitialAd(
-        activity: Activity,
-        onRewardEarned: () -> Unit,
-        onUnavailable: () -> Unit,
-        onDismissed: () -> Unit
-    ) = presenter.showRewardedInterstitialAd(activity, onRewardEarned, onUnavailable, onDismissed)
 
     override fun loadNativeAd(forceRetry: Boolean) = loader.loadNativeAd(forceRetry)
 
@@ -526,18 +605,25 @@ class DeltaRunAdManager internal constructor(
     }
 
     override fun onActivityStarted(activity: Activity) {
+        val now = clockMs()
         val wasInBackground = startedActivityCount == 0
         val isRealBackgroundReturn = wasInBackground && !returningFromConfigChange
         val backgroundDurationMs = if (wasInBackground && lastBackgroundedAtMs > 0L) {
-            (clockMs() - lastBackgroundedAtMs).coerceAtLeast(0L)
+            (now - lastBackgroundedAtMs).coerceAtLeast(0L)
         } else {
             0L
         }
         if (wasInBackground) {
             lastBackgroundedAtMs = 0L
         }
+        val wasAppOpenSuppressed = if (!returningFromConfigChange) {
+            showRules.consumeAppOpenSuppression(now)
+        } else {
+            false
+        }
         returningFromConfigChange = false
         startedActivityCount++
+        val unstuckFullScreenAd = presenter.resetIfStuckShowingFullScreenAd(now)
         if (!presenter.isShowingFullScreenAd) {
             currentActivityRef = WeakReference(activity)
         }
@@ -547,11 +633,13 @@ class DeltaRunAdManager internal constructor(
             requestConsentAndInitializeAds(activity)
             return
         }
-        if (wasInBackground) {
+        if (wasInBackground || unstuckFullScreenAd) {
             val connected = checkNetworkConnected()
             _isNetworkConnected.value = connected
             if (consent.canRequestAdsNow()) {
-                if (isRealBackgroundReturn &&
+                if (wasInBackground &&
+                    isRealBackgroundReturn &&
+                    !wasAppOpenSuppressed &&
                     presenter.hasCompletedColdStart &&
                     backgroundDurationMs >= AdShowRules.MIN_BACKGROUND_MS_FOR_APP_OPEN
                 ) {
@@ -567,10 +655,15 @@ class DeltaRunAdManager internal constructor(
     override fun onActivityResumed(activity: Activity) {
         if (!presenter.isShowingFullScreenAd) {
             currentActivityRef = WeakReference(activity)
+            resumedActivityRef = WeakReference(activity)
         }
     }
 
-    override fun onActivityPaused(activity: Activity) {}
+    override fun onActivityPaused(activity: Activity) {
+        if (resumedActivityRef?.get() === activity) {
+            resumedActivityRef = null
+        }
+    }
 
     override fun onActivityStopped(activity: Activity) {
         startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
@@ -586,6 +679,9 @@ class DeltaRunAdManager internal constructor(
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
     override fun onActivityDestroyed(activity: Activity) {
+        if (resumedActivityRef?.get() === activity) {
+            resumedActivityRef = null
+        }
         if (currentActivityRef?.get() === activity) {
             currentActivityRef = null
         }

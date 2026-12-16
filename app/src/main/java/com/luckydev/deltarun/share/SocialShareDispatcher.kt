@@ -112,6 +112,7 @@ object SocialShareDispatcher {
             val chooser = Intent.createChooser(csvIntent, chooserTitle).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
             context.startActivity(chooser)
             return ShareDispatchResult.OPENED_DIRECT
         } catch (t: Throwable) {
@@ -124,6 +125,7 @@ object SocialShareDispatcher {
             putExtra(Intent.EXTRA_TEXT, csvContent)
         }
         return try {
+            com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
             context.startActivity(Intent.createChooser(fallbackTextIntent, chooserTitle))
             ShareDispatchResult.OPENED_SYSTEM_CHOOSER_FALLBACK
         } catch (e: ActivityNotFoundException) {
@@ -186,6 +188,7 @@ object SocialShareDispatcher {
                     clipData = ClipData.newRawUri("DeltaRun Highlight", imageUri)
                 }
                 if (storyIntent.resolveActivity(context.packageManager) != null) {
+                    com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
                     context.startActivity(storyIntent)
                     return ShareDispatchResult.OPENED_DIRECT
                 }
@@ -227,6 +230,7 @@ object SocialShareDispatcher {
                     clipData = ClipData.newRawUri("DeltaRun Highlight", imageUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
                 context.startActivity(waIntent)
                 return ShareDispatchResult.OPENED_DIRECT
             } catch (t: Throwable) {
@@ -263,6 +267,7 @@ object SocialShareDispatcher {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
+            com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
             context.startActivity(chooser)
             true
         } catch (e: ActivityNotFoundException) {

@@ -10,18 +10,18 @@
         android:pathData="M24,2 L256,2 A22,22 0 0 1 278,24 L278,116 A22,22 0 0 1 256,138 L24,138 A22,22 0 0 1 2,116 L2,24 A22,22 0 0 1 24,2 Z"
         android:strokeWidth="1.5"
         android:strokeColor="#642537" />
-    <!-- Header Emblem Circle -->
+    <!-- Header Emblem Circle (DeltaRun Logo) -->
     <path
-        android:fillColor="#36131E"
+        android:fillColor="#FBF6F6"
         android:pathData="M24,14 A10,10 0 1 1 24,34 A10,10 0 1 1 24,14 Z"
         android:strokeWidth="1"
-        android:strokeColor="#6A2C3E" />
+        android:strokeColor="#DF2B34" />
     <path
-        android:fillColor="#F3E5CF"
-        android:pathData="M24,18.5 A5.5,5.5 0 1 1 24,29.5 A5.5,5.5 0 1 1 24,18.5 Z" />
+        android:fillColor="#B50B1E"
+        android:pathData="M24.2,18.4 L18.4,28.4 L29.1,28.4 L26.0,26.0 L21.8,26.0 L24.2,22.0 Z" />
     <path
-        android:fillColor="#E85C75"
-        android:pathData="M23.2,20.5 L24.8,20.5 L24.8,24.5 L27,25.8 L26,27 L23.2,25 Z" />
+        android:fillColor="#FF4222"
+        android:pathData="M25.1,20.0 L25.1,23.5 L25.5,24.2 L29.6,27.2 Z" />
     <!-- Brand Bar & Status Dot -->
     <path
         android:fillColor="#FBF7F0"

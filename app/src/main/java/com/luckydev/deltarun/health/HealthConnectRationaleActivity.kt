@@ -285,6 +285,7 @@ class HealthConnectRationaleActivity : ComponentActivity() {
                 HealthConnectRationaleScreen(
                     onOpenSettings = {
                         try {
+                            com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(this)
                             startActivity(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"))
                         } catch (t: Throwable) {
                             DeltaRunLog.w("HealthConnectRationale", "Failed opening Health Connect settings", t)

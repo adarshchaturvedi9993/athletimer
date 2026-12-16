@@ -15,12 +15,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,6 +75,7 @@ internal data class RootPermissionActions(
 internal fun rememberRootPermissionActions(
     activity: ComponentActivity,
     viewModel: DeltaRunViewModel,
+    adManager: AdManager,
     backgroundReadiness: BackgroundReadinessState,
     healthConnectState: HealthConnectUiState,
     backgroundLocationAttempted: Boolean,
@@ -140,6 +144,7 @@ internal fun rememberRootPermissionActions(
             when (healthConnectState.availability) {
                 HealthConnectAvailability.AVAILABLE -> {
                     try {
+                        adManager.suppressNextAppOpen()
                         healthConnectPermissionLauncher.launch(HealthConnectManager.ALL_PERMISSIONS)
                     } catch (t: Throwable) {
                         DeltaRunLog.w("DeltaRunAppRoot", "Failed launching Health Connect permission request; opening settings", t)
@@ -181,6 +186,7 @@ internal fun rememberRootPermissionActions(
 internal fun BoxScope.DeltaRunRootOverlays(
     unlockWidgetPromptId: String?,
     unlockedProWidgets: Set<String>,
+    adsUiState: AdsUiState,
     showBackgroundPermissionsDialog: Boolean,
     pendingStartAfterPermission: Boolean,
     showVolumeMusicDialog: Boolean,
@@ -208,6 +214,8 @@ internal fun BoxScope.DeltaRunRootOverlays(
         if (!unlockedProWidgets.contains(unlockSpec.id)) {
             WidgetUnlockDialog(
                 widgetSpec = unlockSpec,
+                rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
+                isNetworkConnected = adsUiState.isNetworkConnected,
                 onConfirmUnlock = {
                     onClearPendingUnlockWidget()
                     onWatchAdToUnlockWidget(unlockSpec)
@@ -307,6 +315,78 @@ internal fun BoxScope.DeltaRunRootOverlays(
     )
 }
 
+internal data class RewardUnavailableNotice(
+    val id: Long,
+    val message: String,
+    val retryLabel: String,
+    val onRetry: () -> Unit
+)
+
+internal val LocalRewardUnavailableNotice = staticCompositionLocalOf<RewardUnavailableNotice?> { null }
+internal val LocalReportRunDialogOpen = staticCompositionLocalOf<(String, Boolean) -> Unit> { { _, _ -> } }
+
+internal fun launchRewardedAdFlow(
+    activity: ComponentActivity,
+    adManager: AdManager,
+    coroutineScope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+    unavailableMessage: String,
+    offlineMessage: String,
+    retryLabel: String,
+    onUnavailableNotice: (RewardUnavailableNotice?) -> Unit = {},
+    onRewardEarned: () -> Unit
+) {
+    adManager.showRewardedAd(
+        activity = activity,
+        onRewardEarned = {
+            onUnavailableNotice(null)
+            snackbarHostState.currentSnackbarData?.dismiss()
+            onRewardEarned()
+        },
+        onUnavailable = {
+            val isOnline = adManager.isNetworkConnected.value
+            val msg = if (isOnline) unavailableMessage else offlineMessage
+            val retryAction: () -> Unit = {
+                onUnavailableNotice(null)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                adManager.loadRewardedAd(forceRetry = true)
+                adManager.loadRewardedInterstitialAd(forceRetry = true)
+                launchRewardedAdFlow(
+                    activity = activity,
+                    adManager = adManager,
+                    coroutineScope = coroutineScope,
+                    snackbarHostState = snackbarHostState,
+                    unavailableMessage = unavailableMessage,
+                    offlineMessage = offlineMessage,
+                    retryLabel = retryLabel,
+                    onUnavailableNotice = onUnavailableNotice,
+                    onRewardEarned = onRewardEarned
+                )
+            }
+            onUnavailableNotice(
+                RewardUnavailableNotice(
+                    id = System.nanoTime(),
+                    message = msg,
+                    retryLabel = retryLabel,
+                    onRetry = retryAction
+                )
+            )
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    message = msg,
+                    actionLabel = retryLabel,
+                    duration = SnackbarDuration.Short
+                )
+                onUnavailableNotice(null)
+                if (result == SnackbarResult.ActionPerformed) {
+                    retryAction()
+                }
+            }
+        }
+    )
+}
+
 internal data class RootAdAndShareCallbacks(
     val onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit),
     val onWatchAdToUnlockShareTemplate: (HighlightTemplateStyle, () -> Unit) -> Unit,
@@ -319,40 +399,48 @@ internal fun rememberRootAdAndShareCallbacks(
     activity: ComponentActivity,
     viewModel: DeltaRunViewModel,
     adManager: AdManager,
-    adsUiState: AdsUiState,
     shareAndExportUnlocked: Boolean,
     allSessions: List<StopwatchSession>,
     settings: AppSettings,
     snackbarHostState: SnackbarHostState,
-    coroutineScope: CoroutineScope
+    coroutineScope: CoroutineScope,
+    onUnavailableNotice: (RewardUnavailableNotice?) -> Unit = {}
 ): RootAdAndShareCallbacks {
-    val adLoadingMsg = stringResource(R.string.ad_loading_try_again)
+    val adUnavailableMsg = stringResource(R.string.ad_unavailable_retry_msg)
     val adOfflineMsg = stringResource(R.string.ads_offline_notice)
+    val retryLabel = stringResource(R.string.action_retry)
     val shareGrantedMsg = stringResource(R.string.share_reward_granted)
     val csvNoAppMsg = stringResource(R.string.csv_export_no_app)
 
     val onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit) = { onUnlocked ->
-        adManager.showRewardedAd(
+        launchRewardedAdFlow(
             activity = activity,
+            adManager = adManager,
+            coroutineScope = coroutineScope,
+            snackbarHostState = snackbarHostState,
+            unavailableMessage = adUnavailableMsg,
+            offlineMessage = adOfflineMsg,
+            retryLabel = retryLabel,
+            onUnavailableNotice = onUnavailableNotice,
             onRewardEarned = {
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(shareGrantedMsg)
                 }
                 onUnlocked()
-            },
-            onUnavailable = {
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar(
-                        if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
-                    )
-                }
             }
         )
     }
 
     val onWatchAdToUnlockShareTemplate: (HighlightTemplateStyle, () -> Unit) -> Unit = { style, onUnlocked ->
-        adManager.showRewardedAd(
+        launchRewardedAdFlow(
             activity = activity,
+            adManager = adManager,
+            coroutineScope = coroutineScope,
+            snackbarHostState = snackbarHostState,
+            unavailableMessage = adUnavailableMsg,
+            offlineMessage = adOfflineMsg,
+            retryLabel = retryLabel,
+            onUnavailableNotice = onUnavailableNotice,
             onRewardEarned = {
                 viewModel.unlockShareTemplate(style.id)
                 coroutineScope.launch {
@@ -361,33 +449,26 @@ internal fun rememberRootAdAndShareCallbacks(
                     )
                 }
                 onUnlocked()
-            },
-            onUnavailable = {
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar(
-                        if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
-                    )
-                }
             }
         )
     }
 
     val onWatchAdToUnlockWidget: (DeltaRunWidgetSpec) -> Unit = { spec ->
         val widgetName = activity.getString(spec.titleRes)
-        adManager.showRewardedAd(
+        launchRewardedAdFlow(
             activity = activity,
+            adManager = adManager,
+            coroutineScope = coroutineScope,
+            snackbarHostState = snackbarHostState,
+            unavailableMessage = adUnavailableMsg,
+            offlineMessage = adOfflineMsg,
+            retryLabel = retryLabel,
+            onUnavailableNotice = onUnavailableNotice,
             onRewardEarned = {
                 viewModel.unlockProWidget(spec.id, activity)
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
                         activity.getString(R.string.widget_unlocked_toast, widgetName)
-                    )
-                }
-            },
-            onUnavailable = {
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar(
-                        if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
                     )
                 }
             }

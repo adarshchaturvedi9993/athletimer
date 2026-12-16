@@ -1,102 +1,41 @@
 package com.luckydev.deltarun.ui.components
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.luckydev.deltarun.R
 
 @Composable
 fun DeltaRunMark(
-    accentColor: Color,
-    secondaryColor: Color,
+    @Suppress("UNUSED_PARAMETER") accentColor: Color,
+    @Suppress("UNUSED_PARAMETER") secondaryColor: Color,
     modifier: Modifier = Modifier,
-    sweepDegrees: Float = 265f
+    @Suppress("UNUSED_PARAMETER") sweepDegrees: Float = 265f
 ) {
-    Canvas(modifier = modifier) {
-        val minDim = size.minDimension
-        val strokeWidth = minDim * 0.095f
-        val center = Offset(size.width / 2f, size.height * 0.54f)
-        val radius = minDim * 0.36f
-
-        // Top crown stem
-        val crownTop = center.y - radius - minDim * 0.13f
-        drawLine(
-            color = accentColor,
-            start = Offset(center.x, center.y - radius),
-            end = Offset(center.x, crownTop),
-            strokeWidth = strokeWidth * 0.9f,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = accentColor,
-            start = Offset(center.x - minDim * 0.09f, crownTop),
-            end = Offset(center.x + minDim * 0.09f, crownTop),
-            strokeWidth = strokeWidth * 1.05f,
-            cap = StrokeCap.Round
-        )
-
-        // Angled side pusher
-        val pusherAngle = Math.toRadians(-45.0)
-        val pusherStart = Offset(
-            center.x + (radius * cos(pusherAngle)).toFloat(),
-            center.y + (radius * sin(pusherAngle)).toFloat()
-        )
-        val pusherEnd = Offset(
-            center.x + ((radius + minDim * 0.095f) * cos(pusherAngle)).toFloat(),
-            center.y + ((radius + minDim * 0.095f) * sin(pusherAngle)).toFloat()
-        )
-        drawLine(
-            color = secondaryColor,
-            start = pusherStart,
-            end = pusherEnd,
-            strokeWidth = strokeWidth * 0.8f,
-            cap = StrokeCap.Round
-        )
-
-        // Outer base ring
-        drawCircle(
-            color = secondaryColor.copy(alpha = 0.28f),
-            radius = radius,
-            center = center,
-            style = Stroke(width = strokeWidth)
-        )
-
-        // Dynamic accent arc
-        drawArc(
-            color = accentColor,
-            startAngle = -90f,
-            sweepAngle = sweepDegrees,
-            useCenter = false,
-            topLeft = Offset(center.x - radius, center.y - radius),
-            size = Size(radius * 2f, radius * 2f),
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-        )
-
-        // Chronograph hand
-        val handAngle = Math.toRadians(-52.0)
-        val handEnd = Offset(
-            center.x + (radius * 0.65f * cos(handAngle)).toFloat(),
-            center.y + (radius * 0.65f * sin(handAngle)).toFloat()
-        )
-        drawLine(
-            color = accentColor,
-            start = center,
-            end = handEnd,
-            strokeWidth = strokeWidth * 0.78f,
-            cap = StrokeCap.Round
-        )
-
-        // Center pivot
-        drawCircle(
-            color = secondaryColor,
-            radius = strokeWidth * 0.72f,
-            center = center
+    Box(
+        modifier = modifier
+            .shadow(elevation = 2.dp, shape = CircleShape, clip = false)
+            .clip(CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.deltarun_brand_logo_round),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("deltarun_brand_mark_image")
         )
     }
 }

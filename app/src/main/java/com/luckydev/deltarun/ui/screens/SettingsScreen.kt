@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -34,10 +35,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckydev.deltarun.BuildConfig
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdsUiState
+import com.luckydev.deltarun.data.transfer.DataTransferModalState
 import com.luckydev.deltarun.diagnostics.FeedbackComposer
 import com.luckydev.deltarun.diagnostics.LocalCrashReporter
 import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.domain.model.StopwatchSession
+import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.SettingsViewModel
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.CrashReportsDialog
@@ -91,6 +94,7 @@ fun SettingsScreen(
     onOpenPermissionsScreen: () -> Unit = {},
     onOpenLegalDocument: (LegalDocumentType) -> Unit = {},
     onWatchAdToUnlockWidget: (DeltaRunWidgetSpec) -> Unit = {},
+    onSuppressNextAppOpen: () -> Unit = {},
     allSessions: List<StopwatchSession> = emptyList(),
     stopwatchState: StopwatchUiState = StopwatchUiState(),
     gpsTelemetry: GpsRunTelemetry = GpsRunTelemetry(),
@@ -142,6 +146,19 @@ fun SettingsScreen(
     val settings = uiState.settings
     val totalSessionCount = uiState.totalSessionCount
     val dialogs = uiState.dialogs
+    val reportDialogOpen = LocalReportRunDialogOpen.current
+    val anySettingsDialogOpen = dialogs.showClearHistoryDialog ||
+        dialogs.showResetSettingsDialog ||
+        dialogs.showDeleteAllDataDialog ||
+        dialogs.showWhatsNewDialog ||
+        dialogs.showFeedbackDialog ||
+        dialogs.showCrashReportsDialog ||
+        (settingsViewModel.supportsSelfUpdateCheck && dialogs.updateCheckResult != null) ||
+        dataTransferState !is DataTransferModalState.Idle
+    DisposableEffect(anySettingsDialogOpen) {
+        reportDialogOpen("settings_dialogs", anySettingsDialogOpen)
+        onDispose { reportDialogOpen("settings_dialogs", false) }
+    }
 
     LaunchedEffect(Unit) {
         settingsViewModel.refreshCrashReports(context)
@@ -249,20 +266,28 @@ fun SettingsScreen(
                 onRequestExportGpx = {
                     val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
                     settingsViewModel.prepareAllGpxExport {
+                        onSuppressNextAppOpen()
+                        com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
                         exportGpxLauncher.launch("deltarun_routes_${dateStamp}.gpx")
                     }
                 },
                 onRequestExportCsv = {
                     val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
                     settingsViewModel.prepareCsvExport {
+                        onSuppressNextAppOpen()
+                        com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
                         exportCsvLauncher.launch("deltarun_runs_${dateStamp}.csv")
                     }
                 },
                 onRequestBackupAll = {
                     val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
+                    onSuppressNextAppOpen()
+                    com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
                     backupLauncher.launch("deltarun_backup_${dateStamp}.json")
                 },
                 onRequestRestoreFromBackup = {
+                    onSuppressNextAppOpen()
+                    com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
                     restoreLauncher.launch(
                         arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")
                     )

@@ -187,6 +187,7 @@ object LocalCrashReporter {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
+            com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
             context.startActivity(chooser)
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(context, noAppError, Toast.LENGTH_SHORT).show()

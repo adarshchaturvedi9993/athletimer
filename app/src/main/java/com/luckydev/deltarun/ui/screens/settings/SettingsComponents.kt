@@ -183,6 +183,7 @@ internal fun openExternalLink(
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
         DeltaRunLog.w("SettingsLinks", "No browser/activity available for $url", e)

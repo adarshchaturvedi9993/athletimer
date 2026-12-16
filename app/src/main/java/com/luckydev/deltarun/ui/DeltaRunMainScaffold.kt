@@ -25,7 +25,9 @@ import androidx.navigation.compose.rememberNavController
 import com.google.android.gms.ads.nativead.NativeAd
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdManager
+import com.luckydev.deltarun.ads.AdShowRules
 import com.luckydev.deltarun.ads.AdsUiState
+import com.luckydev.deltarun.ads.BannerAdHolder
 import com.luckydev.deltarun.ads.DeltaRunBannerAd
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.GpsRunTelemetry
@@ -55,6 +57,7 @@ internal fun DeltaRunMainScaffold(
     viewModel: DeltaRunViewModel,
     settingsViewModel: SettingsViewModel,
     adManager: AdManager,
+    bannerAdHolder: BannerAdHolder? = null,
     stopwatchState: StopwatchUiState,
     gpsTelemetry: GpsRunTelemetry,
     settings: AppSettings,
@@ -81,6 +84,7 @@ internal fun DeltaRunMainScaffold(
     shareAndExportUnlocked: Boolean,
     isDarkTheme: Boolean,
     hasActiveModal: Boolean,
+    hasAnyDialogOpen: Boolean = hasActiveModal,
     requestedTabRoute: String?,
     openRouteRequest: String?,
     snackbarHostState: SnackbarHostState,
@@ -105,8 +109,9 @@ internal fun DeltaRunMainScaffold(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val activeRoute = navBackStackEntry?.destination?.route ?: ROUTE_HOME
-    val adLoadingMsg = stringResource(R.string.ad_loading_try_again)
+    val adUnavailableMsg = stringResource(R.string.ad_unavailable_retry_msg)
     val adOfflineMsg = stringResource(R.string.ads_offline_notice)
+    val retryLabel = stringResource(R.string.action_retry)
     val focusGrantedMsg = stringResource(R.string.reward_focus_granted)
 
     SideEffect {
@@ -187,11 +192,14 @@ internal fun DeltaRunMainScaffold(
             bottomBar = {
                 Column {
                     DeltaRunBannerAd(
+                        bannerAdHolder = bannerAdHolder,
                         isFocusModeActive = isFocusModeActive,
                         isTimerRunning = stopwatchState.isTimerOrSequenceActive,
                         isNetworkConnected = adsUiState.isNetworkConnected,
                         isSdkInitialized = adsUiState.isSdkInitialized,
-                        isDialogOpen = hasActiveModal
+                        isDialogOpen = hasAnyDialogOpen,
+                        isHiddenByScreen = isOnSettingsSubRoute,
+                        isConsentFlowInProgress = adsUiState.isConsentFlowInProgress
                     )
                     if (!useRailLayout) {
                         DeltaRunBottomBar(
@@ -264,18 +272,18 @@ internal fun DeltaRunMainScaffold(
                     onRequestUnrestrictedBattery = permissionActions.onRequestUnrestrictedBattery,
                     onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
                     onActivateFocusMode = {
-                        adManager.showRewardedInterstitialAd(
+                        launchRewardedAdFlow(
                             activity = activity,
+                            adManager = adManager,
+                            coroutineScope = coroutineScope,
+                            snackbarHostState = snackbarHostState,
+                            unavailableMessage = adUnavailableMsg,
+                            offlineMessage = adOfflineMsg,
+                            retryLabel = retryLabel,
                             onRewardEarned = {
+                                adManager.grantFocusWindow(AdShowRules.FOCUS_WINDOW_MINUTES)
                                 coroutineScope.launch {
                                     snackbarHostState.showSnackbar(focusGrantedMsg)
-                                }
-                            },
-                            onUnavailable = {
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        if (adsUiState.isNetworkConnected) adLoadingMsg else adOfflineMsg
-                                    )
                                 }
                             }
                         )

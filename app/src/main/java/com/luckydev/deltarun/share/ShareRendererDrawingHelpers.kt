@@ -1,6 +1,8 @@
 package com.luckydev.deltarun.share
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -244,6 +246,7 @@ internal object ShareRendererDrawingHelpers {
         val markCx = rect.left + 48f * s
         val markCy = rect.centerY()
         drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = markCx,
             cy = markCy,
@@ -276,7 +279,20 @@ internal object ShareRendererDrawingHelpers {
         )
     }
 
+    @Volatile
+    private var cachedRoundBrandLogo: Bitmap? = null
+
+    internal fun loadBrandLogoBitmap(context: Context): Bitmap? {
+        cachedRoundBrandLogo?.takeIf { !it.isRecycled }?.let { return it }
+        return synchronized(this) {
+            cachedRoundBrandLogo?.takeIf { !it.isRecycled } ?: runCatching {
+                BitmapFactory.decodeResource(context.resources, R.drawable.deltarun_brand_logo_round)
+            }.getOrNull()?.also { cachedRoundBrandLogo = it }
+        }
+    }
+
     fun drawDeltaRunChronographMark(
+        context: Context,
         canvas: Canvas,
         cx: Float,
         cy: Float,
@@ -288,6 +304,21 @@ internal object ShareRendererDrawingHelpers {
         shadow: Boolean = false,
         shadowColor: Int = ShareImagePalette.ShadowDark
     ) {
+        val brandBitmap = loadBrandLogoBitmap(context)
+        if (brandBitmap != null) {
+            val radius = sizePx * 0.5f
+            if (shadow) {
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.TRANSPARENT
+                    setShadowLayer(sizePx * 0.14f, 0f, sizePx * 0.04f, shadowColor)
+                }
+                canvas.drawCircle(cx, cy, radius * 0.94f, shadowPaint)
+            }
+            val dst = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(brandBitmap, null, dst, bmpPaint)
+            return
+        }
         val strokeW = (sizePx * 0.095f).coerceAtLeast(2.2f)
         val centerY = cy + sizePx * 0.04f
         val radius = sizePx * 0.36f

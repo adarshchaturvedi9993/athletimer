@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import com.luckydev.deltarun.location.BackgroundReadinessState
 import com.luckydev.deltarun.map.MapVisualStyle
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.StartSequenceToggleChip
 import com.luckydev.deltarun.ui.screens.home.HomeDialogs
@@ -101,6 +103,12 @@ fun HomeScreen(
     var showTargetConfigSheet by remember { mutableStateOf(false) }
     var showShareHighlightDialog by remember { mutableStateOf(false) }
     var showLocationDisclosure by remember { mutableStateOf(false) }
+    val reportRunDialogOpen = LocalReportRunDialogOpen.current
+    val anyLocalDialogOpen = showTargetConfigSheet || showShareHighlightDialog || showLocationDisclosure
+    DisposableEffect(anyLocalDialogOpen) {
+        reportRunDialogOpen("home", anyLocalDialogOpen)
+        onDispose { reportRunDialogOpen("home", false) }
+    }
 
     val permissionsToRequest = remember {
         buildList {

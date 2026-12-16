@@ -19,6 +19,7 @@ import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
+import com.luckydev.deltarun.ads.suppressNextAppOpenFromContext
 import com.luckydev.deltarun.util.DeltaRunLog
 
 internal object HealthConnectPermissionCatalog {
@@ -96,6 +97,7 @@ internal fun launchHealthConnectSettingsOrInstall(appContext: Context, context: 
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
+            suppressNextAppOpenFromContext(context)
             context.startActivity(marketIntent)
             return
         } catch (e: ActivityNotFoundException) {
@@ -105,6 +107,7 @@ internal fun launchHealthConnectSettingsOrInstall(appContext: Context, context: 
                 Uri.parse("https://play.google.com/store/apps/details?id=$providerPkg")
             ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
             try {
+                suppressNextAppOpenFromContext(context)
                 context.startActivity(webIntent)
                 return
             } catch (t: Throwable) {
@@ -117,6 +120,7 @@ internal fun launchHealthConnectSettingsOrInstall(appContext: Context, context: 
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     try {
+        suppressNextAppOpenFromContext(context)
         context.startActivity(settingsIntent)
     } catch (t: Throwable) {
         DeltaRunLog.w("HealthConnectManager", "Failed opening Health Connect settings activity", t)

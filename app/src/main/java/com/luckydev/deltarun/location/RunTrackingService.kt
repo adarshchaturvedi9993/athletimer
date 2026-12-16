@@ -429,8 +429,12 @@ class RunTrackingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val largeLogo = runCatching {
+            android.graphics.BitmapFactory.decodeResource(resources, R.drawable.deltarun_brand_logo_round)
+        }.getOrNull()
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_runner)
+            .apply { if (largeLogo != null) setLargeIcon(largeLogo) }
             .setColor(NOTIFICATION_ACCENT_COLOR)
             .setContentTitle(title)
             .setContentText(compactText)

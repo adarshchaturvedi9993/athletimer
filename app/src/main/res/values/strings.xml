@@ -3,6 +3,7 @@
     <string name="brand_tagline">PRECISION IN EVERY SECOND</string>
     <string name="header_status_label">ATHLETIC PERFORMANCE</string>
     <string name="developer_brand">LuckyDev</string>
+    <string name="splash_by_developer">By %1$s</string>
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
@@ -207,11 +208,14 @@
     <string name="reward_export_cta">Unlock</string>
     <string name="reward_export_share_cta">Export CSV</string>
     <string name="ad_loading_try_again">Ad is still loading — please try again in a moment.</string>
+    <string name="ad_unavailable_retry_msg">Rewarded ad is currently unavailable — please try again.</string>
     <string name="reward_focus_granted">15-minute Ad-Free Track Focus activated!</string>
     <string name="ad_status_ready">Ad Ready</string>
     <string name="ad_status_loading">Loading…</string>
+    <string name="ad_status_unavailable">Unavailable</string>
     <string name="ad_status_retry">Retry Ad</string>
     <string name="ad_status_offline">Offline</string>
+    <string name="action_retry">Retry</string>
     <string name="ads_offline_notice">Offline — rewarded tools &amp; ads resume automatically when connected.</string>
     <string name="csv_export_no_app">No app installed to share the CSV file.</string>
 

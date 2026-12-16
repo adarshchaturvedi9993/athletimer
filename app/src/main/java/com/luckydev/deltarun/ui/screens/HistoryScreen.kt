@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +38,7 @@ import com.google.android.gms.ads.nativead.NativeAd
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdLoadStatus
 import com.luckydev.deltarun.ads.DeltaRunNativeAdCard
+import com.luckydev.deltarun.ads.suppressNextAppOpenFromContext
 import com.luckydev.deltarun.config.LocalFeatureFlagsProvider
 import com.luckydev.deltarun.data.transfer.DataTransferModalState
 import com.luckydev.deltarun.domain.model.AppSettings
@@ -45,6 +48,7 @@ import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.share.HighlightTemplateStyle
 import com.luckydev.deltarun.ui.HistoryFilter
 import com.luckydev.deltarun.ui.HistoryUiState
+import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.components.DataTransferDialogs
 import com.luckydev.deltarun.ui.components.ProAnalyticsCard
 import com.luckydev.deltarun.ui.components.ShareHighlightStudioDialog
@@ -96,9 +100,11 @@ fun HistoryScreen(
     onExportSingleGpxUri: (StopwatchSession, Uri) -> Unit = { _, _ -> },
     onCancelDataTransfer: () -> Unit = {},
     onDismissDataTransferModal: () -> Unit = {},
+    onSuppressNextAppOpen: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
+    val context = LocalContext.current
     val featureFlags = LocalFeatureFlagsProvider.current
     var selectedSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedSessionFallback by remember { mutableStateOf<StopwatchSession?>(null) }
@@ -300,6 +306,16 @@ fun HistoryScreen(
         }
     }
 
+    val reportDialogOpen = LocalReportRunDialogOpen.current
+    val anyHistoryModalOpen = selectedSession != null ||
+        shareTargetData != null ||
+        pendingDeleteSession != null ||
+        dataTransferState !is DataTransferModalState.Idle
+    DisposableEffect(anyHistoryModalOpen) {
+        reportDialogOpen("history_dialogs", anyHistoryModalOpen)
+        onDispose { reportDialogOpen("history_dialogs", false) }
+    }
+
     selectedSession?.let { session ->
         HistorySessionDetailSheet(
             session = session,
@@ -314,6 +330,8 @@ fun HistoryScreen(
                     pendingGpxSession = targetSession
                     pendingGpxSessionId = targetSession.id
                     val safeDate = targetSession.sessionDate.ifBlank { "run" }
+                    onSuppressNextAppOpen()
+                    suppressNextAppOpenFromContext(context)
                     singleGpxLauncher.launch("deltarun_run_${safeDate}.gpx")
                 }
             },

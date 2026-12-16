@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.luckydev.deltarun.ads.suppressNextAppOpenFromContext
 import com.luckydev.deltarun.health.HealthConnectAvailability
 import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.util.DeltaRunLog
@@ -233,6 +234,7 @@ object BackgroundPowerHelper {
 
     private fun tryStartActivity(context: Context, intent: Intent): Boolean {
         return try {
+            suppressNextAppOpenFromContext(context)
             context.startActivity(intent)
             true
         } catch (e: ActivityNotFoundException) {

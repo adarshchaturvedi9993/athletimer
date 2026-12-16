@@ -5,12 +5,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +45,9 @@ internal fun SettingsAdsRewardsSection(
     onUnlockOrExportCsv: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
+    val effectiveRewardedStatus = adsUiState.effectiveRewardedStatus()
+    val isRewardedLoading = adsUiState.isNetworkConnected && effectiveRewardedStatus == AdLoadStatus.LOADING
+    val featureFlags = LocalFeatureFlagsProvider.current
     SettingsSection(title = stringResource(R.string.settings_section_rewards)) {
         if (!adsUiState.isNetworkConnected) {
             Surface(
@@ -60,7 +66,7 @@ internal fun SettingsAdsRewardsSection(
             }
         }
 
-        if (LocalFeatureFlagsProvider.current.enableRewardedInterstitialAds) {
+        if (featureFlags.enableRewardedAds || featureFlags.enableRewardedInterstitialAds) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -74,10 +80,44 @@ internal fun SettingsAdsRewardsSection(
                         .padding(end = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.reward_focus_title),
-                        style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reward_focus_title),
+                            style = MaterialTheme.typography.titleMedium.copy(color = colors.primaryText),
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (!isFocusModeActive) {
+                            val statusText = when {
+                                !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
+                                effectiveRewardedStatus == AdLoadStatus.READY ||
+                                    effectiveRewardedStatus == AdLoadStatus.SHOWING -> stringResource(R.string.ad_status_ready)
+                                effectiveRewardedStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                                else -> stringResource(R.string.ad_status_unavailable)
+                            }
+                            Surface(
+                                color = colors.surfaceSubtle,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = statusText,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (adsUiState.isNetworkConnected && effectiveRewardedStatus == AdLoadStatus.READY) {
+                                            colors.accent
+                                        } else {
+                                            colors.secondaryText
+                                        },
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    modifier = Modifier
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .testTag("focus_mode_ad_status")
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = if (isFocusModeActive) {
                             stringResource(R.string.reward_focus_active_desc, remainingFocusMinutes.coerceAtLeast(1))
@@ -105,8 +145,8 @@ internal fun SettingsAdsRewardsSection(
                 } else {
                     val focusCtaText = when {
                         !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
-                        adsUiState.rewardedInterstitialStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
-                        adsUiState.rewardedInterstitialStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+                        effectiveRewardedStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                        effectiveRewardedStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
                         else -> stringResource(R.string.reward_focus_cta)
                     }
                     OutlinedButton(
@@ -115,6 +155,14 @@ internal fun SettingsAdsRewardsSection(
                         border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.55f)),
                         modifier = Modifier.testTag("activate_focus_mode_button")
                     ) {
+                        if (isRewardedLoading) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = colors.accent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
                         Text(
                             text = focusCtaText,
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -159,8 +207,8 @@ internal fun SettingsAdsRewardsSection(
             val exportCtaText = when {
                 proInsightsUnlocked -> stringResource(R.string.reward_export_share_cta)
                 !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
-                adsUiState.rewardedStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
-                adsUiState.rewardedStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
+                effectiveRewardedStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                effectiveRewardedStatus == AdLoadStatus.UNAVAILABLE -> stringResource(R.string.ad_status_retry)
                 else -> stringResource(R.string.reward_export_cta)
             }
             OutlinedButton(
@@ -169,6 +217,14 @@ internal fun SettingsAdsRewardsSection(
                 border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.55f)),
                 modifier = Modifier.testTag("settings_export_csv_button")
             ) {
+                if (!proInsightsUnlocked && isRewardedLoading) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = colors.accent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
                 Text(
                     text = exportCtaText,
                     style = MaterialTheme.typography.labelMedium.copy(

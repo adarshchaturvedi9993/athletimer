@@ -167,6 +167,7 @@ object RunHighlightBitmapRenderer {
     }
 
     internal fun drawDeltaRunChronographMark(
+        context: Context,
         canvas: Canvas,
         cx: Float,
         cy: Float,
@@ -178,6 +179,7 @@ object RunHighlightBitmapRenderer {
         shadow: Boolean = false,
         shadowColor: Int = ShareImagePalette.ShadowDark
     ) = ShareRendererDrawingHelpers.drawDeltaRunChronographMark(
+        context = context,
         canvas = canvas,
         cx = cx,
         cy = cy,

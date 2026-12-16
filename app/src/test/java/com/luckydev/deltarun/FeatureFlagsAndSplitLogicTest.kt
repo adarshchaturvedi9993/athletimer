@@ -35,8 +35,8 @@ class FeatureFlagsAndSplitLogicTest {
         override var enableBannerAds: Boolean = DefaultFeatureFlagsProvider.enableBannerAds,
         override var enablePostRunInterstitialAds: Boolean = DefaultFeatureFlagsProvider.enablePostRunInterstitialAds,
         override var enableRewardedAds: Boolean = DefaultFeatureFlagsProvider.enableRewardedAds,
-        override var enableAppOpenAds: Boolean = DefaultFeatureFlagsProvider.enableAppOpenAds,
         override var enableRewardedInterstitialAds: Boolean = DefaultFeatureFlagsProvider.enableRewardedInterstitialAds,
+        override var enableAppOpenAds: Boolean = DefaultFeatureFlagsProvider.enableAppOpenAds,
         override var enableNativeAds: Boolean = DefaultFeatureFlagsProvider.enableNativeAds,
         override var preferRewardedOnRunCompleted: Boolean = DefaultFeatureFlagsProvider.preferRewardedOnRunCompleted,
         override var enableWidgetTodaySummary: Boolean = DefaultFeatureFlagsProvider.enableWidgetTodaySummary,
@@ -61,8 +61,8 @@ class FeatureFlagsAndSplitLogicTest {
             enableBannerAds = true
             enablePostRunInterstitialAds = true
             enableRewardedAds = true
-            enableAppOpenAds = true
             enableRewardedInterstitialAds = true
+            enableAppOpenAds = true
             enableNativeAds = true
             preferRewardedOnRunCompleted = true
             enableWidgetTodaySummary = true
@@ -91,19 +91,21 @@ class FeatureFlagsAndSplitLogicTest {
         assertTrue(FeatureFlags.enableBannerAds)
         assertTrue(FeatureFlags.enablePostRunInterstitialAds)
         assertTrue(FeatureFlags.enableRewardedAds)
+        assertTrue(FeatureFlags.enableRewardedInterstitialAds)
         assertTrue(FeatureFlags.enableAppOpenAds)
         assertTrue(FeatureFlags.enableNativeAds)
 
-        assertFalse(FeatureFlags.enableRewardedInterstitialAds)
         assertFalse(FeatureFlags.preferRewardedOnRunCompleted)
 
         val defaultProvider: FeatureFlagsProvider = DefaultFeatureFlagsProvider
         assertEquals(FeatureFlags.enableBannerAds, defaultProvider.enableBannerAds)
+        assertEquals(FeatureFlags.enableRewardedInterstitialAds, defaultProvider.enableRewardedInterstitialAds)
         assertEquals(FeatureFlags.enableAppOpenAds, defaultProvider.enableAppOpenAds)
         assertEquals(FeatureFlags.enableNativeAds, defaultProvider.enableNativeAds)
 
         val fakeFlags = FakeFeatureFlagsProvider().apply { enableAll() }
         assertTrue(fakeFlags.enableAppOpenAds)
+        assertTrue(fakeFlags.enableRewardedAds)
         assertTrue(fakeFlags.enableRewardedInterstitialAds)
         assertTrue(fakeFlags.enableNativeAds)
         assertTrue(fakeFlags.preferRewardedOnRunCompleted)
@@ -166,9 +168,8 @@ class FeatureFlagsAndSplitLogicTest {
 
         val now = 1_000_000L
 
-        // With default FeatureFlags: app open, interstitial, and rewarded are on; rewarded interstitial is off
+        // With default FeatureFlags: app open, interstitial, and rewarded are on
         assertTrue(rules.canShowAppOpen(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
-        assertFalse(rules.canShowRewardedInterstitial(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
         assertTrue(rules.canShowInterstitialAfterRun(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
         assertTrue(rules.canShowRewardedForUnlock(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
         assertTrue(rules.canShowAutoRunAd(runElapsedMs = 10_000L, nowMs = now))
@@ -183,10 +184,10 @@ class FeatureFlagsAndSplitLogicTest {
         assertFalse(rules.canShowAutoRunAd(runElapsedMs = 10_000L, nowMs = now))
         runActive = false
 
-        // Turn on all flags -> RewardedInterstitial also becomes eligible
+        // Turn on all flags -> Rewarded and App Open remain eligible
         fakeFlags.enableAll()
         assertTrue(rules.canShowAppOpen(nowMs = now, isShowingFullScreenAd = false, isConsentFlowInProgress = false))
-        assertTrue(rules.canShowRewardedInterstitial(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
+        assertTrue(rules.canShowRewardedForUnlock(isShowingFullScreenAd = false, isWaitingForFullScreenLoad = false))
 
         // Cooldown enforcement
         rules.recordInterstitialShown(now)

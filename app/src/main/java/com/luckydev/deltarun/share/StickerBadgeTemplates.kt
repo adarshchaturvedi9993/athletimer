@@ -28,6 +28,7 @@ internal object StickerBadgeTemplates {
 
         if (config.showPromoFooter) {
             RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+                context = context,
                 canvas = canvas,
                 cx = pad + 28f * s,
                 cy = centerY - 68f * s,
@@ -97,6 +98,7 @@ internal object StickerBadgeTemplates {
 
         if (config.showPromoFooter) {
             RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+                context = context,
                 canvas = canvas,
                 cx = pad + 28f * s,
                 cy = startY - 68f * s,
@@ -193,6 +195,7 @@ internal object StickerBadgeTemplates {
         canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillStroke)
 
         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = pillRect.left + 84f * s,
             cy = pillRect.centerY(),
@@ -240,6 +243,7 @@ internal object StickerBadgeTemplates {
         val cy = height * 0.48f
 
         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = pad + 38f * s,
             cy = cy - 30f * s,
@@ -388,6 +392,7 @@ internal object StickerBadgeTemplates {
         }
 
         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = cx,
             cy = top + cardH * 0.45f,

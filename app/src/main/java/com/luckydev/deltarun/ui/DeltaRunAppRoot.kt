@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdManager
+import com.luckydev.deltarun.ads.BannerAdHolder
 import com.luckydev.deltarun.config.DefaultFeatureFlagsProvider
 import com.luckydev.deltarun.config.DistributionChannel
 import com.luckydev.deltarun.config.FeatureFlagsProvider
@@ -53,6 +55,7 @@ fun DeltaRunAppRoot(
     viewModel: DeltaRunViewModel,
     settingsViewModel: SettingsViewModel,
     adManager: AdManager,
+    bannerAdHolder: BannerAdHolder? = null,
     featureFlagsProvider: FeatureFlagsProvider = DefaultFeatureFlagsProvider,
     distributionChannel: DistributionChannel = DistributionChannel.fromBuildConfig(),
     pendingUnlockWidgetId: StateFlow<String?>,
@@ -202,6 +205,7 @@ fun DeltaRunAppRoot(
     val permissionActions = rememberRootPermissionActions(
         activity = activity,
         viewModel = viewModel,
+        adManager = adManager,
         backgroundReadiness = backgroundReadiness,
         healthConnectState = healthConnectState,
         backgroundLocationAttempted = backgroundLocationAttempted,
@@ -250,16 +254,17 @@ fun DeltaRunAppRoot(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    var rewardUnavailableNotice by remember { mutableStateOf<RewardUnavailableNotice?>(null) }
     val adAndShareCallbacks = rememberRootAdAndShareCallbacks(
         activity = activity,
         viewModel = viewModel,
         adManager = adManager,
-        adsUiState = adsUiState,
         shareAndExportUnlocked = shareAndExportUnlocked,
         allSessions = allSessions,
         settings = settings,
         snackbarHostState = snackbarHostState,
-        coroutineScope = coroutineScope
+        coroutineScope = coroutineScope,
+        onUnavailableNotice = { rewardUnavailableNotice = it }
     )
 
     val onGpsStartOrResume: () -> Unit = {
@@ -272,6 +277,29 @@ fun DeltaRunAppRoot(
             viewModel.onStartOrResumeClicked()
         }
     }
+
+    val localRunDialogs = remember { mutableStateMapOf<String, Boolean>() }
+    var currentTrackedRoute by rememberSaveable { mutableStateOf(ROUTE_HOME) }
+    val activeWorkspace = when {
+        stopwatchState.isGpsActiveForCurrentRun && showWarmUpGuide -> Stage2Workspace.WARM_UP
+        stopwatchState.isGpsActiveForCurrentRun && showCoolDownGuide -> Stage2Workspace.COOL_DOWN
+        stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
+            currentTrackedRoute == ROUTE_HOME &&
+            !bypassFullScreenWorkspace -> Stage2Workspace.LONG_RUN
+        stopwatchState.selectedDistance == SprintDistance.CUSTOM &&
+            stopwatchState.isGpsActiveForCurrentRun &&
+            currentTrackedRoute == ROUTE_HOME &&
+            !bypassFullScreenWorkspace -> Stage2Workspace.CUSTOM_RUN
+        else -> Stage2Workspace.MAIN_SCAFFOLD
+    }
+    val isResultScreenVisible = !showSplash &&
+        !needsLegalConsent &&
+        !showWarmUpGuide &&
+        !showCoolDownGuide &&
+        (activeWorkspace == Stage2Workspace.LONG_RUN ||
+            activeWorkspace == Stage2Workspace.CUSTOM_RUN ||
+            (activeWorkspace == Stage2Workspace.MAIN_SCAFFOLD && currentTrackedRoute == ROUTE_HOME))
+    val hasAnyRunDialogOpen = hasActiveModal || onboardingLegalDoc != null || localRunDialogs.values.any { it }
 
     DeltaRunRootLifecycleEffects(
         activity = activity,
@@ -286,18 +314,26 @@ fun DeltaRunAppRoot(
         showWarmUpGuide = showWarmUpGuide,
         showCoolDownGuide = showCoolDownGuide,
         hasActiveModal = hasActiveModal,
+        isResultScreenVisible = isResultScreenVisible,
+        hasAnyRunDialogOpen = hasAnyRunDialogOpen,
         supportsSelfUpdateCheck = supportsSelfUpdateCheck,
         autoAvailableUpdate = autoAvailableUpdate,
         snackbarHostState = snackbarHostState,
         onShowCoolDownGuide = { showCoolDownGuide = true }
     )
 
-    var currentTrackedRoute by rememberSaveable { mutableStateOf(ROUTE_HOME) }
-
     DeltaRunTheme(darkTheme = isDark) {
         CompositionLocalProvider(
             LocalFeatureFlagsProvider provides featureFlagsProvider,
-            LocalDistributionChannel provides distributionChannel
+            LocalDistributionChannel provides distributionChannel,
+            LocalRewardUnavailableNotice provides rewardUnavailableNotice,
+            LocalReportRunDialogOpen provides { key, open ->
+                if (open) {
+                    localRunDialogs[key] = true
+                } else {
+                    localRunDialogs.remove(key)
+                }
+            }
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val rootStage = when {
@@ -346,18 +382,6 @@ fun DeltaRunAppRoot(
                             onOpenPrivacy = { onboardingLegalDoc = LegalDocumentType.PRIVACY_POLICY }
                         )
                     } else {
-                        val activeWorkspace = when {
-                            stopwatchState.isGpsActiveForCurrentRun && showWarmUpGuide -> Stage2Workspace.WARM_UP
-                            stopwatchState.isGpsActiveForCurrentRun && showCoolDownGuide -> Stage2Workspace.COOL_DOWN
-                            stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
-                                currentTrackedRoute == ROUTE_HOME &&
-                                !bypassFullScreenWorkspace -> Stage2Workspace.LONG_RUN
-                            stopwatchState.selectedDistance == SprintDistance.CUSTOM &&
-                                stopwatchState.isGpsActiveForCurrentRun &&
-                                currentTrackedRoute == ROUTE_HOME &&
-                                !bypassFullScreenWorkspace -> Stage2Workspace.CUSTOM_RUN
-                            else -> Stage2Workspace.MAIN_SCAFFOLD
-                        }
                         AnimatedContent(
                             targetState = activeWorkspace,
                             transitionSpec = { workspaceTransitionSpec(settings.animationsEnabled) },
@@ -442,6 +466,7 @@ fun DeltaRunAppRoot(
                                     viewModel = viewModel,
                                     settingsViewModel = settingsViewModel,
                                     adManager = adManager,
+                                    bannerAdHolder = bannerAdHolder,
                                     stopwatchState = stopwatchState,
                                     gpsTelemetry = gpsTelemetry,
                                     settings = settings,
@@ -468,6 +493,7 @@ fun DeltaRunAppRoot(
                                     shareAndExportUnlocked = shareAndExportUnlocked,
                                     isDarkTheme = isDark,
                                     hasActiveModal = hasActiveModal,
+                                    hasAnyDialogOpen = hasAnyRunDialogOpen,
                                     requestedTabRoute = requestedTabRoute,
                                     openRouteRequest = openRouteRequest,
                                     snackbarHostState = snackbarHostState,
@@ -498,6 +524,7 @@ fun DeltaRunAppRoot(
                                         showBackgroundPermissionsDialog = false
                                         showVolumeMusicDialog = false
                                         pendingLocationDisclosure = null
+                                        localRunDialogs.clear()
                                         backgroundLocationAttempted = false
                                         warmUpCompletedForSelection = false
                                         bypassFullScreenWorkspace = false
@@ -522,6 +549,7 @@ fun DeltaRunAppRoot(
                 DeltaRunRootOverlays(
                     unlockWidgetPromptId = unlockWidgetPromptId,
                     unlockedProWidgets = unlockedProWidgets,
+                    adsUiState = adsUiState,
                     showBackgroundPermissionsDialog = showBackgroundPermissionsDialog,
                     pendingStartAfterPermission = pendingStartAfterPermission,
                     showVolumeMusicDialog = showVolumeMusicDialog,

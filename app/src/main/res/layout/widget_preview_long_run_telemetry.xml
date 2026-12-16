@@ -13,19 +13,12 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <FrameLayout
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+        <ImageView
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/widget_pill_subtle_cream">
-
-            <ImageView
-                android:layout_width="17dp"
-                android:layout_height="17dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_gps_route" />
-        </FrameLayout>
+            android:contentDescription="@null"
+            android:src="@drawable/deltarun_brand_logo_round" />
 
         <LinearLayout
             android:layout_width="0dp"

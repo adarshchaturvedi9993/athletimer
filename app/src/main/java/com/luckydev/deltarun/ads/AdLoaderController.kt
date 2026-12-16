@@ -43,12 +43,15 @@ internal class AdLoaderController(
     private var appOpenRetryCount = 0
 
     var interstitialAd: InterstitialAd? = null
+    private var interstitialLoadTimeMs = 0L
     private var interstitialRetryCount = 0
 
     var rewardedAd: RewardedAd? = null
+    private var rewardedLoadTimeMs = 0L
     private var rewardedRetryCount = 0
 
     var rewardedInterstitialAd: RewardedInterstitialAd? = null
+    private var rewardedInterstitialLoadTimeMs = 0L
     private var rewardedInterstitialRetryCount = 0
 
     private var cachedNativeAd: NativeAd? = null
@@ -90,16 +93,31 @@ internal class AdLoaderController(
     fun setAppOpenStatus(status: AdLoadStatus) { _appOpenStatus.value = status }
     fun setInterstitialState(ad: InterstitialAd?, ready: Boolean, status: AdLoadStatus) {
         interstitialAd = ad
+        if (ad == null) {
+            interstitialLoadTimeMs = 0L
+        } else if (interstitialLoadTimeMs == 0L) {
+            interstitialLoadTimeMs = clockMs()
+        }
         _isInterstitialReady.value = ready
         _interstitialStatus.value = status
     }
     fun setRewardedState(ad: RewardedAd?, ready: Boolean, status: AdLoadStatus) {
         rewardedAd = ad
+        if (ad == null) {
+            rewardedLoadTimeMs = 0L
+        } else if (rewardedLoadTimeMs == 0L) {
+            rewardedLoadTimeMs = clockMs()
+        }
         _isRewardedReady.value = ready
         _rewardedStatus.value = status
     }
     fun setRewardedInterstitialState(ad: RewardedInterstitialAd?, ready: Boolean, status: AdLoadStatus) {
         rewardedInterstitialAd = ad
+        if (ad == null) {
+            rewardedInterstitialLoadTimeMs = 0L
+        } else if (rewardedInterstitialLoadTimeMs == 0L) {
+            rewardedInterstitialLoadTimeMs = clockMs()
+        }
         _isRewardedInterstitialReady.value = ready
         _rewardedInterstitialStatus.value = status
     }
@@ -152,9 +170,13 @@ internal class AdLoaderController(
         isSdkInitialized.value = false
         resetRetryCounters()
         appOpenAd = null
+        appOpenLoadTimeMs = 0L
         interstitialAd = null
+        interstitialLoadTimeMs = 0L
         rewardedAd = null
+        rewardedLoadTimeMs = 0L
         rewardedInterstitialAd = null
+        rewardedInterstitialLoadTimeMs = 0L
         destroyNativeAd()
         _isRewardedReady.value = false
         _isRewardedInterstitialReady.value = false
@@ -182,11 +204,28 @@ internal class AdLoaderController(
         _nativeAd.value = null
     }
 
+    fun isAppOpenAdStaleForReload(): Boolean {
+        return appOpenAd != null && clockMs() - appOpenLoadTimeMs >= APP_OPEN_PROACTIVE_RELOAD_AGE_MS
+    }
+
+    private fun discardAppOpenIfOlderThanReloadAge() {
+        if (_appOpenStatus.value == AdLoadStatus.SHOWING || _appOpenStatus.value == AdLoadStatus.LOADING) {
+            return
+        }
+        if (isAppOpenAdStaleForReload()) {
+            appOpenAd = null
+            appOpenLoadTimeMs = 0L
+            if (_appOpenStatus.value == AdLoadStatus.READY) {
+                _appOpenStatus.value = AdLoadStatus.IDLE
+            }
+        }
+    }
+
     fun hasUnloadedAds(): Boolean {
-        return (featureFlags.enableAppOpenAds && appOpenAd == null) ||
-            (featureFlags.enablePostRunInterstitialAds && interstitialAd == null) ||
-            (featureFlags.enableRewardedAds && rewardedAd == null) ||
-            (featureFlags.enableRewardedInterstitialAds && rewardedInterstitialAd == null) ||
+        return (featureFlags.enableAppOpenAds && (!isAppOpenAdAvailable() || isAppOpenAdStaleForReload())) ||
+            (featureFlags.enablePostRunInterstitialAds && !isInterstitialAdAvailable()) ||
+            (featureFlags.enableRewardedAds && !isRewardedAdAvailable()) ||
+            (featureFlags.enableRewardedInterstitialAds && !isRewardedInterstitialAdAvailable()) ||
             (featureFlags.enableNativeAds && cachedNativeAd == null)
     }
 
@@ -225,16 +264,20 @@ internal class AdLoaderController(
             initializeMobileAdsSdk()
             return
         }
+        discardAppOpenIfOlderThanReloadAge()
         if (featureFlags.enableAppOpenAds && appOpenAd == null && _appOpenStatus.value != AdLoadStatus.LOADING) {
             loadAppOpenAd()
         }
-        if (featureFlags.enablePostRunInterstitialAds && interstitialAd == null && _interstitialStatus.value != AdLoadStatus.LOADING) {
+        if (featureFlags.enablePostRunInterstitialAds && !isInterstitialAdAvailable() && _interstitialStatus.value != AdLoadStatus.LOADING) {
             loadInterstitialAd()
         }
-        if (featureFlags.enableRewardedAds && rewardedAd == null && _rewardedStatus.value != AdLoadStatus.LOADING) {
+        if (featureFlags.enableRewardedAds && !isRewardedAdAvailable() && _rewardedStatus.value != AdLoadStatus.LOADING) {
             loadRewardedAd()
         }
-        if (featureFlags.enableRewardedInterstitialAds && rewardedInterstitialAd == null && _rewardedInterstitialStatus.value != AdLoadStatus.LOADING) {
+        if (featureFlags.enableRewardedInterstitialAds &&
+            !isRewardedInterstitialAdAvailable() &&
+            _rewardedInterstitialStatus.value != AdLoadStatus.LOADING
+        ) {
             loadRewardedInterstitialAd()
         }
         if (featureFlags.enableNativeAds && cachedNativeAd == null && _nativeStatus.value != AdLoadStatus.LOADING) {
@@ -244,10 +287,10 @@ internal class AdLoaderController(
 
     fun isAppOpenAdAvailable(): Boolean {
         if (appOpenAd == null) return false
-        val fourHoursMs = 4L * 3_600_000L
-        val valid = clockMs() - appOpenLoadTimeMs < fourHoursMs
+        val valid = clockMs() - appOpenLoadTimeMs < APP_OPEN_EXPIRY_MS
         if (!valid) {
             appOpenAd = null
+            appOpenLoadTimeMs = 0L
             if (_appOpenStatus.value == AdLoadStatus.READY) {
                 _appOpenStatus.value = AdLoadStatus.IDLE
             }
@@ -257,6 +300,7 @@ internal class AdLoaderController(
     }
 
     fun loadAppOpenAd(forceRetry: Boolean = false) {
+        discardAppOpenIfOlderThanReloadAge()
         if (!featureFlags.enableAppOpenAds ||
             !consent.canRequestAdsNow() ||
             !isMobileAdsInitialized ||
@@ -280,6 +324,7 @@ internal class AdLoaderController(
                 },
                 onFailed = { code, message ->
                     appOpenAd = null
+                    appOpenLoadTimeMs = 0L
                     _appOpenStatus.value = AdLoadStatus.UNAVAILABLE
                     lastAdError.value = "AppOpen($code): $message"
                     DeltaRunLog.w(TAG, "AppOpen failed to load: $message")
@@ -289,9 +334,26 @@ internal class AdLoaderController(
             )
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "AppOpen load error", t)
+            appOpenAd = null
+            appOpenLoadTimeMs = 0L
             _appOpenStatus.value = AdLoadStatus.UNAVAILABLE
             lastAdError.value = t.message
         }
+    }
+
+    fun isInterstitialAdAvailable(): Boolean {
+        if (interstitialAd == null) return false
+        val valid = clockMs() - interstitialLoadTimeMs < INTERSTITIAL_EXPIRY_MS
+        if (!valid) {
+            interstitialAd = null
+            interstitialLoadTimeMs = 0L
+            _isInterstitialReady.value = false
+            if (_interstitialStatus.value == AdLoadStatus.READY) {
+                _interstitialStatus.value = AdLoadStatus.IDLE
+            }
+            return false
+        }
+        return true
     }
 
     fun loadInterstitialAd(forceRetry: Boolean = false) {
@@ -300,7 +362,7 @@ internal class AdLoaderController(
             !isMobileAdsInitialized ||
             _interstitialStatus.value == AdLoadStatus.LOADING ||
             _interstitialStatus.value == AdLoadStatus.SHOWING ||
-            interstitialAd != null
+            isInterstitialAdAvailable()
         ) {
             return
         }
@@ -310,6 +372,7 @@ internal class AdLoaderController(
             adSdkGateway.loadInterstitial(
                 onLoaded = { ad ->
                     interstitialAd = ad
+                    interstitialLoadTimeMs = clockMs()
                     interstitialRetryCount = 0
                     _isInterstitialReady.value = true
                     _interstitialStatus.value = AdLoadStatus.READY
@@ -317,6 +380,7 @@ internal class AdLoaderController(
                 },
                 onFailed = { code, message ->
                     interstitialAd = null
+                    interstitialLoadTimeMs = 0L
                     _isInterstitialReady.value = false
                     _interstitialStatus.value = AdLoadStatus.UNAVAILABLE
                     lastAdError.value = "Interstitial($code): $message"
@@ -327,10 +391,27 @@ internal class AdLoaderController(
             )
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "Interstitial load error", t)
+            interstitialAd = null
+            interstitialLoadTimeMs = 0L
             _isInterstitialReady.value = false
             _interstitialStatus.value = AdLoadStatus.UNAVAILABLE
             lastAdError.value = t.message
         }
+    }
+
+    fun isRewardedAdAvailable(): Boolean {
+        if (rewardedAd == null) return false
+        val valid = clockMs() - rewardedLoadTimeMs < REWARDED_EXPIRY_MS
+        if (!valid) {
+            rewardedAd = null
+            rewardedLoadTimeMs = 0L
+            _isRewardedReady.value = false
+            if (_rewardedStatus.value == AdLoadStatus.READY) {
+                _rewardedStatus.value = AdLoadStatus.IDLE
+            }
+            return false
+        }
+        return true
     }
 
     fun loadRewardedAd(forceRetry: Boolean = false) {
@@ -339,7 +420,7 @@ internal class AdLoaderController(
             !isMobileAdsInitialized ||
             _rewardedStatus.value == AdLoadStatus.LOADING ||
             _rewardedStatus.value == AdLoadStatus.SHOWING ||
-            rewardedAd != null
+            isRewardedAdAvailable()
         ) {
             return
         }
@@ -349,6 +430,7 @@ internal class AdLoaderController(
             adSdkGateway.loadRewarded(
                 onLoaded = { ad ->
                     rewardedAd = ad
+                    rewardedLoadTimeMs = clockMs()
                     rewardedRetryCount = 0
                     _isRewardedReady.value = true
                     _rewardedStatus.value = AdLoadStatus.READY
@@ -356,6 +438,7 @@ internal class AdLoaderController(
                 },
                 onFailed = { code, message ->
                     rewardedAd = null
+                    rewardedLoadTimeMs = 0L
                     _isRewardedReady.value = false
                     _rewardedStatus.value = AdLoadStatus.UNAVAILABLE
                     lastAdError.value = "Rewarded($code): $message"
@@ -366,10 +449,27 @@ internal class AdLoaderController(
             )
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "Rewarded load error", t)
+            rewardedAd = null
+            rewardedLoadTimeMs = 0L
             _isRewardedReady.value = false
             _rewardedStatus.value = AdLoadStatus.UNAVAILABLE
             lastAdError.value = t.message
         }
+    }
+
+    fun isRewardedInterstitialAdAvailable(): Boolean {
+        if (rewardedInterstitialAd == null) return false
+        val valid = clockMs() - rewardedInterstitialLoadTimeMs < REWARDED_INTERSTITIAL_EXPIRY_MS
+        if (!valid) {
+            rewardedInterstitialAd = null
+            rewardedInterstitialLoadTimeMs = 0L
+            _isRewardedInterstitialReady.value = false
+            if (_rewardedInterstitialStatus.value == AdLoadStatus.READY) {
+                _rewardedInterstitialStatus.value = AdLoadStatus.IDLE
+            }
+            return false
+        }
+        return true
     }
 
     fun loadRewardedInterstitialAd(forceRetry: Boolean = false) {
@@ -378,7 +478,7 @@ internal class AdLoaderController(
             !isMobileAdsInitialized ||
             _rewardedInterstitialStatus.value == AdLoadStatus.LOADING ||
             _rewardedInterstitialStatus.value == AdLoadStatus.SHOWING ||
-            rewardedInterstitialAd != null
+            isRewardedInterstitialAdAvailable()
         ) {
             return
         }
@@ -388,6 +488,7 @@ internal class AdLoaderController(
             adSdkGateway.loadRewardedInterstitial(
                 onLoaded = { ad ->
                     rewardedInterstitialAd = ad
+                    rewardedInterstitialLoadTimeMs = clockMs()
                     rewardedInterstitialRetryCount = 0
                     _isRewardedInterstitialReady.value = true
                     _rewardedInterstitialStatus.value = AdLoadStatus.READY
@@ -395,9 +496,10 @@ internal class AdLoaderController(
                 },
                 onFailed = { code, message ->
                     rewardedInterstitialAd = null
+                    rewardedInterstitialLoadTimeMs = 0L
                     _isRewardedInterstitialReady.value = false
                     _rewardedInterstitialStatus.value = AdLoadStatus.UNAVAILABLE
-                    lastAdError.value = "RewardedInt($code): $message"
+                    lastAdError.value = "RewardedInterstitial($code): $message"
                     DeltaRunLog.w(TAG, "RewardedInterstitial failed to load: $message")
                     rewardedInterstitialRetryCount++
                     scheduleRetry(KEY_REWARDED_INTERSTITIAL, rewardedInterstitialRetryCount - 1) {
@@ -407,6 +509,8 @@ internal class AdLoaderController(
             )
         } catch (t: Throwable) {
             DeltaRunLog.w(TAG, "RewardedInterstitial load error", t)
+            rewardedInterstitialAd = null
+            rewardedInterstitialLoadTimeMs = 0L
             _isRewardedInterstitialReady.value = false
             _rewardedInterstitialStatus.value = AdLoadStatus.UNAVAILABLE
             lastAdError.value = t.message
@@ -481,6 +585,11 @@ internal class AdLoaderController(
         private const val KEY_REWARDED_INTERSTITIAL = "rewarded_interstitial"
         private const val KEY_NATIVE = "native"
         private const val SDK_INIT_WATCHDOG_MS = 12_000L
+        internal const val APP_OPEN_EXPIRY_MS = 4L * 3_600_000L
+        internal const val APP_OPEN_PROACTIVE_RELOAD_AGE_MS = 3L * 3_600_000L + 1_800_000L
+        internal const val INTERSTITIAL_EXPIRY_MS = 50L * 60_000L
+        internal const val REWARDED_EXPIRY_MS = 50L * 60_000L
+        internal const val REWARDED_INTERSTITIAL_EXPIRY_MS = 50L * 60_000L
         internal const val RETRY_BASE_DELAY_MS = 6_000L
         private const val MAX_RETRY_DELAY_MS = 45_000L
         private const val MAX_LOAD_RETRIES = 6

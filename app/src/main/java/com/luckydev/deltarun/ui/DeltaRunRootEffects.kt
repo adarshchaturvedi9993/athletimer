@@ -51,6 +51,8 @@ internal fun DeltaRunRootLifecycleEffects(
     showWarmUpGuide: Boolean,
     showCoolDownGuide: Boolean,
     hasActiveModal: Boolean,
+    isResultScreenVisible: Boolean = true,
+    hasAnyRunDialogOpen: Boolean = false,
     supportsSelfUpdateCheck: Boolean,
     autoAvailableUpdate: GitHubReleaseInfo?,
     snackbarHostState: SnackbarHostState,
@@ -130,14 +132,25 @@ internal fun DeltaRunRootLifecycleEffects(
         }
     }
 
+    LaunchedEffect(stopwatchState.isStartSequenceActive) {
+        if (stopwatchState.isStartSequenceActive) {
+            adManager.loadInterstitialAd()
+        }
+    }
+
     val latestStatus by rememberUpdatedState(stopwatchState.status)
     val latestDistance by rememberUpdatedState(stopwatchState.selectedDistance)
     val latestCoolDownEnabled by rememberUpdatedState(settings.coolDownGuideEnabled)
+    val latestIsResultScreenVisible by rememberUpdatedState(isResultScreenVisible)
+    val latestHasAnyRunDialogOpen by rememberUpdatedState(hasAnyRunDialogOpen)
     var previousStopwatchStatus by remember { mutableStateOf(stopwatchState.status) }
     LaunchedEffect(stopwatchState.status) {
         val prev = previousStopwatchStatus
         val current = stopwatchState.status
         previousStopwatchStatus = current
+        if (current == StopwatchStatus.RUNNING && prev != StopwatchStatus.RUNNING) {
+            adManager.loadInterstitialAd()
+        }
         if ((prev == StopwatchStatus.RUNNING || prev == StopwatchStatus.PAUSED) &&
             current == StopwatchStatus.COMPLETED
         ) {
@@ -145,10 +158,7 @@ internal fun DeltaRunRootLifecycleEffects(
             val completedElapsedMs = stopwatchState.elapsedMs
             delay(450L)
             if (latestStatus != StopwatchStatus.COMPLETED) return@LaunchedEffect
-            adManager.showRewardedOnRunCompleted(
-                activity = activity,
-                runElapsedMs = completedElapsedMs
-            ) {
+            val triggerCoolDownIfEligible = {
                 if (wasLongRun &&
                     latestStatus == StopwatchStatus.COMPLETED &&
                     latestDistance == SprintDistance.LONG_RUN &&
@@ -156,6 +166,33 @@ internal fun DeltaRunRootLifecycleEffects(
                 ) {
                     onShowCoolDownGuide()
                 }
+            }
+            fun canPresentPostRunInterstitialUi(): Boolean {
+                return latestStatus == StopwatchStatus.COMPLETED &&
+                    latestIsResultScreenVisible &&
+                    !latestHasAnyRunDialogOpen &&
+                    lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            }
+            if (!canPresentPostRunInterstitialUi()) {
+                var waitedMs = 0L
+                while (waitedMs < POST_RUN_DIALOG_WAIT_TIMEOUT_MS &&
+                    latestStatus == StopwatchStatus.COMPLETED &&
+                    !canPresentPostRunInterstitialUi()
+                ) {
+                    delay(POST_RUN_DIALOG_WAIT_POLL_MS)
+                    waitedMs += POST_RUN_DIALOG_WAIT_POLL_MS
+                }
+            }
+            if (latestStatus != StopwatchStatus.COMPLETED) return@LaunchedEffect
+            if (!canPresentPostRunInterstitialUi()) {
+                triggerCoolDownIfEligible()
+                return@LaunchedEffect
+            }
+            adManager.showRewardedOnRunCompleted(
+                activity = activity,
+                runElapsedMs = completedElapsedMs
+            ) {
+                triggerCoolDownIfEligible()
             }
         }
     }
@@ -246,3 +283,6 @@ internal fun DeltaRunRootStageDialogs(
         )
     }
 }
+
+internal const val POST_RUN_DIALOG_WAIT_TIMEOUT_MS = 5_000L
+private const val POST_RUN_DIALOG_WAIT_POLL_MS = 100L

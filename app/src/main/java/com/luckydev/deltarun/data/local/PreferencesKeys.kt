@@ -64,4 +64,5 @@ internal object PreferencesKeys {
     val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
     val LAST_UPDATE_CHECK_EPOCH_MS = longPreferencesKey("last_update_check_epoch_ms")
     val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
+    val LAST_APP_OPEN_SHOWN_AT_MS = longPreferencesKey("last_app_open_shown_at_ms")
 }

@@ -266,7 +266,7 @@ fun DeltaRunNavHost(
                     }
                 },
                 unlockedTemplateIds = unlockedShareTemplates,
-                rewardedAdStatus = adsUiState.rewardedStatus,
+                rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
                 isNetworkConnected = adsUiState.isNetworkConnected,
                 onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
                 showLiveMapPreview = showHomeLiveMapPreview,
@@ -303,7 +303,7 @@ fun DeltaRunNavHost(
                 },
                 isShareUnlocked = shareAndExportUnlocked,
                 unlockedTemplateIds = unlockedShareTemplates,
-                rewardedAdStatus = adsUiState.rewardedStatus,
+                rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
                 isNetworkConnected = adsUiState.isNetworkConnected,
                 onWatchRewardedAd = onUnlockShareWithRewardedAd,
                 onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
@@ -328,7 +328,7 @@ fun DeltaRunNavHost(
                 isFocusModeActive = isFocusModeActive,
                 proInsightsUnlocked = shareAndExportUnlocked,
                 historyUiState = historyUiState,
-                rewardedAdStatus = adsUiState.rewardedStatus,
+                rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
                 isNetworkConnected = adsUiState.isNetworkConnected,
                 isSdkInitialized = adsUiState.isSdkInitialized,
                 cachedNativeAd = cachedNativeAd,
@@ -363,6 +363,7 @@ fun DeltaRunNavHost(
                 },
                 onCancelDataTransfer = viewModel::cancelDataTransfer,
                 onDismissDataTransferModal = viewModel::dismissDataTransferModal,
+                onSuppressNextAppOpen = adManager::suppressNextAppOpen,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -398,6 +399,7 @@ fun DeltaRunNavHost(
                     }
                 },
                 onWatchAdToUnlockWidget = onWatchAdToUnlockWidget,
+                onSuppressNextAppOpen = adManager::suppressNextAppOpen,
                 allSessions = allSessions,
                 stopwatchState = stopwatchState,
                 gpsTelemetry = gpsTelemetry,

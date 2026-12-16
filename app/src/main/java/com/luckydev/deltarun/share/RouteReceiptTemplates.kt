@@ -26,6 +26,7 @@ internal object RouteReceiptTemplates {
     ) {
         if (config.showPromoFooter) {
             RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+                context = context,
                 canvas = canvas,
                 cx = 104f * s,
                 cy = height * 0.21f - 18f * s,
@@ -119,6 +120,7 @@ internal object RouteReceiptTemplates {
         val receiptTop = height * 0.64f
         if (config.showPromoFooter) {
             RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+                context = context,
                 canvas = canvas,
                 cx = pad + 26f * s,
                 cy = receiptTop - 16f * s,
@@ -171,6 +173,7 @@ internal object RouteReceiptTemplates {
         val receiptTop = height * 0.62f
         if (config.showPromoFooter) {
             RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+                context = context,
                 canvas = canvas,
                 cx = pad + 26f * s,
                 cy = receiptTop - 16f * s,
@@ -295,6 +298,7 @@ internal object RouteReceiptTemplates {
         }
 
         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+            context = context,
             canvas = canvas,
             cx = cx,
             cy = height * 0.80f,
@@ -324,6 +328,7 @@ internal object RouteReceiptTemplates {
 
         if (config.showPromoFooter) {
             TemplateDrawingUtils.drawDeltaRunLockup(
+                context = context,
                 canvas = canvas,
                 cx = width * 0.5f,
                 cy = height * 0.68f,

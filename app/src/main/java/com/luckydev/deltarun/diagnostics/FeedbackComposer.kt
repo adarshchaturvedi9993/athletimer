@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import com.luckydev.deltarun.BuildConfig
+import com.luckydev.deltarun.ads.suppressNextAppOpenFromContext
 import com.luckydev.deltarun.ui.legal.LegalConfig
 
 enum class FeedbackLaunchOutcome {
@@ -78,6 +79,7 @@ object FeedbackComposer {
             if (context !is Activity) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            suppressNextAppOpenFromContext(context)
             context.startActivity(intent)
         }
     ): FeedbackLaunchOutcome {

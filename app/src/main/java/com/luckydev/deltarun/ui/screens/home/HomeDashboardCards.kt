@@ -122,19 +122,11 @@ internal fun HomeHeaderBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(colors.surfaceSubtle),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DeltaRunMark(
-                        accentColor = colors.accent,
-                        secondaryColor = colors.secondaryAccent,
-                        modifier = Modifier.size(25.dp)
-                    )
-                }
+                DeltaRunMark(
+                    accentColor = colors.accent,
+                    secondaryColor = colors.secondaryAccent,
+                    modifier = Modifier.size(40.dp)
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         text = stringResource(R.string.app_name).uppercase(),

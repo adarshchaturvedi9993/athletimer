@@ -130,6 +130,7 @@ internal object MetricEditorialTemplates {
                 when (token) {
                     markToken -> {
                         RunHighlightBitmapRenderer.drawDeltaRunChronographMark(
+                            context = context,
                             canvas = canvas,
                             cx = rect.centerX(),
                             cy = rect.centerY(),
@@ -236,6 +237,7 @@ internal object MetricEditorialTemplates {
 
         if (config.showPromoFooter) {
             TemplateDrawingUtils.drawDeltaRunLockup(
+                context = context,
                 canvas = canvas,
                 cx = width * 0.5f,
                 cy = lastRowY + 78f * s,
@@ -294,6 +296,7 @@ internal object MetricEditorialTemplates {
 
         if (config.showPromoFooter) {
             TemplateDrawingUtils.drawDeltaRunLockup(
+                context = context,
                 canvas = canvas,
                 cx = cx,
                 cy = height * 0.87f,

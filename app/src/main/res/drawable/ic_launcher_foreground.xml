@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/launcher_stopwatch_icon_1796357782169"
+        android:drawable="@drawable/deltarun_brand_logo"
         android:gravity="center" />
 </layer-list>
