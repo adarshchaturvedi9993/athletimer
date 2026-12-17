@@ -327,4 +327,135 @@ class FitnessDashboardCalculatorTest {
         assertTrue(rp.achievements.first { it.id == "streak_3w" }.isUnlocked)
         assertFalse(rp.achievements.first { it.id == "club_50k" }.isUnlocked)
     }
+
+    @Test
+    fun `computes 7D and 30D period goals, analytics deltas, synced badges, and enriched external workouts`() {
+        // Today = 2026-05-15. Current 7D = May 9..15, Prior 7D = May 2..8
+        val currentRun1 = StopwatchSession(
+            id = 201L,
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_500_000L, // 25 min -> 5 km @ 5:00/km
+            sessionDate = "2026-05-15",
+            sessionTimestamp = epochAtDay(today, 7),
+            createdAt = epochAtDay(today, 7),
+            distanceMeters = 5_000,
+            distanceCm = 500_000L,
+            avgPaceSecPerKm = 300,
+            topSpeedKmh = 13.8f,
+            caloriesKcal = 350,
+            cadenceSpm = 176,
+            stepsCount = 4_800,
+            routePoints = listOf(
+                com.luckydev.deltarun.domain.model.RoutePoint(12.9716, 77.5946, cumulativeMeters = 0.0),
+                com.luckydev.deltarun.domain.model.RoutePoint(12.9726, 77.5956, cumulativeMeters = 150.0)
+            )
+        )
+        val currentRun2 = StopwatchSession(
+            id = 202L,
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 2_400_000L, // 40 min -> 7 km
+            sessionDate = "2026-05-12",
+            sessionTimestamp = epochAtDay(today.minusDays(3), 7),
+            createdAt = epochAtDay(today.minusDays(3), 7),
+            distanceMeters = 7_000,
+            distanceCm = 700_000L,
+            avgPaceSecPerKm = 342,
+            topSpeedKmh = 12.6f,
+            caloriesKcal = 480,
+            stepsCount = 6_700
+        )
+        val priorWeekRun = StopwatchSession(
+            id = 203L,
+            distance = SprintDistance.LONG_RUN,
+            elapsedTimeMs = 1_800_000L, // 30 min -> 4 km (so current 7D 12km vs prior 7D 4km = +200%)
+            sessionDate = "2026-05-05",
+            sessionTimestamp = epochAtDay(today.minusDays(10), 7),
+            createdAt = epochAtDay(today.minusDays(10), 7),
+            distanceMeters = 4_000,
+            distanceCm = 400_000L,
+            avgPaceSecPerKm = 450,
+            caloriesKcal = 280,
+            stepsCount = 4_000
+        )
+
+        val settings = AppSettings(
+            dailyStepsGoal = 10_000,
+            dailyDistanceGoalMeters = 5_000,
+            dailyCaloriesGoalKcal = 500,
+            dailyActiveMinutesGoal = 45
+        )
+        val hcExternal = SyncedWorkoutSummary(
+            id = "ext_1",
+            title = "Trail Recovery",
+            exerciseTypeLabel = "Hiking",
+            startTimeMs = epochAtDay(today.minusDays(1), 18),
+            durationMs = 1_200_000L, // 20 min
+            dataOriginPackage = "com.garmin.connect",
+            isFromDeltaRun = false,
+            distanceMeters = 2_000,
+            caloriesKcal = 180,
+            avgHeartRateBpm = 132,
+            notes = "Easy evening hike"
+        )
+        val hcState = HealthConnectUiState(
+            availability = HealthConnectAvailability.AVAILABLE,
+            hasAnyReadPermission = true,
+            canReadExercise = true,
+            recentWorkouts = listOf(hcExternal)
+        )
+
+        val model7d = FitnessDashboardCalculator.compute(
+            timeframe = StatsTimeframe.WEEK_7D,
+            healthState = hcState,
+            sessions = listOf(currentRun1, currentRun2, priorWeekRun),
+            settings = settings,
+            timeZone = utcTimeZone,
+            nowMs = epochAtDay(today, 12),
+            syncedSessionIds = setOf("201")
+        )
+
+        // Period-scaled goals for 7 days
+        assertEquals(70_000L, model7d.periodStepsGoal)
+        assertEquals(35_000L, model7d.periodDistanceGoalMeters)
+        assertEquals(3_500, model7d.periodCaloriesGoalKcal)
+        assertEquals(315, model7d.periodActiveMinutesGoal)
+
+        // Period deep analytics
+        assertEquals(7_000, model7d.periodLongestRunMeters)
+        assertEquals(300, model7d.periodFastestPaceSecPerKm)
+        assertTrue(model7d.periodAvgSpeedKmh > 0f)
+        assertTrue(model7d.periodBurnRateKcalPerMin > 0f)
+        assertEquals(2, model7d.periodActiveDaysCount)
+        assertTrue(model7d.periodTotalEffort > 0)
+        assertEquals(200, model7d.periodDistanceDeltaPercent)
+        assertEquals(100, model7d.periodWorkoutsDeltaPercent)
+
+        // Sync tracking: 201 is synced, 202 and 203 are not synced -> 2 unsynced local runs
+        assertEquals(2, model7d.unsyncedLocalWorkoutsCount)
+        val item201 = model7d.unifiedWorkouts.first { it.sessionId == 201L }
+        val item202 = model7d.unifiedWorkouts.first { it.sessionId == 202L }
+        val itemExt = model7d.unifiedWorkouts.first { it.isFromHealthConnectExternal && it.title == "Trail Recovery" }
+        assertTrue(item201.isSyncedToHealthConnect)
+        assertEquals(2, item201.routePointsCount)
+        assertFalse(item202.isSyncedToHealthConnect)
+        assertEquals(2_000, itemExt.distanceMeters)
+        assertEquals(180, itemExt.caloriesKcal)
+        assertEquals(132, itemExt.avgHeartRateBpm)
+        assertEquals("Easy evening hike", itemExt.notes)
+
+        val model30d = FitnessDashboardCalculator.compute(
+            timeframe = StatsTimeframe.MONTH_30D,
+            healthState = hcState,
+            sessions = listOf(currentRun1, currentRun2, priorWeekRun),
+            settings = settings,
+            timeZone = utcTimeZone,
+            nowMs = epochAtDay(today, 12),
+            syncedSessionIds = setOf("201")
+        )
+        assertEquals(30, model30d.chartBuckets.size)
+        assertEquals(300_000L, model30d.periodStepsGoal)
+        assertEquals(150_000L, model30d.periodDistanceGoalMeters)
+        assertEquals(16_000L, model30d.periodDistanceMeters)
+        assertEquals(4, model30d.unifiedWorkouts.size)
+    }
 }

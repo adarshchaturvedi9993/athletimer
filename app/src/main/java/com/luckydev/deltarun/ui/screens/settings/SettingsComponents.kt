@@ -175,6 +175,8 @@ internal fun <T> SegmentedSelector(
     }
 }
 
+internal const val INSTAGRAM_PROFILE_URL = "https://www.instagram.com/deltarunapp/"
+
 internal fun openExternalLink(
     context: Context,
     url: String,
@@ -190,4 +192,15 @@ internal fun openExternalLink(
         DeltaRunLog.w("SettingsLinks", "No browser/activity available for $url", e)
         Toast.makeText(context, fallbackError, Toast.LENGTH_SHORT).show()
     }
+}
+
+internal fun openInstagramProfile(
+    context: Context,
+    fallbackError: String
+) {
+    openExternalLink(
+        context = context,
+        url = INSTAGRAM_PROFILE_URL,
+        fallbackError = fallbackError
+    )
 }

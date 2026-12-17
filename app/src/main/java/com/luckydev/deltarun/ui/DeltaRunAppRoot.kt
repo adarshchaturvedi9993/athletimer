@@ -90,6 +90,7 @@ fun DeltaRunAppRoot(
     val statsTimeframe by viewModel.statsTimeframe.collectAsStateWithLifecycle()
     val unlockedProWidgets by viewModel.unlockedProWidgets.collectAsStateWithLifecycle()
     val unlockedShareTemplates by viewModel.unlockedShareTemplates.collectAsStateWithLifecycle()
+    val syncedHealthConnectSessionIds by viewModel.syncedHealthConnectSessionIds.collectAsStateWithLifecycle()
     val todayLocalHydrationMl by viewModel.todayLocalHydrationMl.collectAsStateWithLifecycle()
     val unlockWidgetPromptId by pendingUnlockWidgetId.collectAsStateWithLifecycle()
     val openRouteRequest by pendingOpenRoute.collectAsStateWithLifecycle()
@@ -502,6 +503,7 @@ fun DeltaRunAppRoot(
                                     todayLocalHydrationMl = todayLocalHydrationMl,
                                     unlockedProWidgets = unlockedProWidgets,
                                     unlockedShareTemplates = unlockedShareTemplates,
+                                    syncedHealthConnectSessionIds = syncedHealthConnectSessionIds,
                                     isFocusModeActive = isFocusModeActive,
                                     shareAndExportUnlocked = shareAndExportUnlocked,
                                     isDarkTheme = isDark,

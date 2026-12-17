@@ -45,14 +45,14 @@ data class DeltaRunColors(
     val hairline: Color = if (isDark) BurgundyHairline else CreamHairline,
     val chipSurface: Color = if (isDark) BurgundySurfaceElevated else CreamSecondaryBg,
     val onAccent: Color = if (isDark) BurgundyBg else CreamCardBg,
-    val glassFill: Color = if (isDark) Color(0xBD291018) else Color(0xDCFFFDF9),
-    val glassFillElevated: Color = if (isDark) Color(0xCC3A1622) else Color(0xEBFFFFFF),
-    val glassFillSubtle: Color = if (isDark) Color(0x9E210C13) else Color(0xC8F7EFE3),
-    val glassRimTop: Color = if (isDark) Color(0x3DFFF5EC) else Color(0xF2FFFFFF),
-    val glassRimBottom: Color = if (isDark) Color(0x14D95B72) else Color(0x72D7C0A8),
-    val glassSheen: Color = if (isDark) Color(0x1AFFFFFF) else Color(0x55FFFFFF),
-    val ambientGlowPrimary: Color = if (isDark) Color(0x28D93848) else Color(0x3DF8D2D6),
-    val ambientGlowSecondary: Color = if (isDark) Color(0x2E7D1628) else Color(0x47EED7BC)
+    val glassFill: Color = if (isDark) Color(0xBD291018) else Color(0xA6FFFDF9),
+    val glassFillElevated: Color = if (isDark) Color(0xCC3A1622) else Color(0xC9FFFFFF),
+    val glassFillSubtle: Color = if (isDark) Color(0x9E210C13) else Color(0x7CFBF4EB),
+    val glassRimTop: Color = if (isDark) Color(0x42FFF5EC) else Color(0xFFFFFFFF),
+    val glassRimBottom: Color = if (isDark) Color(0x18D95B72) else Color(0x6BB98A82),
+    val glassSheen: Color = if (isDark) Color(0x1EFFFFFF) else Color(0x7AFFFFFF),
+    val ambientGlowPrimary: Color = if (isDark) Color(0x2ED93848) else Color(0x6BF094A4),
+    val ambientGlowSecondary: Color = if (isDark) Color(0x327D1628) else Color(0x7DEBC79C)
 )
 
 private val DarkDeltaRunColors = DeltaRunColors(

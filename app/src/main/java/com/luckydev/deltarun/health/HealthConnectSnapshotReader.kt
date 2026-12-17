@@ -88,26 +88,68 @@ internal suspend fun readHealthConnectDashboardSnapshot(
     }
     val workoutsPerDate = mutableMapOf<LocalDate, Int>()
     val workoutMinutesPerDate = mutableMapOf<LocalDate, Int>()
-    val workoutSummaries = recentExercises.map { record ->
-        val startMs = record.startTime.toEpochMilli()
-        val endMs = record.endTime.toEpochMilli().coerceAtLeast(startMs)
-        val durationMs = (endMs - startMs).coerceAtLeast(0L)
-        val localDate = Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
-        workoutsPerDate[localDate] = (workoutsPerDate[localDate] ?: 0) + 1
-        workoutMinutesPerDate[localDate] = (workoutMinutesPerDate[localDate] ?: 0) +
-            (durationMs / 60_000L).toInt()
-        val pkg = record.metadata.dataOrigin.packageName
-        SyncedWorkoutSummary(
-            id = record.metadata.id,
-            title = record.title?.takeIf { it.isNotBlank() }
-                ?: formatExerciseTypeLabel(record.exerciseType),
-            exerciseTypeLabel = formatExerciseTypeLabel(record.exerciseType),
-            startTimeMs = startMs,
-            durationMs = durationMs,
-            dataOriginPackage = pkg,
-            isFromDeltaRun = pkg == appContext.packageName
-        )
-    }.sortedByDescending { it.startTimeMs }.take(25)
+    val workoutMetrics = buildSet {
+        if (canReadDistance) add(DistanceRecord.DISTANCE_TOTAL)
+        if (canReadCalories) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+        if (canReadActiveCalories) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+        if (canReadSteps) add(StepsRecord.COUNT_TOTAL)
+        if (canReadElevation) add(ElevationGainedRecord.ELEVATION_GAINED_TOTAL)
+        if (canReadHeartRate) add(HeartRateRecord.BPM_AVG)
+    }
+    var enrichedExternalCount = 0
+    val workoutSummaries = recentExercises
+        .sortedByDescending { it.startTime.toEpochMilli() }
+        .take(25)
+        .map { record ->
+            val startMs = record.startTime.toEpochMilli()
+            val endMs = record.endTime.toEpochMilli().coerceAtLeast(startMs)
+            val durationMs = (endMs - startMs).coerceAtLeast(0L)
+            val localDate = Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
+            workoutsPerDate[localDate] = (workoutsPerDate[localDate] ?: 0) + 1
+            workoutMinutesPerDate[localDate] = (workoutMinutesPerDate[localDate] ?: 0) +
+                (durationMs / 60_000L).toInt()
+            val pkg = record.metadata.dataOrigin.packageName
+            val isFromDeltaRun = pkg == appContext.packageName
+            val shouldEnrich = !isFromDeltaRun &&
+                workoutMetrics.isNotEmpty() &&
+                endMs > startMs &&
+                enrichedExternalCount < 12
+            val agg = if (shouldEnrich) {
+                enrichedExternalCount++
+                runCatching {
+                    client.aggregate(
+                        AggregateRequest(
+                            metrics = workoutMetrics,
+                            timeRangeFilter = TimeRangeFilter.between(record.startTime, record.endTime)
+                        )
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
+            val distM = agg?.get(DistanceRecord.DISTANCE_TOTAL)?.inMeters?.roundToInt() ?: 0
+            val totalCal = agg?.get(TotalCaloriesBurnedRecord.ENERGY_TOTAL)?.inKilocalories?.roundToInt() ?: 0
+            val activeCal = agg?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories?.roundToInt() ?: 0
+            val steps = (agg?.get(StepsRecord.COUNT_TOTAL) ?: 0L).toInt().coerceAtLeast(0)
+            val elev = agg?.get(ElevationGainedRecord.ELEVATION_GAINED_TOTAL)?.inMeters?.roundToInt() ?: 0
+            val avgHr = (agg?.get(HeartRateRecord.BPM_AVG) ?: 0L).toInt().coerceAtLeast(0)
+            SyncedWorkoutSummary(
+                id = record.metadata.id,
+                title = record.title?.takeIf { it.isNotBlank() }
+                    ?: formatExerciseTypeLabel(record.exerciseType),
+                exerciseTypeLabel = formatExerciseTypeLabel(record.exerciseType),
+                startTimeMs = startMs,
+                durationMs = durationMs,
+                dataOriginPackage = pkg,
+                isFromDeltaRun = isFromDeltaRun,
+                distanceMeters = distM,
+                caloriesKcal = maxOf(totalCal, activeCal),
+                stepsCount = steps,
+                elevationGainMeters = elev,
+                avgHeartRateBpm = avgHr,
+                notes = record.notes?.takeIf { it.isNotBlank() }
+            )
+        }
 
     val cumulativeMetrics = buildSet {
         if (canReadSteps) add(StepsRecord.COUNT_TOTAL)

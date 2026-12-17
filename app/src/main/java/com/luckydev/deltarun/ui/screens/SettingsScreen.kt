@@ -88,6 +88,7 @@ fun SettingsScreen(
     onGrantBackgroundLocation: () -> Unit = {},
     onGrantActivityRecognition: () -> Unit = {},
     onRequestHealthConnectPermissions: () -> Unit = {},
+    onSyncAllToHealthConnect: (() -> Unit)? = null,
     onGrantNotifications: () -> Unit = {},
     onRequestUnrestrictedBattery: () -> Unit = {},
     onActivateFocusMode: () -> Unit,
@@ -256,7 +257,10 @@ fun SettingsScreen(
                         healthConnectState = healthConnectState,
                         totalSessionCount = totalSessionCount,
                         onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
-                        onSyncAllToHealthConnect = { settingsViewModel.syncAllHistoryToHealthConnect(allSessions) },
+                        onSyncAllToHealthConnect = {
+                            onSyncAllToHealthConnect?.invoke()
+                                ?: settingsViewModel.syncAllHistoryToHealthConnect(allSessions)
+                        },
                         onOpenHealthConnectSettings = { settingsViewModel.openHealthConnectSettings(context) }
                     )
                 }

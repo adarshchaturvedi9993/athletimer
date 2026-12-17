@@ -18,6 +18,7 @@ import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Volume
+import com.luckydev.deltarun.data.local.UserPreferencesRepository
 import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.util.DeltaRunLog
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +34,16 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-class HealthConnectManager(context: Context) {
+data class HealthSyncBatchResult(
+    val attemptedCount: Int = 0,
+    val syncedCount: Int = 0,
+    val missingWritePermission: Boolean = false
+)
+
+class HealthConnectManager(
+    context: Context,
+    private val preferencesRepository: UserPreferencesRepository? = null
+) {
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -257,32 +267,12 @@ class HealthConnectManager(context: Context) {
     }
 
     fun syncSessionAsync(session: StopwatchSession) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        if (session.elapsedTimeMs < 1_000L) return
-        scope.launch {
-            val client = obtainHealthConnectClient(appContext) ?: return@launch
-            try {
-                val granted = client.permissionController.getGrantedPermissions()
-                val synced = insertHealthConnectSessionRecords(client, granted, session)
-                if (synced) {
-                    _uiState.update {
-                        it.copy(
-                            syncedSessionsCount = it.syncedSessionsCount + 1,
-                            lastSyncMessage = "Synced ${session.distance.code} run to Health Connect",
-                            lastError = null
-                        )
-                    }
-                    refreshStatusSuspend()
-                }
-            } catch (t: Throwable) {
-                DeltaRunLog.w("HealthConnectManager", "Failed syncing session id=${session.id}", t)
-                _uiState.update { it.copy(lastError = t.localizedMessage) }
-            }
-        }
+        syncSingleSessionAsync(session)
     }
 
-    fun syncAllHistoryAsync(sessions: List<StopwatchSession>) {
+    fun syncSingleSessionAsync(session: StopwatchSession) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (session.elapsedTimeMs < 1_000L) return
         scope.launch {
             val client = obtainHealthConnectClient(appContext) ?: run {
                 _uiState.update { it.copy(lastError = "Health Connect unavailable on this device") }
@@ -300,30 +290,25 @@ class HealthConnectManager(context: Context) {
                     }
                     return@launch
                 }
-
-                var syncedTotal = 0
-                sessions.filter { it.elapsedTimeMs >= 1_000L }.forEach { session ->
-                    val inserted = try {
-                        insertHealthConnectSessionRecords(client, granted, session)
-                    } catch (t: Throwable) {
-                        DeltaRunLog.w("HealthConnectManager", "Failed syncing session id=${session.id} during bulk sync", t)
-                        false
+                val synced = insertHealthConnectSessionRecords(client, granted, session)
+                if (synced) {
+                    if (session.id > 0L) {
+                        preferencesRepository?.markHealthConnectSessionsSynced(setOf(session.id))
                     }
-                    if (inserted) {
-                        syncedTotal += 1
+                    _uiState.update {
+                        it.copy(
+                            isSyncing = false,
+                            syncedSessionsCount = it.syncedSessionsCount + 1,
+                            lastSyncMessage = "Synced ${session.distance.code} run to Health Connect",
+                            lastError = null
+                        )
                     }
+                    refreshStatusSuspend()
+                } else {
+                    _uiState.update { it.copy(isSyncing = false) }
                 }
-                _uiState.update {
-                    it.copy(
-                        isSyncing = false,
-                        syncedSessionsCount = syncedTotal,
-                        lastSyncMessage = "Synced $syncedTotal workouts to Health Connect",
-                        lastError = null
-                    )
-                }
-                refreshStatusSuspend()
             } catch (t: Throwable) {
-                DeltaRunLog.w("HealthConnectManager", "Bulk Health Connect history sync failed", t)
+                DeltaRunLog.w("HealthConnectManager", "Failed syncing session id=${session.id}", t)
                 _uiState.update {
                     it.copy(
                         isSyncing = false,
@@ -331,6 +316,108 @@ class HealthConnectManager(context: Context) {
                     )
                 }
             }
+        }
+    }
+
+    fun syncAllHistoryAsync(sessions: List<StopwatchSession>) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        scope.launch {
+            syncPendingAndAllSessionsSuspend(
+                sessions = sessions,
+                forceAllIfNonePending = true
+            )
+        }
+    }
+
+    suspend fun syncPendingAndAllSessionsSuspend(
+        sessions: List<StopwatchSession>,
+        forceAllIfNonePending: Boolean = true
+    ): HealthSyncBatchResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return HealthSyncBatchResult()
+        }
+        val client = obtainHealthConnectClient(appContext) ?: run {
+            _uiState.update { it.copy(lastError = "Health Connect unavailable on this device") }
+            return HealthSyncBatchResult()
+        }
+        _uiState.update { it.copy(isSyncing = true, lastError = null) }
+        return try {
+            val granted = client.permissionController.getGrantedPermissions()
+            if (HealthPermission.getWritePermission(ExerciseSessionRecord::class) !in granted) {
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        lastSyncMessage = "Grant Health Connect write access first"
+                    )
+                }
+                return HealthSyncBatchResult(missingWritePermission = true)
+            }
+
+            val syncedIds = preferencesRepository?.getSyncedHealthConnectSessionIds().orEmpty()
+            val eligible = sessions.filter { it.elapsedTimeMs >= 1_000L }
+            val unsynced = eligible.filter { it.id <= 0L || !syncedIds.contains(it.id.toString()) }
+            val targets = when {
+                unsynced.isNotEmpty() -> unsynced
+                forceAllIfNonePending -> eligible
+                else -> emptyList()
+            }
+
+            if (targets.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isSyncing = false,
+                        lastSyncMessage = "All runs already synced to Health Connect",
+                        lastError = null
+                    )
+                }
+                return HealthSyncBatchResult(attemptedCount = 0, syncedCount = 0)
+            }
+
+            var syncedTotal = 0
+            val newlySyncedIds = mutableSetOf<Long>()
+            targets.forEach { session ->
+                val inserted = try {
+                    insertHealthConnectSessionRecords(client, granted, session)
+                } catch (t: Throwable) {
+                    DeltaRunLog.w("HealthConnectManager", "Failed syncing session id=${session.id} during batch sync", t)
+                    false
+                }
+                if (inserted) {
+                    syncedTotal += 1
+                    if (session.id > 0L) {
+                        newlySyncedIds.add(session.id)
+                    }
+                }
+            }
+            if (newlySyncedIds.isNotEmpty()) {
+                preferencesRepository?.markHealthConnectSessionsSynced(newlySyncedIds)
+            }
+            _uiState.update {
+                it.copy(
+                    isSyncing = false,
+                    syncedSessionsCount = syncedTotal,
+                    lastSyncMessage = if (syncedTotal == 1) {
+                        "Synced 1 run to Health Connect"
+                    } else {
+                        "Synced $syncedTotal workouts to Health Connect"
+                    },
+                    lastError = null
+                )
+            }
+            refreshStatusSuspend()
+            HealthSyncBatchResult(
+                attemptedCount = targets.size,
+                syncedCount = syncedTotal
+            )
+        } catch (t: Throwable) {
+            DeltaRunLog.w("HealthConnectManager", "Health Connect batch sync failed", t)
+            _uiState.update {
+                it.copy(
+                    isSyncing = false,
+                    lastError = t.localizedMessage
+                )
+            }
+            HealthSyncBatchResult()
         }
     }
 

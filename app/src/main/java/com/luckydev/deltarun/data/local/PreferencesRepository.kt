@@ -41,6 +41,7 @@ interface UserPreferencesRepository {
     val acceptedLegalVersionFlow: Flow<Int>
     val lastUpdateCheckEpochMsFlow: Flow<Long>
     val lastSeenVersionCodeFlow: Flow<Int>
+    val syncedHealthConnectSessionIdsFlow: Flow<Set<String>>
 
     suspend fun getInitialSettings(): AppSettings
     suspend fun setAcceptedLegalVersion(version: Int)
@@ -51,6 +52,10 @@ interface UserPreferencesRepository {
     suspend fun setLastSeenVersionCode(versionCode: Int)
     suspend fun getLastAppOpenShownAtMs(): Long
     suspend fun setLastAppOpenShownAtMs(timestampMs: Long)
+    suspend fun getSyncedHealthConnectSessionIds(): Set<String>
+    suspend fun markHealthConnectSessionsSynced(sessionIds: Set<Long>)
+    suspend fun getLastDailyHealthSyncEpochMs(): Long
+    suspend fun setLastDailyHealthSyncEpochMs(epochMs: Long)
     suspend fun unlockProWidget(widgetId: String)
     suspend fun getUnlockedProWidgets(): Set<String>
     suspend fun unlockShareTemplate(templateId: String)
@@ -199,6 +204,10 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
         prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0
     }
 
+    override val syncedHealthConnectSessionIdsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.SYNCED_HC_SESSION_IDS] ?: emptySet()
+    }
+
     override suspend fun getInitialSettings(): AppSettings = settingsFlow.first()
 
     override suspend fun setAcceptedLegalVersion(version: Int) {
@@ -237,6 +246,27 @@ class PreferencesRepository(private val context: Context) : UserPreferencesRepos
     override suspend fun setLastAppOpenShownAtMs(timestampMs: Long) {
         context.dataStore.edit { prefs ->
             prefs[Keys.LAST_APP_OPEN_SHOWN_AT_MS] = timestampMs.coerceAtLeast(0L)
+        }
+    }
+
+    override suspend fun getSyncedHealthConnectSessionIds(): Set<String> =
+        context.dataStore.data.first()[Keys.SYNCED_HC_SESSION_IDS] ?: emptySet()
+
+    override suspend fun markHealthConnectSessionsSynced(sessionIds: Set<Long>) {
+        if (sessionIds.isEmpty()) return
+        val encoded = sessionIds.mapTo(HashSet()) { it.toString() }
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.SYNCED_HC_SESSION_IDS] ?: emptySet()
+            prefs[Keys.SYNCED_HC_SESSION_IDS] = current + encoded
+        }
+    }
+
+    override suspend fun getLastDailyHealthSyncEpochMs(): Long =
+        context.dataStore.data.first()[Keys.LAST_DAILY_HC_SYNC_EPOCH_MS] ?: 0L
+
+    override suspend fun setLastDailyHealthSyncEpochMs(epochMs: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_DAILY_HC_SYNC_EPOCH_MS] = epochMs.coerceAtLeast(0L)
         }
     }
 

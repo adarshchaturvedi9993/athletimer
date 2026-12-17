@@ -140,7 +140,7 @@ fun DeltaRunBottomBar(
     Surface(
         color = colors.glassFillElevated,
         contentColor = colors.primaryText,
-        shadowElevation = if (colors.isDark) 0.dp else 8.dp,
+        shadowElevation = 0.dp,
         tonalElevation = 0.dp
     ) {
         Column(

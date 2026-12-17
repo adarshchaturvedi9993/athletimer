@@ -91,6 +91,7 @@ fun DeltaRunNavHost(
     todayLocalHydrationMl: Int,
     unlockedProWidgets: Set<String>,
     unlockedShareTemplates: Set<String> = emptySet(),
+    syncedHealthConnectSessionIds: Set<String> = emptySet(),
     isFocusModeActive: Boolean,
     shareAndExportUnlocked: Boolean,
     isDarkTheme: Boolean = false,
@@ -106,6 +107,8 @@ fun DeltaRunNavHost(
     onGrantBackgroundLocation: () -> Unit,
     onGrantActivityRecognition: () -> Unit,
     onRequestHealthConnectPermissions: () -> Unit,
+    onSyncAllHealthConnect: () -> Unit = viewModel::syncAllHistoryToHealthConnect,
+    onSyncSingleHealthConnect: (StopwatchSession) -> Unit = viewModel::syncSingleSessionToHealthConnect,
     onGrantNotifications: () -> Unit,
     onRequestUnrestrictedBattery: () -> Unit,
     onWatchAdToUnlockWidget: (DeltaRunWidgetSpec) -> Unit,
@@ -278,20 +281,37 @@ fun DeltaRunNavHost(
         }
 
         composable(ROUTE_STATS) {
+            val statsContext = LocalContext.current
+            val statsDataTransferState by viewModel.dataTransferState.collectAsStateWithLifecycle()
             StatsScreen(
                 timeframe = statsTimeframe,
                 healthConnectState = healthConnectState,
                 allSessions = allSessions,
+                syncedSessionIds = syncedHealthConnectSessionIds,
                 settings = settings,
                 best100m = best100m,
                 best200m = best200m,
                 best400m = best400m,
                 todayLocalHydrationMl = todayLocalHydrationMl,
+                offlineMapState = offlineMapState,
+                onDownloadMap = { viewModel.downloadOfflineMap(isDarkTheme = isDarkTheme) },
                 onSelectTimeframe = viewModel::setStatsTimeframe,
                 onRefreshHealthConnect = viewModel::refreshHealthConnectStatus,
                 onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
                 onOpenHealthConnectSettings = onOpenHealthConnectSettings,
-                onSyncAllToHealthConnect = viewModel::syncAllHistoryToHealthConnect,
+                onSyncAllToHealthConnect = onSyncAllHealthConnect,
+                onSyncSingleToHealthConnect = onSyncSingleHealthConnect,
+                onUpdateNotes = viewModel::updateSessionNotes,
+                dataTransferState = statsDataTransferState,
+                onPrepareSingleGpxExport = { session, onReady ->
+                    viewModel.prepareSingleGpxExport(session, onReady)
+                },
+                onExportSingleGpxUri = { session, uri ->
+                    viewModel.exportSingleGpxToUri(statsContext, session, uri)
+                },
+                onCancelDataTransfer = viewModel::cancelDataTransfer,
+                onDismissDataTransferModal = viewModel::dismissDataTransferModal,
+                onSuppressNextAppOpen = adManager::suppressNextAppOpen,
                 onLogHydrationMl = viewModel::logHydrationMl,
                 onLogWeightKg = viewModel::logWeightKg,
                 onSaveDailyGoals = viewModel::setDailyFitnessGoals,
@@ -382,6 +402,7 @@ fun DeltaRunNavHost(
                 onGrantBackgroundLocation = onGrantBackgroundLocation,
                 onGrantActivityRecognition = onGrantActivityRecognition,
                 onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                onSyncAllToHealthConnect = onSyncAllHealthConnect,
                 onGrantNotifications = onGrantNotifications,
                 onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
                 onActivateFocusMode = onActivateFocusMode,

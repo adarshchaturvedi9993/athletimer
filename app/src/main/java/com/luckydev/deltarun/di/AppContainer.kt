@@ -54,7 +54,10 @@ class AppContainer(
 
     val offlineMapRepository: OfflineMapRepository = OfflineMapRepository(application)
 
-    val healthConnectManager: HealthConnectManager = HealthConnectManager(application)
+    val healthConnectManager: HealthConnectManager = HealthConnectManager(
+        context = application,
+        preferencesRepository = preferencesRepository
+    )
 
     val stopwatchCoordinator: StopwatchCoordinator = StopwatchCoordinator(
         appContext = application,

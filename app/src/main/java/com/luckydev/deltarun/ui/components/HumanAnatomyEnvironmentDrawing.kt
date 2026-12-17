@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -31,52 +32,59 @@ internal fun DrawScope.drawStudioEnvironment(
 ) {
     if (size.width <= 2f || size.height <= 2f || unit <= 0.5f) return
 
-    // 1. Deep studio wall & overhead softbox spotlight cone
+    // 1. Studio atmospheric gradient with soft overhead key-light from upper-left
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color.Black.copy(alpha = 0.14f),
+                Color.Black.copy(alpha = 0.08f),
                 Color.Transparent,
-                Color.Black.copy(alpha = 0.24f)
+                Color.Black.copy(alpha = 0.16f)
             ),
             startY = 0f,
             endY = size.height.coerceAtLeast(1f)
         )
     )
 
-    // Top studio key-light beam shifting subtly with camera orbit
-    val lightShiftX = -pose.forwardCamX * unit * 0.24f
-    val keyLightRadius = (unit * 2.55f).coerceAtLeast(1f)
+    val lightShiftX = -pose.forwardCamX * unit * 0.22f
+    val keyCenter = Offset(cx + lightShiftX - unit * 0.35f, groundY - unit * 1.75f)
+    val keyLightRadius = (unit * 2.85f).coerceAtLeast(1f)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.15f),
-                activeGlow.copy(alpha = 0.17f),
-                HumanAnatomyPalette.SingletMid.copy(alpha = 0.06f),
+                Color.White.copy(alpha = 0.14f),
+                activeGlow.copy(alpha = 0.11f),
+                HumanAnatomyPalette.SingletMid.copy(alpha = 0.04f),
                 Color.Transparent
             ),
-            center = Offset(cx + lightShiftX + unit * 0.16f, groundY - unit * 1.55f),
+            center = keyCenter,
             radius = keyLightRadius
         ),
         radius = keyLightRadius,
-        center = Offset(cx + lightShiftX + unit * 0.16f, groundY - unit * 1.55f)
+        center = keyCenter
     )
 
     // Studio horizon baseboard line
     val horizonY = groundY - unit * 0.22f
     drawLine(
-        color = guideColor.copy(alpha = 0.26f),
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                guideColor.copy(alpha = 0.22f),
+                guideColor.copy(alpha = 0.22f),
+                Color.Transparent
+            )
+        ),
         start = Offset(0f, horizonY),
         end = Offset(size.width, horizonY),
-        strokeWidth = 1.2.dp.toPx()
+        strokeWidth = 1.dp.toPx()
     )
 
     // Perspective rubberized track floor below horizon
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                guideColor.copy(alpha = 0.13f),
-                Color.Black.copy(alpha = 0.20f)
+                guideColor.copy(alpha = 0.09f),
+                Color.Black.copy(alpha = 0.18f)
             ),
             startY = horizonY,
             endY = maxOf(size.height, horizonY + 1f)
@@ -85,27 +93,68 @@ internal fun DrawScope.drawStudioEnvironment(
         size = Size(size.width, (size.height - horizonY).coerceAtLeast(0f))
     )
 
-    // 360° Turntable ring on the gym floor centered beneath athlete
-    val ringW = unit * 2.08f
-    val ringH = unit * 0.34f
+    // 2. 3D Shaded Turntable Disc beneath athlete
+    val ringW = unit * 2.20f
+    val ringH = unit * 0.36f
+    val discTopLeft = Offset(cx - ringW * 0.5f, groundY - ringH * 0.42f)
     drawOval(
-        color = guideColor.copy(alpha = 0.28f),
-        topLeft = Offset(cx - ringW * 0.5f, groundY - ringH * 0.42f),
-        size = Size(ringW, ringH),
-        style = Stroke(width = 1.4.dp.toPx())
+        brush = Brush.radialGradient(
+            colors = listOf(
+                guideColor.copy(alpha = 0.14f),
+                guideColor.copy(alpha = 0.06f),
+                Color.Transparent
+            ),
+            center = Offset(cx, groundY + ringH * 0.06f),
+            radius = (ringW * 0.55f).coerceAtLeast(1f)
+        ),
+        topLeft = discTopLeft,
+        size = Size(ringW, ringH)
     )
-    val yawRad = pose.cameraYawDeg * (PI / 180.0)
-    val tickX = cx + (ringW * 0.5f * sin(-yawRad)).toFloat()
-    val tickY = groundY + (ringH * 0.08f) + (ringH * 0.5f * cos(-yawRad)).toFloat() * 0.45f
-    drawCircle(
-        color = activeGlow.copy(alpha = 0.72f),
-        radius = 3.dp.toPx(),
-        center = Offset(tickX, tickY)
+    // Inner reference ring + outer turntable rim
+    drawOval(
+        color = guideColor.copy(alpha = 0.16f),
+        topLeft = Offset(cx - ringW * 0.34f, groundY - ringH * 0.26f),
+        size = Size(ringW * 0.68f, ringH * 0.64f),
+        style = Stroke(width = 0.9.dp.toPx())
+    )
+    drawOval(
+        color = guideColor.copy(alpha = 0.26f),
+        topLeft = discTopLeft,
+        size = Size(ringW, ringH),
+        style = Stroke(width = 1.2.dp.toPx())
     )
 
-    // 3D Projected Floor Mat (if floor/lunge exercise) or crisp horizon track stripe
+    // Subtle degree ticks around turntable edge
+    val yawRad = pose.cameraYawDeg * (PI / 180.0)
+    for (degStep in 0 until 360 step 45) {
+        val tickAngle = degStep * (PI / 180.0) - yawRad
+        val cosA = cos(tickAngle).toFloat()
+        val sinA = sin(tickAngle).toFloat()
+        val tx = cx + ringW * 0.5f * sinA
+        val ty = groundY + ringH * 0.08f + ringH * 0.5f * cosA * 0.92f
+        val isFront = degStep == 0
+        drawCircle(
+            color = if (isFront) activeGlow.copy(alpha = 0.85f) else guideColor.copy(alpha = 0.35f),
+            radius = if (isFront) 3.dp.toPx() else 1.5.dp.toPx(),
+            center = Offset(tx, ty)
+        )
+    }
+
+    // 3. 3D Projected Floor Mat (if floor/lunge exercise) with beveled edge & subtle shadow
     val mat = pose.floorMatCorners
     if (mat.size == 4) {
+        val dropOffset = 3.5.dp.toPx()
+        path.reset()
+        path.moveTo(mat[0].x, mat[0].y + dropOffset)
+        path.lineTo(mat[1].x, mat[1].y + dropOffset)
+        path.lineTo(mat[2].x, mat[2].y + dropOffset)
+        path.lineTo(mat[3].x, mat[3].y + dropOffset)
+        path.close()
+        drawPath(
+            path = path,
+            color = Color.Black.copy(alpha = 0.28f)
+        )
+
         path.reset()
         path.moveTo(mat[0].x, mat[0].y)
         path.lineTo(mat[1].x, mat[1].y)
@@ -116,65 +165,74 @@ internal fun DrawScope.drawStudioEnvironment(
             path = path,
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    HumanAnatomyPalette.SingletShadow.copy(alpha = 0.85f),
-                    HumanAnatomyPalette.ShortsShadow.copy(alpha = 0.94f)
+                    HumanAnatomyPalette.SingletShadow.copy(alpha = 0.78f),
+                    HumanAnatomyPalette.ShortsShadow.copy(alpha = 0.92f)
                 )
             )
         )
+        // Mat center alignment line
+        drawLine(
+            color = activeGlow.copy(alpha = 0.26f),
+            start = Offset((mat[0].x + mat[1].x) * 0.5f, (mat[0].y + mat[1].y) * 0.5f),
+            end = Offset((mat[2].x + mat[3].x) * 0.5f, (mat[2].y + mat[3].y) * 0.5f),
+            strokeWidth = 1.dp.toPx()
+        )
         drawPath(
             path = path,
-            color = activeGlow.copy(alpha = 0.45f),
-            style = Stroke(width = 1.5.dp.toPx())
+            color = activeGlow.copy(alpha = 0.36f),
+            style = Stroke(width = 1.2.dp.toPx())
         )
     } else {
         drawLine(
             brush = Brush.horizontalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    guideColor.copy(alpha = 0.82f),
-                    guideColor.copy(alpha = 0.82f),
+                    guideColor.copy(alpha = 0.48f),
+                    guideColor.copy(alpha = 0.48f),
                     Color.Transparent
                 ),
-                startX = size.width * 0.06f,
-                endX = size.width * 0.94f
+                startX = size.width * 0.12f,
+                endX = size.width * 0.88f
             ),
-            start = Offset(size.width * 0.06f, groundY),
-            end = Offset(size.width * 0.94f, groundY),
-            strokeWidth = 2.dp.toPx(),
+            start = Offset(size.width * 0.12f, groundY),
+            end = Offset(size.width * 0.88f, groundY),
+            strokeWidth = 1.4.dp.toPx(),
             cap = StrokeCap.Round
         )
     }
 }
 
-internal fun DrawScope.drawFloorReflection(
+internal fun DrawScope.drawFootContactShadows(
     pose: HumanAvatarPose,
     groundY: Float,
     unit: Float
 ) {
-    fun reflectY(y: Float): Float = groundY + (groundY - y) * 0.40f
-    val refAlpha = 0.11f
+    if (unit <= 0.5f) return
+    val lightCastShiftX = unit * 0.075f
     listOf(
-        Triple(pose.leftKnee, pose.leftAnkle, pose.leftToe),
-        Triple(pose.rightKnee, pose.rightAnkle, pose.rightToe)
-    ).forEach { (knee, ankle, toe) ->
-        if (ankle.y > groundY - unit * 0.45f) {
-            drawLine(
-                brush = Brush.verticalGradient(
-                    colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = refAlpha), Color.Transparent),
-                    startY = groundY,
-                    endY = reflectY(knee.y).coerceAtLeast(groundY + 4f)
+        pose.leftAnkle to pose.leftToe,
+        pose.rightAnkle to pose.rightToe
+    ).forEach { (ankle, toe) ->
+        val footHeight = (groundY - maxOf(ankle.y, toe.y)).coerceAtLeast(0f)
+        val heightFactor = (1f - footHeight / (unit * 0.60f)).coerceIn(0f, 1f)
+        if (heightFactor > 0.05f) {
+            val midX = (ankle.x + toe.x) * 0.5f + lightCastShiftX * (1f - heightFactor * 0.65f)
+            val footSpan = abs(toe.x - ankle.x).coerceAtLeast(unit * 0.14f)
+            val shadowW = (footSpan + unit * 0.20f) * (0.78f + 0.22f * heightFactor)
+            val shadowH = unit * 0.088f
+            val shadowY = groundY + (maxOf(ankle.y, toe.y) - groundY) * 0.25f
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = 0.42f * heightFactor),
+                        Color.Black.copy(alpha = 0.16f * heightFactor),
+                        Color.Transparent
+                    ),
+                    center = Offset(midX, shadowY),
+                    radius = (shadowW * 0.60f).coerceAtLeast(1f)
                 ),
-                start = Offset(ankle.x, reflectY(ankle.y)),
-                end = Offset(knee.x, reflectY(knee.y)),
-                strokeWidth = unit * 0.15f,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = HumanAnatomyPalette.SingletMid.copy(alpha = refAlpha * 1.15f),
-                start = Offset(ankle.x, reflectY(ankle.y)),
-                end = Offset(toe.x, reflectY(toe.y)),
-                strokeWidth = unit * 0.10f,
-                cap = StrokeCap.Round
+                topLeft = Offset(midX - shadowW * 0.5f, shadowY - shadowH * 0.5f),
+                size = Size(shadowW, shadowH)
             )
         }
     }
@@ -188,12 +246,12 @@ internal fun DrawScope.drawMuscleFocus(
     pulse: Float
 ) {
     if (unit <= 0.5f) return
-    val glowRadius = (unit * (0.34f + pulse * 0.14f)).coerceAtLeast(1f)
+    val glowRadius = (unit * (0.22f + pulse * 0.07f)).coerceAtLeast(1f)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                accentColor.copy(alpha = 0.36f),
-                secondaryColor.copy(alpha = 0.14f),
+                accentColor.copy(alpha = 0.18f),
+                secondaryColor.copy(alpha = 0.06f),
                 Color.Transparent
             ),
             center = center,
@@ -203,10 +261,10 @@ internal fun DrawScope.drawMuscleFocus(
         center = center
     )
     drawCircle(
-        color = accentColor.copy(alpha = 0.72f - pulse * 0.22f),
-        radius = (unit * (0.14f + pulse * 0.08f)).coerceAtLeast(0.5f),
+        color = accentColor.copy(alpha = 0.34f - pulse * 0.12f),
+        radius = (unit * (0.085f + pulse * 0.045f)).coerceAtLeast(0.5f),
         center = center,
-        style = Stroke(width = 1.9.dp.toPx())
+        style = Stroke(width = 1.1.dp.toPx())
     )
 }
 
@@ -229,17 +287,17 @@ internal fun DrawScope.drawArcArrowHead(
     val ry = tx
 
     drawLine(
-        color = color,
+        color = color.copy(alpha = 0.85f),
         start = tip,
         end = Offset(tip.x - tx * arrowSize + rx * arrowSize * 0.65f, tip.y - ty * arrowSize + ry * arrowSize * 0.65f),
-        strokeWidth = 2.4.dp.toPx(),
+        strokeWidth = 2.dp.toPx(),
         cap = StrokeCap.Round
     )
     drawLine(
-        color = color,
+        color = color.copy(alpha = 0.85f),
         start = tip,
         end = Offset(tip.x - tx * arrowSize - rx * arrowSize * 0.65f, tip.y - ty * arrowSize - ry * arrowSize * 0.65f),
-        strokeWidth = 2.4.dp.toPx(),
+        strokeWidth = 2.dp.toPx(),
         cap = StrokeCap.Round
     )
 }
@@ -251,12 +309,12 @@ internal fun DrawScope.drawLinearGuideArrow(
     arrowSize: Float
 ) {
     drawLine(
-        color = color.copy(alpha = 0.75f),
+        color = color.copy(alpha = 0.68f),
         start = start,
         end = end,
-        strokeWidth = 2.2.dp.toPx(),
+        strokeWidth = 1.8.dp.toPx(),
         cap = StrokeCap.Round,
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
     )
     val dx = end.x - start.x
     val dy = end.y - start.y
@@ -266,17 +324,17 @@ internal fun DrawScope.drawLinearGuideArrow(
     val rx = -uy
     val ry = ux
     drawLine(
-        color = color,
+        color = color.copy(alpha = 0.85f),
         start = end,
         end = Offset(end.x - ux * arrowSize + rx * arrowSize * 0.6f, end.y - uy * arrowSize + ry * arrowSize * 0.6f),
-        strokeWidth = 2.4.dp.toPx(),
+        strokeWidth = 2.dp.toPx(),
         cap = StrokeCap.Round
     )
     drawLine(
-        color = color,
+        color = color.copy(alpha = 0.85f),
         start = end,
         end = Offset(end.x - ux * arrowSize - rx * arrowSize * 0.6f, end.y - uy * arrowSize - ry * arrowSize * 0.6f),
-        strokeWidth = 2.4.dp.toPx(),
+        strokeWidth = 2.dp.toPx(),
         cap = StrokeCap.Round
     )
 }
@@ -291,13 +349,16 @@ internal fun DrawScope.drawLimbCalloutBadge(
     paint: Paint
 ) {
     if (size.width <= 2f || size.height <= 2f) return
-    val badgeBg = if (isPrimary) accentColor else partnerColor
-    val textSizePx = 10.sp.toPx()
+    val badgeColor = if (isPrimary) accentColor else partnerColor
+    val isLightUi = surfaceColor.luminanceApprox() < 0.45f // bodyColor is primaryText (dark on light UI)
+    val pillBg = if (isLightUi) Color.White.copy(alpha = 0.82f) else Color(0xCC1E1619)
+    val dotR = 2.6.dp.toPx()
+    val textSizePx = 8.8.sp.toPx()
     paint.textSize = textSizePx
     val textWidth = paint.measureText(label)
-    val padH = 7.dp.toPx()
-    val w = textWidth + padH * 2f
-    val h = 20.dp.toPx()
+    val padH = 6.dp.toPx()
+    val w = textWidth + padH * 2f + dotR * 2.6f
+    val h = 17.5.dp.toPx()
 
     val minX = w * 0.5f + 4.dp.toPx()
     val maxX = size.width - minX
@@ -308,24 +369,30 @@ internal fun DrawScope.drawLimbCalloutBadge(
     val topLeft = Offset(clampedX - w * 0.5f, clampedY - h * 0.5f)
 
     drawRoundRect(
-        color = badgeBg.copy(alpha = 0.94f),
+        color = pillBg,
         topLeft = topLeft,
         size = Size(w, h),
         cornerRadius = CornerRadius(h * 0.5f, h * 0.5f)
     )
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.55f),
+        color = badgeColor.copy(alpha = 0.72f),
         topLeft = topLeft,
         size = Size(w, h),
         cornerRadius = CornerRadius(h * 0.5f, h * 0.5f),
-        style = Stroke(width = 1.dp.toPx())
+        style = Stroke(width = 0.9.dp.toPx())
+    )
+    drawCircle(
+        color = badgeColor,
+        radius = dotR,
+        center = Offset(topLeft.x + padH + dotR * 0.6f, clampedY)
     )
 
-    paint.color = if (surfaceColor == Color.White || badgeBg.luminanceApprox() > 0.62f) {
+    paint.color = if (isLightUi) {
         HumanAnatomyPalette.BadgeDarkText.toArgb()
     } else {
         Color.White.toArgb()
     }
+    val textCenterX = topLeft.x + padH + dotR * 2.4f + textWidth * 0.5f
     val baseline = clampedY - (paint.descent() + paint.ascent()) * 0.5f
-    drawContext.canvas.nativeCanvas.drawText(label, clampedX, baseline, paint)
+    drawContext.canvas.nativeCanvas.drawText(label, textCenterX, baseline, paint)
 }

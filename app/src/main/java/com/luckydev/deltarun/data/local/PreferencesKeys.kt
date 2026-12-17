@@ -69,4 +69,7 @@ internal object PreferencesKeys {
     val LAST_UPDATE_CHECK_EPOCH_MS = longPreferencesKey("last_update_check_epoch_ms")
     val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
     val LAST_APP_OPEN_SHOWN_AT_MS = longPreferencesKey("last_app_open_shown_at_ms")
+
+    val SYNCED_HC_SESSION_IDS = stringSetPreferencesKey("synced_hc_session_ids")
+    val LAST_DAILY_HC_SYNC_EPOCH_MS = longPreferencesKey("last_daily_hc_sync_epoch_ms")
 }

@@ -16,11 +16,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
+import com.luckydev.deltarun.ui.components.rememberGlassBorderBrush
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -51,9 +54,12 @@ internal fun GuidedExercisePlayerControls(
     onFinish: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
+    val glassBorder = rememberGlassBorderBrush()
+    val highlightBorder = rememberGlassBorderBrush(highlighted = true, accentColor = ringAccent)
+
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         OutlinedButton(
@@ -66,9 +72,13 @@ internal fun GuidedExercisePlayerControls(
             },
             enabled = state.currentIndex > 0,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(0.5.dp, colors.hairline),
-            contentPadding = PaddingValues(horizontal = 12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = colors.glassFillElevated
+            ),
+            border = BorderStroke(0.9.dp, glassBorder),
+            contentPadding = PaddingValues(horizontal = 10.dp),
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .height(controlHeight)
                 .testTag("${tagPrefix}_prev_button")
         ) {
@@ -81,6 +91,31 @@ internal fun GuidedExercisePlayerControls(
 
         OutlinedButton(
             onClick = {
+                onStopVoiceCoach()
+                onUiClick()
+                state.resetCurrentExercise()
+            },
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = colors.glassFillElevated
+            ),
+            border = BorderStroke(0.9.dp, glassBorder),
+            contentPadding = PaddingValues(horizontal = 10.dp),
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .height(controlHeight)
+                .testTag("${tagPrefix}_reset_button")
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Replay,
+                contentDescription = stringResource(R.string.warmup_reset_action),
+                tint = colors.secondaryText,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+
+        OutlinedButton(
+            onClick = {
                 onUiClick()
                 val nextPlaying = state.togglePlayPause()
                 if (!nextPlaying) {
@@ -88,7 +123,10 @@ internal fun GuidedExercisePlayerControls(
                 }
             },
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, ringAccent.copy(alpha = 0.65f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = colors.glassFillElevated
+            ),
+            border = BorderStroke(1.dp, highlightBorder),
             contentPadding = PaddingValues(horizontal = 10.dp),
             modifier = Modifier
                 .weight(1f)
@@ -106,7 +144,7 @@ internal fun GuidedExercisePlayerControls(
                 text = if (state.isPlaying) stringResource(R.string.action_pause) else stringResource(R.string.action_resume),
                 color = colors.primaryText,
                 fontWeight = FontWeight.Bold,
-                fontSize = if (isCompactScreen) 12.sp else 14.sp,
+                fontSize = if (isCompactScreen) 12.sp else 13.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -128,14 +166,14 @@ internal fun GuidedExercisePlayerControls(
             shape = RoundedCornerShape(14.dp),
             contentPadding = PaddingValues(horizontal = 12.dp),
             modifier = Modifier
-                .weight(1.28f)
+                .weight(1.26f)
                 .height(controlHeight)
                 .testTag("${tagPrefix}_next_button")
         ) {
             Text(
                 text = if (isLast) finishLabel else stringResource(R.string.warmup_next_action),
                 fontWeight = FontWeight.Bold,
-                fontSize = if (isCompactScreen) 12.sp else 14.sp,
+                fontSize = if (isCompactScreen) 12.sp else 13.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

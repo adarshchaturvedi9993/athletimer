@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.FitnessDashboardUiModel
+import com.luckydev.deltarun.health.StatsTimeframe
 import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
@@ -62,25 +63,36 @@ fun DailyActivityRingsHero(
     val activeColor = colors.warning
 
     val stepsAnim by animateFloatAsState(
-        targetValue = dashboard.stepsGoalProgress,
+        targetValue = dashboard.periodStepsGoalProgress,
         animationSpec = if (animationsEnabled) tween(650) else tween(0),
         label = "ring_steps"
     )
     val distAnim by animateFloatAsState(
-        targetValue = dashboard.distanceGoalProgress,
+        targetValue = dashboard.periodDistanceGoalProgress,
         animationSpec = if (animationsEnabled) tween(720) else tween(0),
         label = "ring_dist"
     )
     val calAnim by animateFloatAsState(
-        targetValue = dashboard.caloriesGoalProgress,
+        targetValue = dashboard.periodCaloriesGoalProgress,
         animationSpec = if (animationsEnabled) tween(800) else tween(0),
         label = "ring_cal"
     )
     val minAnim by animateFloatAsState(
-        targetValue = dashboard.activeMinutesGoalProgress,
+        targetValue = dashboard.periodActiveMinutesGoalProgress,
         animationSpec = if (animationsEnabled) tween(880) else tween(0),
         label = "ring_min"
     )
+
+    val ringsTitle = when (dashboard.timeframe) {
+        StatsTimeframe.TODAY -> stringResource(R.string.stats_today_rings_title)
+        StatsTimeframe.WEEK_7D -> stringResource(R.string.stats_7d_rings_title)
+        StatsTimeframe.MONTH_30D -> stringResource(R.string.stats_30d_rings_title)
+    }
+    val ringsSubtitle = when (dashboard.timeframe) {
+        StatsTimeframe.TODAY -> stringResource(R.string.stats_today_rings_subtitle)
+        StatsTimeframe.WEEK_7D -> stringResource(R.string.stats_7d_rings_subtitle)
+        StatsTimeframe.MONTH_30D -> stringResource(R.string.stats_30d_rings_subtitle)
+    }
 
     GlassCard(
         modifier = modifier
@@ -100,14 +112,14 @@ fun DailyActivityRingsHero(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.stats_today_rings_title),
+                        text = ringsTitle,
                         style = MaterialTheme.typography.titleMedium.copy(
                             color = colors.primaryText,
                             fontWeight = FontWeight.Bold
                         )
                     )
                     Text(
-                        text = stringResource(R.string.stats_today_rings_subtitle),
+                        text = ringsSubtitle,
                         style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
                     )
                 }
@@ -179,10 +191,10 @@ fun DailyActivityRingsHero(
                     }
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val overallPct = ((dashboard.stepsGoalProgress +
-                            dashboard.distanceGoalProgress +
-                            dashboard.caloriesGoalProgress +
-                            dashboard.activeMinutesGoalProgress) * 25f).roundToInt()
+                        val overallPct = ((dashboard.periodStepsGoalProgress +
+                            dashboard.periodDistanceGoalProgress +
+                            dashboard.periodCaloriesGoalProgress +
+                            dashboard.periodActiveMinutesGoalProgress) * 25f).roundToInt()
                         Text(
                             text = stringResource(R.string.percent_format, overallPct),
                             style = TextStyle(
@@ -210,26 +222,26 @@ fun DailyActivityRingsHero(
                     RingLegendRow(
                         dotColor = stepsColor,
                         label = stringResource(R.string.stats_metric_steps),
-                        value = numberFmt.format(dashboard.todaySteps),
-                        goalText = "/ ${numberFmt.format(settings.dailyStepsGoal)} (${(dashboard.stepsGoalProgress * 100f).roundToInt()}%)"
+                        value = numberFmt.format(dashboard.periodSteps),
+                        goalText = "/ ${numberFmt.format(dashboard.periodStepsGoal)} (${(dashboard.periodStepsGoalProgress * 100f).roundToInt()}%)"
                     )
                     RingLegendRow(
                         dotColor = distanceColor,
                         label = stringResource(R.string.stats_metric_distance),
-                        value = TimeFormatter.formatKilometers(dashboard.todayDistanceMeters),
-                        goalText = "/ ${TimeFormatter.formatKilometers(settings.dailyDistanceGoalMeters)} (${(dashboard.distanceGoalProgress * 100f).roundToInt()}%)"
+                        value = TimeFormatter.formatKilometers(dashboard.periodDistanceMeters.toInt()),
+                        goalText = "/ ${TimeFormatter.formatKilometers(dashboard.periodDistanceGoalMeters.toInt())} (${(dashboard.periodDistanceGoalProgress * 100f).roundToInt()}%)"
                     )
                     RingLegendRow(
                         dotColor = caloriesColor,
                         label = stringResource(R.string.stats_metric_calories),
-                        value = stringResource(R.string.stats_calories_kcal_format, numberFmt.format(dashboard.todayCaloriesKcal)),
-                        goalText = "/ ${settings.dailyCaloriesGoalKcal} (${(dashboard.caloriesGoalProgress * 100f).roundToInt()}%)"
+                        value = stringResource(R.string.stats_calories_kcal_format, numberFmt.format(dashboard.periodCaloriesKcal)),
+                        goalText = "/ ${numberFmt.format(dashboard.periodCaloriesGoalKcal)} (${(dashboard.periodCaloriesGoalProgress * 100f).roundToInt()}%)"
                     )
                     RingLegendRow(
                         dotColor = activeColor,
                         label = stringResource(R.string.stats_metric_active_min),
-                        value = stringResource(R.string.stats_minutes_format, dashboard.todayActiveMinutes),
-                        goalText = "/ ${settings.dailyActiveMinutesGoal} (${(dashboard.activeMinutesGoalProgress * 100f).roundToInt()}%)"
+                        value = stringResource(R.string.stats_minutes_format, dashboard.periodActiveMinutes),
+                        goalText = "/ ${dashboard.periodActiveMinutesGoal} (${(dashboard.periodActiveMinutesGoalProgress * 100f).roundToInt()}%)"
                     )
                 }
             }

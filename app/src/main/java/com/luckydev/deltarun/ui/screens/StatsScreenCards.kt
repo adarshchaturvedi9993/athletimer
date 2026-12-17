@@ -155,7 +155,11 @@ internal fun PeriodTelemetryGrid(
     peakSpeedText: String,
     cadenceText: String,
     avgStepsDayText: String,
-    onShareSummary: () -> Unit
+    onShareSummary: () -> Unit,
+    stepsDeltaPercent: Int? = null,
+    distanceDeltaPercent: Int? = null,
+    caloriesDeltaPercent: Int? = null,
+    workoutsDeltaPercent: Int? = null
 ) {
     val colors = LocalDeltaRunColors.current
     com.luckydev.deltarun.ui.components.GlassCard(
@@ -225,13 +229,37 @@ internal fun PeriodTelemetryGrid(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(Icons.AutoMirrored.Filled.DirectionsRun, stringResource(R.string.stats_metric_steps), stepsText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.Route, stringResource(R.string.stats_metric_distance), distanceText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.LocalFireDepartment, stringResource(R.string.stats_metric_calories), caloriesText, Modifier.weight(1f))
+                MetricCell(
+                    icon = Icons.AutoMirrored.Filled.DirectionsRun,
+                    label = stringResource(R.string.stats_metric_steps),
+                    value = stepsText,
+                    modifier = Modifier.weight(1f),
+                    deltaPercent = stepsDeltaPercent
+                )
+                MetricCell(
+                    icon = Icons.Filled.Route,
+                    label = stringResource(R.string.stats_metric_distance),
+                    value = distanceText,
+                    modifier = Modifier.weight(1f),
+                    deltaPercent = distanceDeltaPercent
+                )
+                MetricCell(
+                    icon = Icons.Filled.LocalFireDepartment,
+                    label = stringResource(R.string.stats_metric_calories),
+                    value = caloriesText,
+                    modifier = Modifier.weight(1f),
+                    deltaPercent = caloriesDeltaPercent
+                )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricCell(Icons.Filled.Timer, stringResource(R.string.stats_metric_active_min_full), activeMinText, Modifier.weight(1f))
-                MetricCell(Icons.Filled.Bolt, stringResource(R.string.stats_metric_workouts), workoutsText, Modifier.weight(1f))
+                MetricCell(
+                    icon = Icons.Filled.Bolt,
+                    label = stringResource(R.string.stats_metric_workouts),
+                    value = workoutsText,
+                    modifier = Modifier.weight(1f),
+                    deltaPercent = workoutsDeltaPercent
+                )
                 MetricCell(Icons.Filled.Terrain, stringResource(R.string.stats_metric_elevation), elevationText, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -248,7 +276,8 @@ internal fun MetricCell(
     icon: ImageVector,
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    deltaPercent: Int? = null
 ) {
     val colors = LocalDeltaRunColors.current
     Surface(
@@ -297,6 +326,20 @@ internal fun MetricCell(
                     color = colors.primaryText
                 )
             )
+            if (deltaPercent != null) {
+                val isPositive = deltaPercent >= 0
+                val deltaText = if (isPositive) "+$deltaPercent%" else "$deltaPercent%"
+                Text(
+                    text = deltaText,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (isPositive) colors.success else colors.danger,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    )
+                )
+            }
         }
     }
 }

@@ -1,13 +1,12 @@
 package com.luckydev.deltarun.ui.components
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 internal fun DrawScope.drawPhotorealTorso(
@@ -22,83 +21,160 @@ internal fun DrawScope.drawPhotorealTorso(
     val dx = pose.neckBase.x - pose.pelvisCenter.x
     val dy = pose.neckBase.y - pose.pelvisCenter.y
     val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-    val nx = -dy / len
-    val ny = dx / len
+    val ax = dx / len
+    val ay = dy / len
+    val nx = -ay
+    val ny = ax
 
-    // Anatomical Bezier torso widths modulated smoothly by 360° camera angle
-    val widthScale = (1f - turn * 0.35f).coerceIn(0.62f, 1f)
-    val chestW = u * 0.238f * widthScale
-    val waistW = u * 0.156f * widthScale
-    val pelvisW = u * 0.186f * widthScale
+    // Smooth continuous V-taper athletic torso widths across 360° camera rotation
+    val widthScale = (1f - turn * 0.36f).coerceIn(0.60f, 1f)
+    val chestW = u * 0.216f * widthScale
+    val waistW = u * 0.142f * widthScale
+    val pelvisW = u * 0.170f * widthScale
 
-    val frontShift = facing * u * 0.030f * turn
+    val frontShift = facing * u * 0.032f * turn
     val chest = Offset(pose.chestCenter.x + frontShift, pose.chestCenter.y)
-    val mid = Offset(pose.spineMid.x + frontShift * 0.38f, pose.spineMid.y)
+    val mid = Offset(pose.spineMid.x + frontShift * 0.40f, pose.spineMid.y)
 
-    // Projected shoulder span (ensures clean silhouette even at full 90° side profile)
+    // Smoothly orient shoulder sockets along torso perpendicular + projected camera shoulders
     val leftDot = (pose.leftShoulder.x - pose.neckBase.x) * nx + (pose.leftShoulder.y - pose.neckBase.y) * ny
     val rawMinusN = if (leftDot <= 0f) pose.leftShoulder else pose.rightShoulder
     val rawPlusN = if (leftDot <= 0f) pose.rightShoulder else pose.leftShoulder
-    val minSideChest = u * 0.132f
+    val blendSide = turn * 0.42f
+    val minReach = u * 0.120f
     val shoulderMinusN = Offset(
-        if (abs(rawMinusN.x - pose.neckBase.x) < minSideChest) pose.neckBase.x - nx * minSideChest else rawMinusN.x,
+        rawMinusN.x * (1f - blendSide) + (pose.neckBase.x - nx * minReach) * blendSide,
         rawMinusN.y
     )
     val shoulderPlusN = Offset(
-        if (abs(rawPlusN.x - pose.neckBase.x) < minSideChest) pose.neckBase.x + nx * minSideChest else rawPlusN.x,
+        rawPlusN.x * (1f - blendSide) + (pose.neckBase.x + nx * minReach) * blendSide,
         rawPlusN.y
     )
 
-    // 1. Trapezius + upper-shoulder skin base so shoulders flow organically into neck & arms
+    // 1. Trapezius, Clavicle Plane & Rounded Deltoid Shoulder Bridge (seamless anatomical flow into arms)
     path.reset()
-    path.moveTo(shoulderMinusN.x, shoulderMinusN.y + u * 0.04f)
+    path.moveTo(shoulderMinusN.x, shoulderMinusN.y + u * 0.056f)
     path.quadraticTo(
-        pose.neckBase.x - nx * u * 0.115f, pose.neckBase.y - u * 0.03f,
-        pose.neckBase.x, pose.neckBase.y - u * 0.035f
+        shoulderMinusN.x - nx * u * 0.015f, shoulderMinusN.y - u * 0.018f,
+        pose.neckBase.x - nx * u * 0.095f, pose.neckBase.y - u * 0.022f
     )
     path.quadraticTo(
-        pose.neckBase.x + nx * u * 0.115f, pose.neckBase.y - u * 0.03f,
-        shoulderPlusN.x, shoulderPlusN.y + u * 0.04f
+        pose.neckBase.x, pose.neckBase.y - u * 0.028f,
+        pose.neckBase.x + nx * u * 0.095f, pose.neckBase.y - u * 0.022f
     )
-    path.lineTo(chest.x + nx * chestW * 0.85f, chest.y + ny * chestW * 0.85f)
-    path.lineTo(chest.x - nx * chestW * 0.85f, chest.y - ny * chestW * 0.85f)
+    path.quadraticTo(
+        shoulderPlusN.x + nx * u * 0.015f, shoulderPlusN.y - u * 0.018f,
+        shoulderPlusN.x, shoulderPlusN.y + u * 0.056f
+    )
+    path.lineTo(chest.x + nx * chestW * 0.90f, chest.y + ny * chestW * 0.90f)
+    path.lineTo(chest.x - nx * chestW * 0.90f, chest.y - ny * chestW * 0.90f)
     path.close()
+
     drawPath(
         path = path,
-        brush = safeLinearBrush(
-            colors = listOf(
-                HumanAnatomyPalette.SkinShadow,
-                HumanAnatomyPalette.SkinMid,
-                HumanAnatomyPalette.SkinLight,
-                HumanAnatomyPalette.SkinMid
+        brush = safeColorStopLinearBrush(
+            colorStops = arrayOf(
+                0.00f to HumanAnatomyPalette.SkinShadow,
+                0.20f to HumanAnatomyPalette.SkinWarm,
+                0.46f to HumanAnatomyPalette.SkinLight,
+                0.68f to HumanAnatomyPalette.SkinHighlight,
+                0.88f to HumanAnatomyPalette.SkinMid,
+                1.00f to HumanAnatomyPalette.SkinShadow
             ),
             start = shoulderMinusN,
             end = shoulderPlusN
         )
     )
 
-    // 2. Sculpted Athletic Singlet / Tank Top over ribcage & waist
-    val strapInnerOffset = u * 0.104f * widthScale
-    val strapOuterOffset = u * 0.172f * widthScale
+    // Soft clavicle sculpting & suprasternal notch hollow (no rigid stick lines)
+    if (!pose.isBackView) {
+        val notchCenter = Offset(pose.neckBase.x + frontShift * 0.25f, pose.neckBase.y + u * 0.044f)
+        drawCircle(
+            brush = safeRadialBrush(
+                colors = listOf(
+                    HumanAnatomyPalette.SkinShadow.copy(alpha = 0.34f),
+                    HumanAnatomyPalette.SkinWarm.copy(alpha = 0.14f),
+                    Color.Transparent
+                ),
+                center = notchCenter,
+                radius = u * 0.045f
+            ),
+            radius = u * 0.045f,
+            center = notchCenter
+        )
+        listOf(-1f, 1f).forEach { dir ->
+            val cStart = Offset(notchCenter.x + nx * dir * u * 0.022f, notchCenter.y - u * 0.005f)
+            val cMid = Offset(notchCenter.x + nx * dir * u * 0.062f, notchCenter.y - u * 0.014f)
+            val cEnd = Offset(notchCenter.x + nx * dir * u * 0.105f, notchCenter.y - u * 0.008f)
+            // Subtle supra-clavicular shadow hollow above collarbone
+            drawCircle(
+                brush = safeRadialBrush(
+                    colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(cMid.x, cMid.y - u * 0.014f),
+                    radius = u * 0.036f
+                ),
+                radius = u * 0.036f,
+                center = Offset(cMid.x, cMid.y - u * 0.014f)
+            )
+            // Soft S-curve clavicle catchlight
+            path.reset()
+            path.moveTo(cStart.x, cStart.y)
+            path.quadraticTo(cMid.x, cMid.y, cEnd.x, cEnd.y)
+            drawPath(
+                path = path,
+                color = HumanAnatomyPalette.SkinHighlight.copy(alpha = 0.38f),
+                style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+    } else {
+        // Posterior C7 / upper thoracic spine shadow
+        val spineTop = Offset(pose.neckBase.x, pose.neckBase.y + u * 0.02f)
+        drawCircle(
+            brush = safeRadialBrush(
+                colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = 0.36f), Color.Transparent),
+                center = Offset(spineTop.x, spineTop.y + u * 0.045f),
+                radius = u * 0.048f
+            ),
+            radius = u * 0.048f,
+            center = Offset(spineTop.x, spineTop.y + u * 0.045f)
+        )
+    }
+
+    // 2. Tailored Performance Compression Singlet with Drape Contours
+    val strapInnerOffset = u * 0.094f * widthScale
+    val strapOuterOffset = u * 0.156f * widthScale
     val armpitMinus = Offset(
         chest.x - nx * chestW * 0.96f,
-        chest.y - ny * chestW * 0.96f - u * 0.03f
+        chest.y - ny * chestW * 0.96f - u * 0.028f
     )
     val armpitPlus = Offset(
         chest.x + nx * chestW * 0.96f,
-        chest.y + ny * chestW * 0.96f - u * 0.03f
+        chest.y + ny * chestW * 0.96f - u * 0.028f
     )
-    val strapMinusOuter = Offset(pose.neckBase.x - nx * strapOuterOffset, pose.neckBase.y + u * 0.01f)
-    val strapMinusInner = Offset(pose.neckBase.x - nx * strapInnerOffset, pose.neckBase.y + u * 0.005f)
-    val strapPlusInner = Offset(pose.neckBase.x + nx * strapInnerOffset, pose.neckBase.y + u * 0.005f)
-    val strapPlusOuter = Offset(pose.neckBase.x + nx * strapOuterOffset, pose.neckBase.y + u * 0.01f)
+    val strapMinusOuter = Offset(pose.neckBase.x - nx * strapOuterOffset, pose.neckBase.y + u * 0.012f)
+    val strapMinusInner = Offset(pose.neckBase.x - nx * strapInnerOffset, pose.neckBase.y + u * 0.008f)
+    val strapPlusInner = Offset(pose.neckBase.x + nx * strapInnerOffset, pose.neckBase.y + u * 0.008f)
+    val strapPlusOuter = Offset(pose.neckBase.x + nx * strapOuterOffset, pose.neckBase.y + u * 0.012f)
+
+    // Axillary / underarm ambient occlusion shadow where chest meets arms
+    listOf(armpitMinus, armpitPlus).forEach { pit ->
+        drawCircle(
+            brush = safeRadialBrush(
+                colors = listOf(HumanAnatomyPalette.SkinDeepShadow.copy(alpha = 0.42f), Color.Transparent),
+                center = pit,
+                radius = u * 0.068f
+            ),
+            radius = u * 0.068f,
+            center = pit
+        )
+    }
 
     path.reset()
     path.moveTo(strapMinusInner.x, strapMinusInner.y)
     path.lineTo(strapMinusOuter.x, strapMinusOuter.y)
     path.quadraticTo(
-        (strapMinusOuter.x + armpitMinus.x) * 0.5f - nx * u * 0.01f,
-        (strapMinusOuter.y + armpitMinus.y) * 0.5f + u * 0.03f,
+        (strapMinusOuter.x + armpitMinus.x) * 0.5f - nx * u * 0.012f,
+        (strapMinusOuter.y + armpitMinus.y) * 0.5f + u * 0.032f,
         armpitMinus.x, armpitMinus.y
     )
     path.cubicTo(
@@ -113,94 +189,117 @@ internal fun DrawScope.drawPhotorealTorso(
         armpitPlus.x, armpitPlus.y
     )
     path.quadraticTo(
-        (strapPlusOuter.x + armpitPlus.x) * 0.5f + nx * u * 0.01f,
-        (strapPlusOuter.y + armpitPlus.y) * 0.5f + u * 0.03f,
+        (strapPlusOuter.x + armpitPlus.x) * 0.5f + nx * u * 0.012f,
+        (strapPlusOuter.y + armpitPlus.y) * 0.5f + u * 0.032f,
         strapPlusOuter.x, strapPlusOuter.y
     )
     path.lineTo(strapPlusInner.x, strapPlusInner.y)
     path.quadraticTo(
-        pose.neckBase.x + frontShift * 0.4f,
-        pose.neckBase.y + if (pose.isBackView) u * 0.145f else u * 0.110f,
+        pose.neckBase.x + frontShift * 0.42f,
+        pose.neckBase.y + if (pose.isBackView) u * 0.135f else u * 0.105f,
         strapMinusInner.x, strapMinusInner.y
     )
     path.close()
 
     drawPath(
         path = path,
-        brush = safeLinearBrush(
-            colors = listOf(
-                HumanAnatomyPalette.SingletShadow,
-                HumanAnatomyPalette.SingletMid,
-                HumanAnatomyPalette.SingletHighlight,
-                HumanAnatomyPalette.SingletMid
+        brush = safeColorStopLinearBrush(
+            colorStops = arrayOf(
+                0.00f to HumanAnatomyPalette.SingletShadow,
+                0.24f to HumanAnatomyPalette.SingletMid,
+                0.50f to HumanAnatomyPalette.SingletHighlight,
+                0.76f to HumanAnatomyPalette.SingletMid,
+                1.00f to HumanAnatomyPalette.SingletShadow.scaleLum(1.08f)
             ),
             start = Offset(chest.x - nx * chestW, chest.y - ny * chestW),
             end = Offset(chest.x + nx * chestW, chest.y + ny * chestW)
         )
     )
 
+    // Armhole & neckline soft stitched binding shadow
+    drawPath(
+        path = path,
+        color = Color.Black.copy(alpha = 0.18f),
+        style = Stroke(width = 1.0.dp.toPx(), cap = StrokeCap.Round)
+    )
+
+    // Subtle anatomical pectoral/ribcage/fabric-fold shading
     if (pose.isBackView) {
-        drawLine(
-            color = HumanAnatomyPalette.SkinShadow.copy(alpha = 0.44f),
-            start = pose.neckBase,
-            end = Offset(pose.neckBase.x, pose.neckBase.y + u * 0.12f),
-            strokeWidth = 1.6.dp.toPx(),
-            cap = StrokeCap.Round
-        )
+        // Scapular shoulder-blade shading & spinal seam
+        listOf(-1f, 1f).forEach { side ->
+            val scapCenter = Offset(chest.x + nx * side * chestW * 0.44f, chest.y - u * 0.02f)
+            drawCircle(
+                brush = safeRadialBrush(
+                    colors = listOf(Color.White.copy(alpha = 0.08f), Color.Transparent),
+                    center = scapCenter,
+                    radius = chestW * 0.48f
+                ),
+                radius = chestW * 0.48f,
+                center = scapCenter
+            )
+        }
         drawLine(
             color = Color.Black.copy(alpha = 0.22f),
             start = Offset(chest.x, chest.y - u * 0.05f),
             end = Offset(pose.pelvisCenter.x, pose.pelvisCenter.y - u * 0.04f),
-            strokeWidth = 1.6.dp.toPx(),
+            strokeWidth = 1.4.dp.toPx(),
             cap = StrokeCap.Round
         )
     } else {
-        val clavY = pose.neckBase.y + u * 0.038f
-        drawLine(
-            color = HumanAnatomyPalette.SkinHighlight.copy(alpha = 0.48f),
-            start = Offset(pose.neckBase.x - nx * u * 0.025f, clavY + u * 0.010f),
-            end = Offset(pose.neckBase.x - nx * u * 0.10f, clavY - u * 0.008f),
-            strokeWidth = 1.5.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = HumanAnatomyPalette.SkinHighlight.copy(alpha = 0.48f),
-            start = Offset(pose.neckBase.x + nx * u * 0.025f, clavY + u * 0.010f),
-            end = Offset(pose.neckBase.x + nx * u * 0.10f, clavY - u * 0.008f),
-            strokeWidth = 1.5.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawCircle(
-            brush = safeRadialBrush(
-                colors = listOf(HumanAnatomyPalette.SkinShadow.copy(alpha = 0.34f), Color.Transparent),
-                center = Offset(pose.neckBase.x, pose.neckBase.y + u * 0.048f),
-                radius = u * 0.042f
-            ),
-            radius = u * 0.042f,
-            center = Offset(pose.neckBase.x, pose.neckBase.y + u * 0.048f)
-        )
-        drawLine(
-            color = trimColor.copy(alpha = 0.78f),
-            start = Offset(pose.neckBase.x + nx * chestW * 0.32f, pose.neckBase.y + u * 0.11f),
-            end = Offset(pose.pelvisCenter.x - nx * waistW * 0.42f, pose.pelvisCenter.y - u * 0.04f),
-            strokeWidth = 2.2.dp.toPx(),
-            cap = StrokeCap.Round
+        // Dual pectoral highlight fullness & soft sternum depression
+        listOf(-1f, 1f).forEach { side ->
+            val pecCenter = Offset(chest.x + nx * side * chestW * 0.40f + frontShift * 0.18f, chest.y - u * 0.015f)
+            drawCircle(
+                brush = safeRadialBrush(
+                    colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                    center = pecCenter,
+                    radius = chestW * 0.56f
+                ),
+                radius = chestW * 0.56f,
+                center = pecCenter
+            )
+        }
+        // Subtle natural fabric fold shadows near waist taper
+        listOf(-1f, 1f).forEach { side ->
+            val fStart = Offset(mid.x + nx * side * waistW * 0.72f, mid.y - u * 0.03f)
+            val fEnd = Offset(pose.pelvisCenter.x + nx * side * pelvisW * 0.25f, pose.pelvisCenter.y - u * 0.055f)
+            drawLine(
+                color = HumanAnatomyPalette.SingletShadow.copy(alpha = 0.36f),
+                start = fStart,
+                end = fEnd,
+                strokeWidth = 1.1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Crisp tonal DeltaRun chest chevron mark
+        val crestCenter = Offset(chest.x + frontShift * 0.25f, chest.y + u * 0.015f)
+        val crestW = chestW * 0.22f
+        val crestH = u * 0.040f
+        path.reset()
+        path.moveTo(crestCenter.x - nx * crestW, crestCenter.y + crestH * 0.35f)
+        path.lineTo(crestCenter.x, crestCenter.y - crestH * 0.65f)
+        path.lineTo(crestCenter.x + nx * crestW, crestCenter.y + crestH * 0.35f)
+        drawPath(
+            path = path,
+            color = trimColor.copy(alpha = 0.74f),
+            style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
         )
     }
 
-    // 3. Unified Pelvis / Compression Shorts Bridge
-    val waistLeft = Offset(pose.pelvisCenter.x - nx * pelvisW, pose.pelvisCenter.y - ny * pelvisW - u * 0.035f)
-    val waistRight = Offset(pose.pelvisCenter.x + nx * pelvisW, pose.pelvisCenter.y + ny * pelvisW - u * 0.035f)
+    // 3. Sculpted Pelvis & Athletic Compression Shorts with Real 3D Waistband Quad
+    val waistLeft = Offset(pose.pelvisCenter.x - nx * pelvisW, pose.pelvisCenter.y - ny * pelvisW - ay * u * 0.034f)
+    val waistRight = Offset(pose.pelvisCenter.x + nx * pelvisW, pose.pelvisCenter.y + ny * pelvisW - ay * u * 0.034f)
     val pelvisDrop = u * 0.145f
-    val crotchCenter = Offset(pose.pelvisCenter.x - dx / len * pelvisDrop * 0.85f, pose.pelvisCenter.y - dy / len * pelvisDrop * 0.85f)
-    val hipOuterL = Offset(pose.leftHip.x + (pose.leftHip.x - pose.pelvisCenter.x) * 0.85f, pose.leftHip.y + u * 0.06f)
-    val hipOuterR = Offset(pose.rightHip.x + (pose.rightHip.x - pose.pelvisCenter.x) * 0.85f, pose.rightHip.y + u * 0.06f)
+    val crotchCenter = Offset(pose.pelvisCenter.x - ax * pelvisDrop * 0.86f, pose.pelvisCenter.y - ay * pelvisDrop * 0.86f)
+    val hipOuterL = Offset(pose.leftHip.x + (pose.leftHip.x - pose.pelvisCenter.x) * 0.85f, pose.leftHip.y + u * 0.055f)
+    val hipOuterR = Offset(pose.rightHip.x + (pose.rightHip.x - pose.pelvisCenter.x) * 0.85f, pose.rightHip.y + u * 0.055f)
 
     path.reset()
     path.moveTo(waistLeft.x, waistLeft.y)
     path.lineTo(waistRight.x, waistRight.y)
     path.quadraticTo(
-        pose.pelvisCenter.x + nx * (pelvisW * 1.12f), pose.pelvisCenter.y + u * 0.06f,
+        pose.pelvisCenter.x + nx * (pelvisW * 1.12f), pose.pelvisCenter.y + u * 0.058f,
         if (leftDot <= 0f) hipOuterR.x else hipOuterL.x,
         if (leftDot <= 0f) hipOuterR.y else hipOuterL.y
     )
@@ -210,15 +309,43 @@ internal fun DrawScope.drawPhotorealTorso(
         if (leftDot <= 0f) hipOuterL.y else hipOuterR.y
     )
     path.quadraticTo(
-        pose.pelvisCenter.x - nx * (pelvisW * 1.12f), pose.pelvisCenter.y + u * 0.06f,
+        pose.pelvisCenter.x - nx * (pelvisW * 1.12f), pose.pelvisCenter.y + u * 0.058f,
         waistLeft.x, waistLeft.y
     )
     path.close()
     drawPath(
         path = path,
+        brush = safeColorStopLinearBrush(
+            colorStops = arrayOf(
+                0.00f to HumanAnatomyPalette.ShortsShadow,
+                0.25f to HumanAnatomyPalette.ShortsMid,
+                0.50f to HumanAnatomyPalette.ShortsHighlight,
+                0.75f to HumanAnatomyPalette.ShortsMid,
+                1.00f to HumanAnatomyPalette.ShortsShadow
+            ),
+            start = waistLeft,
+            end = waistRight
+        )
+    )
+
+    // True 3D contoured compression waistband quad (replaces flat thick Stroke bar)
+    val bandH = u * 0.036f
+    val bandMidDip = if (pose.isBackView) -ay * u * 0.008f else ay * (-u * 0.014f)
+    val wMidTop = Offset((waistLeft.x + waistRight.x) * 0.5f, (waistLeft.y + waistRight.y) * 0.5f + bandMidDip)
+    val wLeftBot = Offset(waistLeft.x - ax * bandH, waistLeft.y - ay * bandH)
+    val wRightBot = Offset(waistRight.x - ax * bandH, waistRight.y - ay * bandH)
+    val wMidBot = Offset(wMidTop.x - ax * bandH, wMidTop.y - ay * bandH)
+
+    path.reset()
+    path.moveTo(waistLeft.x, waistLeft.y)
+    path.quadraticTo(wMidTop.x, wMidTop.y, waistRight.x, waistRight.y)
+    path.lineTo(wRightBot.x, wRightBot.y)
+    path.quadraticTo(wMidBot.x, wMidBot.y, wLeftBot.x, wLeftBot.y)
+    path.close()
+    drawPath(
+        path = path,
         brush = safeLinearBrush(
             colors = listOf(
-                HumanAnatomyPalette.ShortsShadow,
                 HumanAnatomyPalette.ShortsMid,
                 HumanAnatomyPalette.ShortsHighlight,
                 HumanAnatomyPalette.ShortsMid
@@ -227,32 +354,25 @@ internal fun DrawScope.drawPhotorealTorso(
             end = waistRight
         )
     )
-
-    // Performance elastic waistband
-    drawLine(
-        color = HumanAnatomyPalette.ShortsHighlight,
-        start = waistLeft,
-        end = waistRight,
-        strokeWidth = 4.2.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = trimColor.copy(alpha = 0.85f),
-        start = Offset(waistLeft.x, waistLeft.y - u * 0.012f),
-        end = Offset(waistRight.x, waistRight.y - u * 0.012f),
-        strokeWidth = 1.6.dp.toPx(),
-        cap = StrokeCap.Round
+    // Trim stitch accent along top edge of waistband
+    path.reset()
+    path.moveTo(waistLeft.x, waistLeft.y)
+    path.quadraticTo(wMidTop.x, wMidTop.y, waistRight.x, waistRight.y)
+    drawPath(
+        path = path,
+        color = trimColor.copy(alpha = 0.72f),
+        style = Stroke(width = 1.15.dp.toPx(), cap = StrokeCap.Round)
     )
 
-    // Subtle breathing ribcage expansion highlight
+    // Subtle breathing ribcage expansion sheen
     pose.breathingProgress?.let { b ->
         drawCircle(
             brush = safeRadialBrush(
-                colors = listOf(Color.White.copy(alpha = 0.09f + b * 0.09f), Color.Transparent),
+                colors = listOf(Color.White.copy(alpha = 0.07f + b * 0.07f), Color.Transparent),
                 center = chest,
-                radius = chestW * 1.15f
+                radius = chestW * 1.12f
             ),
-            radius = chestW * 1.15f,
+            radius = chestW * 1.12f,
             center = chest
         )
     }

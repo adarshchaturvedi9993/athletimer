@@ -32,49 +32,73 @@ fun DeltaRunAtmosphericCanvas(
     val baseBg = colors.background
     val glowPrimary = colors.ambientGlowPrimary
     val glowSecondary = colors.ambientGlowSecondary
-    val subtleAccent = colors.secondaryAccent.copy(alpha = if (colors.isDark) 0.08f else 0.07f)
+    val subtleAccent = colors.secondaryAccent.copy(alpha = if (colors.isDark) 0.11f else 0.16f)
+    val coolHighlight = if (colors.isDark) {
+        colors.waterAccent.copy(alpha = 0.05f)
+    } else {
+        colors.goldMedal.copy(alpha = 0.14f)
+    }
 
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .background(baseBg)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        baseBg,
+                        colors.secondaryBackground.copy(alpha = if (colors.isDark) 0.92f else 0.78f),
+                        baseBg
+                    )
+                )
+            )
     ) {
         val w = size.width
         val h = size.height
-        val radiusTop = maxOf(w, h) * 0.62f
-        val radiusBottom = maxOf(w, h) * 0.68f
+        val radiusTop = maxOf(w, h) * 0.64f
+        val radiusBottom = maxOf(w, h) * 0.70f
 
         // Top-left kinetic crimson/rose bloom
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(glowPrimary, glowPrimary.copy(alpha = 0f)),
-                center = Offset(w * 0.16f, h * 0.08f),
+                center = Offset(w * 0.14f, h * 0.10f),
                 radius = radiusTop
             ),
             radius = radiusTop,
-            center = Offset(w * 0.16f, h * 0.08f)
+            center = Offset(w * 0.14f, h * 0.10f)
         )
 
         // Mid-right warm burgundy/champagne depth bloom
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(glowSecondary, glowSecondary.copy(alpha = 0f)),
-                center = Offset(w * 0.90f, h * 0.44f),
-                radius = radiusBottom * 0.78f
+                center = Offset(w * 0.92f, h * 0.42f),
+                radius = radiusBottom * 0.80f
             ),
-            radius = radiusBottom * 0.78f,
-            center = Offset(w * 0.90f, h * 0.44f)
+            radius = radiusBottom * 0.80f,
+            center = Offset(w * 0.92f, h * 0.42f)
         )
 
-        // Lower-left subtle ambient counterweight
+        // Soft upper-right luminous specular mist for Light & Dark glass refraction
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(coolHighlight, Color.Transparent),
+                center = Offset(w * 0.78f, h * 0.08f),
+                radius = radiusTop * 0.56f
+            ),
+            radius = radiusTop * 0.56f,
+            center = Offset(w * 0.78f, h * 0.08f)
+        )
+
+        // Lower-left ambient counterweight
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(subtleAccent, subtleAccent.copy(alpha = 0f)),
-                center = Offset(w * 0.20f, h * 0.88f),
-                radius = radiusBottom * 0.72f
+                center = Offset(w * 0.18f, h * 0.86f),
+                radius = radiusBottom * 0.74f
             ),
-            radius = radiusBottom * 0.72f,
-            center = Offset(w * 0.20f, h * 0.88f)
+            radius = radiusBottom * 0.74f,
+            center = Offset(w * 0.18f, h * 0.86f)
         )
     }
 }
@@ -89,15 +113,16 @@ fun rememberGlassBorderBrush(
         if (highlighted) {
             Brush.linearGradient(
                 colors = listOf(
-                    accentColor.copy(alpha = if (colors.isDark) 0.72f else 0.68f),
                     colors.glassRimTop,
-                    accentColor.copy(alpha = if (colors.isDark) 0.34f else 0.28f)
+                    accentColor.copy(alpha = if (colors.isDark) 0.72f else 0.54f),
+                    accentColor.copy(alpha = if (colors.isDark) 0.28f else 0.24f)
                 )
             )
         } else {
             Brush.linearGradient(
                 colors = listOf(
                     colors.glassRimTop,
+                    colors.glassRimTop.copy(alpha = if (colors.isDark) 0.18f else 0.52f),
                     colors.glassRimBottom
                 )
             )
@@ -112,7 +137,7 @@ fun GlassCard(
     elevated: Boolean = false,
     highlighted: Boolean = false,
     accentColor: Color = LocalDeltaRunColors.current.accent,
-    borderWidth: Dp = if (highlighted) 1.15.dp else 0.85.dp,
+    borderWidth: Dp = if (highlighted) 1.25.dp else 1.0.dp,
     tintOverlay: Color = Color.Transparent,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -120,20 +145,29 @@ fun GlassCard(
     val baseFill = if (elevated) colors.glassFillElevated else colors.glassFill
     val borderBrush = rememberGlassBorderBrush(highlighted = highlighted, accentColor = accentColor)
     val sheenBrush = remember(colors, elevated, tintOverlay) {
-        Brush.verticalGradient(
+        Brush.linearGradient(
             colors = listOf(
                 colors.glassSheen,
+                colors.glassSheen.copy(alpha = colors.glassSheen.alpha * 0.25f),
                 Color.Transparent,
-                tintOverlay
+                if (tintOverlay != Color.Transparent) {
+                    tintOverlay
+                } else if (colors.isDark) {
+                    Color.Transparent
+                } else {
+                    colors.ambientGlowPrimary.copy(alpha = 0.08f)
+                }
             )
         )
     }
 
+    // Avoid opaque Material gray shadowElevation smudges beneath translucent Light glass surfaces
     Surface(
         modifier = modifier.clip(shape),
         shape = shape,
         color = baseFill,
-        shadowElevation = if (colors.isDark) 0.dp else if (elevated) 6.dp else 3.dp,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
         border = BorderStroke(width = borderWidth, brush = borderBrush)
     ) {
         Box(
@@ -149,23 +183,41 @@ fun GlassPill(
     shape: Shape = RoundedCornerShape(50),
     containerColor: Color? = null,
     borderColor: Color? = null,
-    borderWidth: Dp = 0.8.dp,
+    borderWidth: Dp = 0.9.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
     val bg = containerColor ?: colors.glassFillSubtle
     val borderBrush = if (borderColor != null) {
-        Brush.linearGradient(listOf(borderColor.copy(alpha = 0.72f), borderColor.copy(alpha = 0.25f)))
+        Brush.linearGradient(
+            listOf(
+                colors.glassRimTop.copy(alpha = if (colors.isDark) 0.45f else 0.92f),
+                borderColor.copy(alpha = 0.55f),
+                borderColor.copy(alpha = 0.24f)
+            )
+        )
     } else {
         rememberGlassBorderBrush()
+    }
+    val innerSheen = remember(colors) {
+        Brush.verticalGradient(
+            colors = listOf(
+                colors.glassSheen.copy(alpha = colors.glassSheen.alpha * 0.72f),
+                Color.Transparent
+            )
+        )
     }
     Surface(
         modifier = modifier.clip(shape),
         shape = shape,
         color = bg,
-        shadowElevation = if (colors.isDark) 0.dp else 1.5.dp,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
         border = BorderStroke(borderWidth, borderBrush)
     ) {
-        Box(content = content)
+        Box(
+            modifier = Modifier.background(innerSheen),
+            content = content
+        )
     }
 }

@@ -188,6 +188,12 @@ internal fun SettingsHealthConnectSection(
             )
         }
 
+        Text(
+            text = stringResource(R.string.hc_daily_auto_sync_note),
+            style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText),
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
         Spacer(modifier = Modifier.height(10.dp))
 
         Row(
@@ -196,10 +202,7 @@ internal fun SettingsHealthConnectSection(
         ) {
             Button(
                 onClick = onSyncAllToHealthConnect,
-                enabled = healthConnectState.availability == HealthConnectAvailability.AVAILABLE &&
-                    healthConnectState.grantedPermissionsCount > 0 &&
-                    totalSessionCount > 0 &&
-                    !healthConnectState.isSyncing,
+                enabled = totalSessionCount > 0 && !healthConnectState.isSyncing,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
                     contentColor = colors.onAccent

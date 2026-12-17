@@ -57,6 +57,9 @@ internal class StopwatchIntegrationsGateway(
     fun syncAllHistoryToHealthConnect(sessions: List<StopwatchSession>) =
         healthConnectManager.syncAllHistoryAsync(sessions)
 
+    fun syncSingleSessionToHealthConnect(session: StopwatchSession) =
+        healthConnectManager.syncSingleSessionAsync(session)
+
     fun logHydrationMl(amountMl: Int): Job = sideEffects.logHydration(amountMl)
 
     fun logWeightKg(weightKg: Double) = healthConnectManager.logWeightKgAsync(weightKg)

@@ -40,7 +40,16 @@ data class UnifiedWorkoutItem(
     val caloriesKcal: Int,
     val avgPaceSecPerKm: Int,
     val isFromHealthConnectExternal: Boolean,
-    val sessionId: Long? = null
+    val sessionId: Long? = null,
+    val topSpeedKmh: Float = 0f,
+    val avgSpeedKmh: Float = 0f,
+    val cadenceSpm: Int = 0,
+    val stepsCount: Int = 0,
+    val elevationGainMeters: Int = 0,
+    val avgHeartRateBpm: Int = 0,
+    val notes: String? = null,
+    val routePointsCount: Int = 0,
+    val isSyncedToHealthConnect: Boolean = false
 )
 
 data class FitnessDashboardUiModel(
@@ -78,7 +87,28 @@ data class FitnessDashboardUiModel(
     val analyticsSummary: AthleteAnalyticsSummary,
     val unifiedWorkouts: List<UnifiedWorkoutItem>,
     val runningProgress: RunningProgressSummary = RunningProgressSummary(),
-    val todayWorkoutsCount: Int = 0
+    val todayWorkoutsCount: Int = 0,
+    val periodStepsGoal: Long = 10_000L,
+    val periodDistanceGoalMeters: Long = 5_000L,
+    val periodCaloriesGoalKcal: Int = 500,
+    val periodActiveMinutesGoal: Int = 45,
+    val periodStepsGoalProgress: Float = stepsGoalProgress,
+    val periodDistanceGoalProgress: Float = distanceGoalProgress,
+    val periodCaloriesGoalProgress: Float = caloriesGoalProgress,
+    val periodActiveMinutesGoalProgress: Float = activeMinutesGoalProgress,
+    val periodAnalytics: AthleteAnalyticsSummary = analyticsSummary,
+    val periodTotalDurationMs: Long = 0L,
+    val periodLongestRunMeters: Int = 0,
+    val periodFastestPaceSecPerKm: Int = 0,
+    val periodAvgSpeedKmh: Float = 0f,
+    val periodBurnRateKcalPerMin: Float = 0f,
+    val periodActiveDaysCount: Int = 0,
+    val periodTotalEffort: Int = 0,
+    val periodStepsDeltaPercent: Int? = null,
+    val periodDistanceDeltaPercent: Int? = null,
+    val periodCaloriesDeltaPercent: Int? = null,
+    val periodWorkoutsDeltaPercent: Int? = null,
+    val unsyncedLocalWorkoutsCount: Int = 0
 )
 
 object FitnessDashboardCalculator {
@@ -93,7 +123,8 @@ object FitnessDashboardCalculator {
         best400m: StopwatchSession? = null,
         localTodayHydrationMl: Int = 0,
         timeZone: TimeZone = TimeZone.getDefault(),
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        syncedSessionIds: Set<String> = emptySet()
     ): FitnessDashboardUiModel {
         val daysToInclude = timeframe.daysCount.coerceAtLeast(1)
         val totalWindowDays = 30
@@ -307,6 +338,18 @@ object FitnessDashboardCalculator {
                 }
                 else -> "${s.distance.code} Sprint"
             }
+            val computedPace = if (s.avgPaceSecPerKm > 0) {
+                s.avgPaceSecPerKm
+            } else if (m >= 50 && s.elapsedTimeMs >= 1_000L) {
+                ((s.elapsedTimeMs / 1000.0) * (1000.0 / m)).roundToInt().coerceIn(60, 3599)
+            } else {
+                0
+            }
+            val computedAvgSpeed = if (m > 0 && s.elapsedTimeMs >= 400L) {
+                ((m / (s.elapsedTimeMs / 1000.0)) * 3.6).toFloat().coerceIn(0f, 45f)
+            } else {
+                0f
+            }
             UnifiedWorkoutItem(
                 id = "local_${s.id}",
                 title = title,
@@ -315,9 +358,17 @@ object FitnessDashboardCalculator {
                 durationMs = s.elapsedTimeMs,
                 distanceMeters = m,
                 caloriesKcal = effectiveCaloriesOf(s),
-                avgPaceSecPerKm = s.avgPaceSecPerKm,
+                avgPaceSecPerKm = computedPace,
                 isFromHealthConnectExternal = false,
-                sessionId = s.id
+                sessionId = s.id,
+                topSpeedKmh = s.topSpeedKmh,
+                avgSpeedKmh = computedAvgSpeed,
+                cadenceSpm = s.cadenceSpm,
+                stepsCount = s.stepsCount,
+                elevationGainMeters = s.elevationGainMeters,
+                notes = s.notes,
+                routePointsCount = s.routePoints.size,
+                isSyncedToHealthConnect = s.id > 0L && syncedSessionIds.contains(s.id.toString())
             )
         }
         val externalHcUnified = healthState.recentWorkouts
@@ -327,17 +378,28 @@ object FitnessDashboardCalculator {
             }
         val unifiedWorkouts = (localUnified + externalHcUnified)
             .sortedByDescending { it.timestampMs }
-            .take(15)
+            .take(60)
 
         val resolvedBest100 = best100m ?: sessions.filter { it.distance == SprintDistance.D100M }.minByOrNull { it.elapsedTimeMs }
         val resolvedBest200 = best200m ?: sessions.filter { it.distance == SprintDistance.D200M }.minByOrNull { it.elapsedTimeMs }
         val resolvedBest400 = best400m ?: sessions.filter { it.distance == SprintDistance.D400M }.minByOrNull { it.elapsedTimeMs }
+
+        val periodBest100 = periodSessions.filter { it.distance == SprintDistance.D100M }.minByOrNull { it.elapsedTimeMs }
+        val periodBest200 = periodSessions.filter { it.distance == SprintDistance.D200M }.minByOrNull { it.elapsedTimeMs }
+        val periodBest400 = periodSessions.filter { it.distance == SprintDistance.D400M }.minByOrNull { it.elapsedTimeMs }
 
         val analytics = AthleteAnalyticsCalculator.compute(
             sessions = sessions,
             best100m = resolvedBest100,
             best200m = resolvedBest200,
             best400m = resolvedBest400,
+            nowMs = nowMs
+        )
+        val periodAnalytics = AthleteAnalyticsCalculator.compute(
+            sessions = periodSessions,
+            best100m = periodBest100,
+            best200m = periodBest200,
+            best400m = periodBest400,
             nowMs = nowMs
         )
         val runningProgress = RunningProgressCalculator.compute(
@@ -347,6 +409,90 @@ object FitnessDashboardCalculator {
             timeZone = timeZone,
             nowMs = nowMs
         )
+
+        // Period goals & progress scaled to timeframe (Today = 1x, 7 Days = 7x, 30 Days = 30x)
+        val periodStepsGoal = settings.dailyStepsGoal.coerceAtLeast(1).toLong() * daysToInclude.toLong()
+        val periodDistanceGoalMeters = settings.dailyDistanceGoalMeters.coerceAtLeast(1).toLong() * daysToInclude.toLong()
+        val periodCaloriesGoalKcal = settings.dailyCaloriesGoalKcal.coerceAtLeast(1) * daysToInclude
+        val periodActiveMinutesGoal = settings.dailyActiveMinutesGoal.coerceAtLeast(1) * daysToInclude
+
+        // Period deep analytics
+        val localTotalDurationMs = periodSessions.sumOf { it.elapsedTimeMs }
+        val periodTotalDurationMs = max(localTotalDurationMs, periodActiveMinutes.toLong() * 60_000L)
+        val periodLongestRunMeters = max(
+            periodSessions.maxOfOrNull { effectiveMetersOf(it) } ?: 0,
+            externalHcUnified.maxOfOrNull { it.distanceMeters } ?: 0
+        )
+        val periodFastestPaceSecPerKm = paceSamples.minOrNull() ?: 0
+        val periodAvgSpeedKmh = when {
+            periodAnalytics.avgSpeedKmh > 0.2f -> periodAnalytics.avgSpeedKmh
+            periodDistanceMeters > 0L && periodTotalDurationMs >= 1_000L ->
+                ((periodDistanceMeters / (periodTotalDurationMs / 1000.0)) * 3.6).toFloat().coerceIn(0f, 45f)
+            else -> 0f
+        }
+        val effectiveBurnMin = if (periodActiveMinutes > 0) {
+            periodActiveMinutes.toFloat()
+        } else if (periodTotalDurationMs >= 30_000L) {
+            periodTotalDurationMs / 60_000f
+        } else {
+            0f
+        }
+        val periodBurnRateKcalPerMin = if (effectiveBurnMin >= 1f && periodCaloriesKcal > 0) {
+            periodCaloriesKcal / effectiveBurnMin
+        } else {
+            0f
+        }
+        val periodActiveDaysCount = periodBuckets.count { b ->
+            b.workoutsCount > 0 || b.steps >= 3_000L || b.distanceMeters >= 500
+        }
+        val periodTotalEffort = periodSessions.sumOf { s ->
+            val min = (s.elapsedTimeMs / 60_000.0).coerceAtLeast(0.5)
+            val m = effectiveMetersOf(s)
+            val paceFactor = if (m > 0 && s.elapsedTimeMs > 0L) {
+                ((m / (s.elapsedTimeMs / 1000.0)) / 3.0).coerceIn(0.6, 2.2)
+            } else {
+                1.0
+            }
+            (min * paceFactor * 2.1).roundToInt().coerceAtLeast(4)
+        }
+
+        // Period-over-period deltas
+        val (prevSteps, prevDistance, prevCalories, prevWorkouts) = when (timeframe) {
+            StatsTimeframe.TODAY -> {
+                val yesterday = merged30Days.getOrNull(merged30Days.lastIndex - 1)
+                QuadrupleLong(
+                    yesterday?.steps ?: 0L,
+                    yesterday?.distanceMeters?.toLong() ?: 0L,
+                    yesterday?.totalCaloriesKcal?.toLong() ?: 0L,
+                    yesterday?.workoutsCount?.toLong() ?: 0L
+                )
+            }
+            StatsTimeframe.WEEK_7D -> {
+                val priorWeek = merged30Days.dropLast(7).takeLast(7)
+                QuadrupleLong(
+                    priorWeek.sumOf { it.steps },
+                    priorWeek.sumOf { it.distanceMeters.toLong() },
+                    priorWeek.sumOf { it.totalCaloriesKcal.toLong() },
+                    priorWeek.sumOf { it.workoutsCount.toLong() }
+                )
+            }
+            StatsTimeframe.MONTH_30D -> {
+                val prior30StartMs = (todayCal.clone() as Calendar).apply {
+                    add(Calendar.DAY_OF_YEAR, -59)
+                }.timeInMillis
+                val priorSessions = sessions.filter { it.sessionTimestamp in prior30StartMs until periodStartMs }
+                QuadrupleLong(
+                    priorSessions.sumOf { it.stepsCount.toLong() },
+                    priorSessions.sumOf { effectiveMetersOf(it).toLong() },
+                    priorSessions.sumOf { effectiveCaloriesOf(it).toLong() },
+                    priorSessions.size.toLong()
+                )
+            }
+        }
+
+        val unsyncedLocalWorkoutsCount = sessions.count { s ->
+            s.elapsedTimeMs >= 1_000L && (s.id <= 0L || !syncedSessionIds.contains(s.id.toString()))
+        }
 
         return FitnessDashboardUiModel(
             timeframe = timeframe,
@@ -383,8 +529,43 @@ object FitnessDashboardCalculator {
             analyticsSummary = analytics,
             unifiedWorkouts = unifiedWorkouts,
             runningProgress = runningProgress,
-            todayWorkoutsCount = todayBucket.workoutsCount
+            todayWorkoutsCount = todayBucket.workoutsCount,
+            periodStepsGoal = periodStepsGoal,
+            periodDistanceGoalMeters = periodDistanceGoalMeters,
+            periodCaloriesGoalKcal = periodCaloriesGoalKcal,
+            periodActiveMinutesGoal = periodActiveMinutesGoal,
+            periodStepsGoalProgress = (periodSteps.toFloat() / periodStepsGoal.toFloat()).coerceIn(0f, 1f),
+            periodDistanceGoalProgress = (periodDistanceMeters.toFloat() / periodDistanceGoalMeters.toFloat()).coerceIn(0f, 1f),
+            periodCaloriesGoalProgress = (periodCaloriesKcal.toFloat() / periodCaloriesGoalKcal.toFloat()).coerceIn(0f, 1f),
+            periodActiveMinutesGoalProgress = (periodActiveMinutes.toFloat() / periodActiveMinutesGoal.toFloat()).coerceIn(0f, 1f),
+            periodAnalytics = periodAnalytics,
+            periodTotalDurationMs = periodTotalDurationMs,
+            periodLongestRunMeters = periodLongestRunMeters,
+            periodFastestPaceSecPerKm = periodFastestPaceSecPerKm,
+            periodAvgSpeedKmh = periodAvgSpeedKmh,
+            periodBurnRateKcalPerMin = periodBurnRateKcalPerMin,
+            periodActiveDaysCount = periodActiveDaysCount,
+            periodTotalEffort = periodTotalEffort,
+            periodStepsDeltaPercent = computeDeltaPercent(periodSteps, prevSteps),
+            periodDistanceDeltaPercent = computeDeltaPercent(periodDistanceMeters, prevDistance),
+            periodCaloriesDeltaPercent = computeDeltaPercent(periodCaloriesKcal.toLong(), prevCalories),
+            periodWorkoutsDeltaPercent = computeDeltaPercent(periodWorkoutsCount.toLong(), prevWorkouts),
+            unsyncedLocalWorkoutsCount = unsyncedLocalWorkoutsCount
         )
+    }
+
+    private data class QuadrupleLong(
+        val first: Long,
+        val second: Long,
+        val third: Long,
+        val fourth: Long
+    )
+
+    private fun computeDeltaPercent(current: Long, previous: Long): Int? {
+        if (previous <= 0L) return null
+        return (((current - previous).toDouble() / previous.toDouble()) * 100.0)
+            .roundToInt()
+            .coerceIn(-99, 999)
     }
 
     private fun startOfDayCalendar(epochMs: Long, timeZone: TimeZone): Calendar =
@@ -421,16 +602,32 @@ object FitnessDashboardCalculator {
             w.dataOriginPackage.contains("fitbit", ignoreCase = true) -> "Fitbit"
             else -> "Health Connect"
         }
+        val computedPace = if (w.distanceMeters >= 50 && w.durationMs >= 1_000L) {
+            ((w.durationMs / 1000.0) * (1000.0 / w.distanceMeters)).roundToInt().coerceIn(60, 3599)
+        } else {
+            0
+        }
+        val computedSpeed = if (w.distanceMeters > 0 && w.durationMs >= 1_000L) {
+            ((w.distanceMeters / (w.durationMs / 1000.0)) * 3.6).toFloat().coerceIn(0f, 45f)
+        } else {
+            0f
+        }
         return UnifiedWorkoutItem(
             id = "hc_${w.id}_${w.startTimeMs}",
             title = w.title,
             subtitle = "${w.exerciseTypeLabel} · $originName",
             timestampMs = w.startTimeMs,
             durationMs = w.durationMs,
-            distanceMeters = 0,
-            caloriesKcal = 0,
-            avgPaceSecPerKm = 0,
-            isFromHealthConnectExternal = true
+            distanceMeters = w.distanceMeters,
+            caloriesKcal = w.caloriesKcal,
+            avgPaceSecPerKm = computedPace,
+            isFromHealthConnectExternal = true,
+            avgSpeedKmh = computedSpeed,
+            stepsCount = w.stepsCount,
+            elevationGainMeters = w.elevationGainMeters,
+            avgHeartRateBpm = w.avgHeartRateBpm,
+            notes = w.notes,
+            isSyncedToHealthConnect = true
         )
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.luckydev.deltarun.ui.theme.AnatomyBadgeDarkText
 import com.luckydev.deltarun.ui.theme.AnatomyEyeIris
+import com.luckydev.deltarun.ui.theme.AnatomyEyeIrisBright
 import com.luckydev.deltarun.ui.theme.AnatomyHairBase
 import com.luckydev.deltarun.ui.theme.AnatomyHairMid
 import com.luckydev.deltarun.ui.theme.AnatomyHairShadow
@@ -11,6 +12,7 @@ import com.luckydev.deltarun.ui.theme.AnatomyHairSheen
 import com.luckydev.deltarun.ui.theme.AnatomyLipLower
 import com.luckydev.deltarun.ui.theme.AnatomyLipUpper
 import com.luckydev.deltarun.ui.theme.AnatomyPupilBlack
+import com.luckydev.deltarun.ui.theme.AnatomyScleraShade
 import com.luckydev.deltarun.ui.theme.AnatomyScleraWhite
 import com.luckydev.deltarun.ui.theme.AnatomyShoeMidsoleLight
 import com.luckydev.deltarun.ui.theme.AnatomyShoeMidsoleShade
@@ -21,6 +23,7 @@ import com.luckydev.deltarun.ui.theme.AnatomyShortsShadow
 import com.luckydev.deltarun.ui.theme.AnatomySingletHighlight
 import com.luckydev.deltarun.ui.theme.AnatomySingletMid
 import com.luckydev.deltarun.ui.theme.AnatomySingletShadow
+import com.luckydev.deltarun.ui.theme.AnatomySkinCrease
 import com.luckydev.deltarun.ui.theme.AnatomySkinDeepShadow
 import com.luckydev.deltarun.ui.theme.AnatomySkinHighlight
 import com.luckydev.deltarun.ui.theme.AnatomySkinLight
@@ -52,7 +55,11 @@ internal data class LimbSkinPalette(
     val highlight: Color,
     val light: Color,
     val mid: Color,
-    val shadow: Color
+    val shadow: Color,
+    val deepShadow: Color,
+    val rimBounce: Color,
+    val subsurfaceWarm: Color,
+    val crease: Color
 )
 
 /**
@@ -66,13 +73,16 @@ internal object HumanAnatomyPalette {
     val SkinWarm = AnatomySkinWarm
     val SkinShadow = AnatomySkinShadow
     val SkinDeepShadow = AnatomySkinDeepShadow
+    val SkinCrease = AnatomySkinCrease
 
     val HairBase = AnatomyHairBase
     val HairMid = AnatomyHairMid
     val HairSheen = AnatomyHairSheen
     val HairShadow = AnatomyHairShadow
     val EyeIris = AnatomyEyeIris
+    val EyeIrisBright = AnatomyEyeIrisBright
     val ScleraWhite = AnatomyScleraWhite
+    val ScleraShade = AnatomyScleraShade
     val PupilBlack = AnatomyPupilBlack
     val LipUpper = AnatomyLipUpper
     val LipLower = AnatomyLipLower
@@ -103,7 +113,11 @@ internal object HumanAnatomyGeometry {
             highlight = HumanAnatomyPalette.SkinHighlight.scaleLum(depthLum),
             light = HumanAnatomyPalette.SkinLight.scaleLum(depthLum),
             mid = HumanAnatomyPalette.SkinMid.scaleLum(depthLum),
-            shadow = HumanAnatomyPalette.SkinShadow.scaleLum(depthLum)
+            shadow = HumanAnatomyPalette.SkinShadow.scaleLum(depthLum),
+            deepShadow = HumanAnatomyPalette.SkinDeepShadow.scaleLum(depthLum),
+            rimBounce = HumanAnatomyPalette.SkinWarm.scaleLum((depthLum * 0.96f).coerceIn(0.70f, 1.0f)),
+            subsurfaceWarm = HumanAnatomyPalette.SkinWarm.scaleLum((depthLum * 0.98f).coerceIn(0.74f, 1.04f)),
+            crease = HumanAnatomyPalette.SkinCrease.scaleLum((depthLum * 0.92f).coerceIn(0.68f, 1.0f))
         )
     }
 
@@ -141,7 +155,8 @@ internal object HumanAnatomyGeometry {
         out.add(AvatarRenderLayer.RIGHT_LEG to pose.rightLegDepth)
         out.add(AvatarRenderLayer.LEFT_ARM to pose.leftArmDepth)
         out.add(AvatarRenderLayer.RIGHT_ARM to pose.rightArmDepth)
-        if (includeProp && pose.propLineStart != null && pose.propLineEnd != null) {
+        val hasProp = (pose.propLineStart != null && pose.propLineEnd != null) || pose.wallPanelCorners.size == 4
+        if (includeProp && hasProp) {
             out.add(AvatarRenderLayer.PROP to pose.propDepth)
         }
         out.sortBy { it.second }

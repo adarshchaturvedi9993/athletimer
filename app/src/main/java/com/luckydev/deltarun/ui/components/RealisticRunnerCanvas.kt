@@ -344,10 +344,19 @@ fun RealisticRunnerCanvas(
             cap = StrokeCap.Round
         )
 
-        val shadowW = unit * 1.15f * pose.shadowSpread
-        val shadowH = unit * 0.20f
+        val shadowW = unit * 1.18f * pose.shadowSpread
+        val shadowH = unit * 0.21f
+        drawFootContactShadows(pose = pose, groundY = groundY, unit = unit)
         drawOval(
-            color = Color.Black.copy(alpha = 0.34f),
+            brush = safeRadialBrush(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.34f),
+                    Color.Black.copy(alpha = 0.12f),
+                    Color.Transparent
+                ),
+                center = Offset(pose.shadowCenter.x, pose.shadowCenter.y + shadowH * 0.20f),
+                radius = (shadowW * 0.65f).coerceAtLeast(1f)
+            ),
             topLeft = Offset(pose.shadowCenter.x - shadowW * 0.5f, pose.shadowCenter.y - shadowH * 0.3f),
             size = Size(shadowW, shadowH)
         )
@@ -423,7 +432,7 @@ fun RealisticRunnerCanvas(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
-                    blinkFactor = 0f,
+                    blinkFactor = HumanAnatomyGeometry.computeBlinkFactor(stridePhase),
                     headbandColor = secondaryColor
                 )
                 AvatarRenderLayer.LEFT_ARM -> drawPhotorealArm(

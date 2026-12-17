@@ -42,7 +42,13 @@ data class SyncedWorkoutSummary(
     val startTimeMs: Long,
     val durationMs: Long,
     val dataOriginPackage: String,
-    val isFromDeltaRun: Boolean
+    val isFromDeltaRun: Boolean,
+    val distanceMeters: Int = 0,
+    val caloriesKcal: Int = 0,
+    val stepsCount: Int = 0,
+    val elevationGainMeters: Int = 0,
+    val avgHeartRateBpm: Int = 0,
+    val notes: String? = null
 )
 
 data class HealthConnectUiState(

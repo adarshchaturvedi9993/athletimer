@@ -98,25 +98,25 @@ fun KineticExerciseCanvas(
             pose = pose
         )
 
-        // 2. Subtle mirror floor reflection of feet/ankles
-        drawFloorReflection(
+        // 2. Grounded foot contact ambient occlusion shadows
+        drawFootContactShadows(
             pose = pose,
             groundY = groundY,
             unit = unit
         )
 
         // 3. Dynamic soft ground contact shadow oval
-        val shadowWidth = (unit * 1.12f * pose.shadowSpread).coerceAtLeast(2f)
-        val shadowHeight = (unit * 0.20f).coerceAtLeast(1f)
+        val shadowWidth = (unit * 1.16f * pose.shadowSpread).coerceAtLeast(2f)
+        val shadowHeight = (unit * 0.21f).coerceAtLeast(1f)
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.38f),
-                    Color.Black.copy(alpha = 0.14f),
+                    Color.Black.copy(alpha = 0.34f),
+                    Color.Black.copy(alpha = 0.12f),
                     Color.Transparent
                 ),
-                center = Offset(pose.shadowCenter.x, pose.shadowCenter.y + shadowHeight * 0.25f),
-                radius = (shadowWidth * 0.72f).coerceAtLeast(1f)
+                center = Offset(pose.shadowCenter.x, pose.shadowCenter.y + shadowHeight * 0.22f),
+                radius = (shadowWidth * 0.70f).coerceAtLeast(1f)
             ),
             topLeft = Offset(pose.shadowCenter.x - shadowWidth * 0.5f, pose.shadowCenter.y - shadowHeight * 0.25f),
             size = Size(shadowWidth, shadowHeight)
@@ -125,16 +125,16 @@ fun KineticExerciseCanvas(
         // 4. Trajectory arcs & linear motion guide arrows
         if (pose.arcCenter != null && pose.arcRadius > 0f) {
             drawArc(
-                color = activeGlow.copy(alpha = 0.50f),
+                color = activeGlow.copy(alpha = 0.42f),
                 startAngle = pose.arcStartAngle,
                 sweepAngle = pose.arcSweepAngle,
                 useCenter = false,
                 topLeft = Offset(pose.arcCenter.x - pose.arcRadius, pose.arcCenter.y - pose.arcRadius),
                 size = Size(pose.arcRadius * 2f, pose.arcRadius * 2f),
                 style = Stroke(
-                    width = 2.4.dp.toPx(),
+                    width = 2.dp.toPx(),
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f))
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(11f, 9f))
                 )
             )
             drawArcArrowHead(
@@ -143,7 +143,7 @@ fun KineticExerciseCanvas(
                 angleDeg = pose.arcStartAngle,
                 directionSign = -1f,
                 color = activeGlow,
-                arrowSize = unit * 0.12f
+                arrowSize = unit * 0.11f
             )
             drawArcArrowHead(
                 center = pose.arcCenter,
@@ -151,7 +151,7 @@ fun KineticExerciseCanvas(
                 angleDeg = pose.arcStartAngle + pose.arcSweepAngle,
                 directionSign = 1f,
                 color = activeGlow,
-                arrowSize = unit * 0.12f
+                arrowSize = unit * 0.11f
             )
         }
 
@@ -160,36 +160,36 @@ fun KineticExerciseCanvas(
                 start = pose.motionArrowStart,
                 end = pose.motionArrowEnd,
                 color = activeGlow,
-                arrowSize = unit * 0.11f
+                arrowSize = unit * 0.105f
             )
         }
 
         // 5. Breathing chest halo (for cool-down recovery breath exercises)
         pose.breathingProgress?.let { breath ->
-            val haloRadius = (unit * (0.36f + breath * 0.28f)).coerceAtLeast(1f)
+            val haloRadius = (unit * (0.34f + breath * 0.24f)).coerceAtLeast(1f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        partnerGlow.copy(alpha = 0.24f + breath * 0.16f),
+                        partnerGlow.copy(alpha = 0.18f + breath * 0.12f),
                         Color.Transparent
                     ),
                     center = pose.chestCenter,
-                    radius = (haloRadius * 1.45f).coerceAtLeast(1f)
+                    radius = (haloRadius * 1.40f).coerceAtLeast(1f)
                 ),
-                radius = haloRadius * 1.45f,
+                radius = haloRadius * 1.40f,
                 center = pose.chestCenter
             )
             drawCircle(
-                color = partnerGlow.copy(alpha = 0.46f - breath * 0.16f),
+                color = partnerGlow.copy(alpha = 0.36f - breath * 0.14f),
                 radius = haloRadius,
                 center = pose.chestCenter,
-                style = Stroke(width = 1.8.dp.toPx())
+                style = Stroke(width = 1.4.dp.toPx())
             )
         }
 
-        // 6. Subtle fluid motion trail for dynamic warm-ups
+        // 6. Subtle feathered motion trail for dynamic warm-ups
         if (pose.showTrail) {
-            listOf(0.40f to 0.07f, 0.19f to 0.14f).forEach { (lag, alpha) ->
+            listOf(0.36f to 0.045f, 0.17f to 0.095f).forEach { (lag, alpha) ->
                 val ghost = computeHumanPose(
                     type = type,
                     phase = phase - lag,
@@ -206,25 +206,25 @@ fun KineticExerciseCanvas(
                     path = scratchPath,
                     start = ghostHip,
                     end = ghostKnee,
-                    startR = unit * 0.17f,
-                    midR = unit * 0.15f,
-                    endR = unit * 0.115f,
-                    midRatio = 0.40f,
+                    startR = unit * 0.14f,
+                    midR = unit * 0.125f,
+                    endR = unit * 0.095f,
+                    midRatio = 0.42f,
                     lightColor = activeGlow.copy(alpha = alpha),
-                    midColor = activeGlow.copy(alpha = alpha),
-                    shadowColor = activeGlow.copy(alpha = alpha * 0.7f)
+                    midColor = activeGlow.copy(alpha = alpha * 0.85f),
+                    shadowColor = activeGlow.copy(alpha = alpha * 0.55f)
                 )
                 drawOrganicMuscleSegment(
                     path = scratchPath,
                     start = ghostKnee,
                     end = ghostAnkle,
-                    startR = unit * 0.115f,
-                    midR = unit * 0.13f,
-                    endR = unit * 0.08f,
+                    startR = unit * 0.095f,
+                    midR = unit * 0.11f,
+                    endR = unit * 0.065f,
                     midRatio = 0.34f,
                     lightColor = activeGlow.copy(alpha = alpha),
-                    midColor = activeGlow.copy(alpha = alpha),
-                    shadowColor = activeGlow.copy(alpha = alpha * 0.7f)
+                    midColor = activeGlow.copy(alpha = alpha * 0.85f),
+                    shadowColor = activeGlow.copy(alpha = alpha * 0.55f)
                 )
             }
         }
@@ -235,43 +235,99 @@ fun KineticExerciseCanvas(
         for (i in sortedLayers.indices) {
             when (sortedLayers[i].first) {
                 AvatarRenderLayer.PROP -> {
+                    val wall = pose.wallPanelCorners
+                    if (wall.size == 4) {
+                        scratchPath.reset()
+                        scratchPath.moveTo(wall[0].x, wall[0].y)
+                        scratchPath.lineTo(wall[1].x, wall[1].y)
+                        scratchPath.lineTo(wall[2].x, wall[2].y)
+                        scratchPath.lineTo(wall[3].x, wall[3].y)
+                        scratchPath.close()
+
+                        drawPath(
+                            path = scratchPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.22f),
+                                    guideColor.copy(alpha = 0.28f),
+                                    Color.Black.copy(alpha = 0.18f)
+                                )
+                            )
+                        )
+                        drawPath(
+                            path = scratchPath,
+                            color = Color.White.copy(alpha = 0.42f),
+                            style = Stroke(width = 1.2.dp.toPx())
+                        )
+                        // Subtle architectural vertical seam on wall panel
+                        val topMid = Offset((wall[0].x + wall[1].x) * 0.5f, (wall[0].y + wall[1].y) * 0.5f)
+                        val botMid = Offset((wall[2].x + wall[3].x) * 0.5f, (wall[2].y + wall[3].y) * 0.5f)
+                        drawLine(
+                            color = guideColor.copy(alpha = 0.22f),
+                            start = topMid,
+                            end = botMid,
+                            strokeWidth = 0.9.dp.toPx()
+                        )
+                    }
+
                     val pStart = pose.propLineStart
                     val pEnd = pose.propLineEnd
                     if (pStart != null && pEnd != null) {
+                        if (wall.isEmpty()) {
+                            // Weighted circular studio floor base under balance barre
+                            val baseW = unit * 0.46f
+                            val baseH = unit * 0.11f
+                            drawOval(
+                                color = Color.Black.copy(alpha = 0.28f),
+                                topLeft = Offset(pStart.x - baseW * 0.5f, pStart.y - baseH * 0.35f),
+                                size = Size(baseW, baseH)
+                            )
+                            drawOval(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        HumanAnatomyPalette.ShortsShadow,
+                                        guideColor,
+                                        HumanAnatomyPalette.ShortsShadow
+                                    )
+                                ),
+                                topLeft = Offset(pStart.x - baseW * 0.45f, pStart.y - baseH * 0.45f),
+                                size = Size(baseW * 0.90f, baseH * 0.85f)
+                            )
+                        }
+                        // Brushed alloy rail / balance pole
                         drawLine(
-                            color = guideColor.copy(alpha = 0.92f),
-                            start = pStart,
-                            end = pEnd,
-                            strokeWidth = 6.5.dp.toPx(),
+                            color = Color.Black.copy(alpha = 0.26f),
+                            start = Offset(pStart.x + 1.8.dp.toPx(), pStart.y + 1.8.dp.toPx()),
+                            end = Offset(pEnd.x + 1.8.dp.toPx(), pEnd.y + 1.8.dp.toPx()),
+                            strokeWidth = 6.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                         drawLine(
-                            color = Color.White.copy(alpha = 0.28f),
-                            start = Offset(pStart.x + 1.5.dp.toPx(), pStart.y),
-                            end = Offset(pEnd.x + 1.5.dp.toPx(), pEnd.y),
-                            strokeWidth = 1.5.dp.toPx(),
+                            color = guideColor.copy(alpha = 0.90f),
+                            start = pStart,
+                            end = pEnd,
+                            strokeWidth = 5.2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.55f),
+                            start = Offset(pStart.x - 0.8.dp.toPx(), pStart.y - 0.8.dp.toPx()),
+                            end = Offset(pEnd.x - 0.8.dp.toPx(), pEnd.y - 0.8.dp.toPx()),
+                            strokeWidth = 1.4.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
+
                     val p2Start = pose.propSecondaryStart
                     val p2End = pose.propSecondaryEnd
                     if (p2Start != null && p2End != null) {
                         drawLine(
-                            color = guideColor.copy(alpha = 0.92f),
+                            color = guideColor.copy(alpha = 0.88f),
                             start = p2Start,
                             end = p2End,
-                            strokeWidth = 6.5.dp.toPx(),
+                            strokeWidth = 5.2.dp.toPx(),
                             cap = StrokeCap.Round
                         )
-                        if (pStart != null && pEnd != null) {
-                            drawLine(
-                                color = guideColor.copy(alpha = 0.85f),
-                                start = Offset((pStart.x + pEnd.x) * 0.5f, pEnd.y * 0.65f + pStart.y * 0.35f),
-                                end = Offset((p2Start.x + p2End.x) * 0.5f, p2End.y * 0.65f + p2Start.y * 0.35f),
-                                strokeWidth = 5.5.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                        }
                     }
                 }
                 AvatarRenderLayer.LEFT_LEG -> drawPhotorealLeg(

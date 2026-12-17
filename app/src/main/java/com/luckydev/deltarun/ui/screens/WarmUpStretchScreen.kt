@@ -11,6 +11,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,12 +26,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,13 +55,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
+import com.luckydev.deltarun.ui.components.DeltaRunAtmosphericCanvas
+import com.luckydev.deltarun.ui.components.GlassPill
+import com.luckydev.deltarun.ui.components.rememberGlassBorderBrush
 import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -145,7 +157,7 @@ fun GuidedExerciseCoach(
         }
     }
 
-    LaunchedEffect(state.currentIndex, state.isPlaying) {
+    LaunchedEffect(state.currentIndex, state.isPlaying, state.lastAnnouncedIndex) {
         if (!state.isPlaying) return@LaunchedEffect
 
         if (state.lastAnnouncedIndex != state.currentIndex) {
@@ -157,7 +169,7 @@ fun GuidedExerciseCoach(
             delay(1000L)
             if (!state.isPlaying) break
             val remaining = state.decrementSecond()
-            if (exercise.switchSidesHalfway && remaining == halfwayPoint) {
+            if (exercise.switchSidesHalfway && remaining == halfwayPoint && state.manualSideOverride == null) {
                 onExerciseSwitchCue(exercise.voiceSwitchCue)
             } else if (remaining in 1..10) {
                 onExerciseCountdownTick(remaining)
@@ -223,232 +235,312 @@ fun GuidedExerciseCoach(
         label = "countdown_color"
     )
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.background,
-                        colors.secondaryBackground.copy(alpha = 0.85f),
-                        colors.background
-                    )
-                )
-            )
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .testTag(screenTag),
-        contentAlignment = Alignment.TopCenter
+            .testTag(screenTag)
     ) {
-        val isCompactScreen = maxHeight < 680.dp || maxWidth < 360.dp
-        val isLargeScreen = maxWidth >= 560.dp && maxHeight >= 800.dp
+        DeltaRunAtmosphericCanvas()
 
-        val headerFontSp = if (isCompactScreen) 19.sp else if (isLargeScreen) 25.sp else 22.sp
-        val titleFontSp = if (isCompactScreen) 23.sp else if (isLargeScreen) 31.sp else 27.sp
-        val guideFontSp = if (isCompactScreen) 12.5.sp else if (isLargeScreen) 15.sp else 13.5.sp
-        val tipFontSp = if (isCompactScreen) 11.sp else 12.sp
-        val ringSize = if (isCompactScreen) 54.dp else if (isLargeScreen) 72.dp else 64.dp
-        val ringFontSp = if (isCompactScreen) 19.sp else if (isLargeScreen) 25.sp else 22.sp
-        val controlHeight = if (isCompactScreen) 48.dp else 54.dp
-        val outerPadH = if (isCompactScreen) 12.dp else 18.dp
-        val outerGap = if (isCompactScreen) 7.dp else 10.dp
-
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
-                .widthIn(max = 620.dp)
                 .fillMaxSize()
-                .padding(horizontal = outerPadH, vertical = if (isCompactScreen) 6.dp else 10.dp),
-            verticalArrangement = Arrangement.spacedBy(outerGap),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            val isCompactScreen = maxHeight < 680.dp || maxWidth < 360.dp
+            val isLargeScreen = maxWidth >= 560.dp && maxHeight >= 800.dp
+
+            val headerFontSp = if (isCompactScreen) 18.sp else if (isLargeScreen) 25.sp else 22.sp
+            val titleFontSp = if (isCompactScreen) 20.sp else if (isLargeScreen) 30.sp else 26.sp
+            val guideFontSp = if (isCompactScreen) 12.sp else if (isLargeScreen) 15.sp else 13.5.sp
+            val tipFontSp = if (isCompactScreen) 10.5.sp else 12.sp
+            val ringSize = if (isCompactScreen) 48.dp else if (isLargeScreen) 70.dp else 62.dp
+            val ringFontSp = if (isCompactScreen) 16.sp else if (isLargeScreen) 24.sp else 21.sp
+            val controlHeight = if (isCompactScreen) 48.dp else 54.dp
+            val outerPadH = if (isCompactScreen) 12.dp else 18.dp
+            val outerGap = if (isCompactScreen) 3.dp else 7.dp
+
+            val stepScrollState = rememberScrollState()
+            LaunchedEffect(state.currentIndex) {
+                val approxPx = (state.currentIndex * 54).coerceAtLeast(0)
+                stepScrollState.animateScrollTo(approxPx)
+            }
+
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 620.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = outerPadH, vertical = if (isCompactScreen) 3.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(outerGap),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        color = ringAccent.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, ringAccent.copy(alpha = 0.45f))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(
-                            imageVector = headerIcon,
-                            contentDescription = null,
-                            tint = ringAccent,
-                            modifier = Modifier
-                                .padding(if (isCompactScreen) 6.dp else 8.dp)
-                                .size(if (isCompactScreen) 18.dp else 22.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = headerTitle,
-                            style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
-                                fontSize = headerFontSp,
-                                letterSpacing = 1.4.sp,
-                                color = colors.primaryText
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        GlassPill(
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = ringAccent.copy(alpha = if (colors.isDark) 0.18f else 0.14f),
+                            borderColor = ringAccent
                         ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.warmup_step_counter,
-                                    exercise.number,
-                                    exercises.size
-                                ),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.secondaryAccent,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = if (isCompactScreen) 10.sp else 11.sp
-                                )
+                            Icon(
+                                imageVector = headerIcon,
+                                contentDescription = null,
+                                tint = ringAccent,
+                                modifier = Modifier
+                                    .padding(if (isCompactScreen) 6.dp else 8.dp)
+                                    .size(if (isCompactScreen) 18.dp else 22.dp)
                             )
-                            if (isCoolDown) {
+                        }
+                        Column {
+                            Text(
+                                text = headerTitle,
+                                style = TextStyle(
+                                    fontFamily = BebasNeueFontFamily,
+                                    fontSize = headerFontSp,
+                                    letterSpacing = 1.4.sp,
+                                    color = colors.primaryText
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.warmup_step_counter,
+                                        exercise.number,
+                                        exercises.size
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = colors.secondaryAccent,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = if (isCompactScreen) 10.sp else 11.sp
+                                    )
+                                )
                                 Text(
                                     text = stringResource(
                                         R.string.warmup_cooldown_remaining_dot_format,
-                                        stringResource(R.string.cooldown_total_remaining, state.totalRemainingFormatted)
+                                        stringResource(
+                                            if (isCoolDown) R.string.cooldown_total_remaining else R.string.warmup_total_remaining,
+                                            state.totalRemainingFormatted
+                                        )
                                     ),
                                     style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
                                         color = colors.secondaryText,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = if (isCompactScreen) 10.sp else 11.sp
+                                        fontFeatureSettings = "tnum",
+                                        fontSize = if (isCompactScreen) 10.sp else 10.5.sp
                                     ),
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onUiClick()
+                                onToggleVoiceCoach()
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("${tagPrefix}_voice_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (voiceCoachEnabled) {
+                                    Icons.AutoMirrored.Filled.VolumeUp
+                                } else {
+                                    Icons.AutoMirrored.Filled.VolumeOff
+                                },
+                                contentDescription = stringResource(R.string.settings_voice_coach),
+                                tint = if (voiceCoachEnabled) ringAccent else colors.secondaryText
+                            )
+                        }
+
+                        TextButton(
+                            onClick = {
+                                onStopVoiceCoach()
+                                onUiClick()
+                                onSkip()
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("${tagPrefix}_skip_button")
+                        ) {
+                            Text(
+                                text = skipLabel,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = colors.secondaryAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isCompactScreen) 12.sp else 13.sp
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // Interactive Step Selector Timeline Pills (tap any step to jump directly)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(stepScrollState),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    exercises.forEachIndexed { idx, item ->
+                        val isDone = idx < state.currentIndex
+                        val isCurrent = idx == state.currentIndex
+                        val targetSegProgress = when {
+                            isDone -> 1f
+                            isCurrent -> (exercise.durationSeconds - state.secondsLeft).toFloat() /
+                                exercise.durationSeconds.toFloat()
+                            else -> 0f
+                        }
+                        val animatedSeg by animateFloatAsState(
+                            targetValue = targetSegProgress.coerceIn(0f, 1f),
+                            animationSpec = tween(durationMillis = 350),
+                            label = "seg_$idx"
+                        )
+                        val stepContentDesc = stringResource(
+                            R.string.warmup_step_select_desc,
+                            item.number,
+                            item.title
+                        )
+                        val pillBorderBrush = rememberGlassBorderBrush(
+                            highlighted = isCurrent,
+                            accentColor = ringAccent
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable(role = Role.Button) {
+                                    onStopVoiceCoach()
+                                    onUiClick()
+                                    state.selectIndex(idx)
+                                }
+                                .semantics { contentDescription = stepContentDesc }
+                                .testTag("${tagPrefix}_step_$idx"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = when {
+                                    isCurrent -> colors.glassFillElevated
+                                    isDone -> ringAccent.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
+                                    else -> colors.glassFillSubtle
+                                },
+                                border = BorderStroke(if (isCurrent) 1.2.dp else 0.8.dp, pillBorderBrush),
+                                shadowElevation = 0.dp,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .width(if (isCurrent) 76.dp else 54.dp)
+                                    .height(26.dp)
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        if (isDone) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = ringAccent,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = if (isCurrent) {
+                                                    "${item.number} · ${item.title}"
+                                                } else {
+                                                    "${item.number}"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = if (isCurrent) colors.primaryText else colors.secondaryText,
+                                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
+                                                    fontSize = 10.sp
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    if (isCurrent || isDone) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .fillMaxWidth(animatedSeg)
+                                                .height(3.dp)
+                                                .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        colors = listOf(ringAccent, colors.accent)
+                                                    )
+                                                )
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    IconButton(
-                        onClick = {
-                            onUiClick()
-                            onToggleVoiceCoach()
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("${tagPrefix}_voice_toggle_button")
-                    ) {
-                        Icon(
-                            imageVector = if (voiceCoachEnabled) {
-                                Icons.AutoMirrored.Filled.VolumeUp
-                            } else {
-                                Icons.AutoMirrored.Filled.VolumeOff
-                            },
-                            contentDescription = stringResource(R.string.settings_voice_coach),
-                            tint = if (voiceCoachEnabled) ringAccent else colors.secondaryText
-                        )
-                    }
+                GuidedExerciseStageCard(
+                    state = state,
+                    isCoolDown = isCoolDown,
+                    isCompactScreen = isCompactScreen,
+                    ringAccent = ringAccent,
+                    countdownRingColor = countdownRingColor,
+                    primaryContentColor = primaryContentColor,
+                    effectivePhase = animPhase,
+                    activeCameraYawDeg = activeCameraYawDeg,
+                    displayYawDeg = displayYawDeg,
+                    isInhale = isInhale,
+                    tagPrefix = tagPrefix,
+                    ringSize = ringSize,
+                    ringFontSp = ringFontSp,
+                    titleFontSp = titleFontSp,
+                    guideFontSp = guideFontSp,
+                    tipFontSp = tipFontSp,
+                    onUiClick = onUiClick
+                )
 
-                    TextButton(
-                        onClick = {
-                            onStopVoiceCoach()
-                            onUiClick()
-                            onSkip()
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("${tagPrefix}_skip_button")
-                    ) {
-                        Text(
-                            text = skipLabel,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                color = colors.secondaryAccent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = if (isCompactScreen) 12.sp else 13.sp
-                            )
-                        )
-                    }
-                }
+                GuidedExercisePlayerControls(
+                    state = state,
+                    finishLabel = finishLabel,
+                    completionVoiceCue = completionVoiceCue,
+                    ringAccent = ringAccent,
+                    primaryContentColor = primaryContentColor,
+                    isCompactScreen = isCompactScreen,
+                    controlHeight = controlHeight,
+                    tagPrefix = tagPrefix,
+                    onStopVoiceCoach = onStopVoiceCoach,
+                    onUiClick = onUiClick,
+                    onCoachCompleteFanfare = onCoachCompleteFanfare,
+                    onFinish = onFinish
+                )
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                exercises.forEachIndexed { idx, _ ->
-                    val targetSegProgress = when {
-                        idx < state.currentIndex -> 1f
-                        idx == state.currentIndex -> (exercise.durationSeconds - state.secondsLeft).toFloat() /
-                            exercise.durationSeconds.toFloat()
-                        else -> 0f
-                    }
-                    val animatedSeg by animateFloatAsState(
-                        targetValue = targetSegProgress.coerceIn(0f, 1f),
-                        animationSpec = tween(durationMillis = 350),
-                        label = "seg_$idx"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(if (isCompactScreen) 5.dp else 6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(colors.divider)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(animatedSeg)
-                                .height(if (isCompactScreen) 5.dp else 6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(ringAccent, colors.accent)
-                                    )
-                                )
-                        )
-                    }
-                }
-            }
-
-            GuidedExerciseStageCard(
-                state = state,
-                isCoolDown = isCoolDown,
-                isCompactScreen = isCompactScreen,
-                ringAccent = ringAccent,
-                countdownRingColor = countdownRingColor,
-                primaryContentColor = primaryContentColor,
-                effectivePhase = animPhase,
-                activeCameraYawDeg = activeCameraYawDeg,
-                displayYawDeg = displayYawDeg,
-                isInhale = isInhale,
-                tagPrefix = tagPrefix,
-                ringSize = ringSize,
-                ringFontSp = ringFontSp,
-                titleFontSp = titleFontSp,
-                guideFontSp = guideFontSp,
-                tipFontSp = tipFontSp,
-                onUiClick = onUiClick
-            )
-
-            GuidedExercisePlayerControls(
-                state = state,
-                finishLabel = finishLabel,
-                completionVoiceCue = completionVoiceCue,
-                ringAccent = ringAccent,
-                primaryContentColor = primaryContentColor,
-                isCompactScreen = isCompactScreen,
-                controlHeight = controlHeight,
-                tagPrefix = tagPrefix,
-                onStopVoiceCoach = onStopVoiceCoach,
-                onUiClick = onUiClick,
-                onCoachCompleteFanfare = onCoachCompleteFanfare,
-                onFinish = onFinish
-            )
         }
     }
 }

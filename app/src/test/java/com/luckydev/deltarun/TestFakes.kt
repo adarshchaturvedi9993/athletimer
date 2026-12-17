@@ -72,7 +72,11 @@ class FakePreferencesRepository(
     private val _lastSeenVersionCode = MutableStateFlow(0)
     override val lastSeenVersionCodeFlow: Flow<Int> = _lastSeenVersionCode
 
+    private val _syncedHealthConnectSessionIds = MutableStateFlow<Set<String>>(emptySet())
+    override val syncedHealthConnectSessionIdsFlow: Flow<Set<String>> = _syncedHealthConnectSessionIds
+
     private val _lastAppOpenShownAtMs = MutableStateFlow(0L)
+    private val _lastDailyHealthSyncEpochMs = MutableStateFlow(0L)
 
     var lastSavedCheckpoint: ActiveCheckpoint? = null
         private set
@@ -116,6 +120,19 @@ class FakePreferencesRepository(
 
     override suspend fun setLastAppOpenShownAtMs(timestampMs: Long) {
         _lastAppOpenShownAtMs.value = timestampMs.coerceAtLeast(0L)
+    }
+
+    override suspend fun getSyncedHealthConnectSessionIds(): Set<String> = _syncedHealthConnectSessionIds.value
+
+    override suspend fun markHealthConnectSessionsSynced(sessionIds: Set<Long>) {
+        if (sessionIds.isEmpty()) return
+        _syncedHealthConnectSessionIds.value = _syncedHealthConnectSessionIds.value + sessionIds.map { it.toString() }
+    }
+
+    override suspend fun getLastDailyHealthSyncEpochMs(): Long = _lastDailyHealthSyncEpochMs.value
+
+    override suspend fun setLastDailyHealthSyncEpochMs(epochMs: Long) {
+        _lastDailyHealthSyncEpochMs.value = epochMs.coerceAtLeast(0L)
     }
 
     override suspend fun unlockProWidget(widgetId: String) {
@@ -305,6 +322,8 @@ class FakePreferencesRepository(
         _lastUpdateCheckEpochMs.value = 0L
         _lastSeenVersionCode.value = 0
         _lastAppOpenShownAtMs.value = 0L
+        _syncedHealthConnectSessionIds.value = emptySet()
+        _lastDailyHealthSyncEpochMs.value = 0L
         interruptedSnapshot = null
         lastSavedCheckpoint = null
     }

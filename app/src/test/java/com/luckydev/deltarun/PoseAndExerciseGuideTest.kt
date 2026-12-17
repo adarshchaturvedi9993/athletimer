@@ -6,10 +6,13 @@ import com.luckydev.deltarun.ui.components.ActiveSide
 import com.luckydev.deltarun.ui.components.ExerciseAnimType
 import com.luckydev.deltarun.ui.components.computeHumanPose
 import com.luckydev.deltarun.ui.components.computeRunningHumanPose
+import com.luckydev.deltarun.ui.screens.GuidedExerciseCoachState
 import com.luckydev.deltarun.ui.screens.LongRunCoolDownExercises
 import com.luckydev.deltarun.ui.screens.LongRunWarmUpExercises
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -116,5 +119,88 @@ class PoseAndExerciseGuideTest {
             "Expected wide running foot stride ($runningFootSpread) vs idle ($idleFootSpread)",
             runningFootSpread > idleFootSpread + 10f
         )
+    }
+
+    @Test
+    fun `wall calf stretch emits 4 projected wall panel corners and rail prop`() {
+        val wallPose = computeHumanPose(
+            type = ExerciseAnimType.WALL_CALF_STRETCH,
+            phase = 0.5f,
+            activeSide = ActiveSide.RIGHT,
+            cx = 220f,
+            groundY = 360f,
+            unit = 90f,
+            cameraYawDeg = 40f
+        )
+        assertEquals(4, wallPose.wallPanelCorners.size)
+        assertNotNull(wallPose.propLineStart)
+        assertNotNull(wallPose.propLineEnd)
+    }
+
+    @Test
+    fun `guided coach state supports step jumping, reset, manual side flip, and up-next preview`() {
+        val state = GuidedExerciseCoachState(LongRunWarmUpExercises)
+        assertEquals(0, state.currentIndex)
+        assertEquals(LongRunWarmUpExercises[1], state.upNextExercise)
+
+        state.selectIndex(1) // Standing Quad Stretch (switchSidesHalfway = true)
+        assertEquals(1, state.currentIndex)
+        assertEquals(LongRunWarmUpExercises[1].durationSeconds, state.secondsLeft)
+        assertTrue(state.exercise.switchSidesHalfway)
+        assertEquals(ActiveSide.RIGHT, state.currentActiveSide)
+
+        state.toggleManualSide()
+        assertEquals(ActiveSide.LEFT, state.currentActiveSide)
+
+        state.decrementSecond()
+        state.decrementSecond()
+        assertEquals(LongRunWarmUpExercises[1].durationSeconds - 2, state.secondsLeft)
+
+        state.resetCurrentExercise()
+        assertEquals(LongRunWarmUpExercises[1].durationSeconds, state.secondsLeft)
+        assertNull(state.manualSideOverride)
+
+        state.selectIndex(LongRunWarmUpExercises.lastIndex)
+        assertNull(state.upNextExercise)
+    }
+
+    @Test
+    fun `all 12 exercises and running gait stay finite across full 360 degree orbit`() {
+        val angles = listOf(0f, 38f, 90f, 135f, 180f, 225f, 270f, 320f)
+        val palette = com.luckydev.deltarun.ui.components.HumanAnatomyGeometry.computeLimbSkinPalette(0.4f)
+        assertTrue(palette.subsurfaceWarm.alpha > 0.9f)
+        assertTrue(palette.crease.alpha > 0.9f)
+
+        ExerciseAnimType.entries.forEach { exerciseType ->
+            angles.forEach { yaw ->
+                val pose = computeHumanPose(
+                    type = exerciseType,
+                    phase = 1.15f,
+                    activeSide = ActiveSide.RIGHT,
+                    cx = 220f,
+                    groundY = 380f,
+                    unit = 92f,
+                    cameraYawDeg = yaw
+                )
+                assertTrue(pose.headCenter.x.isFinite() && pose.headCenter.y.isFinite())
+                assertTrue(pose.pelvisCenter.x.isFinite() && pose.pelvisCenter.y.isFinite())
+                assertTrue(pose.leftHand.x.isFinite() && pose.rightToe.y.isFinite())
+            }
+        }
+
+        angles.forEach { yaw ->
+            val runPose = computeRunningHumanPose(
+                stridePhase = 0.85f,
+                speedMps = 4.0f,
+                cadenceSpm = 176,
+                isRunning = true,
+                cx = 200f,
+                groundY = 340f,
+                unit = 88f,
+                cameraYawDeg = yaw
+            )
+            assertTrue(runPose.headCenter.x.isFinite() && runPose.headCenter.y.isFinite())
+            assertTrue(runPose.leftToe.x.isFinite() && runPose.rightAnkle.y.isFinite())
+        }
     }
 }

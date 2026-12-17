@@ -3,6 +3,7 @@ package com.luckydev.deltarun
 import android.app.Application
 import com.luckydev.deltarun.di.AppContainer
 import com.luckydev.deltarun.diagnostics.LocalCrashReporter
+import com.luckydev.deltarun.health.DailyHealthSyncScheduler
 import com.luckydev.deltarun.map.MapLibreInitializer
 
 class DeltaRunApp : Application() {
@@ -15,6 +16,7 @@ class DeltaRunApp : Application() {
         LocalCrashReporter.install(this)
         MapLibreInitializer.ensureInitialized(this)
         container = AppContainer(this)
+        DailyHealthSyncScheduler.scheduleDailySyncAt11Pm(this)
     }
 
     override fun onTerminate() {

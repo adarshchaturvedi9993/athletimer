@@ -1420,4 +1420,50 @@
     <string name="stats_period_avg_cal_format">Avg %1$s kcal/day · %2$d goal days</string>
     <string name="stats_period_avg_min_format">Avg %1$d min/day · %2$d goal days</string>
     <string name="stats_discipline_empty_hint">Log sprints or GPS runs to see your discipline breakdown.</string>
+
+    <!-- 7D/30D Analytics, Workout Detail Sheet, Daily 11 PM Auto-Sync & Instagram -->
+    <string name="stats_7d_rings_title">7-DAY RINGS</string>
+    <string name="stats_30d_rings_title">30-DAY RINGS</string>
+    <string name="stats_7d_rings_subtitle">Combined weekly activity targets</string>
+    <string name="stats_30d_rings_subtitle">Combined 30-day activity targets</string>
+    <string name="stats_trends_today_title">TODAY &amp; 7-DAY PULSE</string>
+    <string name="stats_trends_7d_title">7-DAY ACTIVITY TRENDS</string>
+    <string name="stats_trends_30d_title">30-DAY ACTIVITY TRENDS</string>
+    <string name="stats_vs_yesterday">Compared to yesterday</string>
+    <string name="stats_vs_prior_7d">Compared to prior 7 days</string>
+    <string name="stats_vs_prior_30d">Compared to prior 30 days</string>
+    <string name="stats_analytics_title_format">%1$s Data Analytics</string>
+    <string name="stats_metric_fastest_pace">FASTEST PACE</string>
+    <string name="stats_metric_longest_run">LONGEST RUN</string>
+    <string name="stats_metric_total_time">TOTAL TIME</string>
+    <string name="stats_metric_burn_rate">BURN RATE</string>
+    <string name="stats_burn_rate_format">%1$.1f kcal/m</string>
+    <string name="stats_metric_effort_load">EFFORT LOAD</string>
+    <string name="stats_metric_active_days">ACTIVE DAYS</string>
+    <string name="stats_active_days_ratio_format">%1$d/%2$dd</string>
+    <string name="stats_analytics_empty_period_hint">Log runs during %1$s to unlock period trends and speed comparisons.</string>
+    <string name="stats_detail_source_hc">HEALTH CONNECT</string>
+    <string name="stats_detail_synced">SYNCED TO HC</string>
+    <string name="stats_detail_pending_sync">PENDING 11 PM</string>
+    <string name="stats_metric_duration">DURATION</string>
+    <string name="stats_detail_unsynced_title">Not yet synced to Health Connect</string>
+    <string name="stats_detail_auto_sync_hint">Tap Sync Run now, or auto-syncs daily at 11:00 PM.</string>
+    <string name="stats_detail_sync_cta">Sync Run</string>
+    <string name="stats_unsynced_auto_11pm_format">%1$d unsynced · Auto-syncs daily 11:00 PM</string>
+    <string name="stats_all_synced_auto_11pm">All runs synced · Daily auto-sync 11:00 PM</string>
+    <string name="stats_sync_count_btn_format">Sync (%1$d)</string>
+    <string name="stats_workouts_show_less">Show less</string>
+    <string name="stats_workouts_show_all_format">Show all %1$d workouts</string>
+    <string name="hc_daily_auto_sync_note">Unsynced runs automatically sync to Health Connect every day at 11:00 PM.</string>
+    <string name="instagram_profile_desc">DeltaRun on Instagram</string>
+
+    <!-- Guided Warm-Up & Cool-Down Workflow -->
+    <string name="warmup_total_remaining">Total left %1$s</string>
+    <string name="warmup_up_next_format">Up next: %1$s</string>
+    <string name="warmup_finish_next_ready">Up next: Start Long Run</string>
+    <string name="cooldown_finish_next_ready">Final recovery stretch</string>
+    <string name="warmup_reset_action">Restart stretch</string>
+    <string name="warmup_drag_orbit_hint">Drag 360°</string>
+    <string name="warmup_tap_switch_side_hint">Tap to flip L / R</string>
+    <string name="warmup_step_select_desc">Jump to exercise %1$d: %2$s</string>
 </resources>

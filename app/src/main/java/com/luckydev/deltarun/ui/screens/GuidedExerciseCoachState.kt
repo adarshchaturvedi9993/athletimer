@@ -29,8 +29,14 @@ internal class GuidedExerciseCoachState(
 
     var manualCameraYawDeg by mutableFloatStateOf(40f)
 
+    var manualSideOverride by mutableStateOf<ActiveSide?>(null)
+        private set
+
     val exercise: GuidedExercise
         get() = exercises[currentIndex]
+
+    val upNextExercise: GuidedExercise?
+        get() = exercises.getOrNull(currentIndex + 1)
 
     val halfwayPoint: Int
         get() = exercise.durationSeconds / 2
@@ -39,16 +45,19 @@ internal class GuidedExerciseCoachState(
         get() = exercise.switchSidesHalfway && secondsLeft in 1..halfwayPoint
 
     val currentActiveSide: ActiveSide
-        get() = if (exercise.switchSidesHalfway && isSwitchHalfway) {
+        get() = manualSideOverride ?: if (exercise.switchSidesHalfway && isSwitchHalfway) {
             ActiveSide.LEFT
         } else {
             exercise.defaultActiveSide
         }
 
     val activeLimbBannerText: String
-        get() = exercise.leftRightSwitchCue
-            ?.takeIf { isSwitchHalfway && it.isNotBlank() }
-            ?: exercise.leftRightStartCue
+        get() {
+            val useSwitchCue = exercise.switchSidesHalfway && currentActiveSide == ActiveSide.LEFT
+            return exercise.leftRightSwitchCue
+                ?.takeIf { useSwitchCue && it.isNotBlank() }
+                ?: exercise.leftRightStartCue
+        }
 
     val remainingTotalSeconds: Int
         get() = secondsLeft + exercises.drop(currentIndex + 1).sumOf { it.durationSeconds }
@@ -71,6 +80,22 @@ internal class GuidedExerciseCoachState(
         val clamped = index.coerceIn(0, exercises.lastIndex)
         currentIndex = clamped
         secondsLeft = exercises[clamped].durationSeconds
+        manualSideOverride = null
+    }
+
+    fun resetCurrentExercise() {
+        secondsLeft = exercise.durationSeconds
+        manualSideOverride = null
+        lastAnnouncedIndex = -1
+    }
+
+    fun toggleManualSide() {
+        if (!exercise.switchSidesHalfway) return
+        manualSideOverride = if (currentActiveSide == ActiveSide.LEFT) {
+            ActiveSide.RIGHT
+        } else {
+            ActiveSide.LEFT
+        }
     }
 
     fun movePrevious(): Boolean {

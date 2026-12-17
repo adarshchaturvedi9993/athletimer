@@ -88,6 +88,10 @@ class DeltaRunViewModel(
         preferencesRepository.unlockedShareTemplatesFlow
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    val syncedHealthConnectSessionIds: StateFlow<Set<String>> =
+        preferencesRepository.syncedHealthConnectSessionIdsFlow
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     val todayLocalHydrationMl: StateFlow<Int> =
         preferencesRepository.todayLocalHydrationFlow
             .map { (dateIso, ml) ->
@@ -214,6 +218,10 @@ class DeltaRunViewModel(
     fun refreshBackgroundReadiness() = coordinator.refreshBackgroundReadiness()
     fun refreshHealthConnectStatus() = coordinator.refreshHealthConnectStatus()
     fun syncAllHistoryToHealthConnect() = coordinator.syncAllHistoryToHealthConnect(allSessions.value)
+    fun syncSingleSessionToHealthConnect(session: StopwatchSession) = coordinator.syncSingleSessionToHealthConnect(session)
+    fun notifyMessage(message: String) {
+        _localFeedbackEvents.tryEmit(UiFeedbackEvent.ShowMessage(message))
+    }
 
     fun setStatsTimeframe(timeframe: StatsTimeframe) {
         emitHaptic(strong = false)

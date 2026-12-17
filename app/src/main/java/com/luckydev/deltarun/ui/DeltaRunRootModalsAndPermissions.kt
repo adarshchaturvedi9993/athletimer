@@ -23,6 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +69,8 @@ internal data class RootPermissionActions(
     val onGrantBackgroundLocation: () -> Unit,
     val onGrantActivityRecognition: () -> Unit,
     val onRequestHealthConnectPermissions: () -> Unit,
+    val onSyncAllHealthConnect: () -> Unit,
+    val onSyncSingleHealthConnect: (StopwatchSession) -> Unit,
     val onGrantNotifications: () -> Unit,
     val onRequestUnrestrictedBattery: () -> Unit,
     val launchForegroundLocation: () -> Unit,
@@ -113,11 +119,73 @@ internal fun rememberRootPermissionActions(
         viewModel.refreshBackgroundReadiness()
         viewModel.refreshHealthConnectStatus()
     }
+    val hcUnsupportedMsg = stringResource(R.string.hc_status_unsupported)
+    var pendingSyncAfterHcPermission by remember { mutableStateOf(false) }
+    var pendingSingleSessionAfterHc by remember { mutableStateOf<StopwatchSession?>(null) }
+
     val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
     ) {
         viewModel.refreshHealthConnectStatus()
         viewModel.refreshBackgroundReadiness()
+        if (pendingSyncAfterHcPermission) {
+            val targetSession = pendingSingleSessionAfterHc
+            pendingSyncAfterHcPermission = false
+            pendingSingleSessionAfterHc = null
+            if (targetSession != null) {
+                viewModel.syncSingleSessionToHealthConnect(targetSession)
+            } else {
+                viewModel.syncAllHistoryToHealthConnect()
+            }
+        }
+    }
+
+    val launchHcPermissions: () -> Unit = {
+        when (healthConnectState.availability) {
+            HealthConnectAvailability.AVAILABLE -> {
+                try {
+                    adManager.suppressNextAppOpen()
+                    healthConnectPermissionLauncher.launch(HealthConnectManager.ALL_PERMISSIONS)
+                } catch (t: Throwable) {
+                    DeltaRunLog.w("DeltaRunAppRoot", "Failed launching Health Connect permission request; opening settings", t)
+                    pendingSyncAfterHcPermission = false
+                    pendingSingleSessionAfterHc = null
+                    viewModel.openHealthConnectSettings(activity)
+                }
+            }
+            HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED -> {
+                pendingSyncAfterHcPermission = false
+                pendingSingleSessionAfterHc = null
+                viewModel.openHealthConnectSettings(activity)
+            }
+            HealthConnectAvailability.NOT_SUPPORTED -> {
+                pendingSyncAfterHcPermission = false
+                pendingSingleSessionAfterHc = null
+                viewModel.notifyMessage(hcUnsupportedMsg)
+            }
+        }
+    }
+
+    val triggerSyncOrRequest: (StopwatchSession?) -> Unit = { singleSession ->
+        when (healthConnectState.availability) {
+            HealthConnectAvailability.AVAILABLE -> {
+                if (!healthConnectState.hasCorePermissions || healthConnectState.grantedPermissionsCount == 0) {
+                    pendingSyncAfterHcPermission = true
+                    pendingSingleSessionAfterHc = singleSession
+                    launchHcPermissions()
+                } else if (singleSession != null) {
+                    viewModel.syncSingleSessionToHealthConnect(singleSession)
+                } else {
+                    viewModel.syncAllHistoryToHealthConnect()
+                }
+            }
+            HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED -> {
+                viewModel.openHealthConnectSettings(activity)
+            }
+            HealthConnectAvailability.NOT_SUPPORTED -> {
+                viewModel.notifyMessage(hcUnsupportedMsg)
+            }
+        }
     }
 
     return RootPermissionActions(
@@ -140,23 +208,9 @@ internal fun rememberRootPermissionActions(
                 activityRecognitionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
             }
         },
-        onRequestHealthConnectPermissions = {
-            when (healthConnectState.availability) {
-                HealthConnectAvailability.AVAILABLE -> {
-                    try {
-                        adManager.suppressNextAppOpen()
-                        healthConnectPermissionLauncher.launch(HealthConnectManager.ALL_PERMISSIONS)
-                    } catch (t: Throwable) {
-                        DeltaRunLog.w("DeltaRunAppRoot", "Failed launching Health Connect permission request; opening settings", t)
-                        viewModel.openHealthConnectSettings(activity)
-                    }
-                }
-                HealthConnectAvailability.PROVIDER_UPDATE_REQUIRED -> {
-                    viewModel.openHealthConnectSettings(activity)
-                }
-                HealthConnectAvailability.NOT_SUPPORTED -> Unit
-            }
-        },
+        onRequestHealthConnectPermissions = launchHcPermissions,
+        onSyncAllHealthConnect = { triggerSyncOrRequest(null) },
+        onSyncSingleHealthConnect = { session -> triggerSyncOrRequest(session) },
         onGrantNotifications = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

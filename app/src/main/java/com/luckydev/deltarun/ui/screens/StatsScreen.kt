@@ -1,5 +1,8 @@
 package com.luckydev.deltarun.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -8,7 +11,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,24 +43,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdLoadStatus
+import com.luckydev.deltarun.ads.suppressNextAppOpenFromContext
+import com.luckydev.deltarun.data.transfer.DataTransferModalState
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.FitnessDashboardCalculator
 import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.domain.model.StopwatchSession
+import com.luckydev.deltarun.domain.model.UnifiedWorkoutItem
+import com.luckydev.deltarun.engine.StopwatchSessionLogic
 import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.health.StatsTimeframe
+import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.FitnessStatsShareData
 import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.share.HighlightTemplateStyle
@@ -67,6 +76,7 @@ import com.luckydev.deltarun.ui.components.BestEffortsAndAchievementsCard
 import com.luckydev.deltarun.ui.components.BodyAndWellnessCard
 import com.luckydev.deltarun.ui.components.CategoryBreakdownCard
 import com.luckydev.deltarun.ui.components.DailyActivityRingsHero
+import com.luckydev.deltarun.ui.components.DataTransferDialogs
 import com.luckydev.deltarun.ui.components.FitnessGoalModalSheet
 import com.luckydev.deltarun.ui.components.FitnessTrendChartCard
 import com.luckydev.deltarun.ui.components.PerformancePredictionsCard
@@ -78,7 +88,7 @@ import com.luckydev.deltarun.ui.components.WeeklyGoalsAndEffortRow
 import com.luckydev.deltarun.ui.components.WeeklyStreakCalendarCard
 import com.luckydev.deltarun.ui.components.WeeklyTrainingLogCard
 import com.luckydev.deltarun.ui.components.WeightCheckInDialog
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.screens.settings.openInstagramProfile
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.text.NumberFormat
@@ -102,6 +112,17 @@ fun StatsScreen(
     onLogWeightKg: (Double) -> Unit,
     onSaveDailyGoals: (Int, Int, Int, Int, Int, Int, Int) -> Unit,
     onOpenHistory: () -> Unit,
+    syncedSessionIds: Set<String> = emptySet(),
+    offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    onDownloadMap: () -> Unit = {},
+    onSyncSingleToHealthConnect: (StopwatchSession) -> Unit = {},
+    onUpdateNotes: (Long, String?) -> Unit = { _, _ -> },
+    dataTransferState: DataTransferModalState = DataTransferModalState.Idle,
+    onPrepareSingleGpxExport: (StopwatchSession, () -> Unit) -> Unit = { _, onReady -> onReady() },
+    onExportSingleGpxUri: (StopwatchSession, Uri) -> Unit = { _, _ -> },
+    onCancelDataTransfer: () -> Unit = {},
+    onDismissDataTransferModal: () -> Unit = {},
+    onSuppressNextAppOpen: () -> Unit = {},
     todayLocalHydrationMl: Int = 0,
     isShareUnlocked: Boolean = true,
     unlockedTemplateIds: Set<String> = emptySet(),
@@ -112,16 +133,35 @@ fun StatsScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
+    val context = LocalContext.current
+    val connectOpenError = stringResource(R.string.connect_open_error)
     val numberFmt = remember { NumberFormat.getIntegerInstance(Locale.getDefault()) }
     var showGoalsSheet by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
     var showShareStatsDialog by remember { mutableStateOf(false) }
     var shareWorkoutHighlight by remember { mutableStateOf<HighlightShareData?>(null) }
+    var selectedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedWorkoutFallback by remember { mutableStateOf<UnifiedWorkoutItem?>(null) }
+    var pendingGpxSession by remember { mutableStateOf<StopwatchSession?>(null) }
+    var pendingGpxSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val singleGpxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/gpx+xml")
+    ) { uri ->
+        val target = pendingGpxSession
+            ?: pendingGpxSessionId?.let { id -> allSessions.firstOrNull { it.id == id } }
+        pendingGpxSession = null
+        pendingGpxSessionId = null
+        if (uri != null && target != null) {
+            onExportSingleGpxUri(target, uri)
+        }
+    }
 
     val dashboard = remember(
         timeframe,
         healthConnectState,
         allSessions,
+        syncedSessionIds,
         settings,
         best100m,
         best200m,
@@ -136,8 +176,15 @@ fun StatsScreen(
             best100m = best100m,
             best200m = best200m,
             best400m = best400m,
-            localTodayHydrationMl = todayLocalHydrationMl
+            localTodayHydrationMl = todayLocalHydrationMl,
+            syncedSessionIds = syncedSessionIds
         )
+    }
+    val selectedWorkout = remember(selectedWorkoutId, dashboard.unifiedWorkouts, selectedWorkoutFallback) {
+        selectedWorkoutId?.let { id ->
+            dashboard.unifiedWorkouts.firstOrNull { it.id == id }
+                ?: selectedWorkoutFallback?.takeIf { it.id == id }
+        }
     }
 
     val weeksCount = dashboard.runningProgress.weeklyPoints12W.size
@@ -231,6 +278,25 @@ fun StatsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Surface(
+                        color = colors.surfaceSubtle,
+                        shape = CircleShape,
+                        border = BorderStroke(0.5.dp, colors.hairline)
+                    ) {
+                        IconButton(
+                            onClick = { openInstagramProfile(context, connectOpenError) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("stats_instagram_button")
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_instagram_logo),
+                                contentDescription = stringResource(R.string.instagram_profile_desc),
+                                tint = colors.accent,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
                     Surface(
                         color = colors.surfaceSubtle,
                         shape = CircleShape,
@@ -410,7 +476,12 @@ fun StatsScreen(
                 }
             )
 
-            StatsSectionOverline(text = stringResource(R.string.stats_today_rings_title))
+            val ringsSectionTitle = when (timeframe) {
+                StatsTimeframe.TODAY -> stringResource(R.string.stats_today_rings_title)
+                StatsTimeframe.WEEK_7D -> stringResource(R.string.stats_7d_rings_title)
+                StatsTimeframe.MONTH_30D -> stringResource(R.string.stats_30d_rings_title)
+            }
+            StatsSectionOverline(text = ringsSectionTitle)
 
             val dashPlaceholder = stringResource(R.string.dash_placeholder)
             AdaptiveStatsCardPair(
@@ -457,7 +528,11 @@ fun StatsScreen(
                             R.string.stats_period_steps_day_format,
                             numberFmt.format(dashboard.avgDailySteps)
                         ),
-                        onShareSummary = { showShareStatsDialog = true }
+                        onShareSummary = { showShareStatsDialog = true },
+                        stepsDeltaPercent = dashboard.periodStepsDeltaPercent,
+                        distanceDeltaPercent = dashboard.periodDistanceDeltaPercent,
+                        caloriesDeltaPercent = dashboard.periodCaloriesDeltaPercent,
+                        workoutsDeltaPercent = dashboard.periodWorkoutsDeltaPercent
                     )
                 }
             )
@@ -467,7 +542,8 @@ fun StatsScreen(
                 first = {
                     FitnessTrendChartCard(
                         buckets = dashboard.chartBuckets,
-                        settings = settings
+                        settings = settings,
+                        timeframe = timeframe
                     )
                 },
                 second = {
@@ -482,14 +558,16 @@ fun StatsScreen(
                 }
             )
 
+            PeriodDataAnalyticsCard(dashboard = dashboard)
+
             AdaptiveStatsCardPair(
                 isWide = isWide,
                 first = {
                     PerformanceReadinessCard(
-                        consistencyScore = dashboard.analyticsSummary.consistencyScore,
-                        estimatedVo2Max = dashboard.analyticsSummary.estimatedVo2Max,
-                        fitnessTier = dashboard.analyticsSummary.fitnessTier,
-                        recoveryHours = dashboard.analyticsSummary.recoveryHoursRecommended,
+                        consistencyScore = dashboard.periodAnalytics.consistencyScore,
+                        estimatedVo2Max = dashboard.periodAnalytics.estimatedVo2Max,
+                        fitnessTier = dashboard.periodAnalytics.fitnessTier,
+                        recoveryHours = dashboard.periodAnalytics.recoveryHoursRecommended,
                         best100m = best100m,
                         best200m = best200m,
                         best400m = best400m,
@@ -497,7 +575,10 @@ fun StatsScreen(
                     )
                 },
                 second = {
-                    CategoryBreakdownCard(categories = dashboard.categoryBreakdown)
+                    CategoryBreakdownCard(
+                        categories = dashboard.categoryBreakdown,
+                        timeframe = timeframe
+                    )
                 }
             )
 
@@ -506,9 +587,14 @@ fun StatsScreen(
                 workouts = dashboard.unifiedWorkouts,
                 healthState = healthConnectState,
                 hasLocalSessions = allSessions.isNotEmpty(),
+                unsyncedCount = dashboard.unsyncedLocalWorkoutsCount,
                 onSyncAll = onSyncAllToHealthConnect,
                 onOpenHistory = onOpenHistory,
-                onRetrySync = onRefreshHealthConnect,
+                onRetrySync = onSyncAllToHealthConnect,
+                onWorkoutClick = { item ->
+                    selectedWorkoutId = item.id
+                    selectedWorkoutFallback = item
+                },
                 onShareWorkout = { item ->
                     val match = item.sessionId?.let { targetId ->
                         allSessions.firstOrNull { it.id == targetId }
@@ -517,7 +603,7 @@ fun StatsScreen(
                         val isPb = match.id == best100m?.id ||
                             match.id == best200m?.id ||
                             match.id == best400m?.id ||
-                            match.id in com.luckydev.deltarun.engine.StopwatchSessionLogic.findCustomPersonalBestIds(allSessions)
+                            match.id in StopwatchSessionLogic.findCustomPersonalBestIds(allSessions)
                         HighlightShareData.fromSession(match, isPersonalBest = isPb)
                     } else {
                         HighlightShareData(
@@ -543,10 +629,49 @@ fun StatsScreen(
     val anyStatsModalOpen = showGoalsSheet ||
         showWeightDialog ||
         showShareStatsDialog ||
-        shareWorkoutHighlight != null
+        shareWorkoutHighlight != null ||
+        selectedWorkout != null ||
+        dataTransferState !is DataTransferModalState.Idle
     DisposableEffect(anyStatsModalOpen) {
         reportDialogOpen("stats_dialogs", anyStatsModalOpen)
         onDispose { reportDialogOpen("stats_dialogs", false) }
+    }
+
+    selectedWorkout?.let { workoutItem ->
+        val matchedSession = workoutItem.sessionId?.let { sid ->
+            allSessions.firstOrNull { it.id == sid }
+        }
+        StatsWorkoutDetailSheet(
+            workout = workoutItem,
+            session = matchedSession,
+            allSessions = allSessions,
+            best100m = best100m,
+            best200m = best200m,
+            best400m = best400m,
+            settings = settings,
+            offlineMapState = offlineMapState,
+            isHealthConnectSyncing = healthConnectState.isSyncing,
+            onDownloadMap = onDownloadMap,
+            onSyncWorkoutNow = onSyncSingleToHealthConnect,
+            onUpdateNotes = onUpdateNotes,
+            onShareWorkout = { shareData ->
+                shareWorkoutHighlight = shareData
+            },
+            onExportGpx = { targetSession ->
+                onPrepareSingleGpxExport(targetSession) {
+                    pendingGpxSession = targetSession
+                    pendingGpxSessionId = targetSession.id
+                    val safeDate = targetSession.sessionDate.ifBlank { "run" }
+                    onSuppressNextAppOpen()
+                    suppressNextAppOpenFromContext(context)
+                    singleGpxLauncher.launch("deltarun_run_${safeDate}.gpx")
+                }
+            },
+            onDismiss = {
+                selectedWorkoutId = null
+                selectedWorkoutFallback = null
+            }
+        )
     }
 
     if (showGoalsSheet) {
@@ -590,6 +715,16 @@ fun StatsScreen(
             onDismiss = { shareWorkoutHighlight = null }
         )
     }
+
+    DataTransferDialogs(
+        state = dataTransferState,
+        onCancelTransfer = onCancelDataTransfer,
+        onChooseMerge = {},
+        onRequestReplace = {},
+        onBackToRestoreOptions = {},
+        onConfirmReplace = {},
+        onDismiss = onDismissDataTransferModal
+    )
 }
 
 @Composable

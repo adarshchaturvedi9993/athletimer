@@ -13,13 +13,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -38,17 +39,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +62,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
+import com.luckydev.deltarun.ui.components.GlassCard
+import com.luckydev.deltarun.ui.components.GlassPill
 import com.luckydev.deltarun.ui.components.KineticExerciseCanvas
+import com.luckydev.deltarun.ui.components.rememberGlassBorderBrush
 import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import kotlin.math.abs
@@ -87,33 +94,36 @@ internal fun ColumnScope.GuidedExerciseStageCard(
     val exercise = state.exercise
     val isSwitchHalfway = state.isSwitchHalfway
     val isFinalCountdown = state.secondsLeft in 1..10
+    val stageBorderBrush = rememberGlassBorderBrush(
+        highlighted = isSwitchHalfway,
+        accentColor = colors.secondaryAccent
+    )
 
-    Surface(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .weight(1f),
         shape = RoundedCornerShape(22.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            width = if (isSwitchHalfway) 1.5.dp else 0.5.dp,
-            color = if (isSwitchHalfway) colors.secondaryAccent else colors.hairline
-        )
+        elevated = true,
+        highlighted = isSwitchHalfway,
+        accentColor = colors.secondaryAccent
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(if (isCompactScreen) 10.dp else 14.dp),
+                .padding(if (isCompactScreen) 9.dp else 13.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (isCompactScreen) 6.dp else 9.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isCompactScreen) 5.dp else 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    color = ringAccent.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(8.dp)
+                GlassPill(
+                    shape = RoundedCornerShape(8.dp),
+                    containerColor = ringAccent.copy(alpha = if (colors.isDark) 0.18f else 0.14f),
+                    borderColor = ringAccent
                 ) {
                     Text(
                         text = exercise.targetArea,
@@ -130,10 +140,10 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                 }
 
                 if (isSwitchHalfway) {
-                    Surface(
-                        color = colors.secondaryAccent.copy(alpha = 0.2f),
+                    GlassPill(
                         shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(0.5.dp, colors.secondaryAccent.copy(alpha = 0.7f))
+                        containerColor = colors.secondaryAccent.copy(alpha = 0.22f),
+                        borderColor = colors.secondaryAccent
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -158,8 +168,7 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                         }
                     }
                 } else if (exercise.hasBreathingCue) {
-                    Surface(
-                        color = colors.surfaceSubtle,
+                    GlassPill(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Row(
@@ -191,24 +200,37 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                 }
             }
 
-            Surface(
-                color = if (isSwitchHalfway) {
-                    colors.secondaryAccent.copy(alpha = 0.16f)
-                } else {
-                    colors.surfaceSubtle
-                },
+            val bannerModifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .then(
+                    if (exercise.switchSidesHalfway) {
+                        Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) {
+                                onUiClick()
+                                state.toggleManualSide()
+                            }
+                    } else {
+                        Modifier
+                    }
+                )
+                .testTag("${tagPrefix}_active_limb_banner")
+
+            GlassPill(
                 shape = RoundedCornerShape(12.dp),
-                border = if (isSwitchHalfway) {
-                    BorderStroke(0.5.dp, colors.secondaryAccent.copy(alpha = 0.5f))
+                containerColor = if (isSwitchHalfway) {
+                    colors.secondaryAccent.copy(alpha = if (colors.isDark) 0.22f else 0.18f)
                 } else {
-                    null
+                    colors.glassFillSubtle
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("${tagPrefix}_active_limb_banner")
+                borderColor = if (isSwitchHalfway) colors.secondaryAccent else null,
+                modifier = bannerModifier
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -224,12 +246,22 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.primaryText,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp,
+                            letterSpacing = 0.4.sp,
                             fontSize = if (isCompactScreen) 10.sp else 11.sp
                         ),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (exercise.switchSidesHalfway) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Filled.SwapHoriz,
+                            contentDescription = stringResource(R.string.warmup_tap_switch_side_hint),
+                            tint = colors.secondaryAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                 }
             }
 
@@ -238,8 +270,8 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(colors.surfaceSubtle)
-                    .border(0.5.dp, colors.hairline, RoundedCornerShape(18.dp))
+                    .background(colors.glassFillSubtle)
+                    .border(0.9.dp, stageBorderBrush, RoundedCornerShape(18.dp))
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { _, dragAmount ->
                             state.orbitByDrag(dragAmount)
@@ -273,10 +305,9 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                     )
                 }
 
-                Surface(
-                    color = colors.background.copy(alpha = 0.84f),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(0.5.dp, colors.hairline),
+                GlassPill(
+                    shape = RoundedCornerShape(10.dp),
+                    containerColor = colors.glassFillElevated,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp)
@@ -300,13 +331,23 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                             ),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
-                                color = colors.primaryText.copy(alpha = 0.9f),
+                                color = colors.primaryText.copy(alpha = 0.92f),
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum",
                                 fontSize = 9.sp
                             ),
                             maxLines = 1
                         )
+                        if (!isCompactScreen) {
+                            Text(
+                                text = "· ${stringResource(R.string.warmup_drag_orbit_hint)}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    fontSize = 8.5.sp
+                                ),
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
@@ -315,7 +356,7 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
@@ -323,11 +364,13 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                             onUiClick()
                             state.toggleAutoOrbit()
                         },
-                        color = if (state.autoOrbit360) ringAccent else colors.background.copy(alpha = 0.84f),
-                        shape = RoundedCornerShape(8.dp),
+                        color = if (state.autoOrbit360) ringAccent else colors.glassFillElevated,
+                        shape = RoundedCornerShape(10.dp),
+                        shadowElevation = 0.dp,
+                        tonalElevation = 0.dp,
                         border = BorderStroke(
-                            0.5.dp,
-                            if (state.autoOrbit360) ringAccent else colors.hairline
+                            0.8.dp,
+                            if (state.autoOrbit360) ringAccent else colors.glassRimBottom
                         ),
                         modifier = Modifier.testTag("${tagPrefix}_camera_auto_360")
                     ) {
@@ -368,11 +411,13 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                                 onUiClick()
                                 state.setManualYaw(yawTarget)
                             },
-                            color = if (isSelected) ringAccent else colors.background.copy(alpha = 0.80f),
-                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) ringAccent else colors.glassFillElevated,
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
                             border = BorderStroke(
-                                0.5.dp,
-                                if (isSelected) ringAccent else colors.hairline
+                                0.8.dp,
+                                if (isSelected) ringAccent else colors.glassRimBottom
                             )
                         ) {
                             Text(
@@ -395,10 +440,10 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                     animationSpec = tween(durationMillis = 360),
                     label = "countdown_ring"
                 )
-                Surface(
-                    color = colors.background.copy(alpha = 0.84f),
+                GlassPill(
                     shape = CircleShape,
-                    border = BorderStroke(0.5.dp, colors.hairline),
+                    containerColor = colors.glassFillElevated,
+                    borderColor = if (isFinalCountdown) countdownRingColor else null,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
@@ -410,9 +455,9 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
-                            val strokeW = (if (isCompactScreen) 3.8 else 4.5).dp.toPx()
+                            val strokeW = (if (isCompactScreen) 3.6 else 4.2).dp.toPx()
                             drawCircle(
-                                color = colors.hairline,
+                                color = colors.hairline.copy(alpha = 0.65f),
                                 style = Stroke(width = strokeW)
                             )
                             drawArc(
@@ -422,6 +467,17 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                                 useCenter = false,
                                 style = Stroke(width = strokeW, cap = StrokeCap.Round)
                             )
+                            if (exercise.switchSidesHalfway) {
+                                // Subtle halfway mark at bottom (6 o'clock) showing when sides switch
+                                val bottomTickY = size.height - strokeW * 0.6f
+                                drawLine(
+                                    color = colors.secondaryAccent.copy(alpha = 0.85f),
+                                    start = Offset(size.width * 0.5f, bottomTickY - 3.dp.toPx()),
+                                    end = Offset(size.width * 0.5f, bottomTickY + 1.5.dp.toPx()),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                            }
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
@@ -447,9 +503,10 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                 },
                 label = "stretch_text"
             ) { item ->
+                val nextExercise = state.upNextExercise
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isCompactScreen) 2.dp else 3.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.warmup_step_title_format, item.number, item.title),
@@ -467,10 +524,10 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = colors.primaryText,
                             fontSize = guideFontSp,
-                            lineHeight = (guideFontSp.value + 4.5f).sp
+                            lineHeight = (guideFontSp.value + 3.5f).sp
                         ),
                         textAlign = TextAlign.Center,
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -480,9 +537,38 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                             fontSize = tipFontSp
                         ),
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (!isCompactScreen) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = colors.secondaryText,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = if (nextExercise != null) {
+                                    stringResource(R.string.warmup_up_next_format, nextExercise.title)
+                                } else if (isCoolDown) {
+                                    stringResource(R.string.cooldown_finish_next_ready)
+                                } else {
+                                    stringResource(R.string.warmup_finish_next_ready)
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.5.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }

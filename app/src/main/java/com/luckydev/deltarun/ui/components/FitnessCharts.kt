@@ -50,6 +50,7 @@ import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.FitnessChartMetric
 import com.luckydev.deltarun.domain.model.RunCategoryStat
 import com.luckydev.deltarun.health.DailyFitnessBucket
+import com.luckydev.deltarun.health.StatsTimeframe
 import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
@@ -61,6 +62,7 @@ import kotlin.math.roundToInt
 fun FitnessTrendChartCard(
     buckets: List<DailyFitnessBucket>,
     settings: AppSettings,
+    timeframe: StatsTimeframe = StatsTimeframe.WEEK_7D,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
@@ -109,7 +111,11 @@ fun FitnessTrendChartCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.stats_trends_title),
+                    text = when (timeframe) {
+                        StatsTimeframe.TODAY -> stringResource(R.string.stats_trends_today_title)
+                        StatsTimeframe.WEEK_7D -> stringResource(R.string.stats_trends_7d_title)
+                        StatsTimeframe.MONTH_30D -> stringResource(R.string.stats_trends_30d_title)
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(
                         color = colors.primaryText,
                         fontWeight = FontWeight.Bold
@@ -354,6 +360,7 @@ fun FitnessTrendChartCard(
 @Composable
 fun CategoryBreakdownCard(
     categories: List<RunCategoryStat>,
+    timeframe: StatsTimeframe = StatsTimeframe.WEEK_7D,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
@@ -368,13 +375,33 @@ fun CategoryBreakdownCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = stringResource(R.string.stats_discipline_mix_title),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    color = colors.primaryText,
-                    fontWeight = FontWeight.Bold
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_discipline_mix_title),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
-            )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.surfaceSubtle
+                ) {
+                    Text(
+                        text = timeframe.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colors.secondaryAccent,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
             if (categories.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),

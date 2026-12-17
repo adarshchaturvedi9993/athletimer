@@ -43,33 +43,33 @@ internal data class Vec3(
     val z: Float
 )
 
-internal const val TORSO_LEN = 0.94f
-internal const val NECK_HEAD_DIST = 0.39f
+internal const val TORSO_LEN = 0.88f
+internal const val NECK_HEAD_DIST = 0.34f
 
 internal class PoseSkeletonDraft(val breath: Float) {
-    var pelvis = Vec3(0f, 1.30f, 0f)
-    var spineMid = Vec3(0f, 1.30f + TORSO_LEN * 0.48f, 0f)
-    var chest = Vec3(0f, 1.30f + TORSO_LEN * 0.74f, 0f)
-    var neckBase = Vec3(0f, 1.30f + TORSO_LEN, 0f)
-    var head = Vec3(0f, 1.30f + TORSO_LEN + NECK_HEAD_DIST, 0f)
+    var pelvis = Vec3(0f, 1.32f, 0f)
+    var spineMid = Vec3(0f, 1.32f + TORSO_LEN * 0.46f, 0.01f)
+    var chest = Vec3(0f, 1.32f + TORSO_LEN * 0.75f, 0.02f)
+    var neckBase = Vec3(0f, 1.32f + TORSO_LEN, 0f)
+    var head = Vec3(0f, 1.32f + TORSO_LEN + NECK_HEAD_DIST, 0.01f)
     var headPitchRad = 0f
 
-    var lShoulder = Vec3(0.22f, neckBase.y - 0.02f, 0f)
-    var rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, 0f)
-    var lHip = Vec3(0.135f, pelvis.y, 0f)
-    var rHip = Vec3(-0.135f, pelvis.y, 0f)
+    var lShoulder = Vec3(0.205f, neckBase.y - 0.025f, 0f)
+    var rShoulder = Vec3(-0.205f, neckBase.y - 0.025f, 0f)
+    var lHip = Vec3(0.118f, pelvis.y, 0f)
+    var rHip = Vec3(-0.118f, pelvis.y, 0f)
 
-    var lKnee = Vec3(0.15f, 0.65f, 0f)
-    var lAnkle = Vec3(0.15f, 0.06f, 0f)
-    var lToe = Vec3(0.15f, 0.03f, 0.21f)
-    var lElbow = Vec3(0.28f, neckBase.y - 0.34f, 0.02f)
-    var lHand = Vec3(0.26f, pelvis.y + 0.04f, 0.08f)
+    var lKnee = Vec3(0.135f, 0.68f, 0.02f)
+    var lAnkle = Vec3(0.14f, 0.06f, 0f)
+    var lToe = Vec3(0.14f, 0.03f, 0.21f)
+    var lElbow = Vec3(0.26f, neckBase.y - 0.33f, 0.01f)
+    var lHand = Vec3(0.24f, pelvis.y + 0.03f, 0.08f)
 
-    var rKnee = Vec3(-0.15f, 0.65f, 0f)
-    var rAnkle = Vec3(-0.15f, 0.06f, 0f)
-    var rToe = Vec3(-0.15f, 0.03f, 0.21f)
-    var rElbow = Vec3(-0.28f, neckBase.y - 0.34f, 0.02f)
-    var rHand = Vec3(-0.26f, pelvis.y + 0.04f, 0.08f)
+    var rKnee = Vec3(-0.135f, 0.68f, 0.02f)
+    var rAnkle = Vec3(-0.14f, 0.06f, 0f)
+    var rToe = Vec3(-0.14f, 0.03f, 0.21f)
+    var rElbow = Vec3(-0.26f, neckBase.y - 0.33f, 0.01f)
+    var rHand = Vec3(-0.24f, pelvis.y + 0.03f, 0.08f)
 
     var hlLeftLeg = false
     var hlRightLeg = false
@@ -83,6 +83,7 @@ internal class PoseSkeletonDraft(val breath: Float) {
     var propEnd3D: Vec3? = null
     var prop2Start3D: Vec3? = null
     var prop2End3D: Vec3? = null
+    var wallPanelCorners3D: List<Vec3> = emptyList()
     var hasFloorMat = false
     var arcCenter3D: Vec3? = null
     var arcRadiusUnits = 0f
@@ -157,6 +158,7 @@ internal data class HumanAvatarPose(
     val propSecondaryStart: Offset? = null,
     val propSecondaryEnd: Offset? = null,
     val propDepth: Float = 0f,
+    val wallPanelCorners: List<Offset> = emptyList(),
     val floorMatCorners: List<Offset> = emptyList(),
     val arcCenter: Offset? = null,
     val arcRadius: Float = 0f,
@@ -271,13 +273,19 @@ internal fun computeHumanPose(
 
     val floorMat2D = if (draft.hasFloorMat) {
         listOf(
-            projectPoint(Vec3(-0.62f, 0f, 1.10f)).first,
-            projectPoint(Vec3(0.62f, 0f, 1.10f)).first,
-            projectPoint(Vec3(0.62f, 0f, -1.22f)).first,
-            projectPoint(Vec3(-0.62f, 0f, -1.22f)).first
+            projectPoint(Vec3(-0.62f, 0f, 1.12f)).first,
+            projectPoint(Vec3(0.62f, 0f, 1.12f)).first,
+            projectPoint(Vec3(0.62f, 0f, -1.24f)).first,
+            projectPoint(Vec3(-0.62f, 0f, -1.24f)).first
         )
     } else {
         emptyList()
+    }
+    val wallPanel2D = draft.wallPanelCorners3D.map { projectPoint(it).first }
+    val wallPanelDepth = if (draft.wallPanelCorners3D.isNotEmpty()) {
+        draft.wallPanelCorners3D.map { projectPoint(it).second }.average().toFloat()
+    } else {
+        0f
     }
 
     val projectedCallouts = draft.callouts3D.map { (pos3D, label, primary) ->
@@ -348,7 +356,8 @@ internal fun computeHumanPose(
         propLineEnd = propEnd2D?.first,
         propSecondaryStart = prop2Start2D,
         propSecondaryEnd = prop2End2D,
-        propDepth = ((propStart2D?.second ?: 0f) + (propEnd2D?.second ?: 0f)) * 0.5f,
+        propDepth = if (draft.wallPanelCorners3D.isNotEmpty()) wallPanelDepth else ((propStart2D?.second ?: 0f) + (propEnd2D?.second ?: 0f)) * 0.5f,
+        wallPanelCorners = wallPanel2D,
         floorMatCorners = floorMat2D,
         arcCenter = arcCenter2D,
         arcRadius = unit * draft.arcRadiusUnits * (0.55f + 0.45f * profileTurn),

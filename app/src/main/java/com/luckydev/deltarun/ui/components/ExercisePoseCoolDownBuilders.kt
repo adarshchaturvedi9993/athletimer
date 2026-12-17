@@ -99,11 +99,15 @@ internal fun PoseSkeletonDraft.applyCoolDownPose(
             secondaryFocus3D = backAnkle
             callouts3D += Triple(Vec3(backAnkle.x, backAnkle.y + 0.34f, backAnkle.z), if (isLeftActive) "L HEEL FLAT" else "R HEEL FLAT", true)
             callouts3D += Triple(Vec3(frontKnee.x, frontKnee.y + 0.20f, frontKnee.z), if (isLeftActive) "R KNEE BENT" else "L KNEE BENT", false)
-            // Wall uprights on left & right of hands
-            propStart3D = Vec3(0.45f, 0f, wallZ)
-            propEnd3D = Vec3(0.45f, 2.15f, wallZ)
-            prop2Start3D = Vec3(-0.45f, 0f, wallZ)
-            prop2End3D = Vec3(-0.45f, 2.15f, wallZ)
+            // Sculpted architectural studio wall panel with grab-rail
+            wallPanelCorners3D = listOf(
+                Vec3(-0.62f, 0f, wallZ),
+                Vec3(0.62f, 0f, wallZ),
+                Vec3(0.62f, 2.24f, wallZ),
+                Vec3(-0.62f, 2.24f, wallZ)
+            )
+            propStart3D = Vec3(-0.46f, lHand.y - 0.04f, wallZ - 0.02f)
+            propEnd3D = Vec3(0.46f, rHand.y - 0.04f, wallZ - 0.02f)
             breathingProgress = breath
             shadowSpread = 1.38f
         }
@@ -221,19 +225,19 @@ internal fun PoseSkeletonDraft.applyCoolDownPose(
             lHip = Vec3(0.135f, pelvis.y, pelvis.z)
             rHip = Vec3(-0.135f, pelvis.y, pelvis.z)
 
-            lKnee = Vec3(lHip.x, 0.62f, lHip.z + 0.04f)
+            lKnee = Vec3(lHip.x, 0.62f, lHip.z + 0.08f)
             lAnkle = Vec3(lHip.x, 0.06f, lHip.z + 0.02f)
             lToe = Vec3(lHip.x, 0.03f, lAnkle.z + 0.21f)
 
-            rKnee = Vec3(rHip.x, 0.62f, rHip.z + 0.04f)
+            rKnee = Vec3(rHip.x, 0.62f, rHip.z + 0.08f)
             rAnkle = Vec3(rHip.x, 0.06f, rHip.z + 0.02f)
             rToe = Vec3(rHip.x, 0.03f, rAnkle.z + 0.21f)
 
             val hangDist = 0.58f + fold * 0.24f
-            lHand = Vec3(lShoulder.x, (lShoulder.y - hangDist).coerceAtLeast(0.06f), lShoulder.z + 0.06f)
-            rHand = Vec3(rShoulder.x, (rShoulder.y - hangDist).coerceAtLeast(0.06f), rShoulder.z + 0.06f)
-            lElbow = Vec3(lShoulder.x, (lShoulder.y + lHand.y) * 0.5f, (lShoulder.z + lHand.z) * 0.5f)
-            rElbow = Vec3(rShoulder.x, (rShoulder.y + rHand.y) * 0.5f, (rShoulder.z + rHand.z) * 0.5f)
+            lHand = Vec3(lShoulder.x, (lShoulder.y - hangDist).coerceAtLeast(0.06f), lShoulder.z + 0.07f)
+            rHand = Vec3(rShoulder.x, (rShoulder.y - hangDist).coerceAtLeast(0.06f), rShoulder.z + 0.07f)
+            lElbow = Vec3(lShoulder.x + 0.045f, (lShoulder.y + lHand.y) * 0.5f, (lShoulder.z + lHand.z) * 0.5f + 0.035f)
+            rElbow = Vec3(rShoulder.x - 0.045f, (rShoulder.y + rHand.y) * 0.5f, (rShoulder.z + rHand.z) * 0.5f + 0.035f)
 
             hlLeftArm = true
             hlRightArm = true

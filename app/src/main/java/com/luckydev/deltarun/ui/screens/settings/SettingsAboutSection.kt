@@ -1,5 +1,6 @@
 package com.luckydev.deltarun.ui.screens.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,20 +10,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,33 +57,60 @@ internal fun SettingsAboutSection(
     onOpenPrivacyOptions: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
+    val context = LocalContext.current
+    val connectOpenError = stringResource(R.string.connect_open_error)
     SettingsSection(title = stringResource(R.string.settings_section_about)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 10.dp)
         ) {
-            DeltaRunMark(
-                accentColor = colors.accent,
-                secondaryColor = colors.secondaryAccent,
-                modifier = Modifier.size(44.dp)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.app_name).uppercase(),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = BebasNeueFontFamily,
-                        fontSize = 22.sp,
-                        letterSpacing = 1.8.sp,
-                        color = colors.primaryText
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                DeltaRunMark(
+                    accentColor = colors.accent,
+                    secondaryColor = colors.secondaryAccent,
+                    modifier = Modifier.size(44.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.app_name).uppercase(),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = BebasNeueFontFamily,
+                            fontSize = 22.sp,
+                            letterSpacing = 1.8.sp,
+                            color = colors.primaryText
+                        )
                     )
-                )
-                Text(
-                    text = stringResource(R.string.about_designed_by),
-                    style = MaterialTheme.typography.labelLarge.copy(color = colors.secondaryAccent)
-                )
+                    Text(
+                        text = stringResource(R.string.about_designed_by),
+                        style = MaterialTheme.typography.labelLarge.copy(color = colors.secondaryAccent)
+                    )
+                }
+            }
+            Surface(
+                color = colors.surfaceSubtle,
+                shape = CircleShape,
+                border = BorderStroke(0.5.dp, colors.hairline)
+            ) {
+                IconButton(
+                    onClick = { openInstagramProfile(context, connectOpenError) },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_instagram_button")
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_instagram_logo),
+                        contentDescription = stringResource(R.string.instagram_profile_desc),
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
         AboutInfoRow(

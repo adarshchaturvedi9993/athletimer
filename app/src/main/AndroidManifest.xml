@@ -146,6 +146,10 @@
             android:foregroundServiceType="location" />
 
         <receiver
+            android:name=".health.DailyHealthSyncReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.DeltaRunWidgetProvider"
             android:exported="true"
             android:label="@string/widget_compact_name">

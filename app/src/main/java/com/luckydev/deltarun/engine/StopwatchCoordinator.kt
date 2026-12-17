@@ -12,6 +12,7 @@ import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.domain.model.ThemeMode
+import com.luckydev.deltarun.health.DailyHealthSyncScheduler
 import com.luckydev.deltarun.health.HealthConnectManager
 import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.location.BackgroundReadinessState
@@ -189,6 +190,8 @@ class StopwatchCoordinator(
     fun refreshHealthConnectStatus() = integrations.refreshHealthConnectStatus()
     fun syncAllHistoryToHealthConnect(sessions: List<StopwatchSession>) =
         integrations.syncAllHistoryToHealthConnect(sessions)
+    fun syncSingleSessionToHealthConnect(session: StopwatchSession) =
+        integrations.syncSingleSessionToHealthConnect(session)
     fun logHydrationMl(amountMl: Int): Job = integrations.logHydrationMl(amountMl)
     fun logWeightKg(weightKg: Double) = integrations.logWeightKg(weightKg)
     fun openHealthConnectSettings(context: Context) = integrations.openHealthConnectSettings(context)
@@ -423,6 +426,7 @@ class StopwatchCoordinator(
     }
 
     fun onAppForegrounded() {
+        DailyHealthSyncScheduler.scheduleDailySyncAt11Pm(appContext)
         offlineMapRepository.refreshNetworkState()
         val status = engine.snapshot().status
         if ((status == StopwatchStatus.READY || status == StopwatchStatus.COMPLETED) &&

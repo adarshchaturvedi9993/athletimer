@@ -216,7 +216,6 @@ fun PermissionsScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
             .testTag("permissions_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -287,10 +286,8 @@ fun PermissionsScreen(
                 }
             }
 
-            Surface(
-                color = colors.surfaceSubtle,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(0.5.dp, colors.hairline),
+            com.luckydev.deltarun.ui.components.GlassCard(
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -393,10 +390,10 @@ private fun PermissionStatusCard(
         if (item.granted) R.string.permissions_status_granted else R.string.permissions_status_denied
     )
 
-    Surface(
-        color = colors.cardBackground,
+    com.luckydev.deltarun.ui.components.GlassCard(
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.5.dp, colors.hairline),
+        highlighted = item.granted,
+        accentColor = grantedColor,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(

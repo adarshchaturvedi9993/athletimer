@@ -71,7 +71,9 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.config.DistributionChannel
 import com.luckydev.deltarun.config.LocalDistributionChannel
 import com.luckydev.deltarun.diagnostics.FeedbackComposer
+import com.luckydev.deltarun.ui.components.DeltaRunAtmosphericCanvas
 import com.luckydev.deltarun.ui.components.DeltaRunMark
+import com.luckydev.deltarun.ui.components.GlassCard
 import com.luckydev.deltarun.ui.legal.LegalCatalog
 import com.luckydev.deltarun.ui.legal.LegalConfig
 import com.luckydev.deltarun.ui.legal.LegalDocumentType
@@ -98,10 +100,10 @@ fun LegalDocumentScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
             .testTag("legal_screen_${docType.name.lowercase()}"),
         contentAlignment = Alignment.TopCenter
     ) {
+        DeltaRunAtmosphericCanvas()
         Column(
             modifier = Modifier
                 .widthIn(max = 620.dp)
@@ -178,10 +180,8 @@ fun LegalDocumentScreen(
                 } else {
                     stringResource(section.bodyRes)
                 }
-                Surface(
-                    color = colors.cardBackground,
+                GlassCard(
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, colors.divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -309,10 +309,8 @@ private fun OpenSourceAttributionCard(
     onOpenLink: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    Surface(
-        color = colors.cardBackground,
+    GlassCard(
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, colors.divider),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -450,14 +448,14 @@ fun LegalOnboardingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(24.dp)
             .testTag("legal_onboarding_screen"),
         contentAlignment = Alignment.Center
     ) {
+        DeltaRunAtmosphericCanvas()
         Column(
             modifier = Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(24.dp)
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
@@ -482,10 +480,8 @@ fun LegalOnboardingScreen(
                 textAlign = TextAlign.Center
             )
 
-            Surface(
-                color = colors.surfaceSubtle,
+            GlassCard(
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(0.5.dp, colors.hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -510,10 +506,9 @@ fun LegalOnboardingScreen(
                 }
             }
 
-            Surface(
-                color = colors.cardBackground,
+            GlassCard(
                 shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, colors.divider),
+                elevated = true,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
