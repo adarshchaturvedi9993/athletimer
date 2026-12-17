@@ -125,6 +125,31 @@ class ShareHighlightsAndExportTest {
         assertTrue(caption.contains("MORNING 5K"))
         assertTrue(caption.contains("[PERSONAL BEST]"))
         assertTrue(caption.contains("#DeltaRun"))
+
+        val targetMetData = HighlightShareData(
+            sessionId = 101L,
+            distance = SprintDistance.CUSTOM,
+            elapsedTimeMs = 230_000L,
+            timestampMs = 1_733_600_000_000L,
+            distanceMeters = 1050,
+            distanceCm = 105_000L,
+            targetMeters = 1000,
+            targetTimeSeconds = 240,
+            avgPaceSecPerKm = 219,
+            isPersonalBest = false
+        )
+        assertEquals("TARGET 1000M", targetMetData.modeBadgeLabel)
+        val targetBmp = RunHighlightBitmapRenderer.render(
+            context = context,
+            data = targetMetData,
+            config = HighlightShareConfig(
+                theme = HighlightCardTheme.EDITORIAL_CREAM,
+                aspectRatio = HighlightAspectRatio.FEED_4_5
+            ),
+            scaleFactor = 0.5f
+        )
+        assertEquals(540, targetBmp.width)
+        targetBmp.recycle()
     }
 
     @Test

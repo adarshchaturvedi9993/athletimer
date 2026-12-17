@@ -49,11 +49,9 @@ internal fun HomeTelemetryMetricsCard(
     val colors = LocalDeltaRunColors.current
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isTight = (maxWidth / 3f) < 106.dp
-        Surface(
+        com.luckydev.deltarun.ui.components.GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = colors.cardBackground,
-            border = BorderStroke(0.5.dp, colors.hairline)
+            shape = RoundedCornerShape(20.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -68,7 +66,7 @@ internal fun HomeTelemetryMetricsCard(
                         isTight = isTight,
                         modifier = Modifier.weight(1f)
                     )
-                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
                     TelemetryStatCell(
                         label = stringResource(R.string.gps_pace_label),
                         value = stringResource(
@@ -79,7 +77,7 @@ internal fun HomeTelemetryMetricsCard(
                         isTight = isTight,
                         modifier = Modifier.weight(1f)
                     )
-                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
                     TelemetryStatCell(
                         label = stringResource(R.string.gps_avg_pace_label),
                         value = stringResource(
@@ -92,7 +90,7 @@ internal fun HomeTelemetryMetricsCard(
                     )
                 }
 
-                HorizontalDivider(color = colors.hairline, thickness = 0.5.dp)
+                HorizontalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
 
                 Row(
                     modifier = Modifier
@@ -106,7 +104,7 @@ internal fun HomeTelemetryMetricsCard(
                         isTight = isTight,
                         modifier = Modifier.weight(1f)
                     )
-                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
                     TelemetryStatCell(
                         label = if (gpsTelemetry.stepsCount > 0) {
                             stringResource(R.string.telemetry_cadence_steps_format, gpsTelemetry.stepsCount)
@@ -118,7 +116,7 @@ internal fun HomeTelemetryMetricsCard(
                         isTight = isTight,
                         modifier = Modifier.weight(1f)
                     )
-                    VerticalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
                     TelemetryStatCell(
                         label = stringResource(R.string.telemetry_elev_kcal_label),
                         value = stringResource(
@@ -147,18 +145,18 @@ private fun TelemetryStatCell(
     val colors = LocalDeltaRunColors.current
     Column(
         modifier = modifier
-            .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 11.dp),
+            .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = label,
             style = TextStyle(
                 fontFamily = PlusJakartaFontFamily,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.secondaryText,
                 fontSize = if (isTight) 8.5.sp else 9.5.sp,
-                letterSpacing = 0.6.sp
+                letterSpacing = 0.7.sp
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -167,11 +165,15 @@ private fun TelemetryStatCell(
             text = value,
             style = TextStyle(
                 fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (isTight) 13.sp else 15.sp,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (isTight) 14.sp else 16.sp,
                 letterSpacing = (-0.2).sp,
                 fontFeatureSettings = "tnum",
-                color = if (highlight && colors.isDark) colors.accent else colors.primaryText
+                color = when {
+                    highlight && colors.isDark -> colors.accent
+                    highlight -> colors.brandAccent
+                    else -> colors.primaryText
+                }
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -191,18 +193,17 @@ internal fun HomeLiveMapCard(
     onExpandMap: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    Surface(
+    com.luckydev.deltarun.ui.components.GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(20.dp),
+        highlighted = isRunning
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(190.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(20.dp))
             ) {
                 RunMapView(
                     points = gpsTelemetry.routePoints,
@@ -232,8 +233,12 @@ internal fun HomeLiveMapCard(
                 ) {
                     gpsTelemetry.splits.forEach { split ->
                         Surface(
-                            color = colors.surfaceSubtle,
-                            shape = RoundedCornerShape(10.dp)
+                            color = colors.glassFillSubtle,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                0.75.dp,
+                                com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
+                            )
                         ) {
                             Text(
                                 text = stringResource(
@@ -243,7 +248,7 @@ internal fun HomeLiveMapCard(
                                 ),
                                 style = TextStyle(
                                     fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp,
                                     fontFeatureSettings = "tnum",
                                     color = colors.primaryText

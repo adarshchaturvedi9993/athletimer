@@ -21,6 +21,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,7 @@ import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Composable
 internal fun LongRunTelemetryDeck(
@@ -94,14 +96,12 @@ internal fun LongRunTelemetryDeck(
             .testTag("long_run_telemetry_deck"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
+        com.luckydev.deltarun.ui.components.GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.cardBackground,
-            border = BorderStroke(
-                width = if (isRunning) 1.dp else 0.5.dp,
-                color = if (isRunning) colors.accent.copy(alpha = 0.55f) else colors.hairline
-            )
+            shape = RoundedCornerShape(22.dp),
+            elevated = true,
+            highlighted = isRunning,
+            tintOverlay = if (isRunning) colors.brandAccent.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent
         ) {
             Column(
                 modifier = Modifier
@@ -248,12 +248,20 @@ internal fun LongRunTelemetryDeck(
                         )
 
                         if (hasDistanceGoal && uiState.customTargetTimeSeconds > 0 && uiState.targetPaceSecPerKm > 0) {
+                            val activePaceSecPerKm = gpsTelemetry.currentPaceSecPerKm.takeIf { it > 0 }
+                                ?: gpsTelemetry.avgPaceSecPerKm
+                            val projectedFinishMs = if (!uiState.targetReached && remainingCm > 0L && activePaceSecPerKm > 0) {
+                                uiState.elapsedMs + ((remainingCm / 100_000.0) * activePaceSecPerKm * 1000.0).roundToLong()
+                            } else {
+                                0L
+                            }
                             Spacer(modifier = Modifier.height(2.dp))
                             TargetPaceStatusBar(
                                 targetTimeSeconds = uiState.customTargetTimeSeconds,
                                 targetPaceSecPerKm = uiState.targetPaceSecPerKm,
                                 paceStatus = uiState.targetPaceStatus,
-                                paceDeltaSecPerKm = uiState.paceDeltaSecPerKm
+                                paceDeltaSecPerKm = uiState.paceDeltaSecPerKm,
+                                projectedFinishMs = projectedFinishMs
                             )
                         }
                     }
@@ -327,6 +335,7 @@ private fun GpsSignalChip(
         color = tint.copy(alpha = if (colors.isDark) 0.13f else 0.10f),
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = !gpsTelemetry.hasPermission, onClick = onRequestPermission)
     ) {
@@ -358,7 +367,8 @@ private fun TargetPaceStatusBar(
     targetTimeSeconds: Int,
     targetPaceSecPerKm: Int,
     paceStatus: TargetPaceStatus,
-    paceDeltaSecPerKm: Int
+    paceDeltaSecPerKm: Int,
+    projectedFinishMs: Long = 0L
 ) {
     val colors = LocalDeltaRunColors.current
     val (statusLabel, badgeColor) = when (paceStatus) {
@@ -383,6 +393,16 @@ private fun TargetPaceStatusBar(
             TimeFormatter.formatPace(targetPaceSecPerKm)
         )
     }
+    val goalDeltaText = stringResource(
+        R.string.target_goal_delta_format,
+        TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L),
+        deltaText
+    )
+    val rightSummary = if (projectedFinishMs > 0L) {
+        "$goalDeltaText · ${stringResource(R.string.target_eta_format, TimeFormatter.formatDurationCompact(projectedFinishMs))}"
+    } else {
+        goalDeltaText
+    }
 
     Row(
         modifier = Modifier
@@ -400,21 +420,17 @@ private fun TargetPaceStatusBar(
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = if (!colors.isDark && badgeColor != colors.danger) colors.primaryText else badgeColor,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 10.sp
+                    fontSize = 10.5.sp
                 ),
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
             )
         }
         Text(
-            text = stringResource(
-                R.string.target_goal_delta_format,
-                TimeFormatter.formatDurationCompact(targetTimeSeconds * 1000L),
-                deltaText
-            ),
+            text = rightSummary,
             style = MaterialTheme.typography.labelSmall.copy(
                 color = colors.secondaryText,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp
+                fontSize = 10.5.sp
             )
         )
     }

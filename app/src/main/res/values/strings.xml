@@ -1381,4 +1381,43 @@
     <string name="transfer_error_corrupted">The selected file is corrupted, incomplete, or not a valid DeltaRun backup. Existing data was not modified.</string>
     <string name="transfer_error_open_file">Unable to open the selected file.</string>
     <string name="transfer_error_failed">The operation could not be completed. Existing data was not modified.</string>
+
+    <!-- Athletic Polish, Onboarding, Analytics & Responsive Upgrades -->
+    <string name="legal_onboarding_feature_timing_title">Millisecond Chronograph</string>
+    <string name="legal_onboarding_feature_timing_desc">Hardware volume-key sprint timing, reaction start cues, and live PB deltas.</string>
+    <string name="legal_onboarding_feature_gps_title">GPS Route &amp; Pacer</string>
+    <string name="legal_onboarding_feature_gps_desc">Sub-meter route traces, offline OpenFreeMap terrain, and target pace coaching.</string>
+    <string name="legal_onboarding_feature_private_title">Private Offline Storage</string>
+    <string name="legal_onboarding_feature_private_desc">Runs stay on-device with optional Health Connect sync and GPX/CSV/JSON export.</string>
+
+    <string name="permissions_readiness_label">Track &amp; Background Readiness</string>
+    <string name="history_filtered_empty_title">NO MATCHING SESSIONS</string>
+    <string name="history_filtered_empty_subtitle">No sessions match the selected distance filter. Reset filters to see all logged runs.</string>
+    <string name="target_achieved_short">TARGET MET</string>
+    <string name="history_target_goal_format">Goal: %1$s</string>
+    <string name="stats_workouts_error_title">Sync attention needed</string>
+    <string name="stats_workouts_retry_cta">Retry</string>
+    <string name="settings_map_offline_hint">Offline mode: cached regions remain usable on live runs without cellular data.</string>
+    <string name="settings_map_failed_hint">Map cache interrupted. Check connectivity and retry download from the map panel.</string>
+
+    <string name="stopwatch_pb_benchmark_format">PB %1$s</string>
+    <string name="stopwatch_delta_ahead_format">-%1$s VS PB</string>
+    <string name="stopwatch_delta_behind_format">+%1$s VS PB</string>
+    <string name="custom_pace_presets_label">1-Tap Pace Presets</string>
+    <string name="custom_pace_preset_format">%1$s/km</string>
+    <string name="custom_goal_summary_format">%1$s · %2$s · %3$s/km (%4$s)</string>
+    <string name="target_eta_format">ETA %1$s</string>
+    <string name="target_eta_on_track">On pace</string>
+
+    <string name="pro_avg_speed_label">AVG SPEED</string>
+    <string name="pro_avg_pace_label">AVG PACE</string>
+    <string name="pro_form_trend_delta_plus">+%1$d%% FORM</string>
+    <string name="pro_form_trend_delta_minus">%1$d%% FORM</string>
+    <string name="pro_mix_label">TRAINING MIX</string>
+    <string name="pro_mix_counts_format">%1$d Sprint · %2$d Endurance</string>
+    <string name="stats_period_avg_steps_format">Avg %1$s/day · %2$d goal days</string>
+    <string name="stats_period_avg_dist_format">Avg %1$s/day · %2$d goal days</string>
+    <string name="stats_period_avg_cal_format">Avg %1$s kcal/day · %2$d goal days</string>
+    <string name="stats_period_avg_min_format">Avg %1$d min/day · %2$d goal days</string>
+    <string name="stats_discipline_empty_hint">Log sprints or GPS runs to see your discipline breakdown.</string>
 </resources>

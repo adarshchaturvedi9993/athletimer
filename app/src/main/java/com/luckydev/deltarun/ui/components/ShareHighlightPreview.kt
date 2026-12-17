@@ -75,13 +75,13 @@ internal fun ShareHighlightTemplateGrid(
     val unlockedProCount = proTemplates.count { unlockedTemplateIds.contains(it.id) }
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Adaptive(minSize = 156.dp),
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "header_free", span = { GridItemSpan(2) }) {
+        item(key = "header_free", span = { GridItemSpan(maxLineSpan) }) {
             StudioGroupHeader(
                 title = stringResource(R.string.share_templates_free_group),
                 trailingBadge = stringResource(R.string.share_template_free_badge)
@@ -101,7 +101,7 @@ internal fun ShareHighlightTemplateGrid(
             )
         }
 
-        item(key = "header_pro", span = { GridItemSpan(2) }) {
+        item(key = "header_pro", span = { GridItemSpan(maxLineSpan) }) {
             Box(modifier = Modifier.padding(top = 8.dp)) {
                 StudioGroupHeader(
                     title = stringResource(R.string.share_templates_pro_group),
@@ -291,7 +291,7 @@ private fun TemplateGalleryTile(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color.White,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 letterSpacing = 0.5.sp
                             )
                         )
@@ -323,7 +323,7 @@ private fun TemplateGalleryTile(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = EmeraldMintText,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 letterSpacing = 0.5.sp
                             )
                         )

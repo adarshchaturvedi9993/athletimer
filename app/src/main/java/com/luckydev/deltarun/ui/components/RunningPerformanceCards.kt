@@ -55,13 +55,12 @@ fun PerformancePredictionsCard(
 ) {
     val colors = LocalDeltaRunColors.current
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_predictions_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp),
+        highlighted = predictions.isNotEmpty()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -83,8 +82,9 @@ fun PerformancePredictionsCard(
 
             if (predictions.isEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.surfaceSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.glassFillSubtle,
+                    border = BorderStroke(0.75.dp, rememberGlassBorderBrush()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -220,9 +220,13 @@ fun WeeklyGoalsAndEffortRow(
                 .fillMaxHeight()
                 .minimumInteractiveComponentSize()
                 .testTag("stats_weekly_goal_card"),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.cardBackground,
-            border = BorderStroke(0.5.dp, colors.hairline)
+            shape = RoundedCornerShape(22.dp),
+            color = colors.glassFill,
+            shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+            border = BorderStroke(
+                width = if (progress.weeklyRunsProgress >= 1f) 1.15.dp else 0.85.dp,
+                brush = rememberGlassBorderBrush(highlighted = progress.weeklyRunsProgress >= 1f)
+            )
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -320,14 +324,13 @@ fun WeeklyGoalsAndEffortRow(
         }
 
         // Right: Relative Effort Card
-        Surface(
+        GlassCard(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .testTag("stats_relative_effort_card"),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.cardBackground,
-            border = BorderStroke(0.5.dp, colors.hairline)
+            shape = RoundedCornerShape(22.dp),
+            highlighted = progress.currentWeekEffort > progress.previousWeekEffort && progress.currentWeekEffort > 0
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),

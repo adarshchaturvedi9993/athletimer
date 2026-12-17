@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import com.luckydev.deltarun.R
+import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.util.DeltaRunLog
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -184,6 +185,16 @@ internal object ShareRendererDrawingHelpers {
                 setShadowLayer(8f * s, 0f, 2f * s, ShareImagePalette.ShadowTextSticker)
             }
         }
+        val isTargetMet = !data.isPersonalBest && data.distance == SprintDistance.CUSTOM && (
+            (data.targetMeters > 0 && data.targetTimeSeconds > 0 &&
+                data.effectiveDistanceCm >= data.targetMeters.toLong() * 100L &&
+                data.elapsedTimeMs in 1L..(data.targetTimeSeconds.toLong() * 1000L)) ||
+            (data.targetMeters > 0 && data.targetTimeSeconds <= 0 &&
+                data.effectiveDistanceCm >= data.targetMeters.toLong() * 100L) ||
+            (data.targetMeters <= 0 && data.targetTimeSeconds > 0 &&
+                data.elapsedTimeMs >= data.targetTimeSeconds.toLong() * 1000L)
+        )
+
         if (data.isPersonalBest) {
             val pbLabel = context.getString(R.string.personal_best_badge)
             val pbTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -210,6 +221,41 @@ internal object ShareRendererDrawingHelpers {
             )
 
             val availW = pbRect.left - pillRect.right - 24f * s
+            if (availW > 180f * s) {
+                val shortDate = TimeFormatter.formatDateUpper(data.timestampMs)
+                val dw = datePaint.measureText(shortDate)
+                if (dw <= availW) {
+                    canvas.drawText(shortDate, pillRect.right + 16f * s, pillRect.centerY() + 8f * s, datePaint)
+                }
+            }
+        } else if (isTargetMet) {
+            val achievedLabel = context.getString(R.string.target_achieved_short)
+            val achievedTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = displayFont
+                textSize = 26f * s
+                letterSpacing = 0.06f
+                color = ShareImagePalette.HealthLiveText
+            }
+            val achievedW = achievedTextPaint.measureText(achievedLabel) + 38f * s
+            val achievedRect = RectF(right - achievedW, top, right, top + pillH)
+            val achievedBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ShareImagePalette.HealthLiveBg
+            }
+            val achievedBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2f * s
+                color = ShareImagePalette.HealthLiveText
+            }
+            canvas.drawRoundRect(achievedRect, pillH / 2f, pillH / 2f, achievedBg)
+            canvas.drawRoundRect(achievedRect, pillH / 2f, pillH / 2f, achievedBorder)
+            canvas.drawText(
+                achievedLabel,
+                achievedRect.left + 19f * s,
+                achievedRect.centerY() + 9f * s,
+                achievedTextPaint
+            )
+
+            val availW = achievedRect.left - pillRect.right - 24f * s
             if (availW > 180f * s) {
                 val shortDate = TimeFormatter.formatDateUpper(data.timestampMs)
                 val dw = datePaint.measureText(shortDate)

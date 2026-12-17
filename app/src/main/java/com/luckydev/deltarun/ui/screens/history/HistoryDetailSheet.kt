@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -35,6 +36,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -123,29 +125,84 @@ internal fun HistorySessionDetailSheet(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (isPersonalBest) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(colors.accent)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
-                            contentDescription = stringResource(R.string.personal_best_badge),
-                            tint = if (colors.isDark) colors.background else Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.personal_best_badge),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (colors.isDark) colors.background else Color.White,
-                                fontWeight = FontWeight.Bold
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (isTargetRunAchieved(session)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.success.copy(alpha = 0.16f))
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Flag,
+                                contentDescription = stringResource(R.string.target_achieved_short),
+                                tint = colors.success,
+                                modifier = Modifier.size(12.dp)
                             )
-                        )
+                            Text(
+                                text = stringResource(R.string.target_achieved_short),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.success,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
                     }
+                    if (isPersonalBest) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.accent)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = stringResource(R.string.personal_best_badge),
+                                tint = if (colors.isDark) colors.background else Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.personal_best_badge),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = if (colors.isDark) colors.background else Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (session.distance == SprintDistance.CUSTOM && (session.targetMeters > 0 || session.targetTimeSeconds > 0)) {
+                val goalParts = buildList {
+                    if (session.targetMeters > 0) {
+                        add(TimeFormatter.formatKilometers(session.targetMeters))
+                    }
+                    if (session.targetTimeSeconds > 0) {
+                        add(TimeFormatter.formatDurationCompact(session.targetTimeSeconds * 1000L))
+                    }
+                }.joinToString(" · ")
+                Surface(
+                    color = colors.surfaceSubtle,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.5.dp, colors.hairline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_target_goal_format, goalParts),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = colors.secondaryAccent,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
                 }
             }
 

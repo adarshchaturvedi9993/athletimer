@@ -68,16 +68,23 @@ internal fun RunTrackingHeroCard(
     val colors = LocalDeltaRunColors.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
+        shape = RoundedCornerShape(22.dp),
+        color = colors.glassFillElevated,
+        shadowElevation = if (colors.isDark) 0.dp else 4.dp,
         border = BorderStroke(
-            width = if (isRunning) 1.dp else 0.5.dp,
-            color = when {
+            width = if (isRunning) 1.15.dp else 0.85.dp,
+            brush = when {
                 targetMeters != null && uiState.targetPaceStatus == TargetPaceStatus.SLOWER && isRunning ->
-                    colors.danger.copy(alpha = 0.75f)
+                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
+                        highlighted = true,
+                        accentColor = colors.danger
+                    )
                 isRunning ->
-                    colors.accent.copy(alpha = if (settings.animationsEnabled) 0.35f + livePulse * 0.35f else 0.65f)
-                else -> colors.hairline
+                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
+                        highlighted = true,
+                        accentColor = colors.accent.copy(alpha = if (settings.animationsEnabled) 0.45f + livePulse * 0.45f else 0.8f)
+                    )
+                else -> com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
             }
         )
     ) {

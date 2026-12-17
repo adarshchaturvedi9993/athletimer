@@ -153,8 +153,13 @@ internal fun HomeHeaderBar(
             }
 
             Surface(
-                color = colors.surfaceSubtle,
+                color = colors.glassFillSubtle,
                 shape = CircleShape,
+                border = BorderStroke(
+                    0.85.dp,
+                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
+                ),
+                shadowElevation = if (colors.isDark) 0.dp else 2.dp,
                 modifier = Modifier.minimumInteractiveComponentSize()
             ) {
                 IconButton(
@@ -190,31 +195,40 @@ internal fun HomeHeaderBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                color = animatedPermTint.copy(alpha = if (colors.isDark) 0.13f else 0.10f),
-                shape = RoundedCornerShape(10.dp),
+                color = animatedPermTint.copy(alpha = if (colors.isDark) 0.16f else 0.12f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    0.85.dp,
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        colors = listOf(
+                            animatedPermTint.copy(alpha = 0.55f),
+                            animatedPermTint.copy(alpha = 0.16f)
+                        )
+                    )
+                ),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onOpenBackgroundPermissions)
                     .testTag("home_permission_status_pill")
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         imageVector = if (allReady) Icons.Filled.GppGood else Icons.Filled.SecurityUpdateWarning,
                         contentDescription = permLabel,
                         tint = animatedPermTint,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = permLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = if (allReady && !colors.isDark) colors.primaryText else animatedPermTint,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.4.sp
                         ),
                         maxLines = 1
@@ -223,31 +237,35 @@ internal fun HomeHeaderBar(
             }
 
             Surface(
-                color = colors.surfaceSubtle,
-                shape = RoundedCornerShape(10.dp),
+                color = colors.glassFillSubtle,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    0.85.dp,
+                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
+                ),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onOpenVolumeMusicPrompt)
                     .testTag("home_volume_status_pill")
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         imageVector = volIcon,
                         contentDescription = volLabel,
                         tint = animatedVolTint,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = volLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = colors.primaryText.copy(alpha = 0.88f),
+                            color = colors.primaryText.copy(alpha = 0.92f),
                             fontWeight = FontWeight.Medium,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.3.sp
                         ),
                         maxLines = 1
@@ -266,7 +284,7 @@ internal fun VolumeFeedbackBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(32.dp),
+            .height(34.dp),
         contentAlignment = Alignment.Center
     ) {
         AnimatedVisibility(
@@ -286,9 +304,13 @@ internal fun VolumeFeedbackBanner(
                 null -> ""
             }
             Surface(
-                color = colors.surfaceElevated,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.40f)),
+                color = colors.glassFillElevated,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    0.9.dp,
+                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(highlighted = true)
+                ),
+                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
                 modifier = Modifier.testTag("volume_feedback_banner")
             ) {
                 Text(
@@ -298,7 +320,7 @@ internal fun VolumeFeedbackBanner(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.3.sp
                     ),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp)
                 )
             }
         }
@@ -332,22 +354,22 @@ internal fun StatusPill(
         StopwatchStatus.READY -> Triple(
             stringResource(R.string.status_ready),
             colors.secondaryText,
-            colors.surfaceSubtle
+            colors.glassFillSubtle
         )
         StopwatchStatus.RUNNING -> Triple(
             stringResource(R.string.status_running),
             colors.success,
-            colors.success.copy(alpha = if (colors.isDark) 0.14f else 0.10f)
+            colors.success.copy(alpha = if (colors.isDark) 0.18f else 0.14f)
         )
         StopwatchStatus.PAUSED -> Triple(
             stringResource(R.string.status_paused),
             colors.warning,
-            colors.warning.copy(alpha = if (colors.isDark) 0.14f else 0.10f)
+            colors.warning.copy(alpha = if (colors.isDark) 0.18f else 0.14f)
         )
         StopwatchStatus.COMPLETED -> Triple(
             stringResource(R.string.status_completed),
             colors.accent,
-            colors.accent.copy(alpha = 0.14f)
+            colors.accent.copy(alpha = 0.16f)
         )
     }
 
@@ -355,16 +377,25 @@ internal fun StatusPill(
         Surface(
             color = containerColor,
             shape = CircleShape,
+            border = BorderStroke(
+                0.8.dp,
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(
+                        dotColor.copy(alpha = 0.55f),
+                        colors.glassRimBottom
+                    )
+                )
+            ),
             modifier = Modifier.testTag("stopwatch_status_pill")
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(
                             dotColor.copy(
@@ -376,8 +407,8 @@ internal fun StatusPill(
                     text = label,
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = colors.primaryText,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.9.sp
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
                     )
                 )
             }
@@ -398,8 +429,15 @@ internal fun StatusPill(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(colors.goldMedal)
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                colors = listOf(
+                                    colors.goldMedal,
+                                    colors.warning
+                                )
+                            )
+                        )
+                        .padding(horizontal = 11.dp, vertical = 4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.EmojiEvents,

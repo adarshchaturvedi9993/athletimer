@@ -58,13 +58,11 @@ fun BodyAndWellnessCard(
     val hrAccent = colors.danger
     val sleepAccent = colors.secondaryAccent
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_body_wellness_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -86,7 +84,8 @@ fun BodyAndWellnessCard(
                     Surface(
                         onClick = onRequestHealthConnect,
                         shape = RoundedCornerShape(10.dp),
-                        color = colors.surfaceSubtle,
+                        color = colors.glassFillSubtle,
+                        border = BorderStroke(0.75.dp, rememberGlassBorderBrush()),
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Text(
@@ -151,8 +150,9 @@ fun BodyAndWellnessCard(
 
             // Hydration tracker + one-tap logging
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colors.surfaceSubtle,
+                shape = RoundedCornerShape(16.dp),
+                color = colors.glassFillSubtle,
+                border = BorderStroke(0.75.dp, rememberGlassBorderBrush()),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -270,8 +270,9 @@ fun BodyAndWellnessCard(
 
             // Weight Check-in row
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colors.surfaceSubtle,
+                shape = RoundedCornerShape(16.dp),
+                color = colors.glassFillSubtle,
+                border = BorderStroke(0.75.dp, rememberGlassBorderBrush()),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -354,8 +355,9 @@ private fun VitalTile(
     val colors = LocalDeltaRunColors.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = colors.surfaceSubtle
+        shape = RoundedCornerShape(16.dp),
+        color = colors.glassFillSubtle,
+        border = BorderStroke(0.75.dp, rememberGlassBorderBrush())
     ) {
         Column(
             modifier = Modifier.padding(12.dp),

@@ -8,8 +8,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,14 +72,24 @@ fun DeltaRunMark(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .shadow(elevation = 2.dp, shape = CircleShape, clip = false)
+                .shadow(elevation = if (isActive) 6.dp else 3.dp, shape = CircleShape, clip = false)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isActive) 0.55f else 0.35f),
+                            accentColor.copy(alpha = if (isActive) 0.35f else 0.14f)
+                        )
+                    )
+                )
+                .padding(1.5.dp)
                 .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = R.drawable.deltarun_brand_logo_round),
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("deltarun_brand_mark_image")

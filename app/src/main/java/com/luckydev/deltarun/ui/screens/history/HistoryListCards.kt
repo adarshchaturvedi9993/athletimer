@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
@@ -67,17 +68,13 @@ internal fun HistoryRecordCard(
 ) {
     val colors = LocalDeltaRunColors.current
 
-    Surface(
+    com.luckydev.deltarun.ui.components.GlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            width = if (isPersonalBest) 1.dp else 0.5.dp,
-            color = if (isPersonalBest) colors.accent.copy(alpha = 0.45f) else colors.hairline
-        )
+        shape = RoundedCornerShape(22.dp),
+        highlighted = isPersonalBest
     ) {
         Column(
             modifier = Modifier
@@ -119,8 +116,35 @@ internal fun HistoryRecordCard(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    val targetAchieved = isTargetRunAchieved(session)
+                    if (targetAchieved) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.success.copy(alpha = 0.14f))
+                                .padding(horizontal = 7.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Flag,
+                                contentDescription = stringResource(R.string.target_achieved_short),
+                                tint = colors.success,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.target_achieved_short),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.success,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                )
+                            )
+                        }
+                    }
+
                     AnimatedVisibility(visible = isPersonalBest, enter = fadeIn()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -305,13 +329,11 @@ internal fun EmptyHistoryState(
     onShowAll: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    Surface(
+    com.luckydev.deltarun.ui.components.GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 18.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier
@@ -328,14 +350,18 @@ internal fun EmptyHistoryState(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = stringResource(R.string.history_empty_title),
+                text = stringResource(
+                    if (hasAnySessions) R.string.history_filtered_empty_title else R.string.history_empty_title
+                ),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     color = colors.primaryText
                 ),
                 textAlign = TextAlign.Center
             )
             Text(
-                text = stringResource(R.string.history_empty_subtitle),
+                text = stringResource(
+                    if (hasAnySessions) R.string.history_filtered_empty_subtitle else R.string.history_empty_subtitle
+                ),
                 style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
                 textAlign = TextAlign.Center
             )
@@ -379,31 +405,79 @@ internal fun EmptyHistoryState(
 @Composable
 internal fun LoadingHistoryState() {
     val colors = LocalDeltaRunColors.current
-    Surface(
+    com.luckydev.deltarun.ui.components.GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 14.dp)
             .testTag("history_loading_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
+                .padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CircularProgressIndicator(
-                color = colors.accent,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(30.dp)
-            )
-            Text(
-                text = stringResource(R.string.history_loading_label),
-                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CircularProgressIndicator(
+                    color = colors.accent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = stringResource(R.string.history_loading_label),
+                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+                )
+            }
+            repeat(2) {
+                Surface(
+                    color = colors.surfaceSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.35f)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(colors.divider.copy(alpha = 0.6f))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.65f)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(colors.divider.copy(alpha = 0.45f))
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+internal fun isTargetRunAchieved(session: StopwatchSession): Boolean {
+    if (session.distance != SprintDistance.CUSTOM) return false
+    val distGoal = session.targetMeters
+    val timeGoalSec = session.targetTimeSeconds
+    val distOk = if (distGoal > 0) {
+        if (session.distanceMeters > 0) session.distanceMeters >= distGoal else timeGoalSec > 0
+    } else {
+        true
+    }
+    val timeOk = if (timeGoalSec > 0) {
+        if (distGoal > 0) session.elapsedTimeMs <= timeGoalSec * 1000L
+        else session.elapsedTimeMs >= timeGoalSec * 1000L
+    } else {
+        true
+    }
+    return (distGoal > 0 || timeGoalSec > 0) && distOk && timeOk
 }

@@ -156,6 +156,7 @@ internal fun DeltaRunMainScaffold(
     val colors = LocalDeltaRunColors.current
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        com.luckydev.deltarun.ui.components.DeltaRunAtmosphericCanvas()
         val useRailLayout = maxWidth >= 720.dp
         val isOnSettingsSubRoute = activeRoute == ROUTE_PERMISSIONS || LegalDocumentType.isLegalRoute(activeRoute)
         val selectedTabRoute = if (isOnSettingsSubRoute) ROUTE_SETTINGS else activeRoute
@@ -187,7 +188,7 @@ internal fun DeltaRunMainScaffold(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = colors.background,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 Column {

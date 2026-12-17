@@ -1,5 +1,7 @@
 package com.luckydev.deltarun.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,7 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,6 +55,7 @@ import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun FitnessTrendChartCard(
@@ -88,13 +93,11 @@ fun FitnessTrendChartCard(
     }
     val selectedBucket = buckets.getOrNull(selectedIndex.coerceIn(0, (buckets.size - 1).coerceAtLeast(0)))
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_trend_chart_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -163,36 +166,76 @@ fun FitnessTrendChartCard(
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.surfaceSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.glassFillSubtle,
+                    border = BorderStroke(0.75.dp, rememberGlassBorderBrush()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(
-                            text = stringResource(
-                                R.string.chart_bucket_header_format,
-                                selectedBucket.fullLabel,
-                                selectedBucket.shortLabel
-                            ),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = colors.secondaryText,
-                                fontWeight = FontWeight.Medium
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.chart_bucket_header_format,
+                                    selectedBucket.fullLabel,
+                                    selectedBucket.shortLabel
+                                ),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = colors.secondaryText,
+                                    fontWeight = FontWeight.Medium
+                                )
                             )
-                        )
-                        Text(
-                            text = formattedVal,
-                            style = TextStyle(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                                color = colors.accent,
-                                fontFeatureSettings = "tnum"
+                            Text(
+                                text = formattedVal,
+                                style = TextStyle(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = colors.accent,
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
-                        )
+                        }
+                        if (buckets.isNotEmpty()) {
+                            val avgValue = buckets.map { metricValueOf(it) }.average()
+                            val goalDaysCount = buckets.count { metricValueOf(it) >= goalValue }
+                            val periodSummaryText = when (activeMetric) {
+                                FitnessChartMetric.STEPS -> stringResource(
+                                    R.string.stats_period_avg_steps_format,
+                                    numberFmt.format(avgValue.roundToInt()),
+                                    goalDaysCount
+                                )
+                                FitnessChartMetric.DISTANCE -> stringResource(
+                                    R.string.stats_period_avg_dist_format,
+                                    TimeFormatter.formatKilometers(avgValue.roundToInt()),
+                                    goalDaysCount
+                                )
+                                FitnessChartMetric.CALORIES -> stringResource(
+                                    R.string.stats_period_avg_cal_format,
+                                    numberFmt.format(avgValue.roundToInt()),
+                                    goalDaysCount
+                                )
+                                FitnessChartMetric.ACTIVE_MINUTES -> stringResource(
+                                    R.string.stats_period_avg_min_format,
+                                    avgValue.roundToInt(),
+                                    goalDaysCount
+                                )
+                            }
+                            Text(
+                                text = periodSummaryText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    fontFeatureSettings = "tnum",
+                                    fontSize = 10.5.sp
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -206,6 +249,16 @@ fun FitnessTrendChartCard(
                 }
                 val dividerColor = colors.hairline
                 val mutedTrack = colors.surfaceSubtle
+
+                var chartRevealTarget by remember(activeMetric, buckets.size) { mutableFloatStateOf(0.35f) }
+                LaunchedEffect(activeMetric, buckets.size) {
+                    chartRevealTarget = 1f
+                }
+                val barScale by animateFloatAsState(
+                    targetValue = chartRevealTarget,
+                    animationSpec = tween(durationMillis = 360),
+                    label = "trend_chart_bar_reveal"
+                )
 
                 Canvas(
                     modifier = Modifier
@@ -237,7 +290,7 @@ fun FitnessTrendChartCard(
 
                     buckets.forEachIndexed { idx, bucket ->
                         val v = metricValueOf(bucket)
-                        val norm = (v / maxBucketVal).coerceIn(0f, 1f)
+                        val norm = ((v / maxBucketVal) * barScale).coerceIn(0f, 1f)
                         val barH = if (v > 0f) (chartH * norm).coerceAtLeast(6.dp.toPx()) else 3.dp.toPx()
                         val left = idx * slotW + (slotW - barW) / 2f
                         val top = topPad + (chartH - barH)
@@ -274,7 +327,7 @@ fun FitnessTrendChartCard(
                             Text(
                                 text = bucket.shortLabel.take(3),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = if (idx == selectedIndex) FontWeight.Bold else FontWeight.Normal,
                                     color = if (idx == selectedIndex) colors.accent else colors.secondaryText
                                 )
@@ -286,7 +339,7 @@ fun FitnessTrendChartCard(
                             Text(
                                 text = buckets[idx].fullLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     color = colors.secondaryText
                                 )
                             )
@@ -304,15 +357,12 @@ fun CategoryBreakdownCard(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
-    if (categories.isEmpty()) return
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_category_breakdown_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -325,7 +375,20 @@ fun CategoryBreakdownCard(
                     fontWeight = FontWeight.Bold
                 )
             )
-            categories.forEachIndexed { index, cat ->
+            if (categories.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.surfaceSubtle,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_discipline_empty_hint),
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            } else {
+                categories.forEachIndexed { index, cat ->
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -373,8 +436,9 @@ fun CategoryBreakdownCard(
                         )
                     }
                 }
-                if (index < categories.lastIndex) {
-                    HorizontalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    if (index < categories.lastIndex) {
+                        HorizontalDivider(color = colors.hairline, thickness = 0.5.dp)
+                    }
                 }
             }
         }

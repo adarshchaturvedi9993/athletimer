@@ -138,12 +138,35 @@ fun DeltaRunBottomBar(
     )
 
     Surface(
-        color = colors.secondaryBackground,
+        color = colors.glassFillElevated,
         contentColor = colors.primaryText,
+        shadowElevation = if (colors.isDark) 0.dp else 8.dp,
         tonalElevation = 0.dp
     ) {
-        Column {
-            HorizontalDivider(color = colors.hairline, thickness = 0.5.dp)
+        Column(
+            modifier = Modifier.background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(
+                        colors.glassSheen,
+                        androidx.compose.ui.graphics.Color.Transparent
+                    )
+                )
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            colors = listOf(
+                                colors.glassRimBottom,
+                                colors.glassRimTop,
+                                colors.glassRimBottom
+                            )
+                        )
+                    )
+            )
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -153,11 +176,11 @@ fun DeltaRunBottomBar(
             ) {
                 val tabWidth = maxWidth / tabs.size
                 val tabWidthPx = with(density) { tabWidth.toPx() }
-                val capsuleWidth = 56.dp
+                val capsuleWidth = 58.dp
                 val capsuleWidthPx = with(density) { capsuleWidth.toPx() }
                 val capsuleOffsetX = ((tabWidthPx - capsuleWidthPx) / 2f).coerceAtLeast(0f)
 
-                // Precision M3 icon capsule that glides smoothly behind the active icon
+                // Luminous liquid-glass active capsule that glides smoothly behind the active icon
                 Box(
                     modifier = Modifier
                         .offset {
@@ -167,9 +190,16 @@ fun DeltaRunBottomBar(
                             )
                         }
                         .width(capsuleWidth)
-                        .height(30.dp)
+                        .height(31.dp)
                         .clip(CircleShape)
-                        .background(colors.accent)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                colors = listOf(
+                                    colors.accent,
+                                    if (colors.isDark) colors.accent.copy(alpha = 0.86f) else colors.brandAccent
+                                )
+                            )
+                        )
                 )
 
                 Row(
@@ -307,7 +337,7 @@ fun DeltaRunNavigationRail(
 
     Row(modifier = Modifier.fillMaxHeight()) {
         NavigationRail(
-            containerColor = colors.secondaryBackground,
+            containerColor = colors.glassFillElevated,
             contentColor = colors.primaryText,
             header = {
                 DeltaRunMark(
@@ -315,7 +345,7 @@ fun DeltaRunNavigationRail(
                     secondaryColor = colors.secondaryAccent,
                     modifier = Modifier
                         .padding(top = 8.dp, bottom = 10.dp)
-                        .size(36.dp)
+                        .size(38.dp)
                         .testTag("rail_brand_logo")
                 )
             }
@@ -361,9 +391,16 @@ fun DeltaRunNavigationRail(
         }
         Box(
             modifier = Modifier
-                .width(0.5.dp)
+                .width(1.dp)
                 .fillMaxHeight()
-                .background(colors.hairline)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            colors.glassRimTop,
+                            colors.glassRimBottom
+                        )
+                    )
+                )
         )
     }
 }

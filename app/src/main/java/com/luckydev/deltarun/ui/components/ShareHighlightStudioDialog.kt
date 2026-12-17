@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -88,16 +89,22 @@ fun ShareHighlightStudioDialog(
                 modifier = Modifier.fillMaxSize(),
                 color = colors.background
             ) {
-                Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-            ) {
-                ShareHighlightTopBar(
-                    showCustomizePanel = state.showCustomizePanel,
-                    onDismiss = onDismiss,
-                    onToggleCustomize = { state.showCustomizePanel = !state.showCustomizePanel }
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 1040.dp)
+                            .fillMaxSize()
+                    ) {
+                        ShareHighlightTopBar(
+                            showCustomizePanel = state.showCustomizePanel,
+                            onDismiss = onDismiss,
+                            onToggleCustomize = { state.showCustomizePanel = !state.showCustomizePanel }
+                        )
 
                 AnimatedVisibility(
                     visible = state.showCustomizePanel,
@@ -166,9 +173,10 @@ fun ShareHighlightStudioDialog(
                         isExporting = state.isExporting,
                         onAction = { target -> state.dispatchExport(target) }
                     )
+                    }
+                    }
                 }
             }
-        }
 
             SnackbarHost(
                 hostState = dialogSnackbarHostState,

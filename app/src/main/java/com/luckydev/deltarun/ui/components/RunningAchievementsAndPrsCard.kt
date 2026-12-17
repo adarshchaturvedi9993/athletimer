@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,13 +60,11 @@ fun BestEffortsAndAchievementsCard(
     val colors = LocalDeltaRunColors.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Best Efforts, 1 = Achievements
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_best_efforts_achievements_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -92,7 +91,8 @@ fun BestEffortsAndAchievementsCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(colors.surfaceSubtle)
+                        .background(colors.glassFillSubtle)
+                        .border(0.75.dp, rememberGlassBorderBrush(), RoundedCornerShape(10.dp))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -124,8 +124,9 @@ fun BestEffortsAndAchievementsCard(
             if (selectedTab == 0) {
                 if (bestEfforts.isEmpty()) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.surfaceSubtle,
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.glassFillSubtle,
+                        border = BorderStroke(0.75.dp, rememberGlassBorderBrush()),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -233,11 +234,24 @@ private fun AchievementTile(badge: RunningAchievement) {
     val colors = LocalDeltaRunColors.current
     val accent = if (badge.isUnlocked) colors.goldMedal else colors.secondaryText
 
+    val tileBorder = if (badge.isUnlocked) {
+        BorderStroke(
+            1.dp,
+            Brush.linearGradient(
+                listOf(
+                    colors.goldMedal.copy(alpha = 0.78f),
+                    colors.goldMedal.copy(alpha = 0.28f)
+                )
+            )
+        )
+    } else {
+        BorderStroke(0.75.dp, rememberGlassBorderBrush())
+    }
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = colors.surfaceSubtle,
-        border = if (badge.isUnlocked) BorderStroke(0.5.dp, colors.goldMedal.copy(alpha = 0.55f)) else null,
-        modifier = Modifier.width(136.dp)
+        shape = RoundedCornerShape(16.dp),
+        color = colors.glassFillSubtle,
+        border = tileBorder,
+        modifier = Modifier.width(138.dp)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),

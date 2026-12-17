@@ -16,9 +16,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -151,15 +153,40 @@ fun HistoryScreen(
             StopwatchSessionLogic.findCustomPersonalBestIds(allSessions)
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background),
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val isWide = maxWidth >= 700.dp
+        val pbSectionContent: @Composable () -> Unit = {
+            HistoryPersonalBestSection(
+                best100m = best100m,
+                best200m = best200m,
+                best400m = best400m,
+                longestRunSession = longestRunSession,
+                totalLongRunMeters = totalLongRunMeters,
+                showCentiseconds = settings.showCentiseconds,
+                onSelectSession = openSessionDetail
+            )
+        }
+        val proAnalyticsContent: @Composable () -> Unit = {
+            ProAnalyticsCard(
+                proInsightsUnlocked = proInsightsUnlocked,
+                sessions = allSessions,
+                best100m = best100m,
+                best200m = best200m,
+                best400m = best400m,
+                hasSessions = allSessionsCount > 0,
+                rewardedAdStatus = rewardedAdStatus,
+                isNetworkConnected = isNetworkConnected,
+                onUnlockClick = onUnlockProInsights,
+                onExportCsvClick = onExportCsv
+            )
+        }
+
         LazyColumn(
             modifier = Modifier
-                .widthIn(max = 620.dp)
+                .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -212,38 +239,36 @@ fun HistoryScreen(
                 }
             }
 
-            item {
-                HistoryPersonalBestSection(
-                    best100m = best100m,
-                    best200m = best200m,
-                    best400m = best400m,
-                    longestRunSession = longestRunSession,
-                    totalLongRunMeters = totalLongRunMeters,
-                    showCentiseconds = settings.showCentiseconds,
-                    onSelectSession = openSessionDetail
-                )
-            }
-
-            item {
-                HistoryFiltersRow(
-                    activeFilter = activeFilter,
-                    onSelectFilter = onSelectFilter
-                )
-            }
-
-            item {
-                ProAnalyticsCard(
-                    proInsightsUnlocked = proInsightsUnlocked,
-                    sessions = allSessions,
-                    best100m = best100m,
-                    best200m = best200m,
-                    best400m = best400m,
-                    hasSessions = allSessionsCount > 0,
-                    rewardedAdStatus = rewardedAdStatus,
-                    isNetworkConnected = isNetworkConnected,
-                    onUnlockClick = onUnlockProInsights,
-                    onExportCsvClick = onExportCsv
-                )
+            if (isWide) {
+                item(key = "history_pb_and_pro_wide") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) { pbSectionContent() }
+                        Box(modifier = Modifier.weight(1f)) { proAnalyticsContent() }
+                    }
+                }
+                item {
+                    HistoryFiltersRow(
+                        activeFilter = activeFilter,
+                        onSelectFilter = onSelectFilter
+                    )
+                }
+            } else {
+                item {
+                    pbSectionContent()
+                }
+                item {
+                    HistoryFiltersRow(
+                        activeFilter = activeFilter,
+                        onSelectFilter = onSelectFilter
+                    )
+                }
+                item {
+                    proAnalyticsContent()
+                }
             }
 
             when (historyUiState) {
@@ -277,13 +302,9 @@ fun HistoryScreen(
                 is HistoryUiState.Content -> {
                     val contentSessions = historyUiState.sessions
                     val totalFiltered = contentSessions.size
-                    itemsIndexed(
-                        items = contentSessions,
-                        key = { _, item -> item.id }
-                    ) { index, session ->
-                        val sessionNumber = totalFiltered - index
-                        val isPb = bestIds.contains(session.id)
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val renderRecordCard: @Composable (StopwatchSession, Int, Modifier) -> Unit =
+                        { session, sessionNumber, itemModifier ->
+                            val isPb = bestIds.contains(session.id)
                             HistoryRecordCard(
                                 session = session,
                                 sessionNumber = sessionNumber,
@@ -296,11 +317,75 @@ fun HistoryScreen(
                                         isPersonalBest = isPb
                                     )
                                 },
-                                modifier = Modifier
-                                    .animateItem()
-                                    .testTag("history_record_${session.id}")
+                                modifier = itemModifier.testTag("history_record_${session.id}")
                             )
-                            if (featureFlags.enableNativeAds && contentSessions.size >= 2 && index == 1) {
+                        }
+
+                    if (isWide) {
+                        val rows = contentSessions.chunked(2)
+                        itemsIndexed(
+                            items = rows,
+                            key = { _, row -> row.first().id }
+                        ) { rowIndex, pair ->
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    pair.forEachIndexed { colIndex, session ->
+                                        val globalIndex = rowIndex * 2 + colIndex
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            renderRecordCard(
+                                                session,
+                                                totalFiltered - globalIndex,
+                                                Modifier
+                                            )
+                                        }
+                                    }
+                                    if (pair.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                                if (featureFlags.enableNativeAds && rowIndex == 0) {
+                                    DeltaRunNativeAdCard(
+                                        isFocusModeActive = isFocusModeActive,
+                                        isNetworkConnected = isNetworkConnected,
+                                        isSdkInitialized = isSdkInitialized,
+                                        cachedNativeAd = cachedNativeAd,
+                                        onRequestNativeLoad = onRequestNativeLoad
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = contentSessions,
+                            key = { _, item -> item.id }
+                        ) { index, session ->
+                            val sessionNumber = totalFiltered - index
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                renderRecordCard(
+                                    session,
+                                    sessionNumber,
+                                    Modifier.animateItem()
+                                )
+                                if (featureFlags.enableNativeAds && contentSessions.size >= 2 && index == 1) {
+                                    DeltaRunNativeAdCard(
+                                        isFocusModeActive = isFocusModeActive,
+                                        isNetworkConnected = isNetworkConnected,
+                                        isSdkInitialized = isSdkInitialized,
+                                        cachedNativeAd = cachedNativeAd,
+                                        onRequestNativeLoad = onRequestNativeLoad
+                                    )
+                                }
+                            }
+                        }
+
+                        if (featureFlags.enableNativeAds && contentSessions.size == 1) {
+                            item(key = "native_ad_single_post") {
                                 DeltaRunNativeAdCard(
                                     isFocusModeActive = isFocusModeActive,
                                     isNetworkConnected = isNetworkConnected,
@@ -309,18 +394,6 @@ fun HistoryScreen(
                                     onRequestNativeLoad = onRequestNativeLoad
                                 )
                             }
-                        }
-                    }
-
-                    if (featureFlags.enableNativeAds && contentSessions.size == 1) {
-                        item(key = "native_ad_single_post") {
-                            DeltaRunNativeAdCard(
-                                isFocusModeActive = isFocusModeActive,
-                                isNetworkConnected = isNetworkConnected,
-                                isSdkInitialized = isSdkInitialized,
-                                cachedNativeAd = cachedNativeAd,
-                                onRequestNativeLoad = onRequestNativeLoad
-                            )
                         }
                     }
                 }

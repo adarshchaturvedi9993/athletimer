@@ -119,9 +119,15 @@ internal fun StopwatchControls(
                         ScalePressButton(
                             onClick = onPause,
                             animationsEnabled = animationsEnabled,
-                            containerColor = colors.surfaceElevated,
+                            containerColor = colors.glassFillElevated,
                             contentColor = colors.primaryText,
-                            border = BorderStroke(0.5.dp, colors.hairline),
+                            border = BorderStroke(
+                                1.dp,
+                                com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
+                                    highlighted = true,
+                                    accentColor = colors.warning
+                                )
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
@@ -148,6 +154,10 @@ internal fun StopwatchControls(
                             animationsEnabled = animationsEnabled,
                             containerColor = colors.danger,
                             contentColor = Color.White,
+                            border = BorderStroke(
+                                0.9.dp,
+                                Color.White.copy(alpha = 0.28f)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
@@ -205,6 +215,10 @@ internal fun StopwatchControls(
                             animationsEnabled = animationsEnabled,
                             containerColor = colors.danger,
                             contentColor = Color.White,
+                            border = BorderStroke(
+                                0.9.dp,
+                                Color.White.copy(alpha = 0.28f)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
@@ -229,7 +243,11 @@ internal fun StopwatchControls(
                     ScalePressOutlinedButton(
                         onClick = onNewRun,
                         animationsEnabled = animationsEnabled,
-                        border = BorderStroke(0.75.dp, colors.hairline),
+                        containerColor = colors.glassFillSubtle,
+                        border = BorderStroke(
+                            0.85.dp,
+                            com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -278,7 +296,11 @@ internal fun StopwatchControls(
                     ScalePressOutlinedButton(
                         onClick = onShareHighlight,
                         animationsEnabled = animationsEnabled,
-                        border = BorderStroke(0.75.dp, colors.accent.copy(alpha = 0.45f)),
+                        containerColor = colors.glassFillElevated,
+                        border = BorderStroke(
+                            1.dp,
+                            com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(highlighted = true)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -348,6 +370,7 @@ private fun ScalePressOutlinedButton(
     animationsEnabled: Boolean,
     border: BorderStroke,
     modifier: Modifier = Modifier,
+    containerColor: Color = Color.Transparent,
     content: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -362,6 +385,7 @@ private fun ScalePressOutlinedButton(
         onClick = onClick,
         interactionSource = interactionSource,
         border = border,
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = containerColor),
         shape = RoundedCornerShape(14.dp),
         modifier = modifier
             .scale(scale)

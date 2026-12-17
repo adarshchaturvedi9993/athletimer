@@ -12,10 +12,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -37,6 +41,7 @@ import com.luckydev.deltarun.ads.AdLoadStatus
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.domain.model.SprintDistance
+import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.location.BackgroundReadinessState
@@ -63,6 +68,9 @@ fun HomeScreen(
     backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
     healthConnectState: HealthConnectUiState = HealthConnectUiState(),
     offlineMapState: OfflineMapUiState = OfflineMapUiState(),
+    best100m: StopwatchSession? = null,
+    best200m: StopwatchSession? = null,
+    best400m: StopwatchSession? = null,
     onDownloadMap: () -> Unit = {},
     onCancelMapDownload: () -> Unit = {},
     onClearMapCache: () -> Unit = {},
@@ -125,15 +133,93 @@ fun HomeScreen(
         onLocationPermissionResult()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background),
+    val centerpieceContent: @Composable () -> Unit = {
+        AnimatedContent(
+            targetState = uiState.isGpsActiveForCurrentRun,
+            transitionSpec = {
+                if (settings.animationsEnabled) {
+                    fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                } else {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                }
+            },
+            label = "centerpiece_mode"
+        ) { isGpsMode ->
+            if (isGpsMode) {
+                LongRunTelemetryDeck(
+                    uiState = uiState,
+                    gpsTelemetry = gpsTelemetry,
+                    showCentiseconds = settings.showCentiseconds,
+                    animationsEnabled = settings.animationsEnabled,
+                    backgroundReadiness = backgroundReadiness,
+                    offlineMapState = offlineMapState,
+                    onDownloadMap = onDownloadMap,
+                    onCancelMapDownload = onCancelMapDownload,
+                    onClearMapCache = onClearMapCache,
+                    onOpenBackgroundPermissions = onOpenBackgroundPermissions,
+                    onRequestPermission = { showLocationDisclosure = true },
+                    mapVisualStyle = settings.mapVisualStyle,
+                    onSelectMapStyle = onSelectMapStyle,
+                    showLiveMapPreview = showLiveMapPreview
+                )
+            } else {
+                val activePersonalBestMs = when (uiState.selectedDistance) {
+                    SprintDistance.D100M -> best100m?.elapsedTimeMs
+                    SprintDistance.D200M -> best200m?.elapsedTimeMs
+                    SprintDistance.D400M -> best400m?.elapsedTimeMs
+                    else -> null
+                }
+                StopwatchDial(
+                    uiState = uiState,
+                    showCentiseconds = settings.showCentiseconds,
+                    animationsEnabled = settings.animationsEnabled,
+                    personalBestMs = activePersonalBestMs
+                )
+            }
+        }
+    }
+
+    val actionControlsContent: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            VolumeFeedbackBanner(bannerType = uiState.volumeBanner?.type)
+
+            if (uiState.selectedDistance.supportsStartSequence &&
+                (uiState.status == StopwatchStatus.READY || uiState.status == StopwatchStatus.COMPLETED)
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
+                StartSequenceToggleChip(
+                    enabled = uiState.sprintStartSequenceEnabled,
+                    marksPauseSec = settings.sprintStartMarksPauseSec,
+                    locked = isLocked || uiState.isStartSequenceCountingDown,
+                    onToggle = onToggleStartSequence
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            StopwatchControls(
+                status = uiState.status,
+                animationsEnabled = settings.animationsEnabled,
+                onStartOrResume = onStartOrResume,
+                onPause = onPause,
+                onStop = onStop,
+                onNewRun = onNewRun,
+                onShareHighlight = { showShareHighlightDialog = true }
+            )
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val isWide = maxWidth >= 700.dp
         Column(
             modifier = Modifier
-                .widthIn(max = 620.dp)
+                .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -163,70 +249,30 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            AnimatedContent(
-                targetState = uiState.isGpsActiveForCurrentRun,
-                transitionSpec = {
-                    if (settings.animationsEnabled) {
-                        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
-                    } else {
-                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+            if (isWide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.weight(0.56f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        centerpieceContent()
                     }
-                },
-                label = "centerpiece_mode"
-            ) { isGpsMode ->
-                if (isGpsMode) {
-                    LongRunTelemetryDeck(
-                        uiState = uiState,
-                        gpsTelemetry = gpsTelemetry,
-                        showCentiseconds = settings.showCentiseconds,
-                        animationsEnabled = settings.animationsEnabled,
-                        backgroundReadiness = backgroundReadiness,
-                        offlineMapState = offlineMapState,
-                        onDownloadMap = onDownloadMap,
-                        onCancelMapDownload = onCancelMapDownload,
-                        onClearMapCache = onClearMapCache,
-                        onOpenBackgroundPermissions = onOpenBackgroundPermissions,
-                        onRequestPermission = { showLocationDisclosure = true },
-                        mapVisualStyle = settings.mapVisualStyle,
-                        onSelectMapStyle = onSelectMapStyle,
-                        showLiveMapPreview = showLiveMapPreview
-                    )
-                } else {
-                    StopwatchDial(
-                        uiState = uiState,
-                        showCentiseconds = settings.showCentiseconds,
-                        animationsEnabled = settings.animationsEnabled
-                    )
+                    Box(
+                        modifier = Modifier.weight(0.44f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        actionControlsContent()
+                    }
                 }
+            } else {
+                centerpieceContent()
+                Spacer(modifier = Modifier.height(10.dp))
+                actionControlsContent()
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            VolumeFeedbackBanner(bannerType = uiState.volumeBanner?.type)
-
-            if (uiState.selectedDistance.supportsStartSequence &&
-                (uiState.status == StopwatchStatus.READY || uiState.status == StopwatchStatus.COMPLETED)
-            ) {
-                Spacer(modifier = Modifier.height(6.dp))
-                StartSequenceToggleChip(
-                    enabled = uiState.sprintStartSequenceEnabled,
-                    marksPauseSec = settings.sprintStartMarksPauseSec,
-                    locked = isLocked || uiState.isStartSequenceCountingDown,
-                    onToggle = onToggleStartSequence
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            StopwatchControls(
-                status = uiState.status,
-                animationsEnabled = settings.animationsEnabled,
-                onStartOrResume = onStartOrResume,
-                onPause = onPause,
-                onStop = onStop,
-                onNewRun = onNewRun,
-                onShareHighlight = { showShareHighlightDialog = true }
-            )
 
             Spacer(modifier = Modifier.height(24.dp))
         }

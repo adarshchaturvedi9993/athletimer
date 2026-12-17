@@ -5,9 +5,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -164,15 +167,14 @@ fun SettingsScreen(
         settingsViewModel.refreshCrashReports(context)
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background),
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val isWide = maxWidth >= 700.dp
         Column(
             modifier = Modifier
-                .widthIn(max = 620.dp)
+                .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -191,159 +193,195 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsAppearanceSection(
-                themeMode = settings.themeMode,
-                onSetThemeMode = settingsViewModel::setThemeMode
-            )
-
-            SettingsAudioVoiceSection(
-                settings = settings,
-                onSetTickSoundEnabled = settingsViewModel::setTickSoundEnabled,
-                onSetVoiceCoachEnabled = settingsViewModel::setVoiceCoachEnabled,
-                onSetTickVolume = settingsViewModel::setTickVolume
-            )
-
-            SettingsStopwatchControlsSection(
-                settings = settings,
-                onSetDefaultDistance = settingsViewModel::setDefaultDistance,
-                onSetSprintStartSequenceEnabled = settingsViewModel::setSprintStartSequenceEnabled,
-                onSetSprintStartMarksPauseSec = settingsViewModel::setSprintStartMarksPauseSec,
-                onSetVolumeControlsEnabled = settingsViewModel::setVolumeControlsEnabled,
-                onSetVolumeAllowWhenMusicPlaying = settingsViewModel::setVolumeAllowWhenMusicPlaying,
-                onSetStopConfirmation = settingsViewModel::setStopConfirmation,
-                onSetKeepScreenAwake = settingsViewModel::setKeepScreenAwake,
-                onSetAutoPauseEnabled = settingsViewModel::setAutoPauseEnabled,
-                onSetWarmUpGuideEnabled = settingsViewModel::setWarmUpGuideEnabled,
-                onSetCoolDownGuideEnabled = settingsViewModel::setCoolDownGuideEnabled
-            )
-
-            SettingsDisplayFeedbackSection(
-                settings = settings,
-                onSetShowCentiseconds = settingsViewModel::setShowCentiseconds,
-                onSetHapticFeedbackEnabled = settingsViewModel::setHapticFeedbackEnabled,
-                onSetAnimationsEnabled = settingsViewModel::setAnimationsEnabled
-            )
-
-            SettingsPermissionsSection(
-                backgroundReadiness = backgroundReadiness,
-                onGrantFineLocation = onGrantFineLocation,
-                onGrantBackgroundLocation = onGrantBackgroundLocation,
-                onGrantActivityRecognition = onGrantActivityRecognition,
-                onGrantNotifications = onGrantNotifications,
-                onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
-                onOpenPermissionsScreen = onOpenPermissionsScreen
-            )
-
-            SettingsHealthConnectSection(
-                healthConnectState = healthConnectState,
-                totalSessionCount = totalSessionCount,
-                onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
-                onSyncAllToHealthConnect = { settingsViewModel.syncAllHistoryToHealthConnect(allSessions) },
-                onOpenHealthConnectSettings = { settingsViewModel.openHealthConnectSettings(context) }
-            )
-
-            SettingsGpsMapsSection(
-                offlineMapState = offlineMapState,
-                mapVisualStyle = settings.mapVisualStyle,
-                mapType = settings.mapType,
-                showPointsOfInterest = settings.showPointsOfInterest,
-                showBikeLanes = settings.showBikeLanes,
-                autoDownloadOfflineMap = settings.autoDownloadOfflineMap,
-                offlineMapRadiusKm = settings.offlineMapRadiusKm,
-                offlineMapWifiOnly = settings.offlineMapWifiOnly,
-                onSetMapVisualStyle = settingsViewModel::setMapVisualStyle,
-                onSetMapType = settingsViewModel::setMapType,
-                onSetShowPointsOfInterest = settingsViewModel::setShowPointsOfInterest,
-                onSetShowBikeLanes = settingsViewModel::setShowBikeLanes,
-                onSetAutoDownloadOfflineMap = settingsViewModel::setAutoDownloadOfflineMap,
-                onSetOfflineMapRadiusKm = settingsViewModel::setOfflineMapRadiusKm,
-                onSetOfflineMapWifiOnly = settingsViewModel::setOfflineMapWifiOnly,
-                onDownloadMap = { settingsViewModel.downloadOfflineMap(isDarkTheme = colors.isDark) },
-                onCancelMapDownload = settingsViewModel::cancelOfflineMapDownload,
-                onDeleteRegion = settingsViewModel::deleteOfflineRegion,
-                onClearMapCache = settingsViewModel::clearOfflineMapCache
-            )
-
-            SettingsDataManagementSection(
-                totalSessionCount = totalSessionCount,
-                onRequestExportGpx = {
-                    val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
-                    settingsViewModel.prepareAllGpxExport {
-                        onSuppressNextAppOpen()
-                        com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
-                        exportGpxLauncher.launch("deltarun_routes_${dateStamp}.gpx")
-                    }
-                },
-                onRequestExportCsv = {
-                    val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
-                    settingsViewModel.prepareCsvExport {
-                        onSuppressNextAppOpen()
-                        com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
-                        exportCsvLauncher.launch("deltarun_runs_${dateStamp}.csv")
-                    }
-                },
-                onRequestBackupAll = {
-                    val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
-                    onSuppressNextAppOpen()
-                    com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
-                    backupLauncher.launch("deltarun_backup_${dateStamp}.json")
-                },
-                onRequestRestoreFromBackup = {
-                    onSuppressNextAppOpen()
-                    com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
-                    restoreLauncher.launch(
-                        arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")
+            AdaptiveSettingsCardPair(
+                isWide = isWide,
+                first = {
+                    SettingsAppearanceSection(
+                        themeMode = settings.themeMode,
+                        onSetThemeMode = settingsViewModel::setThemeMode
                     )
                 },
-                onRequestClearHistory = { settingsViewModel.showClearHistoryDialog(true) },
-                onRequestResetSettings = { settingsViewModel.showResetSettingsDialog(true) },
-                onRequestDeleteAllData = { settingsViewModel.showDeleteAllDataDialog(true) }
+                second = {
+                    SettingsAudioVoiceSection(
+                        settings = settings,
+                        onSetTickSoundEnabled = settingsViewModel::setTickSoundEnabled,
+                        onSetVoiceCoachEnabled = settingsViewModel::setVoiceCoachEnabled,
+                        onSetTickVolume = settingsViewModel::setTickVolume
+                    )
+                }
             )
 
-            SettingsWidgetsSection(
-                allSessions = allSessions,
-                settings = settings,
-                healthConnectState = healthConnectState,
-                todayLocalHydrationMl = todayLocalHydrationMl,
-                unlockedProWidgetIds = unlockedProWidgetIds,
-                stopwatchState = stopwatchState,
-                gpsTelemetry = gpsTelemetry,
-                best100m = best100m,
-                best200m = best200m,
-                best400m = best400m,
-                longestRunSession = longestRunSession,
-                totalSessionCount = totalSessionCount,
-                adsUiState = adsUiState,
-                onWatchAdToUnlockWidget = onWatchAdToUnlockWidget
+            AdaptiveSettingsCardPair(
+                isWide = isWide,
+                first = {
+                    SettingsStopwatchControlsSection(
+                        settings = settings,
+                        onSetDefaultDistance = settingsViewModel::setDefaultDistance,
+                        onSetSprintStartSequenceEnabled = settingsViewModel::setSprintStartSequenceEnabled,
+                        onSetSprintStartMarksPauseSec = settingsViewModel::setSprintStartMarksPauseSec,
+                        onSetVolumeControlsEnabled = settingsViewModel::setVolumeControlsEnabled,
+                        onSetVolumeAllowWhenMusicPlaying = settingsViewModel::setVolumeAllowWhenMusicPlaying,
+                        onSetStopConfirmation = settingsViewModel::setStopConfirmation,
+                        onSetKeepScreenAwake = settingsViewModel::setKeepScreenAwake,
+                        onSetAutoPauseEnabled = settingsViewModel::setAutoPauseEnabled,
+                        onSetWarmUpGuideEnabled = settingsViewModel::setWarmUpGuideEnabled,
+                        onSetCoolDownGuideEnabled = settingsViewModel::setCoolDownGuideEnabled
+                    )
+                },
+                second = {
+                    SettingsDisplayFeedbackSection(
+                        settings = settings,
+                        onSetShowCentiseconds = settingsViewModel::setShowCentiseconds,
+                        onSetHapticFeedbackEnabled = settingsViewModel::setHapticFeedbackEnabled,
+                        onSetAnimationsEnabled = settingsViewModel::setAnimationsEnabled
+                    )
+                }
             )
 
-            SettingsAdsRewardsSection(
-                isFocusModeActive = isFocusModeActive,
-                remainingFocusMinutes = remainingFocusMinutes,
-                proInsightsUnlocked = proInsightsUnlocked,
-                adsUiState = adsUiState,
-                onActivateFocusMode = onActivateFocusMode,
-                onUnlockOrExportCsv = onUnlockOrExportCsv
+            AdaptiveSettingsCardPair(
+                isWide = isWide,
+                first = {
+                    SettingsPermissionsSection(
+                        backgroundReadiness = backgroundReadiness,
+                        onGrantFineLocation = onGrantFineLocation,
+                        onGrantBackgroundLocation = onGrantBackgroundLocation,
+                        onGrantActivityRecognition = onGrantActivityRecognition,
+                        onGrantNotifications = onGrantNotifications,
+                        onRequestUnrestrictedBattery = onRequestUnrestrictedBattery,
+                        onOpenPermissionsScreen = onOpenPermissionsScreen
+                    )
+                },
+                second = {
+                    SettingsHealthConnectSection(
+                        healthConnectState = healthConnectState,
+                        totalSessionCount = totalSessionCount,
+                        onRequestHealthConnectPermissions = onRequestHealthConnectPermissions,
+                        onSyncAllToHealthConnect = { settingsViewModel.syncAllHistoryToHealthConnect(allSessions) },
+                        onOpenHealthConnectSettings = { settingsViewModel.openHealthConnectSettings(context) }
+                    )
+                }
+            )
+
+            AdaptiveSettingsCardPair(
+                isWide = isWide,
+                first = {
+                    SettingsGpsMapsSection(
+                        offlineMapState = offlineMapState,
+                        mapVisualStyle = settings.mapVisualStyle,
+                        mapType = settings.mapType,
+                        showPointsOfInterest = settings.showPointsOfInterest,
+                        showBikeLanes = settings.showBikeLanes,
+                        autoDownloadOfflineMap = settings.autoDownloadOfflineMap,
+                        offlineMapRadiusKm = settings.offlineMapRadiusKm,
+                        offlineMapWifiOnly = settings.offlineMapWifiOnly,
+                        onSetMapVisualStyle = settingsViewModel::setMapVisualStyle,
+                        onSetMapType = settingsViewModel::setMapType,
+                        onSetShowPointsOfInterest = settingsViewModel::setShowPointsOfInterest,
+                        onSetShowBikeLanes = settingsViewModel::setShowBikeLanes,
+                        onSetAutoDownloadOfflineMap = settingsViewModel::setAutoDownloadOfflineMap,
+                        onSetOfflineMapRadiusKm = settingsViewModel::setOfflineMapRadiusKm,
+                        onSetOfflineMapWifiOnly = settingsViewModel::setOfflineMapWifiOnly,
+                        onDownloadMap = { settingsViewModel.downloadOfflineMap(isDarkTheme = colors.isDark) },
+                        onCancelMapDownload = settingsViewModel::cancelOfflineMapDownload,
+                        onDeleteRegion = settingsViewModel::deleteOfflineRegion,
+                        onClearMapCache = settingsViewModel::clearOfflineMapCache
+                    )
+                },
+                second = {
+                    SettingsDataManagementSection(
+                        totalSessionCount = totalSessionCount,
+                        onRequestExportGpx = {
+                            val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
+                            settingsViewModel.prepareAllGpxExport {
+                                onSuppressNextAppOpen()
+                                com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
+                                exportGpxLauncher.launch("deltarun_routes_${dateStamp}.gpx")
+                            }
+                        },
+                        onRequestExportCsv = {
+                            val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
+                            settingsViewModel.prepareCsvExport {
+                                onSuppressNextAppOpen()
+                                com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
+                                exportCsvLauncher.launch("deltarun_runs_${dateStamp}.csv")
+                            }
+                        },
+                        onRequestBackupAll = {
+                            val dateStamp = TimeFormatter.formatStorageDate(System.currentTimeMillis())
+                            onSuppressNextAppOpen()
+                            com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
+                            backupLauncher.launch("deltarun_backup_${dateStamp}.json")
+                        },
+                        onRequestRestoreFromBackup = {
+                            onSuppressNextAppOpen()
+                            com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(context)
+                            restoreLauncher.launch(
+                                arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")
+                            )
+                        },
+                        onRequestClearHistory = { settingsViewModel.showClearHistoryDialog(true) },
+                        onRequestResetSettings = { settingsViewModel.showResetSettingsDialog(true) },
+                        onRequestDeleteAllData = { settingsViewModel.showDeleteAllDataDialog(true) }
+                    )
+                }
+            )
+
+            AdaptiveSettingsCardPair(
+                isWide = isWide,
+                first = {
+                    SettingsWidgetsSection(
+                        allSessions = allSessions,
+                        settings = settings,
+                        healthConnectState = healthConnectState,
+                        todayLocalHydrationMl = todayLocalHydrationMl,
+                        unlockedProWidgetIds = unlockedProWidgetIds,
+                        stopwatchState = stopwatchState,
+                        gpsTelemetry = gpsTelemetry,
+                        best100m = best100m,
+                        best200m = best200m,
+                        best400m = best400m,
+                        longestRunSession = longestRunSession,
+                        totalSessionCount = totalSessionCount,
+                        adsUiState = adsUiState,
+                        onWatchAdToUnlockWidget = onWatchAdToUnlockWidget
+                    )
+                },
+                second = {
+                    SettingsAdsRewardsSection(
+                        isFocusModeActive = isFocusModeActive,
+                        remainingFocusMinutes = remainingFocusMinutes,
+                        proInsightsUnlocked = proInsightsUnlocked,
+                        adsUiState = adsUiState,
+                        onActivateFocusMode = onActivateFocusMode,
+                        onUnlockOrExportCsv = onUnlockOrExportCsv
+                    )
+                }
             )
 
             val supportsSelfUpdateCheck = settingsViewModel.supportsSelfUpdateCheck
-            SettingsAboutSection(
-                isPrivacyOptionsRequired = adsUiState.isPrivacyOptionsRequired,
-                supportsSelfUpdateCheck = supportsSelfUpdateCheck,
-                autoCheckUpdates = settings.autoCheckUpdates,
-                isCheckingUpdates = dialogs.isCheckingUpdates,
-                crashReportCount = dialogs.crashReports.size,
-                onCheckForUpdates = settingsViewModel::checkForUpdatesManually,
-                onToggleAutoCheckUpdates = settingsViewModel::setAutoCheckUpdates,
-                onOpenWhatsNew = { settingsViewModel.showWhatsNewDialog(true) },
-                onOpenFeedback = { settingsViewModel.openFeedbackDialog(context) },
-                onOpenCrashReports = { settingsViewModel.openCrashReportsDialog(context) },
-                onOpenPrivacyPolicy = { onOpenLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
-                onOpenPrivacyOptions = onOpenPrivacyOptions
-            )
-
-            SettingsLegalSection(
-                onOpenDocument = onOpenLegalDocument
+            AdaptiveSettingsCardPair(
+                isWide = isWide,
+                first = {
+                    SettingsAboutSection(
+                        isPrivacyOptionsRequired = adsUiState.isPrivacyOptionsRequired,
+                        supportsSelfUpdateCheck = supportsSelfUpdateCheck,
+                        autoCheckUpdates = settings.autoCheckUpdates,
+                        isCheckingUpdates = dialogs.isCheckingUpdates,
+                        crashReportCount = dialogs.crashReports.size,
+                        onCheckForUpdates = settingsViewModel::checkForUpdatesManually,
+                        onToggleAutoCheckUpdates = settingsViewModel::setAutoCheckUpdates,
+                        onOpenWhatsNew = { settingsViewModel.showWhatsNewDialog(true) },
+                        onOpenFeedback = { settingsViewModel.openFeedbackDialog(context) },
+                        onOpenCrashReports = { settingsViewModel.openCrashReportsDialog(context) },
+                        onOpenPrivacyPolicy = { onOpenLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
+                        onOpenPrivacyOptions = onOpenPrivacyOptions
+                    )
+                },
+                second = {
+                    SettingsLegalSection(
+                        onOpenDocument = onOpenLegalDocument
+                    )
+                }
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -545,4 +583,27 @@ fun SettingsScreen(
         onConfirmReplace = { settingsViewModel.confirmReplaceRestore(context) },
         onDismiss = settingsViewModel::dismissDataTransferModal
     )
+}
+
+@Composable
+private fun AdaptiveSettingsCardPair(
+    isWide: Boolean,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isWide) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(modifier = Modifier.weight(1f)) { first() }
+            Box(modifier = Modifier.weight(1f)) { second() }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            first()
+            second()
+        }
+    }
 }

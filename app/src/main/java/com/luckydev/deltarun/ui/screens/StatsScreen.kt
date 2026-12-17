@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -146,15 +147,14 @@ fun StatsScreen(
     val selectedWeek = dashboard.runningProgress.weeklyPoints12W.getOrNull(selectedWeekIdx)
         ?: dashboard.runningProgress.currentWeek
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background),
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val isWide = maxWidth >= 700.dp
         Column(
             modifier = Modifier
-                .widthIn(max = 620.dp)
+                .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -359,131 +359,156 @@ fun StatsScreen(
 
             StatsSectionOverline(text = stringResource(R.string.stats_progress_run_badge))
 
-            // 4. DeltaRun 12-Week Running Progress + Weekly Summary
-            RunningProgress12WeekCard(
-                progress = dashboard.runningProgress,
-                selectedWeekIdx = selectedWeekIdx,
-                onSelectWeekIdx = { selectedWeekIdx = it }
+            AdaptiveStatsCardPair(
+                isWide = isWide,
+                first = {
+                    RunningProgress12WeekCard(
+                        progress = dashboard.runningProgress,
+                        selectedWeekIdx = selectedWeekIdx,
+                        onSelectWeekIdx = { selectedWeekIdx = it }
+                    )
+                },
+                second = {
+                    WeeklyStreakCalendarCard(
+                        progress = dashboard.runningProgress
+                    )
+                }
             )
 
-            // 5. Weekly Streak & Active Month Dot Calendar
-            WeeklyStreakCalendarCard(
-                progress = dashboard.runningProgress
-            )
-
-            // 6. Weekly Goals Ring & Relative Effort Comparison
-            WeeklyGoalsAndEffortRow(
-                progress = dashboard.runningProgress,
-                currentWeekRange = dashboard.runningProgress.currentWeek?.rangeLabel.orEmpty(),
-                previousWeekRange = dashboard.runningProgress.previousWeek?.rangeLabel.orEmpty(),
-                onEditGoals = { showGoalsSheet = true }
-            )
-
-            // 7. Weekly Training Log (Mon-Sun Distance Bubbles)
-            WeeklyTrainingLogCard(
-                week = selectedWeek
+            AdaptiveStatsCardPair(
+                isWide = isWide,
+                first = {
+                    WeeklyGoalsAndEffortRow(
+                        progress = dashboard.runningProgress,
+                        currentWeekRange = dashboard.runningProgress.currentWeek?.rangeLabel.orEmpty(),
+                        previousWeekRange = dashboard.runningProgress.previousWeek?.rangeLabel.orEmpty(),
+                        onEditGoals = { showGoalsSheet = true }
+                    )
+                },
+                second = {
+                    WeeklyTrainingLogCard(
+                        week = selectedWeek
+                    )
+                }
             )
 
             StatsSectionOverline(text = stringResource(R.string.stats_predictions_title))
 
-            // 8. Dynamic 5K & 10K Race Performance Predictions
-            PerformancePredictionsCard(
-                predictions = dashboard.runningProgress.racePredictions5k10k
-            )
-
-            // 9. Best Efforts (5K/10K/Sprints PRs) & Achievement Tracking
-            BestEffortsAndAchievementsCard(
-                bestEfforts = dashboard.runningProgress.bestEfforts,
-                achievements = dashboard.runningProgress.achievements,
-                unlockedCount = dashboard.runningProgress.unlockedAchievementsCount
+            AdaptiveStatsCardPair(
+                isWide = isWide,
+                first = {
+                    PerformancePredictionsCard(
+                        predictions = dashboard.runningProgress.racePredictions5k10k
+                    )
+                },
+                second = {
+                    BestEffortsAndAchievementsCard(
+                        bestEfforts = dashboard.runningProgress.bestEfforts,
+                        achievements = dashboard.runningProgress.achievements,
+                        unlockedCount = dashboard.runningProgress.unlockedAchievementsCount
+                    )
+                }
             )
 
             StatsSectionOverline(text = stringResource(R.string.stats_today_rings_title))
 
-            // 10. Daily Activity Rings Hero
-            DailyActivityRingsHero(
-                dashboard = dashboard,
-                settings = settings,
-                animationsEnabled = settings.animationsEnabled,
-                onEditGoals = { showGoalsSheet = true }
-            )
-
             val dashPlaceholder = stringResource(R.string.dash_placeholder)
-            // 11. Timeframe Complete Telemetry Grid
-            PeriodTelemetryGrid(
-                timeframe = timeframe,
-                stepsText = numberFmt.format(dashboard.periodSteps),
-                distanceText = TimeFormatter.formatKilometers(dashboard.periodDistanceMeters.toInt()),
-                caloriesText = stringResource(
-                    R.string.stats_calories_kcal_format,
-                    numberFmt.format(dashboard.periodCaloriesKcal)
-                ),
-                activeMinText = stringResource(R.string.stats_minutes_format, dashboard.periodActiveMinutes),
-                workoutsText = dashboard.periodWorkoutsCount.toString(),
-                elevationText = stringResource(R.string.stats_elev_meters_format, dashboard.periodElevationGainMeters),
-                avgPaceText = if (dashboard.avgPaceSecPerKm > 0) {
-                    stringResource(
-                        R.string.pace_per_km_spaced_format,
-                        TimeFormatter.formatPace(dashboard.avgPaceSecPerKm)
+            AdaptiveStatsCardPair(
+                isWide = isWide,
+                first = {
+                    DailyActivityRingsHero(
+                        dashboard = dashboard,
+                        settings = settings,
+                        animationsEnabled = settings.animationsEnabled,
+                        onEditGoals = { showGoalsSheet = true }
                     )
-                } else {
-                    dashPlaceholder
                 },
-                peakSpeedText = if (dashboard.peakSpeedKmh > 0f) {
-                    stringResource(R.string.stats_kmh_format, dashboard.peakSpeedKmh)
-                } else {
-                    dashPlaceholder
+                second = {
+                    PeriodTelemetryGrid(
+                        timeframe = timeframe,
+                        stepsText = numberFmt.format(dashboard.periodSteps),
+                        distanceText = TimeFormatter.formatKilometers(dashboard.periodDistanceMeters.toInt()),
+                        caloriesText = stringResource(
+                            R.string.stats_calories_kcal_format,
+                            numberFmt.format(dashboard.periodCaloriesKcal)
+                        ),
+                        activeMinText = stringResource(R.string.stats_minutes_format, dashboard.periodActiveMinutes),
+                        workoutsText = dashboard.periodWorkoutsCount.toString(),
+                        elevationText = stringResource(R.string.stats_elev_meters_format, dashboard.periodElevationGainMeters),
+                        avgPaceText = if (dashboard.avgPaceSecPerKm > 0) {
+                            stringResource(
+                                R.string.pace_per_km_spaced_format,
+                                TimeFormatter.formatPace(dashboard.avgPaceSecPerKm)
+                            )
+                        } else {
+                            dashPlaceholder
+                        },
+                        peakSpeedText = if (dashboard.peakSpeedKmh > 0f) {
+                            stringResource(R.string.stats_kmh_format, dashboard.peakSpeedKmh)
+                        } else {
+                            dashPlaceholder
+                        },
+                        cadenceText = if (dashboard.avgCadenceSpm > 0) {
+                            stringResource(R.string.stats_spm_format, dashboard.avgCadenceSpm)
+                        } else {
+                            dashPlaceholder
+                        },
+                        avgStepsDayText = stringResource(
+                            R.string.stats_period_steps_day_format,
+                            numberFmt.format(dashboard.avgDailySteps)
+                        ),
+                        onShareSummary = { showShareStatsDialog = true }
+                    )
+                }
+            )
+
+            AdaptiveStatsCardPair(
+                isWide = isWide,
+                first = {
+                    FitnessTrendChartCard(
+                        buckets = dashboard.chartBuckets,
+                        settings = settings
+                    )
                 },
-                cadenceText = if (dashboard.avgCadenceSpm > 0) {
-                    stringResource(R.string.stats_spm_format, dashboard.avgCadenceSpm)
-                } else {
-                    dashPlaceholder
+                second = {
+                    BodyAndWellnessCard(
+                        dashboard = dashboard,
+                        healthState = healthConnectState,
+                        settings = settings,
+                        onLogHydrationMl = onLogHydrationMl,
+                        onOpenWeightDialog = { showWeightDialog = true },
+                        onRequestHealthConnect = onRequestHealthConnectPermissions
+                    )
+                }
+            )
+
+            AdaptiveStatsCardPair(
+                isWide = isWide,
+                first = {
+                    PerformanceReadinessCard(
+                        consistencyScore = dashboard.analyticsSummary.consistencyScore,
+                        estimatedVo2Max = dashboard.analyticsSummary.estimatedVo2Max,
+                        fitnessTier = dashboard.analyticsSummary.fitnessTier,
+                        recoveryHours = dashboard.analyticsSummary.recoveryHoursRecommended,
+                        best100m = best100m,
+                        best200m = best200m,
+                        best400m = best400m,
+                        showCentiseconds = settings.showCentiseconds
+                    )
                 },
-                avgStepsDayText = stringResource(
-                    R.string.stats_period_steps_day_format,
-                    numberFmt.format(dashboard.avgDailySteps)
-                ),
-                onShareSummary = { showShareStatsDialog = true }
+                second = {
+                    CategoryBreakdownCard(categories = dashboard.categoryBreakdown)
+                }
             )
 
-            // 12. Interactive Daily Bar & Goal Line Trend Chart
-            FitnessTrendChartCard(
-                buckets = dashboard.chartBuckets,
-                settings = settings
-            )
-
-            // 13. Body, Heart, Sleep, Hydration & Weight (Synced to Health Connect)
-            BodyAndWellnessCard(
-                dashboard = dashboard,
-                healthState = healthConnectState,
-                settings = settings,
-                onLogHydrationMl = onLogHydrationMl,
-                onOpenWeightDialog = { showWeightDialog = true },
-                onRequestHealthConnect = onRequestHealthConnectPermissions
-            )
-
-            // 14. Performance Readiness & Personal Bests
-            PerformanceReadinessCard(
-                consistencyScore = dashboard.analyticsSummary.consistencyScore,
-                estimatedVo2Max = dashboard.analyticsSummary.estimatedVo2Max,
-                fitnessTier = dashboard.analyticsSummary.fitnessTier,
-                recoveryHours = dashboard.analyticsSummary.recoveryHoursRecommended,
-                best100m = best100m,
-                best200m = best200m,
-                best400m = best400m,
-                showCentiseconds = settings.showCentiseconds
-            )
-
-            // 15. Run Discipline Breakdown
-            CategoryBreakdownCard(categories = dashboard.categoryBreakdown)
-
-            // 10. Synced Workouts & Health Connect History Feed
+            // Synced Workouts & Health Connect History Feed
             SyncedWorkoutsFeedCard(
                 workouts = dashboard.unifiedWorkouts,
                 healthState = healthConnectState,
                 hasLocalSessions = allSessions.isNotEmpty(),
                 onSyncAll = onSyncAllToHealthConnect,
                 onOpenHistory = onOpenHistory,
+                onRetrySync = onRefreshHealthConnect,
                 onShareWorkout = { item ->
                     val match = item.sessionId?.let { targetId ->
                         allSessions.firstOrNull { it.id == targetId }
@@ -564,5 +589,28 @@ fun StatsScreen(
             onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
             onDismiss = { shareWorkoutHighlight = null }
         )
+    }
+}
+
+@Composable
+private fun AdaptiveStatsCardPair(
+    isWide: Boolean,
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    if (isWide) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(modifier = Modifier.weight(1f)) { first() }
+            Box(modifier = Modifier.weight(1f)) { second() }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            first()
+            second()
+        }
     }
 }

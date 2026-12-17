@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -32,6 +33,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -177,6 +179,21 @@ fun BackgroundRunPermissionsDialog(
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp
                     )
+                )
+
+                val readinessFraction = if (totalMandatory > 0) {
+                    (grantedCount.toFloat() / totalMandatory.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                LinearProgressIndicator(
+                    progress = { readinessFraction },
+                    color = if (allMandatoryGranted) colors.success else colors.accent,
+                    trackColor = colors.surfaceSubtle,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
                 )
 
                 if (pendingStartBlocked && !allMandatoryGranted) {
@@ -427,7 +444,7 @@ private fun PermissionCompactTile(
                                 else -> colors.secondaryText
                             },
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp
+                            fontSize = 10.5.sp
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -453,7 +470,7 @@ private fun PermissionCompactTile(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = colors.secondaryText,
-                        fontSize = 10.sp
+                        fontSize = 10.5.sp
                     )
                 )
             }
@@ -479,7 +496,7 @@ fun BackgroundStatusPill(status: BackgroundReadinessStatus) {
             style = MaterialTheme.typography.labelSmall.copy(
                 color = tint,
                 fontWeight = FontWeight.Bold,
-                fontSize = 9.5.sp,
+                fontSize = 10.5.sp,
                 letterSpacing = 0.6.sp
             ),
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -558,7 +575,7 @@ fun PermissionActionRow(
                 border = BorderStroke(0.5.dp, if (enabled) colors.accent.copy(alpha = 0.6f) else colors.hairline),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .height(34.dp)
+                    .heightIn(min = 48.dp)
                     .testTag(testTag)
             ) {
                 Text(

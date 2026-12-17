@@ -49,9 +49,9 @@ internal fun UnifiedCleanMetricsStrip(
     val colors = LocalDeltaRunColors.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.surfaceSubtle,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(18.dp),
+        color = colors.glassFillSubtle,
+        border = BorderStroke(0.8.dp, com.luckydev.deltarun.ui.components.rememberGlassBorderBrush())
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -201,16 +201,21 @@ internal fun UnifiedPaceHapticCoachCard(
             .testTag("custom_pace_haptic_coach_card"),
         shape = RoundedCornerShape(14.dp),
         color = if (paceStatus == TargetPaceStatus.SLOWER) {
-            colors.danger.copy(alpha = 0.12f)
+            colors.danger.copy(alpha = 0.14f)
         } else {
-            colors.surfaceSubtle
+            colors.glassFillSubtle
         },
         border = BorderStroke(
-            width = 0.5.dp,
-            color = when (paceStatus) {
-                TargetPaceStatus.SLOWER -> colors.danger.copy(alpha = 0.5f)
-                TargetPaceStatus.ON_PACE, TargetPaceStatus.AHEAD -> colors.accent.copy(alpha = 0.45f)
-                TargetPaceStatus.NONE -> colors.hairline
+            width = 0.85.dp,
+            brush = when (paceStatus) {
+                TargetPaceStatus.SLOWER -> com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
+                    highlighted = true,
+                    accentColor = colors.danger
+                )
+                TargetPaceStatus.ON_PACE, TargetPaceStatus.AHEAD -> com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
+                    highlighted = true
+                )
+                TargetPaceStatus.NONE -> com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
             }
         )
     ) {

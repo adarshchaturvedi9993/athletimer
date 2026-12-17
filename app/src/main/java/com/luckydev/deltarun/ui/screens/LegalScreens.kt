@@ -32,7 +32,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -480,6 +483,34 @@ fun LegalOnboardingScreen(
             )
 
             Surface(
+                color = colors.surfaceSubtle,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(0.5.dp, colors.hairline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OnboardingCapabilityRow(
+                        icon = Icons.Filled.Timer,
+                        title = stringResource(R.string.legal_onboarding_feature_timing_title),
+                        description = stringResource(R.string.legal_onboarding_feature_timing_desc)
+                    )
+                    OnboardingCapabilityRow(
+                        icon = Icons.Filled.Route,
+                        title = stringResource(R.string.legal_onboarding_feature_gps_title),
+                        description = stringResource(R.string.legal_onboarding_feature_gps_desc)
+                    )
+                    OnboardingCapabilityRow(
+                        icon = Icons.Filled.Lock,
+                        title = stringResource(R.string.legal_onboarding_feature_private_title),
+                        description = stringResource(R.string.legal_onboarding_feature_private_desc)
+                    )
+                }
+            }
+
+            Surface(
                 color = colors.cardBackground,
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, colors.divider),
@@ -578,6 +609,54 @@ fun LegalOnboardingScreen(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingCapabilityRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String
+) {
+    val colors = LocalDeltaRunColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            color = colors.accent.copy(alpha = 0.12f),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    color = colors.primaryText,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = colors.secondaryText,
+                    lineHeight = 17.sp
+                )
+            )
         }
     }
 }

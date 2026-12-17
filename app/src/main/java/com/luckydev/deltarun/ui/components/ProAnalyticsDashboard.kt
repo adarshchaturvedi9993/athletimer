@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,16 +74,13 @@ fun ProAnalyticsCard(
     }
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("pro_split_insights_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(
-            width = if (proInsightsUnlocked) 1.dp else 0.5.dp,
-            color = if (proInsightsUnlocked) colors.accent.copy(alpha = 0.45f) else colors.hairline
-        )
+        shape = RoundedCornerShape(22.dp),
+        elevated = true,
+        highlighted = proInsightsUnlocked
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -290,6 +288,7 @@ fun ProAnalyticsCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(if (active) colors.accent else Color.Transparent)
                                 .clickable { selectedTab = idx }

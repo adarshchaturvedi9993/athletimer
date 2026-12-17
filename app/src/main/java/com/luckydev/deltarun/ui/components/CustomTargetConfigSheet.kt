@@ -28,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +48,7 @@ import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -376,15 +378,79 @@ fun CustomTargetBuilderCard(
                         )
                     }
 
+                    // 1-Tap Pace Presets (computes target duration from chosen distance or defaults to 1 km)
+                    Text(
+                        text = stringResource(R.string.custom_pace_presets_label),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = colors.secondaryText,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    val pacePresetsSec = remember { listOf(240, 270, 300, 330, 360) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pacePresetsSec.forEach { paceSec ->
+                            val isSelected = previewTargetPaceSecPerKm > 0 &&
+                                abs(previewTargetPaceSecPerKm - paceSec) <= 1
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) colors.accent else colors.cardBackground,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        val effectiveMeters = if (parsedMeters > 0) parsedMeters else 1000
+                                        if (parsedMeters <= 0) {
+                                            customInputText = effectiveMeters.toString()
+                                        }
+                                        val computedTargetSec = ((effectiveMeters / 1000.0) * paceSec)
+                                            .roundToInt()
+                                            .coerceIn(1, 86_400)
+                                        targetMinText = (computedTargetSec / 60).toString()
+                                        targetSecText = String.format(Locale.US, "%02d", computedTargetSec % 60)
+                                    }
+                                    .testTag("custom_pace_preset_$paceSec")
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.custom_pace_preset_format,
+                                        TimeFormatter.formatPace(paceSec)
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        color = if (isSelected) colors.onAccent else colors.primaryText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+
                     if (previewTargetPaceSecPerKm > 0) {
+                        val previewSpeedKmh = (parsedMeters / 1000f) / (parsedTargetSeconds / 3600f)
+                        val distanceSummary = if (parsedMeters >= 1000) {
+                            TimeFormatter.formatKilometers(parsedMeters)
+                        } else {
+                            TimeFormatter.formatExactMeters(parsedMeters)
+                        }
                         Surface(
                             color = colors.accent.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("custom_goal_summary_chip")
                         ) {
                             Text(
                                 text = stringResource(
-                                    R.string.custom_target_pace_preview,
-                                    TimeFormatter.formatPace(previewTargetPaceSecPerKm)
+                                    R.string.custom_goal_summary_format,
+                                    distanceSummary,
+                                    TimeFormatter.formatDurationCompact(parsedTargetSeconds * 1000L),
+                                    TimeFormatter.formatPace(previewTargetPaceSecPerKm),
+                                    TimeFormatter.formatSpeedKmh(previewSpeedKmh)
                                 ),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = JetBrainsMonoFontFamily,

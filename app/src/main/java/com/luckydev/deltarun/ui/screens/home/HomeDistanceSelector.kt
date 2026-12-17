@@ -73,17 +73,16 @@ internal fun HomeDistanceSelector(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Unified Track Sprint Segmented Deck (100m | 200m | 400m)
-        Surface(
+        com.luckydev.deltarun.ui.components.GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = colors.surfaceSubtle,
-            border = BorderStroke(0.5.dp, colors.hairline)
+            shape = RoundedCornerShape(18.dp),
+            elevated = false
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 SprintDistance.sprintDistances.forEach { distance ->
                     val isSelected = uiState.selectedDistance == distance
@@ -299,17 +298,16 @@ private fun RunModeCard(
 ) {
     val colors = LocalDeltaRunColors.current
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) colors.accent.copy(alpha = 0.13f) else colors.cardBackground,
+        targetValue = if (isSelected) {
+            colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.14f)
+        } else {
+            colors.glassFill
+        },
         animationSpec = tween(if (animationsEnabled) 180 else 0),
         label = "mode_card_bg"
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isSelected) colors.accent.copy(alpha = 0.72f) else colors.hairline,
-        animationSpec = tween(if (animationsEnabled) 180 else 0),
-        label = "mode_card_border"
-    )
     val iconContainerColor by animateColorAsState(
-        targetValue = if (isSelected) colors.accent else colors.surfaceSubtle,
+        targetValue = if (isSelected) colors.accent else colors.glassFillSubtle,
         animationSpec = tween(if (animationsEnabled) 180 else 0),
         label = "mode_card_icon_bg"
     )
@@ -334,16 +332,20 @@ private fun RunModeCard(
     Surface(
         modifier = modifier
             .scale(modeScale)
-            .defaultMinSize(minHeight = 60.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .defaultMinSize(minHeight = 62.dp)
+            .clip(RoundedCornerShape(18.dp))
             .clickable(
                 interactionSource = modeInteractionSource,
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = bgColor,
-        border = BorderStroke(if (isSelected) 1.25.dp else 0.5.dp, borderColor)
+        shadowElevation = if (colors.isDark) 0.dp else if (isSelected) 4.dp else 2.dp,
+        border = BorderStroke(
+            width = if (isSelected) 1.25.dp else 0.85.dp,
+            brush = com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(highlighted = isSelected)
+        )
     ) {
         Row(
             modifier = Modifier

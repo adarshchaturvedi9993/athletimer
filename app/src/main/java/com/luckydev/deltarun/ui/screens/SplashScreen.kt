@@ -65,15 +65,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.CreamBg
+import com.luckydev.deltarun.ui.theme.CreamCardBg
+import com.luckydev.deltarun.ui.theme.CreamDivider
+import com.luckydev.deltarun.ui.theme.CreamSecondaryBg
+import com.luckydev.deltarun.ui.theme.DeltaRunTrackAccentLight
 import com.luckydev.deltarun.ui.theme.InterFontFamily
-import com.luckydev.deltarun.ui.theme.SplashCrimsonMist
-import com.luckydev.deltarun.ui.theme.SplashInkPrimary
-import com.luckydev.deltarun.ui.theme.SplashInkSecondary
+import com.luckydev.deltarun.ui.theme.MaroonAccent
+import com.luckydev.deltarun.ui.theme.MaroonPrimaryText
+import com.luckydev.deltarun.ui.theme.MaroonSecondaryText
 import com.luckydev.deltarun.ui.theme.SplashSwooshGold
 import com.luckydev.deltarun.ui.theme.SplashTrackCrimson
-import com.luckydev.deltarun.ui.theme.SplashTrackDeep
-import com.luckydev.deltarun.ui.theme.SplashWarmMist
-import com.luckydev.deltarun.ui.theme.SplashWhiteCanvas
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -209,9 +211,9 @@ fun SplashScreen(
             .background(
                 Brush.radialGradient(
                     colors = listOf(
-                        SplashWhiteCanvas,
-                        SplashWarmMist,
-                        SplashCrimsonMist
+                        CreamCardBg,
+                        CreamBg,
+                        CreamSecondaryBg
                     )
                 )
             )
@@ -238,13 +240,13 @@ fun SplashScreen(
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val outerRadius = size.minDimension / 2f
 
-                    // Crimson-gold radial spotlight glow behind the rounded emblem
+                    // Subtle crimson spotlight glow anchored to Heritage Cream canvas
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                SplashTrackCrimson.copy(alpha = 0.16f * glowPulse),
-                                SplashSwooshGold.copy(alpha = 0.09f * glowPulse),
-                                SplashWhiteCanvas.copy(alpha = 0f)
+                                SplashTrackCrimson.copy(alpha = 0.14f * glowPulse),
+                                MaroonAccent.copy(alpha = 0.06f * glowPulse),
+                                CreamBg.copy(alpha = 0f)
                             ),
                             center = center,
                             radius = outerRadius
@@ -253,7 +255,7 @@ fun SplashScreen(
                         center = center
                     )
 
-                    // Precision stopwatch bezel tick marks
+                    // Precision chronograph bezel tick marks
                     for (i in 0 until 24) {
                         val angleRad = (i * 15.0 - 90.0) * (PI / 180.0)
                         val isQuarter = i % 6 == 0
@@ -261,9 +263,9 @@ fun SplashScreen(
                         val r1 = outerRadius - 2.dp.toPx()
                         drawLine(
                             color = if (isQuarter) {
-                                SplashTrackCrimson.copy(alpha = 0.58f)
+                                DeltaRunTrackAccentLight.copy(alpha = 0.65f)
                             } else {
-                                SplashInkSecondary.copy(alpha = 0.20f)
+                                MaroonSecondaryText.copy(alpha = 0.24f)
                             },
                             start = Offset(
                                 center.x + (r0 * cos(angleRad)).toFloat(),
@@ -278,11 +280,11 @@ fun SplashScreen(
                         )
                     }
 
-                    // Sweeping crimson-gold track arc
+                    // Sweeping crimson-burgundy chronograph arc
                     val ringInset = 12.dp.toPx()
                     val ringArcSize = Size(size.width - ringInset * 2f, size.height - ringInset * 2f)
                     drawCircle(
-                        color = SplashTrackCrimson.copy(alpha = 0.12f),
+                        color = CreamDivider.copy(alpha = 0.72f),
                         radius = (size.minDimension - ringInset * 2f) / 2f,
                         center = center,
                         style = Stroke(width = stroke)
@@ -290,11 +292,11 @@ fun SplashScreen(
                     drawArc(
                         brush = Brush.sweepGradient(
                             colors = listOf(
-                                SplashTrackDeep,
+                                MaroonAccent,
                                 SplashTrackCrimson,
                                 SplashSwooshGold,
                                 SplashTrackCrimson,
-                                SplashTrackDeep
+                                MaroonAccent
                             ),
                             center = center
                         ),
@@ -306,12 +308,12 @@ fun SplashScreen(
                         style = Stroke(width = stroke, cap = StrokeCap.Round)
                     )
 
-                    // Continuous orbiting gold velocity spark
+                    // Continuous orbiting precision marker
                     rotate(degrees = orbitalAngle, pivot = center) {
                         drawArc(
-                            color = SplashSwooshGold.copy(alpha = 0.85f * ringProgress.value),
+                            color = SplashTrackCrimson.copy(alpha = 0.90f * ringProgress.value),
                             startAngle = -95f,
-                            sweepAngle = 32f,
+                            sweepAngle = 28f,
                             useCenter = false,
                             topLeft = Offset(ringInset, ringInset),
                             size = ringArcSize,
@@ -320,10 +322,20 @@ fun SplashScreen(
                     }
                 }
 
-                // Rounded logo with animated radial circular reveal + diagonal kinetic sheen sweep
+                // Rounded official emblem framed in frosted glass bezel with radial circular reveal + kinetic sheen
                 Box(
                     modifier = Modifier
-                        .size(164.dp)
+                        .size(168.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.92f),
+                                    SplashTrackCrimson.copy(alpha = 0.22f)
+                                )
+                            )
+                        )
+                        .padding(3.dp)
                         .clip(CircleShape)
                         .drawWithContent {
                             val cx = size.width / 2f
@@ -348,8 +360,8 @@ fun SplashScreen(
                                         brush = Brush.linearGradient(
                                             colors = listOf(
                                                 Color.Transparent,
-                                                SplashWhiteCanvas.copy(alpha = 0.42f),
-                                                SplashSwooshGold.copy(alpha = 0.18f),
+                                                CreamCardBg.copy(alpha = 0.45f),
+                                                SplashSwooshGold.copy(alpha = 0.16f),
                                                 Color.Transparent
                                             ),
                                             start = Offset(bandCenter - bandWidth, 0f),
@@ -364,7 +376,7 @@ fun SplashScreen(
                     Image(
                         painter = painterResource(id = R.drawable.deltarun_brand_logo_round),
                         contentDescription = stringResource(R.string.app_name),
-                        contentScale = ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("splash_logo_image")
@@ -386,7 +398,7 @@ fun SplashScreen(
                         fontFamily = BebasNeueFontFamily,
                         fontSize = 46.sp,
                         letterSpacing = 5.sp,
-                        color = SplashInkPrimary
+                        color = MaroonPrimaryText
                     ),
                     textAlign = TextAlign.Center
                 )
@@ -399,7 +411,7 @@ fun SplashScreen(
                         .height(3.dp)
                         .background(
                             brush = Brush.horizontalGradient(
-                                colors = listOf(SplashTrackDeep, SplashTrackCrimson, SplashSwooshGold)
+                                colors = listOf(MaroonAccent, SplashTrackCrimson, DeltaRunTrackAccentLight)
                             ),
                             shape = RoundedCornerShape(50)
                         )
@@ -414,7 +426,7 @@ fun SplashScreen(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         letterSpacing = 2.4.sp,
-                        color = SplashInkSecondary
+                        color = MaroonSecondaryText
                     ),
                     textAlign = TextAlign.Center
                 )
@@ -423,9 +435,17 @@ fun SplashScreen(
 
         Surface(
             shape = RoundedCornerShape(50),
-            color = SplashWhiteCanvas.copy(alpha = 0.90f),
-            border = BorderStroke(1.dp, SplashTrackCrimson.copy(alpha = 0.18f)),
-            shadowElevation = 2.dp,
+            color = CreamCardBg.copy(alpha = 0.84f),
+            border = BorderStroke(
+                1.dp,
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.95f),
+                        CreamDivider
+                    )
+                )
+            ),
+            shadowElevation = 6.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 24.dp)
@@ -443,7 +463,7 @@ fun SplashScreen(
                         .size(7.dp)
                         .background(
                             brush = Brush.linearGradient(
-                                colors = listOf(SplashTrackCrimson, SplashSwooshGold)
+                                colors = listOf(MaroonAccent, SplashTrackCrimson)
                             ),
                             shape = CircleShape
                         )
@@ -458,7 +478,7 @@ fun SplashScreen(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                         letterSpacing = 0.9.sp,
-                        color = SplashInkPrimary.copy(alpha = 0.88f)
+                        color = MaroonPrimaryText.copy(alpha = 0.88f)
                     )
                 )
             }

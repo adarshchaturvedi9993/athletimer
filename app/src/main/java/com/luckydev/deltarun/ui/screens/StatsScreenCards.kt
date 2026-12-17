@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,10 +82,9 @@ internal fun HealthConnectBannerCard(
         else -> stringResource(R.string.stats_hc_banner_connect)
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.35f)),
+    com.luckydev.deltarun.ui.components.GlassCard(
+        shape = RoundedCornerShape(20.dp),
+        highlighted = true,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("stats_hc_banner")
@@ -158,10 +158,9 @@ internal fun PeriodTelemetryGrid(
     onShareSummary: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline),
+    com.luckydev.deltarun.ui.components.GlassCard(
+        shape = RoundedCornerShape(22.dp),
+        elevated = true,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("stats_period_telemetry_grid")
@@ -197,7 +196,9 @@ internal fun PeriodTelemetryGrid(
                         onClick = onShareSummary,
                         shape = RoundedCornerShape(10.dp),
                         color = colors.surfaceSubtle,
-                        modifier = Modifier.testTag("stats_summary_share_chip")
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("stats_summary_share_chip")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -252,8 +253,12 @@ internal fun MetricCell(
     val colors = LocalDeltaRunColors.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceSubtle
+        shape = RoundedCornerShape(14.dp),
+        color = colors.glassFillSubtle,
+        border = BorderStroke(
+            0.75.dp,
+            com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
+        )
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
@@ -275,7 +280,7 @@ internal fun MetricCell(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = colors.secondaryText,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         letterSpacing = 0.4.sp
                     )
                 )
@@ -286,8 +291,8 @@ internal fun MetricCell(
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
                     fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
                     fontFeatureSettings = "tnum",
                     color = colors.primaryText
                 )
@@ -308,10 +313,8 @@ internal fun PerformanceReadinessCard(
     showCentiseconds: Boolean
 ) {
     val colors = LocalDeltaRunColors.current
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline),
+    com.luckydev.deltarun.ui.components.GlassCard(
+        shape = RoundedCornerShape(22.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("stats_readiness_card")

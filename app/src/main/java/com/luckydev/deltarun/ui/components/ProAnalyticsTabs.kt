@@ -2,9 +2,12 @@ package com.luckydev.deltarun.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -71,7 +75,7 @@ internal fun LockedTeaserTile(
                     text = label,
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = colors.secondaryText,
-                        fontSize = 8.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     maxLines = 1
@@ -130,6 +134,100 @@ internal fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
             )
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_avg_speed_label),
+                value = if (summary.avgSpeedKmh > 0.5f) {
+                    TimeFormatter.formatSpeedKmh(summary.avgSpeedKmh)
+                } else {
+                    stringResource(R.string.dash_placeholder)
+                },
+                accent = false,
+                modifier = Modifier.weight(1f)
+            )
+            AnalyticsStatPill(
+                label = stringResource(R.string.pro_avg_pace_label),
+                value = if (summary.avgPaceSecPerKm > 0) {
+                    stringResource(
+                        R.string.pace_per_km_format,
+                        TimeFormatter.formatPace(summary.avgPaceSecPerKm)
+                    )
+                } else {
+                    stringResource(R.string.dash_placeholder)
+                },
+                accent = false,
+                modifier = Modifier.weight(1f)
+            )
+            AnalyticsStatPill(
+                label = stringResource(R.string.stats_metric_workouts),
+                value = summary.totalSessions.toString(),
+                accent = false,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (summary.totalSessions > 0) {
+            val totalMix = (summary.sprintSessionsCount + summary.enduranceSessionsCount).coerceAtLeast(1)
+            val sprintFraction = (summary.sprintSessionsCount.toFloat() / totalMix.toFloat()).coerceIn(0f, 1f)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surfaceSubtle
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.pro_mix_label),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryAccent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.pro_mix_counts_format,
+                                summary.sprintSessionsCount,
+                                summary.enduranceSessionsCount
+                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryText,
+                                fontSize = 10.sp,
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(colors.secondaryAccent.copy(alpha = 0.4f))
+                    ) {
+                        if (sprintFraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(sprintFraction)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(colors.accent)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         if (summary.trendBars.isNotEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -145,14 +243,42 @@ internal fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.pro_speed_form_title),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.secondaryAccent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.pro_speed_form_title),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                )
                             )
-                        )
+                            if (summary.recentFormDeltaPercent != 0) {
+                                val positive = summary.recentFormDeltaPercent > 0
+                                val formColor = if (positive) colors.success else colors.warning
+                                Surface(
+                                    color = formColor.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (positive) {
+                                            stringResource(R.string.pro_form_trend_delta_plus, summary.recentFormDeltaPercent)
+                                        } else {
+                                            stringResource(R.string.pro_form_trend_delta_minus, summary.recentFormDeltaPercent)
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = if (!colors.isDark && formColor == colors.warning) colors.primaryText else formColor,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = stringResource(
                                 R.string.pro_7d_volume_format,
@@ -160,7 +286,7 @@ internal fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
                             ),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = colors.secondaryText,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             )
                         )
                     }
@@ -211,7 +337,7 @@ internal fun AnalyticsOverviewTab(summary: AthleteAnalyticsSummary) {
                                 text = bar.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = colors.secondaryText,
-                                    fontSize = 8.5.sp
+                                    fontSize = 10.sp
                                 )
                             )
                         }
@@ -254,7 +380,7 @@ internal fun AnalyticsPredictorTab(summary: AthleteAnalyticsSummary) {
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = colors.secondaryAccent,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp
+                                    fontSize = 10.sp
                                 )
                             )
                             Text(
@@ -274,7 +400,7 @@ internal fun AnalyticsPredictorTab(summary: AthleteAnalyticsSummary) {
                                 ),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = colors.secondaryText,
-                                    fontSize = 9.sp
+                                    fontSize = 10.sp
                                 )
                             )
                         }
@@ -365,7 +491,7 @@ internal fun AnalyticsStatPill(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = colors.secondaryText,
-                    fontSize = 9.sp
+                    fontSize = 10.sp
                 ),
                 maxLines = 1
             )

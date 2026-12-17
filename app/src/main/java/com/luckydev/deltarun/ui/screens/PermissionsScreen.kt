@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -47,6 +49,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -210,16 +213,25 @@ fun PermissionsScreen(
 
     val grantedCount = items.count { it.granted }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
             .testTag("permissions_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
+        val isWide = maxWidth >= 700.dp
+        val columns = if (isWide) 2 else 1
+        val readinessFraction = if (items.isNotEmpty()) {
+            (grantedCount.toFloat() / items.size.toFloat()).coerceIn(0f, 1f)
+        } else {
+            1f
+        }
+        val summaryTint = if (grantedCount == items.size) colors.success else colors.accent
+
         Column(
             modifier = Modifier
-                .widthIn(max = 620.dp)
+                .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -257,7 +269,6 @@ fun PermissionsScreen(
                     )
                 }
 
-                val summaryTint = if (grantedCount == items.size) colors.success else colors.accent
                 Surface(
                     color = summaryTint.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(8.dp)
@@ -276,53 +287,92 @@ fun PermissionsScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                color = colors.surfaceSubtle,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(0.5.dp, colors.hairline),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Shield,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = stringResource(R.string.permissions_screen_subtitle),
-                    style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
-                )
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = summaryTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.permissions_readiness_label),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Text(
+                                text = stringResource(R.string.permissions_screen_subtitle),
+                                style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
+                            )
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = { readinessFraction },
+                        color = summaryTint,
+                        trackColor = colors.divider,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                }
             }
 
-            items.forEach { item ->
-                PermissionStatusCard(
-                    item = item,
-                    extraFooter = if (item.id == "health_connect") {
-                        {
-                            TextButton(
-                                onClick = {
-                                    context.startActivity(
-                                        Intent(context, HealthConnectRationaleActivity::class.java)
-                                    )
-                                },
-                                colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("perm_hc_rationale_link")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.perm_hc_view_rationale),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                )
-                            }
-                        }
-                    } else {
-                        null
+            items.chunked(columns).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowItems.forEach { item ->
+                        PermissionStatusCard(
+                            item = item,
+                            extraFooter = if (item.id == "health_connect") {
+                                {
+                                    TextButton(
+                                        onClick = {
+                                            context.startActivity(
+                                                Intent(context, HealthConnectRationaleActivity::class.java)
+                                            )
+                                        },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("perm_hc_rationale_link")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.perm_hc_view_rationale),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                )
+                    if (columns > 1 && rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -333,7 +383,8 @@ fun PermissionsScreen(
 @Composable
 private fun PermissionStatusCard(
     item: AppPermissionListItem,
-    extraFooter: (@Composable () -> Unit)? = null
+    extraFooter: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
     val grantedColor = colors.success
@@ -346,7 +397,7 @@ private fun PermissionStatusCard(
         color = colors.cardBackground,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(0.5.dp, colors.hairline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -383,7 +434,7 @@ private fun PermissionStatusCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 color = colors.secondaryAccent,
-                                fontSize = 9.5.sp
+                                fontSize = 10.5.sp
                             )
                         )
                     }

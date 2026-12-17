@@ -48,9 +48,10 @@ internal fun RunTrackingMapCard(
     val colors = LocalDeltaRunColors.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp),
+        color = colors.glassFill,
+        shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+        border = BorderStroke(0.85.dp, com.luckydev.deltarun.ui.components.rememberGlassBorderBrush())
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(

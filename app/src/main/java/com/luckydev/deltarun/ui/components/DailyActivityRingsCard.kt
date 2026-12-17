@@ -82,13 +82,12 @@ fun DailyActivityRingsHero(
         label = "ring_min"
     )
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_daily_rings_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp),
+        elevated = true
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -115,8 +114,9 @@ fun DailyActivityRingsHero(
 
                 Surface(
                     onClick = onEditGoals,
-                    shape = RoundedCornerShape(10.dp),
-                    color = colors.surfaceSubtle,
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.glassFillSubtle,
+                    border = BorderStroke(0.8.dp, rememberGlassBorderBrush()),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("stats_edit_goals_pill")
@@ -195,7 +195,7 @@ fun DailyActivityRingsHero(
                         Text(
                             text = stringResource(R.string.chart_goal_label),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 color = colors.secondaryText,
                                 letterSpacing = 0.8.sp
                             )
@@ -211,25 +211,25 @@ fun DailyActivityRingsHero(
                         dotColor = stepsColor,
                         label = stringResource(R.string.stats_metric_steps),
                         value = numberFmt.format(dashboard.todaySteps),
-                        goalText = "/ ${numberFmt.format(settings.dailyStepsGoal)}"
+                        goalText = "/ ${numberFmt.format(settings.dailyStepsGoal)} (${(dashboard.stepsGoalProgress * 100f).roundToInt()}%)"
                     )
                     RingLegendRow(
                         dotColor = distanceColor,
                         label = stringResource(R.string.stats_metric_distance),
                         value = TimeFormatter.formatKilometers(dashboard.todayDistanceMeters),
-                        goalText = "/ ${TimeFormatter.formatKilometers(settings.dailyDistanceGoalMeters)}"
+                        goalText = "/ ${TimeFormatter.formatKilometers(settings.dailyDistanceGoalMeters)} (${(dashboard.distanceGoalProgress * 100f).roundToInt()}%)"
                     )
                     RingLegendRow(
                         dotColor = caloriesColor,
                         label = stringResource(R.string.stats_metric_calories),
                         value = stringResource(R.string.stats_calories_kcal_format, numberFmt.format(dashboard.todayCaloriesKcal)),
-                        goalText = "/ ${settings.dailyCaloriesGoalKcal}"
+                        goalText = "/ ${settings.dailyCaloriesGoalKcal} (${(dashboard.caloriesGoalProgress * 100f).roundToInt()}%)"
                     )
                     RingLegendRow(
                         dotColor = activeColor,
                         label = stringResource(R.string.stats_metric_active_min),
                         value = stringResource(R.string.stats_minutes_format, dashboard.todayActiveMinutes),
-                        goalText = "/ ${settings.dailyActiveMinutesGoal}"
+                        goalText = "/ ${settings.dailyActiveMinutesGoal} (${(dashboard.activeMinutesGoalProgress * 100f).roundToInt()}%)"
                     )
                 }
             }
@@ -284,7 +284,7 @@ private fun RingLegendRow(
                 text = goalText,
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = colors.secondaryText,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     fontFeatureSettings = "tnum"
                 )
             )

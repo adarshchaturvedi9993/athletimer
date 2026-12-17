@@ -39,6 +39,8 @@ class RunTrackingService : Service() {
     private var tickerJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var isForegroundStarted: Boolean = false
+    private var cachedLargeLogo: android.graphics.Bitmap? = null
+    private var largeLogoAttempted: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -112,6 +114,8 @@ class RunTrackingService : Service() {
     override fun onDestroy() {
         tickerJob?.cancel()
         releaseWakeLock()
+        cachedLargeLogo = null
+        largeLogoAttempted = false
         isForegroundStarted = false
         serviceScope.cancel()
         super.onDestroy()
@@ -462,9 +466,7 @@ class RunTrackingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val largeLogo = runCatching {
-            android.graphics.BitmapFactory.decodeResource(resources, R.drawable.deltarun_brand_logo_round)
-        }.getOrNull()
+        val largeLogo = getOrLoadLargeLogo()
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_runner)
             .apply { if (largeLogo != null) setLargeIcon(largeLogo) }
@@ -497,6 +499,16 @@ class RunTrackingService : Service() {
                 .setShowWhen(false)
         }
         return builder
+    }
+
+    internal fun getOrLoadLargeLogo(): android.graphics.Bitmap? {
+        if (!largeLogoAttempted) {
+            largeLogoAttempted = true
+            cachedLargeLogo = runCatching {
+                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.deltarun_brand_logo_round)
+            }.getOrNull()
+        }
+        return cachedLargeLogo
     }
 
     private fun createNotificationChannel() {

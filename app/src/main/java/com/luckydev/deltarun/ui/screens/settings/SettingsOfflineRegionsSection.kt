@@ -1,5 +1,6 @@
 package com.luckydev.deltarun.ui.screens.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -203,12 +205,42 @@ internal fun SettingsOfflineStatusBlock(
         )
     }
 
-    offlineMapState.errorMessage?.let { errorMsg ->
-        Text(
-            text = errorMsg,
-            style = MaterialTheme.typography.labelSmall.copy(color = colors.danger),
-            modifier = Modifier.padding(top = 6.dp)
-        )
+    val isFailed = offlineMapState.downloadStatus == MapDownloadStatus.FAILED
+    val isOffline = offlineMapState.networkState == MapNetworkState.OFFLINE
+    val statusDetailText = offlineMapState.errorMessage?.takeIf { it.isNotBlank() } ?: when {
+        isFailed -> stringResource(R.string.settings_map_failed_hint)
+        isOffline -> stringResource(R.string.settings_map_offline_hint)
+        else -> null
+    }
+    if (statusDetailText != null) {
+        val bannerColor = if (isFailed) colors.danger else colors.warning
+        Spacer(modifier = Modifier.height(8.dp))
+        Surface(
+            color = bannerColor.copy(alpha = 0.11f),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(0.5.dp, bannerColor.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (isFailed) Icons.Filled.ErrorOutline else Icons.Filled.CloudOff,
+                    contentDescription = null,
+                    tint = bannerColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = statusDetailText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (colors.isDark) colors.primaryText else bannerColor,
+                        lineHeight = 15.sp
+                    )
+                )
+            }
+        }
     }
 }
 

@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
@@ -26,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,18 +57,17 @@ fun SyncedWorkoutsFeedCard(
     onSyncAll: () -> Unit,
     onOpenHistory: () -> Unit,
     onShareWorkout: ((UnifiedWorkoutItem) -> Unit)? = null,
+    onRetrySync: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
     val primaryContentColor = if (colors.isDark) colors.background else Color.White
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_workouts_feed_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -125,27 +127,98 @@ fun SyncedWorkoutsFeedCard(
                 }
             }
 
-            if (workouts.isEmpty()) {
+            healthState.lastError?.takeIf { it.isNotBlank() }?.let { err ->
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = colors.surfaceSubtle,
+                    color = colors.danger.copy(alpha = 0.12f),
+                    border = BorderStroke(0.5.dp, colors.danger.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("stats_workouts_error_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ErrorOutline,
+                            contentDescription = null,
+                            tint = colors.danger,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.stats_workouts_error_title),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = colors.danger,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (onRetrySync != null || hasLocalSessions) {
+                            TextButton(
+                                onClick = { (onRetrySync ?: onSyncAll).invoke() },
+                                modifier = Modifier.testTag("stats_workouts_retry_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = null,
+                                    tint = colors.danger,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.stats_workouts_retry_cta),
+                                    color = colors.danger,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (workouts.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.glassFillSubtle,
+                    border = BorderStroke(0.75.dp, rememberGlassBorderBrush()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.stats_no_workouts_title),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.Bold
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stats_no_workouts_title),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_no_workouts_desc),
-                            style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
-                        )
+                            Text(
+                                text = stringResource(R.string.stats_no_workouts_desc),
+                                style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
+                            )
+                        }
                     }
                 }
             } else {

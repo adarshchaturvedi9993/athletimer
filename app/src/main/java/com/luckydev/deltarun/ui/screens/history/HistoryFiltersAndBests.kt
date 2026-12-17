@@ -91,7 +91,7 @@ internal fun HistoryPersonalBestSection(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .then(
                         if (longestRunSession != null) {
                             Modifier.clickable { onSelectSession(longestRunSession) }
@@ -100,11 +100,14 @@ internal fun HistoryPersonalBestSection(
                         }
                     )
                     .testTag("history_best_long"),
-                shape = RoundedCornerShape(18.dp),
-                color = colors.cardBackground,
+                shape = RoundedCornerShape(20.dp),
+                color = colors.glassFill,
+                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
                 border = BorderStroke(
-                    width = if (longestRunSession != null) 1.dp else 0.5.dp,
-                    color = if (longestRunSession != null) colors.accent.copy(alpha = 0.4f) else colors.hairline
+                    width = if (longestRunSession != null) 1.1.dp else 0.85.dp,
+                    brush = com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
+                        highlighted = longestRunSession != null
+                    )
                 )
             ) {
                 Row(
@@ -203,13 +206,16 @@ internal fun PersonalBestCard(
     val colors = LocalDeltaRunColors.current
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(enabled = session != null, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.cardBackground,
+        shape = RoundedCornerShape(18.dp),
+        color = colors.glassFill,
+        shadowElevation = if (colors.isDark) 0.dp else 3.dp,
         border = BorderStroke(
-            width = if (session != null) 1.dp else 0.5.dp,
-            color = if (session != null) colors.accent.copy(alpha = 0.42f) else colors.hairline
+            width = if (session != null) 1.1.dp else 0.85.dp,
+            brush = com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
+                highlighted = session != null
+            )
         )
     ) {
         BoxWithConstraints {
@@ -279,7 +285,7 @@ internal fun HistoryFiltersRow(
         HistoryFilter.entries.forEach { filter ->
             val isSelected = activeFilter == filter
             val bgColor by animateColorAsState(
-                targetValue = if (isSelected) colors.accent else colors.surfaceSubtle,
+                targetValue = if (isSelected) colors.accent else colors.glassFillSubtle,
                 animationSpec = tween(160),
                 label = "filter_bg"
             )
@@ -288,11 +294,16 @@ internal fun HistoryFiltersRow(
             Surface(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable { onSelectFilter(filter) }
                     .testTag("history_filter_${filter.label.lowercase()}"),
-                shape = RoundedCornerShape(10.dp),
-                color = bgColor
+                shape = RoundedCornerShape(12.dp),
+                color = bgColor,
+                border = if (isSelected) {
+                    null
+                } else {
+                    BorderStroke(0.75.dp, com.luckydev.deltarun.ui.components.rememberGlassBorderBrush())
+                }
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),

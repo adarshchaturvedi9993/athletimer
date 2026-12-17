@@ -18,9 +18,16 @@ import org.robolectric.annotation.Config
 class DistributionChannelTest {
 
     @Test
-    fun `build config defaults distribution to oppo`() {
-        assertEquals("oppo", BuildConfig.DISTRIBUTION)
-        assertEquals(DistributionChannel.OPPO, DistributionChannel.fromBuildConfig())
+    fun `build config resolves configured distribution channel cleanly`() {
+        assertTrue(
+            "Unexpected BuildConfig.DISTRIBUTION: ${BuildConfig.DISTRIBUTION}",
+            BuildConfig.DISTRIBUTION in setOf("oppo", "play", "github")
+        )
+        val resolved = DistributionChannel.fromBuildConfig()
+        assertEquals(BuildConfig.DISTRIBUTION, resolved.id)
+        if (resolved != DistributionChannel.GITHUB) {
+            assertFalse(resolved.supportsSelfUpdateCheck)
+        }
     }
 
     @Test

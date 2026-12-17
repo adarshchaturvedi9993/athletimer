@@ -2,12 +2,16 @@ package com.luckydev.deltarun.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -73,43 +77,102 @@ fun ShareStatsStudioDialog(
                 modifier = Modifier.fillMaxSize(),
                 color = colors.background
             ) {
-                Column(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    ShareStatsTopBar(onDismiss = onDismiss)
-
+                    val isWide = maxWidth >= 700.dp
                     Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .widthIn(max = if (isWide) 1040.dp else 620.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        ShareStatsPreviewCard(
-                            previewBitmap = state.previewBitmap,
-                            selectedTheme = state.selectedTheme,
-                            aspectRatio = state.selectedRatio.ratio
-                        )
+                        ShareStatsTopBar(onDismiss = onDismiss)
 
-                        ShareStatsCustomizationControls(
-                            state = state,
-                            isShareUnlocked = isShareUnlocked
-                        )
+                        if (isWide) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(0.45f)
+                                        .fillMaxHeight(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ShareStatsPreviewCard(
+                                        previewBitmap = state.previewBitmap,
+                                        selectedTheme = state.selectedTheme,
+                                        aspectRatio = state.selectedRatio.ratio
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(0.55f)
+                                        .fillMaxHeight(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        ShareStatsCustomizationControls(
+                                            state = state,
+                                            isShareUnlocked = isShareUnlocked
+                                        )
+                                    }
+                                    HighlightShareActionDock(
+                                        isExporting = state.isExporting,
+                                        isShareUnlocked = isShareUnlocked,
+                                        rewardedAdStatus = rewardedAdStatus,
+                                        isNetworkConnected = isNetworkConnected,
+                                        onWatchAdClick = { onWatchRewardedAd {} },
+                                        onExportTarget = { target -> state.dispatchExport(target) }
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ShareStatsPreviewCard(
+                                    previewBitmap = state.previewBitmap,
+                                    selectedTheme = state.selectedTheme,
+                                    aspectRatio = state.selectedRatio.ratio
+                                )
+
+                                ShareStatsCustomizationControls(
+                                    state = state,
+                                    isShareUnlocked = isShareUnlocked
+                                )
+                            }
+
+                            HighlightShareActionDock(
+                                isExporting = state.isExporting,
+                                isShareUnlocked = isShareUnlocked,
+                                rewardedAdStatus = rewardedAdStatus,
+                                isNetworkConnected = isNetworkConnected,
+                                onWatchAdClick = { onWatchRewardedAd {} },
+                                onExportTarget = { target -> state.dispatchExport(target) }
+                            )
+                        }
                     }
-
-                    HighlightShareActionDock(
-                        isExporting = state.isExporting,
-                        isShareUnlocked = isShareUnlocked,
-                        rewardedAdStatus = rewardedAdStatus,
-                        isNetworkConnected = isNetworkConnected,
-                        onWatchAdClick = { onWatchRewardedAd {} },
-                        onExportTarget = { target -> state.dispatchExport(target) }
-                    )
                 }
             }
 

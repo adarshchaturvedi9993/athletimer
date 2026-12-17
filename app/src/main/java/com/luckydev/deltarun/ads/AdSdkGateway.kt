@@ -2,6 +2,8 @@ package com.luckydev.deltarun.ads
 
 import android.app.Application
 import com.google.android.gms.ads.AdListener
+import com.luckydev.deltarun.BuildConfig
+import com.luckydev.deltarun.util.DeltaRunLog
 import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
@@ -103,6 +105,11 @@ internal class MobileAdsSdkGateway(
         onLoaded: (RewardedInterstitialAd) -> Unit,
         onFailed: (code: Int, message: String) -> Unit
     ) {
+        if (!BuildConfig.DEBUG && AdUnitIds.isSampleTestUnitId(AdUnitIds.REWARDED_INTERSTITIAL)) {
+            DeltaRunLog.w("AdSdkGateway", "Blocked sample test rewarded interstitial unit ID in release build")
+            onFailed(0, "Rewarded interstitial ad unit ID not configured for release")
+            return
+        }
         RewardedInterstitialAd.load(
             application,
             AdUnitIds.REWARDED_INTERSTITIAL,

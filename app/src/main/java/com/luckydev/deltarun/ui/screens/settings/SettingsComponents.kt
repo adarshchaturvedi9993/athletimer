@@ -50,11 +50,9 @@ internal fun SettingsSection(
                 letterSpacing = 1.2.sp
             )
         )
-        Surface(
+        com.luckydev.deltarun.ui.components.GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = colors.cardBackground,
-            border = BorderStroke(0.5.dp, colors.hairline)
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -131,8 +129,11 @@ internal fun <T> SegmentedSelector(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            color = colors.surfaceSubtle,
-            border = BorderStroke(0.5.dp, colors.hairline)
+            color = colors.glassFillSubtle,
+            border = BorderStroke(
+                0.85.dp,
+                com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
+            )
         ) {
             Row(
                 modifier = Modifier

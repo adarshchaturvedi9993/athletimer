@@ -4,10 +4,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Main faceted Delta chevron centered symmetrically around (54, 54) within 66dp safe zone -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M57.9,27.9 L57.9,48.3 L42.3,68.4 L64.5,68.4 L81.9,78.6 L25.5,78.6 Z" />
+        android:pathData="M55.0,28.5 L55.0,45.5 L42.8,66.0 L67.2,66.0 L77.5,73.5 L30.5,73.5 L28.8,71.2 Z" />
+    <!-- Right velocity wing matching centered official emblem silhouette -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60.3,34.8 L60.3,53.7 L63.0,57.9 L82.5,72.6 Z" />
+        android:pathData="M57.6,34.5 L77.2,68.8 L75.2,69.6 L62.0,56.5 L57.6,50.8 Z" />
 </vector>

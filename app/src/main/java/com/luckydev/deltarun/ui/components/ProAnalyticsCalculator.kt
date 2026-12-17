@@ -34,7 +34,12 @@ data class AthleteAnalyticsSummary(
     val racePredictions: List<RacePrediction> = emptyList(),
     val speed100Mps: Double? = null,
     val split200Per100Sec: Double? = null,
-    val split400Per100Sec: Double? = null
+    val split400Per100Sec: Double? = null,
+    val avgSpeedKmh: Float = 0f,
+    val avgPaceSecPerKm: Int = 0,
+    val recentFormDeltaPercent: Int = 0,
+    val sprintSessionsCount: Int = 0,
+    val enduranceSessionsCount: Int = 0
 )
 
 object AthleteAnalyticsCalculator {
@@ -82,6 +87,16 @@ object AthleteAnalyticsCalculator {
 
         val speeds = sessions.map(::sessionSpeedKmh).filter { it > 0.5f }
         val peakSpeed = speeds.maxOrNull() ?: 0f
+        val avgSpeed = if (speeds.isNotEmpty()) speeds.average().toFloat() else 0f
+        val avgPace = if (avgSpeed > 0.5f) {
+            (3600f / avgSpeed).roundToInt().coerceIn(60, 3599)
+        } else {
+            0
+        }
+        val sprintCount = sessions.count {
+            sessionDistanceMeters(it) <= 400 && !it.distance.isGpsTracked
+        }
+        val enduranceCount = (sessions.size - sprintCount).coerceAtLeast(0)
 
         val consistency = if (speeds.size <= 1) {
             100
@@ -123,6 +138,20 @@ object AthleteAnalyticsCalculator {
                 speedKmh = spd,
                 normalized = (spd / recentMaxSpeed).coerceIn(0.18f, 1f)
             )
+        }
+        val recentFormDelta = if (recent.size >= 4) {
+            val splitIdx = recent.size / 2
+            val earlierSpeeds = recent.take(splitIdx).map(::sessionSpeedKmh).filter { it > 0.5f }
+            val latestSpeeds = recent.drop(splitIdx).map(::sessionSpeedKmh).filter { it > 0.5f }
+            if (earlierSpeeds.isNotEmpty() && latestSpeeds.isNotEmpty()) {
+                val baseAvg = earlierSpeeds.average()
+                val latestAvg = latestSpeeds.average()
+                (((latestAvg - baseAvg) / baseAvg) * 100.0).roundToInt().coerceIn(-50, 50)
+            } else {
+                0
+            }
+        } else {
+            0
         }
 
         // Anchor Riegel predictor on best valid run (>= 100m & >= 6s)
@@ -170,7 +199,12 @@ object AthleteAnalyticsCalculator {
             racePredictions = predictions,
             speed100Mps = best100m?.takeIf { it.elapsedTimeMs > 0 }?.let { 100.0 / (it.elapsedTimeMs / 1000.0) },
             split200Per100Sec = best200m?.takeIf { it.elapsedTimeMs > 0 }?.let { it.elapsedTimeMs / 2000.0 },
-            split400Per100Sec = best400m?.takeIf { it.elapsedTimeMs > 0 }?.let { it.elapsedTimeMs / 4000.0 }
+            split400Per100Sec = best400m?.takeIf { it.elapsedTimeMs > 0 }?.let { it.elapsedTimeMs / 4000.0 },
+            avgSpeedKmh = avgSpeed,
+            avgPaceSecPerKm = avgPace,
+            recentFormDeltaPercent = recentFormDelta,
+            sprintSessionsCount = sprintCount,
+            enduranceSessionsCount = enduranceCount
         )
     }
 }

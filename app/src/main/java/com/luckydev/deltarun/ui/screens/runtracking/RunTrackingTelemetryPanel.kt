@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,6 +69,7 @@ import com.luckydev.deltarun.ui.theme.RunHudSubText
 import com.luckydev.deltarun.util.TimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Composable
 internal fun RunTrackingDockedTelemetryPanel(
@@ -122,13 +124,30 @@ internal fun RunTrackingDockedTelemetryPanel(
         else -> stringResource(R.string.status_completed)
     }
 
+    val panelBorderBrush = if (isRunning) {
+        Brush.linearGradient(
+            listOf(
+                DeltaRunTrackAccent.copy(alpha = 0.85f),
+                Color.White.copy(alpha = 0.28f),
+                DeltaRunTrackAccent.copy(alpha = 0.35f)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.24f),
+                RunHudButtonBorder
+            )
+        )
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = RunHudPanelDark,
+        shape = RoundedCornerShape(22.dp),
+        color = RunHudPanelDark.copy(alpha = 0.88f),
         border = BorderStroke(
-            width = if (isRunning) 1.dp else 0.5.dp,
-            color = if (isRunning) DeltaRunTrackAccent.copy(alpha = 0.55f) else RunHudButtonBorder
+            width = if (isRunning) 1.15.dp else 0.85.dp,
+            brush = panelBorderBrush
         )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -195,7 +214,7 @@ internal fun RunTrackingDockedTelemetryPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp
+                                    fontSize = 10.sp
                                 )
                             )
                         }
@@ -222,7 +241,7 @@ internal fun RunTrackingDockedTelemetryPanel(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp
+                                        fontSize = 10.sp
                                     )
                                 )
                             }
@@ -295,8 +314,23 @@ internal fun RunTrackingDockedTelemetryPanel(
                                 fontSize = 10.5.sp
                             )
                         )
+                        val activePaceSecPerKm = gpsTelemetry.currentPaceSecPerKm.takeIf { it > 0 }
+                            ?: gpsTelemetry.avgPaceSecPerKm
+                        val projectedFinishMs = if (
+                            targetMeters != null && !uiState.targetReached && remainingCm > 0L && activePaceSecPerKm > 0
+                        ) {
+                            uiState.elapsedMs + ((remainingCm / 100_000.0) * activePaceSecPerKm * 1000.0).roundToLong()
+                        } else {
+                            0L
+                        }
+                        val percentText = stringResource(R.string.percent_format, (progressFraction * 100f).roundToInt())
+                        val rightTargetMeta = if (projectedFinishMs > 0L) {
+                            "${stringResource(R.string.target_eta_format, TimeFormatter.formatDurationCompact(projectedFinishMs))} · $percentText"
+                        } else {
+                            percentText
+                        }
                         Text(
-                            text = stringResource(R.string.percent_format, (progressFraction * 100f).roundToInt()),
+                            text = rightTargetMeta,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = DeltaRunTrackAccent,
                                 fontWeight = FontWeight.Bold,
@@ -477,8 +511,8 @@ private fun PrimaryHudColumn(
             style = TextStyle(
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
-                lineHeight = 25.sp,
+                fontSize = 22.sp,
+                lineHeight = 26.sp,
                 letterSpacing = (-0.5).sp,
                 fontFeatureSettings = "tnum",
                 color = if (highlight) DeltaRunTrackAccent else Color.White

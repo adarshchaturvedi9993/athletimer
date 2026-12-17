@@ -45,7 +45,9 @@ import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
 import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
+import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -53,7 +55,8 @@ import kotlin.math.sin
 internal fun StopwatchDial(
     uiState: StopwatchUiState,
     showCentiseconds: Boolean,
-    animationsEnabled: Boolean
+    animationsEnabled: Boolean,
+    personalBestMs: Long? = null
 ) {
     val colors = LocalDeltaRunColors.current
     val isRunning = uiState.status == StopwatchStatus.RUNNING
@@ -118,19 +121,37 @@ internal fun StopwatchDial(
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val outerRadius = size.minDimension / 2f - 8.dp.toPx()
 
-                // Instrument dial disc
+                // Frosted sapphire-glass chronograph disc with specular inner sheen & luminous dial depth
                 drawCircle(
-                    color = colors.cardBackground,
+                    color = colors.glassFillElevated,
+                    radius = outerRadius + 3.dp.toPx(),
+                    center = center
+                )
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        colors = listOf(
+                            if (isRunning) colors.brandAccent.copy(alpha = 0.16f) else colors.glassSheen,
+                            colors.glassSheen.copy(alpha = 0.04f),
+                            androidx.compose.ui.graphics.Color.Transparent
+                        ),
+                        center = Offset(center.x - outerRadius * 0.18f, center.y - outerRadius * 0.25f),
+                        radius = outerRadius * 0.95f
+                    ),
                     radius = outerRadius + 2.dp.toPx(),
                     center = center
                 )
 
-                // Hairline outer bezel
+                // Specular glass bezel rim
                 drawCircle(
-                    color = colors.hairline,
-                    radius = outerRadius + 2.dp.toPx(),
+                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        colors = listOf(
+                            colors.glassRimTop,
+                            colors.glassRimBottom
+                        )
+                    ),
+                    radius = outerRadius + 3.dp.toPx(),
                     center = center,
-                    style = Stroke(width = 1.dp.toPx())
+                    style = Stroke(width = 1.5.dp.toPx())
                 )
 
                 // Precision 60-second tick index
@@ -147,9 +168,9 @@ internal fun StopwatchDial(
                     val rStart = rEnd - tickLength
                     drawLine(
                         color = when {
-                            isCardinal -> colors.primaryText.copy(alpha = 0.55f)
-                            isMajor -> colors.secondaryText.copy(alpha = 0.48f)
-                            else -> colors.divider.copy(alpha = 0.65f)
+                            isCardinal -> colors.primaryText.copy(alpha = 0.72f)
+                            isMajor -> colors.secondaryText.copy(alpha = 0.56f)
+                            else -> colors.divider.copy(alpha = 0.72f)
                         },
                         start = Offset(
                             center.x + (rStart * cos(angleRad)).toFloat(),
@@ -160,7 +181,7 @@ internal fun StopwatchDial(
                             center.y + (rEnd * sin(angleRad)).toFloat()
                         ),
                         strokeWidth = when {
-                            isCardinal -> 2.dp.toPx()
+                            isCardinal -> 2.2.dp.toPx()
                             isMajor -> 1.5.dp.toPx()
                             else -> 1.dp.toPx()
                         },
@@ -170,33 +191,103 @@ internal fun StopwatchDial(
 
                 val trackRadius = outerRadius - 19.dp.toPx()
                 drawCircle(
-                    color = colors.surfaceSubtle,
+                    color = colors.surfaceSubtle.copy(alpha = 0.85f),
                     radius = trackRadius,
                     center = center,
-                    style = Stroke(width = 5.dp.toPx())
+                    style = Stroke(width = 5.5.dp.toPx())
                 )
+
+                val innerRadius = trackRadius - 9.dp.toPx()
+                val customTargetMs = if (
+                    uiState.selectedDistance == SprintDistance.CUSTOM && uiState.customTargetTimeSeconds > 0
+                ) {
+                    uiState.customTargetTimeSeconds * 1000L
+                } else {
+                    0L
+                }
+
+                // Target-time completion ring (when timed custom run is active) or sub-second precision arc
+                if (customTargetMs > 0L) {
+                    val targetFraction = (uiState.elapsedMs.toFloat() / customTargetMs.toFloat()).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = colors.surfaceSubtle.copy(alpha = 0.85f),
+                        radius = innerRadius,
+                        center = center,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                    if (targetFraction > 0f) {
+                        drawArc(
+                            color = if (uiState.targetReached) colors.success else colors.secondaryAccent,
+                            startAngle = -90f,
+                            sweepAngle = targetFraction * 360f,
+                            useCenter = false,
+                            topLeft = Offset(center.x - innerRadius, center.y - innerRadius),
+                            size = Size(innerRadius * 2f, innerRadius * 2f),
+                            style = Stroke(width = 2.75.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                } else if (uiState.elapsedMs > 0L && (isRunning || isPaused)) {
+                    val subSecondSweep = ((uiState.elapsedMs % 1_000L) / 1_000f) * 360f
+                    drawArc(
+                        color = colors.brandAccent.copy(alpha = 0.82f),
+                        startAngle = -90f,
+                        sweepAngle = subSecondSweep.coerceAtLeast(4f),
+                        useCenter = false,
+                        topLeft = Offset(center.x - innerRadius, center.y - innerRadius),
+                        size = Size(innerRadius * 2f, innerRadius * 2f),
+                        style = Stroke(width = 2.25.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+
+                // Personal best marker tick on the 60-second ring
+                if (personalBestMs != null && personalBestMs > 0L) {
+                    val pbAngleRad = (((personalBestMs % 60_000L) / 60_000f) * 360.0 - 90.0) * (PI / 180.0)
+                    val pbInner = trackRadius - 5.dp.toPx()
+                    val pbOuter = trackRadius + 5.dp.toPx()
+                    drawLine(
+                        color = colors.goldMedal.copy(alpha = 0.95f),
+                        start = Offset(
+                            center.x + (pbInner * cos(pbAngleRad)).toFloat(),
+                            center.y + (pbInner * sin(pbAngleRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (pbOuter * cos(pbAngleRad)).toFloat(),
+                            center.y + (pbOuter * sin(pbAngleRad)).toFloat()
+                        ),
+                        strokeWidth = 2.75.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
 
                 val sweep = animatedSweep
                 if (sweep > 0f) {
                     if (runningHaloAlpha > 0f) {
                         drawArc(
-                            color = ringAccent.copy(alpha = runningHaloAlpha * 0.45f),
+                            color = ringAccent.copy(alpha = runningHaloAlpha * 0.50f),
                             startAngle = -90f,
                             sweepAngle = sweep,
                             useCenter = false,
                             topLeft = Offset(center.x - trackRadius, center.y - trackRadius),
                             size = Size(trackRadius * 2f, trackRadius * 2f),
-                            style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
                         )
                     }
                     drawArc(
-                        color = ringAccent,
+                        brush = androidx.compose.ui.graphics.Brush.sweepGradient(
+                            colors = listOf(
+                                colors.brandAccent,
+                                ringAccent,
+                                colors.brandGlow,
+                                ringAccent
+                            ),
+                            center = center
+                        ),
                         startAngle = -90f,
                         sweepAngle = sweep,
                         useCenter = false,
                         topLeft = Offset(center.x - trackRadius, center.y - trackRadius),
                         size = Size(trackRadius * 2f, trackRadius * 2f),
-                        style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                        style = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round)
                     )
 
                     if (isRunning || isPaused) {
@@ -206,13 +297,13 @@ internal fun StopwatchDial(
                             center.y + (trackRadius * sin(tipAngleRad)).toFloat()
                         )
                         drawCircle(
-                            color = ringAccent.copy(alpha = if (runningHaloAlpha > 0f) runningHaloAlpha else 0.25f),
-                            radius = if (runningHaloAlpha > 0f) 8.5.dp.toPx() else 7.dp.toPx(),
+                            color = ringAccent.copy(alpha = if (runningHaloAlpha > 0f) runningHaloAlpha else 0.30f),
+                            radius = if (runningHaloAlpha > 0f) 9.5.dp.toPx() else 7.5.dp.toPx(),
                             center = tipOffset
                         )
                         drawCircle(
-                            color = ringAccent,
-                            radius = 3.5.dp.toPx(),
+                            color = if (colors.isDark) colors.primaryText else ringAccent,
+                            radius = 3.75.dp.toPx(),
                             center = tipOffset
                         )
                     }
@@ -296,6 +387,18 @@ internal fun StopwatchDial(
                     animationsEnabled = animationsEnabled
                 )
 
+                if (personalBestMs != null && personalBestMs > 0L &&
+                    !(isCompleted && uiState.lastCompletedIsPersonalBest)
+                ) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    PersonalBestBenchmarkChip(
+                        personalBestMs = personalBestMs,
+                        elapsedMs = uiState.elapsedMs,
+                        isCompleted = isCompleted,
+                        showCentiseconds = showCentiseconds
+                    )
+                }
+
                 if (uiState.selectedDistance == SprintDistance.CUSTOM && uiState.customTargetTimeSeconds > 0) {
                     Spacer(modifier = Modifier.height(6.dp))
                     TargetGoalCompactChip(
@@ -309,6 +412,52 @@ internal fun StopwatchDial(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PersonalBestBenchmarkChip(
+    personalBestMs: Long,
+    elapsedMs: Long,
+    isCompleted: Boolean,
+    showCentiseconds: Boolean
+) {
+    val colors = LocalDeltaRunColors.current
+    val deltaMs = elapsedMs - personalBestMs
+    val showDelta = (isCompleted && elapsedMs > 0L && deltaMs != 0L) ||
+        (!isCompleted && elapsedMs > personalBestMs)
+
+    val (labelText, tintColor) = when {
+        showDelta && deltaMs < 0L -> stringResource(
+            R.string.stopwatch_delta_ahead_format,
+            String.format(Locale.US, "%.2fs", abs(deltaMs) / 1000.0)
+        ) to colors.success
+        showDelta && deltaMs > 0L -> stringResource(
+            R.string.stopwatch_delta_behind_format,
+            String.format(Locale.US, "%.2fs", deltaMs / 1000.0)
+        ) to colors.danger
+        else -> stringResource(
+            R.string.stopwatch_pb_benchmark_format,
+            TimeFormatter.formatStopwatch(personalBestMs, showCentiseconds)
+        ) to colors.goldMedal
+    }
+
+    Surface(
+        color = tintColor.copy(alpha = 0.13f),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.testTag("stopwatch_pb_benchmark_chip")
+    ) {
+        Text(
+            text = labelText,
+            style = TextStyle(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                fontFeatureSettings = "tnum",
+                color = if (!colors.isDark && tintColor == colors.goldMedal) colors.primaryText else tintColor
+            ),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+        )
     }
 }
 

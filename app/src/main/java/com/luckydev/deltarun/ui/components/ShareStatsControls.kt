@@ -180,6 +180,7 @@ internal fun ShareStatsCustomizationControls(
                 border = BorderStroke(1.dp, if (isSelected) colors.accent else colors.divider),
                 modifier = Modifier
                     .weight(1f)
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { state.selectedRatio = ratio }
             ) {
@@ -255,6 +256,7 @@ internal fun ShareStatsCustomizationControls(
                 color = if (isActivePreset) colors.accent.copy(alpha = 0.16f) else colors.secondaryBackground,
                 border = BorderStroke(1.dp, if (isActivePreset) colors.accent else colors.divider),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { state.headlineInput = preset }
             ) {
@@ -294,6 +296,7 @@ internal fun ShareStatsCustomizationControls(
                 color = if (active) colors.accent.copy(alpha = 0.16f) else colors.cardBackground,
                 border = BorderStroke(1.dp, if (active) colors.accent else colors.divider),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onToggle)
             ) {
@@ -326,6 +329,7 @@ internal fun ShareStatsCustomizationControls(
             color = colors.cardBackground,
             border = BorderStroke(1.dp, colors.divider),
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(50))
                 .clickable { state.copyCaption() }
                 .testTag("share_stats_copy_caption_button")

@@ -59,13 +59,12 @@ fun WeeklyStreakCalendarCard(
     val weeks = progress.weeklyStreakCount
     val hasStreak = weeks > 0
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_weekly_streak_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp),
+        highlighted = hasStreak
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -113,10 +112,14 @@ fun WeeklyStreakCalendarCard(
                         )
                         Surface(
                             shape = CircleShape,
-                            color = if (hasStreak) WidgetBurgundyCellBg else colors.background,
+                            color = if (hasStreak) WidgetBurgundyCellBg else colors.glassFillSubtle,
+                            border = BorderStroke(
+                                1.dp,
+                                if (hasStreak) Color.White.copy(alpha = 0.55f) else colors.hairline
+                            ),
                             modifier = Modifier
                                 .padding(top = 12.dp)
-                                .size(26.dp)
+                                .size(27.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
@@ -225,13 +228,11 @@ fun WeeklyTrainingLogCard(
     val maxDayMeters = week.dailyEntries.maxOfOrNull { it.distanceMeters }?.coerceAtLeast(1_000) ?: 5_000
     val selectedDay = week.dailyEntries.getOrNull(selectedDayIdx)
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_training_log_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -369,10 +370,11 @@ private fun TrainingDayBubbleColumn(
                         Text(
                             text = stringResource(R.string.progress_dot_km_format, entry.distanceMeters / 1000.0),
                             textAlign = TextAlign.Center,
-                            lineHeight = 10.sp,
+                            maxLines = 1,
+                            lineHeight = 11.sp,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color.White,
-                                fontSize = 8.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         )

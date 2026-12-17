@@ -70,13 +70,12 @@ fun RunningProgress12WeekCard(
     }.coerceAtLeast(6.0)
     val axisMidKm = axisMaxKm / 2.0
 
-    Surface(
+    GlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stats_running_progress_12w_card"),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(0.5.dp, colors.hairline)
+        shape = RoundedCornerShape(22.dp),
+        elevated = true
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
