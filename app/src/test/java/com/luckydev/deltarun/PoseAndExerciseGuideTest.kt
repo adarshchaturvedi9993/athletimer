@@ -203,4 +203,72 @@ class PoseAndExerciseGuideTest {
             assertTrue(runPose.leftToe.x.isFinite() && runPose.rightAnkle.y.isFinite())
         }
     }
+
+    @Test
+    fun `adult male frame proportions and Start-Execution-Hold-Finish exercise curves are biomechanically accurate`() {
+        val calfStart = computeHumanPose(
+            type = ExerciseAnimType.CALF_RAISES,
+            phase = 0.25f, // Start position
+            activeSide = ActiveSide.BOTH,
+            cx = 200f,
+            groundY = 360f,
+            unit = 90f,
+            cameraYawDeg = 0f
+        )
+        val calfPeak = computeHumanPose(
+            type = ExerciseAnimType.CALF_RAISES,
+            phase = 3.2f, // Peak top hold
+            activeSide = ActiveSide.BOTH,
+            cx = 200f,
+            groundY = 360f,
+            unit = 90f,
+            cameraYawDeg = 0f
+        )
+        val calfFinish = computeHumanPose(
+            type = ExerciseAnimType.CALF_RAISES,
+            phase = 6.0f, // Return / finish position
+            activeSide = ActiveSide.BOTH,
+            cx = 200f,
+            groundY = 360f,
+            unit = 90f,
+            cameraYawDeg = 0f
+        )
+
+        // Adult male athletic V-taper: shoulder span noticeably wider than hip span
+        val shoulderWidth = abs(calfStart.leftShoulder.x - calfStart.rightShoulder.x)
+        val hipWidth = abs(calfStart.leftHip.x - calfStart.rightHip.x)
+        assertTrue(
+            "Expected adult male V-taper shoulders ($shoulderWidth) > 1.6x hips ($hipWidth)",
+            shoulderWidth > hipWidth * 1.6f
+        )
+
+        // Smaller y = higher on screen; ankle lifts cleanly on calf raise peak and returns flat on finish
+        assertTrue(calfPeak.leftAnkle.y < calfStart.leftAnkle.y - 12f)
+        assertEquals(calfStart.leftAnkle.y, calfFinish.leftAnkle.y, 0.5f)
+        assertEquals(calfStart.leftToe.y, calfPeak.leftToe.y, 0.5f)
+
+        // Verify Hamstring Sweep progresses clearly from upright start to deep hinge hold and back
+        val sweepStart = computeHumanPose(
+            type = ExerciseAnimType.HAMSTRING_SWEEP,
+            phase = 0.25f,
+            activeSide = ActiveSide.RIGHT,
+            cx = 200f,
+            groundY = 360f,
+            unit = 90f,
+            cameraYawDeg = 90f
+        )
+        val sweepHold = computeHumanPose(
+            type = ExerciseAnimType.HAMSTRING_SWEEP,
+            phase = 3.2f,
+            activeSide = ActiveSide.RIGHT,
+            cx = 200f,
+            groundY = 360f,
+            unit = 90f,
+            cameraYawDeg = 90f
+        )
+        assertTrue(
+            "Expected chest to hinge forward & lower during hamstring sweep peak",
+            sweepHold.chestCenter.y > sweepStart.chestCenter.y + 8f
+        )
+    }
 }

@@ -183,7 +183,7 @@ fun GuidedExerciseCoach(
         }
     }
 
-    val cycleDurationMs = if (isCoolDown) 3400 else 2100
+    val cycleDurationMs = if (isCoolDown) 4600 else 3200
     val animPhase: Float = if (animationsEnabled && state.isPlaying) {
         val stretchTransition = rememberInfiniteTransition(label = "stretch_anim")
         val anim by stretchTransition.animateFloat(
@@ -197,7 +197,7 @@ fun GuidedExerciseCoach(
         )
         anim
     } else {
-        0.9f
+        3.2f
     }
     val orbitDegAnim: Float = if (state.autoOrbit360 && animationsEnabled) {
         val orbitTransition = rememberInfiniteTransition(label = "orbit_anim")

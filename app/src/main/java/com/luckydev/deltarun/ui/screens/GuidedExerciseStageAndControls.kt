@@ -297,7 +297,7 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                         accentColor = colors.accent,
                         secondaryColor = colors.secondaryAccent,
                         guideColor = colors.divider,
-                        showCalloutBadges = true,
+                        showCalloutBadges = false,
                         cameraYawDeg = activeCameraYawDeg,
                         modifier = Modifier
                             .fillMaxSize()

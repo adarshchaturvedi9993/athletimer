@@ -26,13 +26,13 @@ internal fun DrawScope.drawPhotorealTorso(
     val nx = -ay
     val ny = ax
 
-    // Smooth continuous V-taper athletic torso widths across 360° camera rotation
-    val widthScale = (1f - turn * 0.36f).coerceIn(0.60f, 1f)
-    val chestW = u * 0.216f * widthScale
-    val waistW = u * 0.142f * widthScale
-    val pelvisW = u * 0.170f * widthScale
+    // Smooth continuous adult male V-taper athletic torso widths across 360° camera rotation
+    val widthScale = (1f - turn * 0.34f).coerceIn(0.62f, 1f)
+    val chestW = u * 0.236f * widthScale
+    val waistW = u * 0.146f * widthScale
+    val pelvisW = u * 0.168f * widthScale
 
-    val frontShift = facing * u * 0.032f * turn
+    val frontShift = facing * u * 0.036f * turn
     val chest = Offset(pose.chestCenter.x + frontShift, pose.chestCenter.y)
     val mid = Offset(pose.spineMid.x + frontShift * 0.40f, pose.spineMid.y)
 
@@ -41,7 +41,7 @@ internal fun DrawScope.drawPhotorealTorso(
     val rawMinusN = if (leftDot <= 0f) pose.leftShoulder else pose.rightShoulder
     val rawPlusN = if (leftDot <= 0f) pose.rightShoulder else pose.leftShoulder
     val blendSide = turn * 0.42f
-    val minReach = u * 0.120f
+    val minReach = u * 0.136f
     val shoulderMinusN = Offset(
         rawMinusN.x * (1f - blendSide) + (pose.neckBase.x - nx * minReach) * blendSide,
         rawMinusN.y
@@ -53,21 +53,21 @@ internal fun DrawScope.drawPhotorealTorso(
 
     // 1. Trapezius, Clavicle Plane & Rounded Deltoid Shoulder Bridge (seamless anatomical flow into arms)
     path.reset()
-    path.moveTo(shoulderMinusN.x, shoulderMinusN.y + u * 0.056f)
+    path.moveTo(shoulderMinusN.x, shoulderMinusN.y + u * 0.062f)
     path.quadraticTo(
-        shoulderMinusN.x - nx * u * 0.015f, shoulderMinusN.y - u * 0.018f,
-        pose.neckBase.x - nx * u * 0.095f, pose.neckBase.y - u * 0.022f
+        shoulderMinusN.x - nx * u * 0.018f, shoulderMinusN.y - u * 0.022f,
+        pose.neckBase.x - nx * u * 0.106f, pose.neckBase.y - u * 0.026f
     )
     path.quadraticTo(
-        pose.neckBase.x, pose.neckBase.y - u * 0.028f,
-        pose.neckBase.x + nx * u * 0.095f, pose.neckBase.y - u * 0.022f
+        pose.neckBase.x, pose.neckBase.y - u * 0.032f,
+        pose.neckBase.x + nx * u * 0.106f, pose.neckBase.y - u * 0.026f
     )
     path.quadraticTo(
-        shoulderPlusN.x + nx * u * 0.015f, shoulderPlusN.y - u * 0.018f,
-        shoulderPlusN.x, shoulderPlusN.y + u * 0.056f
+        shoulderPlusN.x + nx * u * 0.018f, shoulderPlusN.y - u * 0.022f,
+        shoulderPlusN.x, shoulderPlusN.y + u * 0.062f
     )
-    path.lineTo(chest.x + nx * chestW * 0.90f, chest.y + ny * chestW * 0.90f)
-    path.lineTo(chest.x - nx * chestW * 0.90f, chest.y - ny * chestW * 0.90f)
+    path.lineTo(chest.x + nx * chestW * 0.92f, chest.y + ny * chestW * 0.92f)
+    path.lineTo(chest.x - nx * chestW * 0.92f, chest.y - ny * chestW * 0.92f)
     path.close()
 
     drawPath(
@@ -92,14 +92,14 @@ internal fun DrawScope.drawPhotorealTorso(
         drawCircle(
             brush = safeRadialBrush(
                 colors = listOf(
-                    HumanAnatomyPalette.SkinShadow.copy(alpha = 0.34f),
+                    HumanAnatomyPalette.SkinShadow.copy(alpha = 0.36f),
                     HumanAnatomyPalette.SkinWarm.copy(alpha = 0.14f),
                     Color.Transparent
                 ),
                 center = notchCenter,
-                radius = u * 0.045f
+                radius = u * 0.048f
             ),
-            radius = u * 0.045f,
+            radius = u * 0.048f,
             center = notchCenter
         )
         listOf(-1f, 1f).forEach { dir ->

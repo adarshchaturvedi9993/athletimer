@@ -43,11 +43,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-@GraphicsMode(GraphicsMode.Mode.LEGACY)
 class PlayLaunchReadinessAndResponsiveTest {
 
     @get:Rule
@@ -143,7 +141,7 @@ class PlayLaunchReadinessAndResponsiveTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w411dp-h891dp")
+    @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
     fun `home screen renders cleanly in both compact phone and expanded tablet sizes`() {
         composeRule.setContent {
             DeltaRunTheme(darkTheme = false) {
@@ -186,7 +184,7 @@ class PlayLaunchReadinessAndResponsiveTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w900dp-h800dp")
+    @Config(sdk = [36], qualifiers = "w900dp-h800dp-xhdpi")
     fun `home stats history and permissions render cleanly on expanded tablet layout`() {
         composeRule.setContent {
             DeltaRunTheme(darkTheme = false) {
@@ -223,7 +221,7 @@ class PlayLaunchReadinessAndResponsiveTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w411dp-h891dp")
+    @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
     fun `stats history and permissions screens render populated athletic data without errors`() {
         composeRule.setContent {
             DeltaRunTheme(darkTheme = false) {
@@ -254,7 +252,7 @@ class PlayLaunchReadinessAndResponsiveTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w900dp-h1000dp")
+    @Config(sdk = [36], qualifiers = "w900dp-h1000dp-xhdpi")
     fun `history and permissions screens render in wide tablet viewport`() {
         composeRule.setContent {
             DeltaRunTheme(darkTheme = true) {

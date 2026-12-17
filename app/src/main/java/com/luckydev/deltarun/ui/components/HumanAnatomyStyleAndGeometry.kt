@@ -32,6 +32,7 @@ import com.luckydev.deltarun.ui.theme.AnatomySkinShadow
 import com.luckydev.deltarun.ui.theme.AnatomySkinWarm
 import com.luckydev.deltarun.ui.theme.AnatomySockShadow
 import com.luckydev.deltarun.ui.theme.AnatomySockWhite
+import com.luckydev.deltarun.ui.theme.AnatomyStubbleTone
 import com.luckydev.deltarun.ui.theme.AnatomyWatchBandDark
 import com.luckydev.deltarun.ui.theme.AnatomyWatchBezelDark
 import com.luckydev.deltarun.ui.theme.AnatomyWatchFaceDark
@@ -74,6 +75,7 @@ internal object HumanAnatomyPalette {
     val SkinShadow = AnatomySkinShadow
     val SkinDeepShadow = AnatomySkinDeepShadow
     val SkinCrease = AnatomySkinCrease
+    val StubbleTone = AnatomyStubbleTone
 
     val HairBase = AnatomyHairBase
     val HairMid = AnatomyHairMid

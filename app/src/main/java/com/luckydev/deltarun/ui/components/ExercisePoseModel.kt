@@ -5,6 +5,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class ExerciseAnimType {
     // Pre-run 5 Warm-Up exercises
@@ -43,8 +44,87 @@ internal data class Vec3(
     val z: Float
 )
 
-internal const val TORSO_LEN = 0.88f
-internal const val NECK_HEAD_DIST = 0.34f
+internal const val TORSO_LEN = 0.90f
+internal const val NECK_HEAD_DIST = 0.35f
+internal const val MALE_SHOULDER_HALF_W = 0.242f
+internal const val MALE_HIP_HALF_W = 0.134f
+internal const val THIGH_LEN = 0.64f
+internal const val SHIN_LEN = 0.60f
+
+internal fun smootherStep(t: Float): Float {
+    val c = t.coerceIn(0f, 1f)
+    return c * c * c * (c * (6f * c - 15f) + 10f)
+}
+
+/**
+ * Beginner-readable Start -> Execution -> Peak Hold -> Controlled Return/Finish envelope in 0f..1f.
+ */
+internal fun repetitionEnvelope(
+    wrappedPhase: Float,
+    startPauseEnd: Float = 0.10f,
+    driveEnd: Float = 0.40f,
+    peakHoldEnd: Float = 0.66f,
+    returnEnd: Float = 0.92f
+): Float {
+    val u = (wrappedPhase / (2f * PI.toFloat())).coerceIn(0f, 1f)
+    return when {
+        u < startPauseEnd -> 0f
+        u < driveEnd -> smootherStep((u - startPauseEnd) / (driveEnd - startPauseEnd))
+        u < peakHoldEnd -> 1f
+        u < returnEnd -> 1f - smootherStep((u - peakHoldEnd) / (returnEnd - peakHoldEnd))
+        else -> 0f
+    }
+}
+
+/**
+ * Smooth alternating curve (-1..+1) with brief holds at Start (0), Peak +1, Mid (0), and Peak -1.
+ */
+internal fun alternatingEnvelope(wrappedPhase: Float): Float {
+    val u = (wrappedPhase / (2f * PI.toFloat())).coerceIn(0f, 1f)
+    return when {
+        u < 0.06f -> 0f
+        u < 0.24f -> smootherStep((u - 0.06f) / 0.18f)
+        u < 0.34f -> 1f
+        u < 0.50f -> 1f - smootherStep((u - 0.34f) / 0.16f)
+        u < 0.56f -> 0f
+        u < 0.74f -> -smootherStep((u - 0.56f) / 0.18f)
+        u < 0.84f -> -1f
+        else -> -(1f - smootherStep((u - 0.84f) / 0.16f))
+    }
+}
+
+/**
+ * Analytical sagittal IK preserving exact thigh and shin bone lengths while bending knee forward (+z) or back (-z).
+ */
+internal fun solveSagittalKnee(
+    hip: Vec3,
+    ankle: Vec3,
+    thighLen: Float = THIGH_LEN,
+    shinLen: Float = SHIN_LEN,
+    kneeForwardSign: Float = 1f
+): Vec3 {
+    val dy = ankle.y - hip.y
+    val dz = ankle.z - hip.z
+    val maxReach = thighLen + shinLen - 0.02f
+    val minReach = abs(thighLen - shinLen) + 0.05f
+    val dist = sqrt(dy * dy + dz * dz).coerceIn(minReach, maxReach)
+    val a = (thighLen * thighLen - shinLen * shinLen + dist * dist) / (2f * dist)
+    val h = sqrt((thighLen * thighLen - a * a).coerceAtLeast(0f))
+    val uy = dy / dist
+    val uz = dz / dist
+    // Perpendicular in Y-Z plane pointing +Z (forward) when hip->ankle points downward (-Y)
+    var py = -uz
+    var pz = uy
+    if (pz * kneeForwardSign < 0f) {
+        py = -py
+        pz = -pz
+    }
+    return Vec3(
+        x = (hip.x * 0.55f + ankle.x * 0.45f),
+        y = hip.y + uy * a + py * h,
+        z = hip.z + uz * a + pz * h
+    )
+}
 
 internal class PoseSkeletonDraft(val breath: Float) {
     var pelvis = Vec3(0f, 1.32f, 0f)
@@ -54,22 +134,22 @@ internal class PoseSkeletonDraft(val breath: Float) {
     var head = Vec3(0f, 1.32f + TORSO_LEN + NECK_HEAD_DIST, 0.01f)
     var headPitchRad = 0f
 
-    var lShoulder = Vec3(0.205f, neckBase.y - 0.025f, 0f)
-    var rShoulder = Vec3(-0.205f, neckBase.y - 0.025f, 0f)
-    var lHip = Vec3(0.118f, pelvis.y, 0f)
-    var rHip = Vec3(-0.118f, pelvis.y, 0f)
+    var lShoulder = Vec3(MALE_SHOULDER_HALF_W, neckBase.y - 0.025f, 0f)
+    var rShoulder = Vec3(-MALE_SHOULDER_HALF_W, neckBase.y - 0.025f, 0f)
+    var lHip = Vec3(MALE_HIP_HALF_W, pelvis.y, 0f)
+    var rHip = Vec3(-MALE_HIP_HALF_W, pelvis.y, 0f)
 
-    var lKnee = Vec3(0.135f, 0.68f, 0.02f)
-    var lAnkle = Vec3(0.14f, 0.06f, 0f)
-    var lToe = Vec3(0.14f, 0.03f, 0.21f)
-    var lElbow = Vec3(0.26f, neckBase.y - 0.33f, 0.01f)
-    var lHand = Vec3(0.24f, pelvis.y + 0.03f, 0.08f)
+    var lKnee = Vec3(0.14f, 0.68f, 0.02f)
+    var lAnkle = Vec3(0.145f, 0.06f, 0f)
+    var lToe = Vec3(0.145f, 0.03f, 0.21f)
+    var lElbow = Vec3(0.29f, neckBase.y - 0.34f, 0.01f)
+    var lHand = Vec3(0.27f, pelvis.y + 0.03f, 0.08f)
 
-    var rKnee = Vec3(-0.135f, 0.68f, 0.02f)
-    var rAnkle = Vec3(-0.14f, 0.06f, 0f)
-    var rToe = Vec3(-0.14f, 0.03f, 0.21f)
-    var rElbow = Vec3(-0.26f, neckBase.y - 0.33f, 0.01f)
-    var rHand = Vec3(-0.24f, pelvis.y + 0.03f, 0.08f)
+    var rKnee = Vec3(-0.14f, 0.68f, 0.02f)
+    var rAnkle = Vec3(-0.145f, 0.06f, 0f)
+    var rToe = Vec3(-0.145f, 0.03f, 0.21f)
+    var rElbow = Vec3(-0.29f, neckBase.y - 0.34f, 0.01f)
+    var rHand = Vec3(-0.27f, pelvis.y + 0.03f, 0.08f)
 
     var hlLeftLeg = false
     var hlRightLeg = false
@@ -181,12 +261,13 @@ internal fun computeHumanPose(
 ): HumanAvatarPose {
     val wrapped = ((phase % (2f * PI.toFloat())) + 2f * PI.toFloat()) % (2f * PI.toFloat())
     val osc = sin(phase) // -1..1
-    val smoothPulse = (osc + 1f) * 0.5f // 0..1
+    val repEnv = repetitionEnvelope(wrapped) // 0..1 with clear Start -> Execute -> Hold -> Finish
+    val altEnv = alternatingEnvelope(wrapped) // -1..+1 with crisp apex holds
     val breath = (sin(phase * 0.75f) + 1f) * 0.5f // 0..1
     val normYaw = ((cameraYawDeg % 360f) + 360f) % 360f
 
     val isLeftActive = activeSide == ActiveSide.LEFT
-    val chestLift = breath * 0.016f
+    val chestLift = breath * 0.014f
     val draft = PoseSkeletonDraft(breath = breath)
 
     when (type) {
@@ -197,14 +278,14 @@ internal fun computeHumanPose(
         ExerciseAnimType.HAMSTRING_SWEEP,
         ExerciseAnimType.HAMSTRING_HOLD,
         ExerciseAnimType.HIGH_KNEE_MARCH ->
-            draft.applyWarmUpPose(type, wrapped, osc, smoothPulse, chestLift, isLeftActive)
+            draft.applyWarmUpPose(type, wrapped, osc, repEnv, altEnv, chestLift, isLeftActive)
 
         ExerciseAnimType.RECOVERY_WALK_BREATH,
         ExerciseAnimType.WALL_CALF_STRETCH,
         ExerciseAnimType.HIP_FLEXOR_LUNGE,
         ExerciseAnimType.FIGURE_FOUR_GLUTE,
         ExerciseAnimType.SPINE_ROLL_FOLD ->
-            draft.applyCoolDownPose(type, osc, smoothPulse, chestLift, isLeftActive)
+            draft.applyCoolDownPose(type, wrapped, osc, repEnv, altEnv, chestLift, isLeftActive)
     }
 
     // 360° Camera Orbit Projection
@@ -296,7 +377,6 @@ internal fun computeHumanPose(
         )
     }
 
-    // Arc only displays cleanly when camera sees side swing component
     val arcCenter2D = draft.arcCenter3D
         ?.takeIf { profileTurn > 0.22f }
         ?.let { projectPoint(it).first }

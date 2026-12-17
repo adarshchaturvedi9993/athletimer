@@ -29,7 +29,7 @@ fun KineticExerciseCanvas(
     accentColor: Color,
     secondaryColor: Color,
     guideColor: Color,
-    showCalloutBadges: Boolean = true,
+    showCalloutBadges: Boolean = false,
     cameraYawDeg: Float = 38f,
     modifier: Modifier = Modifier
 ) {

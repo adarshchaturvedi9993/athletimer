@@ -75,10 +75,10 @@ internal fun computeRunningHumanPose(
 
     // Subtle shoulder counter-twist opposite to pelvic stride
     val twist = if (isRunning) sin(stridePhase) * (0.045f + speedNorm * 0.035f) else 0f
-    val lShoulder = Vec3(0.22f, neckBase.y - 0.02f, neckBase.z - twist)
-    val rShoulder = Vec3(-0.22f, neckBase.y - 0.02f, neckBase.z + twist)
-    val lHip = Vec3(0.13f, hipY, twist * 0.45f)
-    val rHip = Vec3(-0.13f, hipY, -twist * 0.45f)
+    val lShoulder = Vec3(MALE_SHOULDER_HALF_W, neckBase.y - 0.02f, neckBase.z - twist)
+    val rShoulder = Vec3(-MALE_SHOULDER_HALF_W, neckBase.y - 0.02f, neckBase.z + twist)
+    val lHip = Vec3(MALE_HIP_HALF_W, hipY, twist * 0.45f)
+    val rHip = Vec3(-MALE_HIP_HALF_W, hipY, -twist * 0.45f)
 
     fun solveLeg(legPhase: Float, sideX: Float, hipPos: Vec3): Triple<Vec3, Vec3, Vec3> {
         if (!isRunning) {

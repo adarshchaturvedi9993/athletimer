@@ -50,7 +50,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w800dp-h1280dp")
+@Config(sdk = [36], qualifiers = "w800dp-h1280dp-xhdpi")
 class BannerAdUiTest {
 
     @get:Rule

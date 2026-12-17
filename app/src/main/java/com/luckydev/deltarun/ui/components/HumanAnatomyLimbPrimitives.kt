@@ -79,8 +79,8 @@ internal fun DrawScope.drawPhotorealHand(
     val rx = -fy * thumbSideSign
     val ry = fx * thumbSideSign
 
-    val handLen = unit * 0.128f
-    val palmW = unit * 0.041f
+    val handLen = unit * 0.136f
+    val palmW = unit * 0.045f
 
     fun hPt(along: Float, across: Float): Offset = Offset(
         wrist.x + fx * handLen * along + rx * palmW * across,
@@ -293,12 +293,12 @@ internal fun DrawScope.drawAnatomicalLimbSegment(
     )
     drawPath(path = path, brush = crossBrush)
 
-    // Soft longitudinal overhead studio sheen along the muscle belly (not a hard line)
+    // Soft matte dermal studio sheen along the muscle belly (natural skin reflection, zero plastic glare)
     if (rimHighlight && maxR > 2.5f) {
         val belly = Offset(start.x + dx * 0.38f + nx * maxR * 0.24f, start.y + dy * 0.38f + ny * maxR * 0.24f)
         drawCircle(
             brush = safeRadialBrush(
-                colors = listOf(rimColor.copy(alpha = 0.22f), Color.Transparent),
+                colors = listOf(rimColor.copy(alpha = 0.12f), Color.Transparent),
                 center = belly,
                 radius = (len * 0.42f).coerceAtLeast(maxR * 1.35f)
             ),

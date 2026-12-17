@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -97,7 +98,8 @@ internal fun StatsWorkoutDetailSheet(
 ) {
     val colors = LocalDeltaRunColors.current
     val context = LocalContext.current
-    val numberFmt = remember { NumberFormat.getIntegerInstance(Locale.getDefault()) }
+    val currentLocale = LocalLocale.current.platformLocale
+    val numberFmt = remember(currentLocale) { NumberFormat.getIntegerInstance(currentLocale) }
     val dash = stringResource(R.string.dash_placeholder)
     val notesSavedMsg = stringResource(R.string.notes_saved_msg)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -128,7 +130,7 @@ internal fun StatsWorkoutDetailSheet(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = workout.title.uppercase(Locale.getDefault()),
+                        text = workout.title.uppercase(currentLocale),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelLarge.copy(
