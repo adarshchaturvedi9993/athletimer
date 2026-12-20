@@ -7,30 +7,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.data.transfer.DataTransferActionType
 import com.luckydev.deltarun.data.transfer.DataTransferModalState
 import com.luckydev.deltarun.data.transfer.DataTransferOutcomeMessage
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
-import com.luckydev.deltarun.util.TimeFormatter
 
 @Composable
 internal fun DataTransferDialogs(
@@ -119,178 +120,231 @@ internal fun DataTransferDialogs(
         }
 
         is DataTransferModalState.RestorePreview -> {
-            val exportedDate = if (state.preview.exportedAtMs > 0L) {
-                TimeFormatter.formatDateUpper(state.preview.exportedAtMs)
-            } else {
-                "--"
-            }
-            AlertDialog(
+            val titleColor = if (colors.isDark) Color.White else colors.primaryText
+            androidx.compose.ui.window.Dialog(
                 onDismissRequest = onDismiss,
-                containerColor = colors.cardBackground,
-                titleContentColor = colors.primaryText,
-                textContentColor = colors.secondaryText,
-                title = {
-                    Text(
-                        text = stringResource(R.string.restore_preview_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            color = colors.surfaceSubtle,
-                            shape = RoundedCornerShape(12.dp),
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                ReferenceModalCard(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .testTag("restore_preview_dialog")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        androidx.compose.foundation.layout.Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.restore_preview_session_count_format,
-                                        state.preview.sessionCount
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        color = colors.primaryText,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.restore_preview_meta_format,
-                                        state.preview.appVersion,
-                                        exportedDate
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
+                            ReferenceIconBadge(size = 42.dp) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Rounded.History,
+                                    contentDescription = stringResource(R.string.restore_dialog_title),
+                                    tint = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                        }
-                        Text(
-                            text = stringResource(R.string.restore_preview_merge_desc),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = stringResource(R.string.restore_preview_replace_desc),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                },
-                confirmButton = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = onChooseMerge,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = colors.onAccent
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("restore_merge_button")
-                        ) {
-                            Text(stringResource(R.string.restore_action_merge), fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(
-                            onClick = onRequestReplace,
-                            border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.7f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("restore_replace_button")
-                        ) {
+                            Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = stringResource(R.string.restore_action_replace),
-                                color = colors.danger,
-                                fontWeight = FontWeight.Bold
+                                text = stringResource(R.string.restore_dialog_title),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    color = titleColor,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.6.sp
+                                )
                             )
                         }
-                        TextButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth()
+
+                        Text(
+                            text = stringResource(
+                                R.string.restore_dialog_body_format,
+                                state.preview.sessionCount
+                            ),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.secondaryText,
+                                lineHeight = 21.sp
+                            )
+                        )
+
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                            ReferenceSecondaryPillButton(
+                                text = stringResource(R.string.action_cancel),
+                                onClick = onDismiss,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ReferencePrimaryPillButton(
+                                text = stringResource(R.string.restore_dialog_data_cta),
+                                onClick = onChooseMerge,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("restore_merge_button")
+                            )
                         }
                     }
-                },
-                dismissButton = null
-            )
+                }
+            }
         }
 
         is DataTransferModalState.ConfirmReplace -> {
-            AlertDialog(
+            val titleColor = if (colors.isDark) Color.White else colors.primaryText
+            androidx.compose.ui.window.Dialog(
                 onDismissRequest = onBackToRestoreOptions,
-                containerColor = colors.cardBackground,
-                titleContentColor = colors.primaryText,
-                textContentColor = colors.secondaryText,
-                title = {
-                    Text(
-                        text = stringResource(R.string.restore_replace_confirm_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                text = {
-                    Text(
-                        text = stringResource(
-                            R.string.restore_replace_confirm_message,
-                            state.preview.sessionCount
-                        ),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = onConfirmReplace,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.danger,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.testTag("restore_confirm_replace_button")
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                ReferenceModalCard(
+                    borderColor = colors.danger.copy(alpha = 0.65f),
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(stringResource(R.string.restore_replace_confirm_cta), fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = onBackToRestoreOptions) {
-                        Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                        Text(
+                            text = stringResource(R.string.restore_replace_confirm_title).uppercase(),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = titleColor,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
+                            )
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.restore_replace_confirm_message,
+                                state.preview.sessionCount
+                            ),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.secondaryText,
+                                lineHeight = 21.sp
+                            )
+                        )
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ReferenceSecondaryPillButton(
+                                text = stringResource(R.string.action_cancel),
+                                onClick = onBackToRestoreOptions,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ReferencePrimaryPillButton(
+                                text = stringResource(R.string.restore_replace_confirm_cta),
+                                onClick = onConfirmReplace,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("restore_confirm_replace_button")
+                            )
+                        }
                     }
                 }
-            )
+            }
         }
 
         is DataTransferModalState.Outcome -> {
-            val title = if (state.isError) {
-                stringResource(R.string.transfer_outcome_error_title)
-            } else {
-                stringResource(R.string.transfer_outcome_done_title)
+            val isBackupSuccess = state.message is DataTransferOutcomeMessage.BackupCreated && !state.isError
+            val emeraldTint = if (colors.isDark) ReferenceEmeraldBright else colors.success
+            val titleColor = if (colors.isDark) Color.White else colors.primaryText
+            val title = when {
+                state.isError -> stringResource(R.string.transfer_outcome_error_title).uppercase()
+                isBackupSuccess -> stringResource(R.string.backup_complete_title)
+                else -> stringResource(R.string.transfer_outcome_done_title).uppercase()
             }
-            val bodyText = resolveOutcomeMessageText(state.message)
-            AlertDialog(
+            val bodyText = when (val msg = state.message) {
+                is DataTransferOutcomeMessage.BackupCreated -> stringResource(
+                    R.string.backup_complete_body_format,
+                    msg.sessionCount
+                )
+                else -> resolveOutcomeMessageText(msg)
+            }
+            val cardBorder = when {
+                state.isError -> colors.danger.copy(alpha = 0.65f)
+                !state.isError -> emeraldTint.copy(alpha = if (colors.isDark) 0.55f else 0.45f)
+                else -> null
+            }
+
+            androidx.compose.ui.window.Dialog(
                 onDismissRequest = onDismiss,
-                containerColor = colors.cardBackground,
-                titleContentColor = if (state.isError) colors.danger else colors.primaryText,
-                textContentColor = colors.secondaryText,
-                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-                text = {
-                    Column {
-                        Text(bodyText, style = MaterialTheme.typography.bodyLarge)
-                        Spacer(modifier = Modifier.height(2.dp))
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = colors.onAccent
-                        ),
-                        modifier = Modifier.testTag("data_transfer_outcome_ok_button")
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                ReferenceModalCard(
+                    borderColor = cardBorder,
+                    borderWidth = 1.dp,
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .testTag("data_transfer_outcome_dialog")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(stringResource(R.string.action_ok), fontWeight = FontWeight.Bold)
+                        androidx.compose.foundation.layout.Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            ReferenceIconBadge(
+                                size = 42.dp,
+                                tintBackground = if (state.isError) {
+                                    colors.danger.copy(alpha = 0.16f)
+                                } else {
+                                    if (colors.isDark) ReferenceEmeraldBgDark else colors.success.copy(alpha = 0.14f)
+                                },
+                                tintBorder = if (state.isError) {
+                                    colors.danger.copy(alpha = 0.55f)
+                                } else {
+                                    emeraldTint.copy(alpha = 0.72f)
+                                }
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = if (state.isError) {
+                                        androidx.compose.material.icons.Icons.Rounded.ErrorOutline
+                                    } else {
+                                        androidx.compose.material.icons.Icons.Outlined.CloudDone
+                                    },
+                                    contentDescription = title,
+                                    tint = if (state.isError) colors.danger else emeraldTint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    color = titleColor,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.6.sp
+                                )
+                            )
+                        }
+
+                        Text(
+                            text = bodyText,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.secondaryText,
+                                lineHeight = 21.sp
+                            )
+                        )
+
+                        ReferencePrimaryPillButton(
+                            text = stringResource(R.string.backup_complete_done_cta),
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("data_transfer_outcome_ok_button")
+                        )
                     }
                 }
-            )
+            }
         }
     }
 }

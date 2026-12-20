@@ -118,7 +118,7 @@ class GuidedExerciseAndLightGlassTest {
 
         composeRule.onNodeWithTag("cooldown_stretch_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("cooldown_countdown_ring").assertIsDisplayed()
-        composeRule.onNodeWithTag("cooldown_camera_auto_360").performClick()
+        composeRule.onNodeWithTag("cooldown_back_button").assertIsDisplayed()
         composeRule.onNodeWithTag("cooldown_step_6").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cooldown_next_button").performClick()

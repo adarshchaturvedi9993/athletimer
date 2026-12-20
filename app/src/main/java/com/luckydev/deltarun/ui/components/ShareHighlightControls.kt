@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayCircleFilled
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -244,6 +245,10 @@ internal fun ShareTemplateUnlockDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val bodyColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+    val badgeBg = if (colors.isDark) ReferenceAmberBgDark else ReferenceAmber.copy(alpha = 0.14f)
+    val isLoading = rewardedAdStatus == AdLoadStatus.LOADING && isNetworkConnected
     val ctaText = when {
         !isNetworkConnected -> stringResource(R.string.ad_status_offline)
         rewardedAdStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
@@ -251,72 +256,85 @@ internal fun ShareTemplateUnlockDialog(
         else -> stringResource(R.string.share_template_unlock_dialog_cta)
     }
 
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.cardBackground,
-        titleContentColor = colors.primaryText,
-        textContentColor = colors.secondaryText,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ReferenceModalCard(
+                borderColor = ReferenceAmber.copy(alpha = 0.85f),
+                borderWidth = 1.dp,
+                modifier = Modifier.testTag("share_template_unlock_dialog")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = null,
-                    tint = colors.brandAccent
-                )
-                Text(
-                    text = stringResource(R.string.share_template_unlock_dialog_title),
-                    style = MaterialTheme.typography.titleLarge.copy(color = colors.primaryText)
-                )
-            }
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.share_template_unlock_dialog_msg, template.displayName),
-                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirmUnlock,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.brandAccent,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier.testTag("confirm_unlock_share_template")
-            ) {
-                if (rewardedAdStatus == AdLoadStatus.LOADING && isNetworkConnected) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = Color.White,
-                        modifier = Modifier.size(16.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 22.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ReferenceIconBadge(
+                            size = 42.dp,
+                            tintBackground = badgeBg,
+                            tintBorder = ReferenceAmber
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ReceiptLong,
+                                contentDescription = stringResource(R.string.share_template_unlock_dialog_title),
+                                tint = ReferenceAmber,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.share_template_unlock_dialog_title).uppercase(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = titleColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                letterSpacing = 0.6.sp
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.share_template_unlock_dialog_msg, template.displayName),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = bodyColor,
+                            lineHeight = 21.sp
+                        )
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.PlayCircleFilled,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ReferenceSecondaryPillButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ReferenceAmberPillButton(
+                            text = ctaText,
+                            isLoading = isLoading,
+                            onClick = onConfirmUnlock,
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .testTag("confirm_unlock_share_template")
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = ctaText,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.action_cancel),
-                    color = colors.secondaryText
-                )
             }
         }
-    )
+    }
 }
 
 @Composable

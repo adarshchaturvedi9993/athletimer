@@ -1,7 +1,9 @@
 package com.luckydev.deltarun.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,19 +15,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,11 +40,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
@@ -57,11 +68,13 @@ fun FitnessGoalModalSheet(
         weeklyRunsGoal: Int,
         weeklyDistanceGoalMeters: Int
     ) -> Unit,
+    onToggleTheme: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val primaryContentColor = colors.onAccent
+    val sheetContainerColor = if (colors.isDark) ReferenceModalFillDark else colors.cardBackground
+    val titleColor = if (colors.isDark) Color.White else colors.primaryText
 
     var stepsInput by remember(settings.dailyStepsGoal) {
         mutableStateOf(settings.dailyStepsGoal.toString())
@@ -88,218 +101,232 @@ fun FitnessGoalModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.cardBackground,
-        contentColor = colors.primaryText
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = sheetContainerColor,
+        contentColor = colors.primaryText,
+        dragHandle = {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .width(42.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (colors.isDark) Color(0xFF6B3E4B) else colors.divider
+                    )
+            )
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = stringResource(R.string.stats_goals_sheet_title),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    color = colors.primaryText,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            Text(
-                text = stringResource(R.string.stats_goals_sheet_subtitle),
-                style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
-            )
-
-            // Quick Presets
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                GoalPresetChip(
-                    label = stringResource(R.string.goal_preset_5k_starter),
-                    onClick = {
-                        stepsInput = "6000"
-                        distanceKmInput = "3.0"
-                        caloriesInput = "350"
-                        activeMinutesInput = "30"
-                        hydrationMlInput = "2000"
-                        weeklyRunsInput = "3"
-                        weeklyDistanceKmInput = "12.0"
-                    },
+                Text(
+                    text = stringResource(R.string.stats_goals_sheet_title),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        color = titleColor,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    ),
                     modifier = Modifier.weight(1f)
                 )
-                GoalPresetChip(
-                    label = stringResource(R.string.goal_preset_10k_fit),
-                    onClick = {
-                        stepsInput = "10000"
-                        distanceKmInput = "5.0"
-                        caloriesInput = "500"
-                        activeMinutesInput = "45"
-                        hydrationMlInput = "2500"
-                        weeklyRunsInput = "4"
-                        weeklyDistanceKmInput = "25.0"
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                GoalPresetChip(
-                    label = stringResource(R.string.goal_preset_athlete),
-                    onClick = {
-                        stepsInput = "15000"
-                        distanceKmInput = "10.0"
-                        caloriesInput = "850"
-                        activeMinutesInput = "75"
-                        hydrationMlInput = "3200"
-                        weeklyRunsInput = "6"
-                        weeklyDistanceKmInput = "50.0"
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onToggleTheme != null) {
+                        ReferenceCircularIconButton(
+                            icon = if (colors.isDark) {
+                                androidx.compose.material.icons.Icons.Outlined.LightMode
+                            } else {
+                                androidx.compose.material.icons.Icons.Outlined.DarkMode
+                            },
+                            contentDescription = stringResource(R.string.cooldown_toggle_theme_desc),
+                            onClick = onToggleTheme,
+                            visualSize = 38.dp,
+                            modifier = Modifier.testTag("goals_theme_toggle_button")
+                        )
+                    }
+                    ReferenceCircularIconButton(
+                        icon = androidx.compose.material.icons.Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.goals_close_desc),
+                        onClick = onDismiss,
+                        visualSize = 38.dp,
+                        modifier = Modifier.testTag("goals_close_button")
+                    )
+                }
             }
 
-            GoalNumericField(
-                value = stepsInput,
-                onValueChange = { stepsInput = it.filter { ch -> ch.isDigit() }.take(6) },
-                label = stringResource(R.string.stats_goal_steps_label),
-                testTag = "goal_input_steps"
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                GoalNumericField(
+                ReferenceGoalPillField(
+                    value = stepsInput,
+                    onValueChange = { stepsInput = it.filter { ch -> ch.isDigit() }.take(6) },
+                    label = stringResource(R.string.goals_steps_label),
+                    modifier = Modifier.weight(1f),
+                    testTag = "goal_input_steps"
+                )
+                ReferenceGoalPillField(
                     value = distanceKmInput,
                     onValueChange = { raw ->
                         distanceKmInput = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(5)
                     },
-                    label = stringResource(R.string.stats_goal_distance_label),
+                    label = stringResource(R.string.stats_goal_distance_label).uppercase(),
                     decimal = true,
                     modifier = Modifier.weight(1f),
                     testTag = "goal_input_distance"
                 )
-                GoalNumericField(
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ReferenceGoalPillField(
                     value = caloriesInput,
                     onValueChange = { caloriesInput = it.filter { ch -> ch.isDigit() }.take(5) },
-                    label = stringResource(R.string.stats_goal_calories_label),
+                    label = stringResource(R.string.stats_goal_calories_label).uppercase(),
                     modifier = Modifier.weight(1f),
                     testTag = "goal_input_calories"
                 )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                GoalNumericField(
+                ReferenceGoalPillField(
                     value = activeMinutesInput,
                     onValueChange = { activeMinutesInput = it.filter { ch -> ch.isDigit() }.take(3) },
-                    label = stringResource(R.string.stats_goal_active_min_label),
+                    label = stringResource(R.string.goals_active_min_label),
                     modifier = Modifier.weight(1f),
                     testTag = "goal_input_active_min"
-                )
-                GoalNumericField(
-                    value = hydrationMlInput,
-                    onValueChange = { hydrationMlInput = it.filter { ch -> ch.isDigit() }.take(5) },
-                    label = stringResource(R.string.stats_goal_hydration_label),
-                    modifier = Modifier.weight(1f),
-                    testTag = "goal_input_hydration"
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                GoalNumericField(
-                    value = weeklyRunsInput,
-                    onValueChange = { weeklyRunsInput = it.filter { ch -> ch.isDigit() }.take(2) },
-                    label = stringResource(R.string.stats_goal_weekly_runs_label),
-                    modifier = Modifier.weight(1f),
-                    testTag = "goal_input_weekly_runs"
-                )
-                GoalNumericField(
-                    value = weeklyDistanceKmInput,
-                    onValueChange = { raw ->
-                        weeklyDistanceKmInput = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(5)
-                    },
-                    label = stringResource(R.string.stats_goal_weekly_km_label),
-                    decimal = true,
-                    modifier = Modifier.weight(1f),
-                    testTag = "goal_input_weekly_km"
                 )
             }
 
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ReferenceGoalPillField(
+                    value = hydrationMlInput,
+                    onValueChange = { hydrationMlInput = it.filter { ch -> ch.isDigit() }.take(5) },
+                    label = stringResource(R.string.stats_goal_hydration_label).uppercase(),
+                    modifier = Modifier.weight(1f),
+                    testTag = "goal_input_hydration"
+                )
+                ReferenceGoalPillField(
+                    value = weeklyRunsInput,
+                    onValueChange = { weeklyRunsInput = it.filter { ch -> ch.isDigit() }.take(2) },
+                    label = stringResource(R.string.stats_goal_weekly_runs_label).uppercase(),
+                    modifier = Modifier.weight(1f),
+                    testTag = "goal_input_weekly_runs"
+                )
+            }
+
+            ReferenceGoalPillField(
+                value = weeklyDistanceKmInput,
+                onValueChange = { raw ->
+                    weeklyDistanceKmInput = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(5)
+                },
+                label = stringResource(R.string.goals_weekly_distance_label),
+                decimal = true,
+                testTag = "goal_input_weekly_km"
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            ReferencePrimaryPillButton(
+                text = stringResource(R.string.stats_goals_save_cta),
+                onClick = {
+                    val steps = stepsInput.toIntOrNull()?.coerceIn(1_000, 100_000) ?: settings.dailyStepsGoal
+                    val distMeters = ((distanceKmInput.toDoubleOrNull() ?: 5.0) * 1000.0).toInt()
+                        .coerceIn(500, 100_000)
+                    val cal = caloriesInput.toIntOrNull()?.coerceIn(100, 10_000) ?: settings.dailyCaloriesGoalKcal
+                    val active = activeMinutesInput.toIntOrNull()?.coerceIn(10, 600) ?: settings.dailyActiveMinutesGoal
+                    val hydration = hydrationMlInput.toIntOrNull()?.coerceIn(500, 10_000) ?: settings.dailyHydrationGoalMl
+                    val weeklyRuns = weeklyRunsInput.toIntOrNull()?.coerceIn(1, 21) ?: settings.weeklyRunsGoal
+                    val weeklyDistMeters = ((weeklyDistanceKmInput.toDoubleOrNull() ?: 20.0) * 1000.0).toInt()
+                        .coerceIn(1_000, 300_000)
+                    onSaveGoals(steps, distMeters, cal, active, hydration, weeklyRuns, weeklyDistMeters)
+                    onDismiss()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    border = BorderStroke(0.5.dp, colors.hairline),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_cancel),
-                        color = colors.primaryText
-                    )
-                }
-                Button(
-                    onClick = {
-                        val steps = stepsInput.toIntOrNull()?.coerceIn(1_000, 100_000) ?: settings.dailyStepsGoal
-                        val distMeters = ((distanceKmInput.toDoubleOrNull() ?: 5.0) * 1000.0).toInt()
-                            .coerceIn(500, 100_000)
-                        val cal = caloriesInput.toIntOrNull()?.coerceIn(100, 10_000) ?: settings.dailyCaloriesGoalKcal
-                        val active = activeMinutesInput.toIntOrNull()?.coerceIn(10, 600) ?: settings.dailyActiveMinutesGoal
-                        val hydration = hydrationMlInput.toIntOrNull()?.coerceIn(500, 10_000) ?: settings.dailyHydrationGoalMl
-                        val weeklyRuns = weeklyRunsInput.toIntOrNull()?.coerceIn(1, 21) ?: settings.weeklyRunsGoal
-                        val weeklyDistMeters = ((weeklyDistanceKmInput.toDoubleOrNull() ?: 20.0) * 1000.0).toInt()
-                            .coerceIn(1_000, 300_000)
-                        onSaveGoals(steps, distMeters, cal, active, hydration, weeklyRuns, weeklyDistMeters)
-                        onDismiss()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = primaryContentColor
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1.25f)
-                        .height(48.dp)
-                        .testTag("goal_save_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.stats_goals_save_cta),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+                    .testTag("goal_save_button")
+            )
         }
     }
 }
 
 @Composable
-private fun GoalPresetChip(
+private fun ReferenceGoalPillField(
+    value: String,
+    onValueChange: (String) -> Unit,
     label: String,
-    onClick: () -> Unit,
+    decimal: Boolean = false,
+    testTag: String,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = colors.surfaceSubtle,
-        modifier = modifier.minimumInteractiveComponentSize()
+    val insetFill = if (colors.isDark) ReferenceInsetFillDark else colors.surfaceSubtle
+    val insetBorder = if (colors.isDark) ReferenceInsetBorderDark else colors.hairline
+    val valueColor = if (colors.isDark) Color.White else colors.primaryText
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                color = colors.primaryText,
-                fontWeight = FontWeight.SemiBold
-            ),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = colors.secondaryText,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp
+            )
         )
+        Surface(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = insetFill,
+            border = BorderStroke(1.dp, insetBorder),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number
+                ),
+                textStyle = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = com.luckydev.deltarun.ui.theme.SoraFontFamily,
+                    color = valueColor,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+                decorationBox = { innerTextField ->
+                    androidx.compose.foundation.layout.Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
+                    ) {
+                        innerTextField()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(testTag)
+            )
+        }
     }
 }
 
@@ -342,64 +369,139 @@ fun WeightCheckInDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    val defaultText = if (initialWeightKg > 0f) {
-        String.format(Locale.US, "%.1f", initialWeightKg)
+    val initialDouble = if (initialWeightKg > 0f) {
+        (initialWeightKg * 10.0).toInt() / 10.0
     } else {
-        "70.0"
-    }
-    var input by remember { mutableStateOf(defaultText) }
+        70.0
+    }.coerceIn(20.0, 300.0)
+    var weightKg by remember { mutableStateOf(initialDouble) }
 
-    AlertDialog(
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+    val insetBg = if (colors.isDark) ReferenceInsetFillDark else colors.surfaceSubtle
+    val insetBorder = if (colors.isDark) ReferenceInsetBorderDark else colors.hairline
+
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.cardBackground,
-        title = {
-            Text(
-                text = stringResource(R.string.stats_log_weight_title),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = colors.primaryText,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.stats_log_weight_desc),
-                    style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText)
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                GoalNumericField(
-                    value = input,
-                    onValueChange = { raw ->
-                        input = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(5)
-                    },
-                    label = stringResource(R.string.stats_weight_kg_label),
-                    decimal = true,
-                    testTag = "weight_input_kg"
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val kg = input.toDoubleOrNull()?.coerceIn(20.0, 300.0)
-                    if (kg != null) {
-                        onSaveWeight(kg)
-                        onDismiss()
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ReferenceModalCard(
+                modifier = Modifier.testTag("log_body_weight_dialog")
             ) {
-                Text(stringResource(R.string.stats_goals_save_cta))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 22.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_log_weight_title_ref).uppercase(),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = titleColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            letterSpacing = 0.6.sp
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = insetBg,
+                        border = BorderStroke(1.dp, insetBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            ReferenceCircularIconButton(
+                                icon = androidx.compose.material.icons.Icons.Rounded.Remove,
+                                contentDescription = stringResource(R.string.stats_weight_decrease_desc),
+                                onClick = {
+                                    weightKg = ((weightKg * 10.0).let { kotlin.math.round(it) } - 1.0)
+                                        .div(10.0)
+                                        .coerceIn(20.0, 300.0)
+                                },
+                                visualSize = 38.dp,
+                                modifier = Modifier.testTag("weight_decrement_button")
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = String.format(Locale.US, "%.1f", weightKg),
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        color = titleColor,
+                                        fontFamily = com.luckydev.deltarun.ui.theme.SoraFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 30.sp
+                                    ),
+                                    modifier = Modifier.testTag("weight_value_display")
+                                )
+                                Text(
+                                    text = "KG",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = mutedColor,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp,
+                                        fontSize = 11.sp
+                                    ),
+                                    modifier = Modifier.padding(bottom = 5.dp)
+                                )
+                            }
+
+                            ReferenceCircularIconButton(
+                                icon = androidx.compose.material.icons.Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.stats_weight_increase_desc),
+                                onClick = {
+                                    weightKg = ((weightKg * 10.0).let { kotlin.math.round(it) } + 1.0)
+                                        .div(10.0)
+                                        .coerceIn(20.0, 300.0)
+                                },
+                                visualSize = 38.dp,
+                                modifier = Modifier.testTag("weight_increment_button")
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ReferenceSecondaryPillButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("weight_cancel_button")
+                        )
+                        ReferencePrimaryPillButton(
+                            text = stringResource(R.string.stats_save_weight_cta),
+                            onClick = {
+                                onSaveWeight(weightKg.coerceIn(20.0, 300.0))
+                                onDismiss()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("weight_save_button")
+                        )
+                    }
+                }
             }
         }
-    )
+    }
 }

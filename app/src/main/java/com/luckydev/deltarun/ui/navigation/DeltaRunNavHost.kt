@@ -297,6 +297,15 @@ fun DeltaRunNavHost(
                 onOpenWarmUpGuide = onOpenWarmUpGuide,
                 onOpenCoolDownGuide = onOpenCoolDownGuide,
                 showLiveMapPreview = showHomeLiveMapPreview,
+                latestSessionNumber = totalSessionCount,
+                onToggleTheme = {
+                    val nextMode = if (isDarkTheme) {
+                        com.luckydev.deltarun.domain.model.ThemeMode.LIGHT
+                    } else {
+                        com.luckydev.deltarun.domain.model.ThemeMode.DARK
+                    }
+                    viewModel.setThemeMode(nextMode)
+                },
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -351,6 +360,14 @@ fun DeltaRunNavHost(
                 isNetworkConnected = adsUiState.isNetworkConnected,
                 onWatchRewardedAd = onUnlockShareWithRewardedAd,
                 onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
+                onToggleTheme = {
+                    val nextMode = if (isDarkTheme) {
+                        com.luckydev.deltarun.domain.model.ThemeMode.LIGHT
+                    } else {
+                        com.luckydev.deltarun.domain.model.ThemeMode.DARK
+                    }
+                    viewModel.setThemeMode(nextMode)
+                },
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -408,6 +425,16 @@ fun DeltaRunNavHost(
                 onCancelDataTransfer = viewModel::cancelDataTransfer,
                 onDismissDataTransferModal = viewModel::dismissDataTransferModal,
                 onSuppressNextAppOpen = adManager::suppressNextAppOpen,
+                syncedHealthConnectSessionIds = syncedHealthConnectSessionIds,
+                onSyncSingleHealthConnect = onSyncSingleHealthConnect,
+                onToggleTheme = {
+                    val nextMode = if (isDarkTheme) {
+                        com.luckydev.deltarun.domain.model.ThemeMode.LIGHT
+                    } else {
+                        com.luckydev.deltarun.domain.model.ThemeMode.DARK
+                    }
+                    viewModel.setThemeMode(nextMode)
+                },
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -472,6 +499,14 @@ fun DeltaRunNavHost(
                 LegalDocumentScreen(
                     docType = docType,
                     onBack = { navController.popBackStack() },
+                    onToggleTheme = {
+                        val nextMode = if (isDarkTheme) {
+                            com.luckydev.deltarun.domain.model.ThemeMode.LIGHT
+                        } else {
+                            com.luckydev.deltarun.domain.model.ThemeMode.DARK
+                        }
+                        viewModel.setThemeMode(nextMode)
+                    },
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }

@@ -63,8 +63,13 @@ fun LocationPermissionDisclosureDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    val primaryContentColor = if (colors.isDark) colors.background else Color.White
     var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
+
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val bodyColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+    val badgeBg = if (colors.isDark) ReferenceDangerBgDark else colors.accent.copy(alpha = 0.12f)
+    val badgeBorder = if (colors.isDark) ReferencePrimaryBtnBorderDark else colors.accent
+    val iconTint = if (colors.isDark) Color(0xFFF6ECE8) else colors.accent
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -74,144 +79,99 @@ fun LocationPermissionDisclosureDialog(
             dismissOnClickOutside = false
         )
     ) {
-        Surface(
+        androidx.compose.foundation.layout.Box(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .widthIn(max = 560.dp)
-                .testTag("location_disclosure_dialog"),
-            shape = RoundedCornerShape(24.dp),
-            color = colors.cardBackground,
-            border = BorderStroke(1.dp, colors.divider),
-            tonalElevation = 8.dp
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
+            ReferenceModalCard(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .widthIn(max = 520.dp)
+                    .testTag("location_disclosure_dialog")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 22.dp)
                 ) {
-                    Icon(
-                        imageVector = if (mode == LocationDisclosureMode.BACKGROUND) {
-                            Icons.Filled.LocationOn
-                        } else {
-                            Icons.Filled.MyLocation
-                        },
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.location_disclosure_title),
-                        style = TextStyle(
-                            fontFamily = SoraFontFamily,
-                            fontSize = 24.sp,
-                            letterSpacing = 1.2.sp,
-                            color = colors.primaryText
-                        )
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.location_disclosure_subtitle),
-                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-                )
-
-                if (mode == LocationDisclosureMode.BACKGROUND) {
-                    Surface(
-                        color = colors.accent.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        ReferenceIconBadge(
+                            size = 42.dp,
+                            tintBackground = badgeBg,
+                            tintBorder = badgeBorder
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.LocationOn,
+                                contentDescription = stringResource(R.string.location_disclosure_title_ref),
+                                tint = iconTint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Text(
-                            text = stringResource(R.string.location_disclosure_bg_focus_note),
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 18.sp
+                            text = stringResource(R.string.location_disclosure_title_ref).uppercase(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                color = titleColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                letterSpacing = 0.6.sp
                             ),
-                            modifier = Modifier.padding(12.dp)
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                }
 
-                DisclosureInfoCard(
-                    icon = Icons.Filled.MyLocation,
-                    title = stringResource(R.string.location_disclosure_fg_title),
-                    body = stringResource(R.string.location_disclosure_fg_desc),
-                    highlighted = mode == LocationDisclosureMode.FOREGROUND
-                )
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                DisclosureInfoCard(
-                    icon = Icons.Filled.LocationOn,
-                    title = stringResource(R.string.location_disclosure_bg_title),
-                    body = stringResource(R.string.location_disclosure_bg_desc),
-                    highlighted = mode == LocationDisclosureMode.BACKGROUND
-                )
-
-                DisclosureInfoCard(
-                    icon = Icons.Filled.NotificationsActive,
-                    title = stringResource(R.string.notification_tracking_title),
-                    body = stringResource(R.string.location_disclosure_privacy_note),
-                    highlighted = false,
-                    trailingIcon = Icons.Filled.Lock
-                )
-
-                TextButton(
-                    onClick = { showPrivacyPolicy = true },
-                    modifier = Modifier
-                        .align(Alignment.Start)
-                        .minimumInteractiveComponentSize()
-                        .testTag("location_disclosure_privacy_policy_link")
-                ) {
                     Text(
-                        text = stringResource(R.string.legal_read_privacy_policy),
-                        color = colors.accent,
-                        fontWeight = FontWeight.SemiBold
+                        text = stringResource(R.string.location_disclosure_message_ref),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = bodyColor,
+                            lineHeight = 21.sp
+                        )
                     )
-                }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        border = BorderStroke(1.dp, colors.divider),
-                        shape = RoundedCornerShape(14.dp),
+                    TextButton(
+                        onClick = { showPrivacyPolicy = true },
                         modifier = Modifier
-                            .weight(0.9f)
-                            .heightIn(min = 48.dp)
-                            .testTag("location_disclosure_cancel_button")
+                            .align(Alignment.Start)
+                            .minimumInteractiveComponentSize()
+                            .testTag("location_disclosure_privacy_policy_link")
                     ) {
                         Text(
-                            text = stringResource(R.string.location_disclosure_not_now),
-                            color = colors.secondaryText,
-                            fontWeight = FontWeight.SemiBold
+                            text = stringResource(R.string.legal_read_privacy_policy),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = if (colors.isDark) ReferencePrimaryBtnBorderDark else colors.accent,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         )
                     }
 
-                    Button(
-                        onClick = onContinue,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = primaryContentColor
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1.25f)
-                            .heightIn(min = 48.dp)
-                            .testTag("location_disclosure_continue_button")
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.location_disclosure_continue),
-                            fontWeight = FontWeight.Bold
+                        ReferenceSecondaryPillButton(
+                            text = stringResource(R.string.location_disclosure_not_now),
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("location_disclosure_cancel_button")
+                        )
+                        ReferencePrimaryPillButton(
+                            text = stringResource(R.string.location_disclosure_allow_ref),
+                            onClick = onContinue,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("location_disclosure_continue_button")
                         )
                     }
                 }

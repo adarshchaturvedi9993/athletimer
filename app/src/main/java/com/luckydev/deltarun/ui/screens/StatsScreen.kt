@@ -138,6 +138,7 @@ fun StatsScreen(
     isNetworkConnected: Boolean = true,
     onWatchRewardedAd: (onUnlocked: () -> Unit) -> Unit = { it() },
     onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
+    onToggleTheme: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
@@ -704,6 +705,7 @@ fun StatsScreen(
         FitnessGoalModalSheet(
             settings = settings,
             onSaveGoals = onSaveDailyGoals,
+            onToggleTheme = onToggleTheme,
             onDismiss = { showGoalsSheet = false }
         )
     }
@@ -726,6 +728,7 @@ fun StatsScreen(
             rewardedAdStatus = rewardedAdStatus,
             isNetworkConnected = isNetworkConnected,
             onWatchRewardedAd = onWatchRewardedAd,
+            onToggleTheme = onToggleTheme,
             onDismiss = { showShareStatsDialog = false }
         )
     }

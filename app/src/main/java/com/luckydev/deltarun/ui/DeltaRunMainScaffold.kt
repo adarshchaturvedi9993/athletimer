@@ -15,7 +15,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -37,6 +41,7 @@ import com.luckydev.deltarun.health.StatsTimeframe
 import com.luckydev.deltarun.location.BackgroundReadinessState
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightTemplateStyle
+import com.luckydev.deltarun.ui.components.AdPrivacyOptionsDialog
 import com.luckydev.deltarun.ui.components.DeltaRunBottomBar
 import com.luckydev.deltarun.ui.components.DeltaRunNavigationRail
 import com.luckydev.deltarun.ui.legal.LegalDocumentType
@@ -115,6 +120,13 @@ internal fun DeltaRunMainScaffold(
     val adOfflineMsg = stringResource(R.string.ads_offline_notice)
     val retryLabel = stringResource(R.string.action_retry)
     val focusGrantedMsg = stringResource(R.string.reward_focus_granted)
+    val privacyPrefs = remember(activity) {
+        activity.getSharedPreferences("deltarun_ad_privacy", Context.MODE_PRIVATE)
+    }
+    var showAdPrivacyDialog by remember { mutableStateOf(false) }
+    var personalizedAdsEnabled by remember {
+        mutableStateOf(privacyPrefs.getBoolean("personalized_ads", false))
+    }
 
     SideEffect {
         onTrackedRouteChanged(activeRoute)
@@ -299,15 +311,7 @@ internal fun DeltaRunMainScaffold(
                     onOpenHealthConnectSettings = { viewModel.openHealthConnectSettings(activity) },
                     onResetAllDataUiState = onResetAllDataUiState,
                     onOpenPrivacyOptions = {
-                        adManager.showPrivacyOptionsForm(activity) { errMsg ->
-                            if (errMsg != null) {
-                                Toast.makeText(
-                                    activity,
-                                    activity.getString(R.string.privacy_options_unavailable),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
+                        showAdPrivacyDialog = true
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -315,5 +319,28 @@ internal fun DeltaRunMainScaffold(
                 )
             }
         }
+    }
+
+    if (showAdPrivacyDialog) {
+        AdPrivacyOptionsDialog(
+            initialPersonalizedAds = personalizedAdsEnabled,
+            onSaveConsent = { personalized ->
+                personalizedAdsEnabled = personalized
+                privacyPrefs.edit().putBoolean("personalized_ads", personalized).apply()
+                showAdPrivacyDialog = false
+                if (adsUiState.isPrivacyOptionsRequired) {
+                    adManager.showPrivacyOptionsForm(activity) { errMsg ->
+                        if (errMsg != null) {
+                            Toast.makeText(
+                                activity,
+                                activity.getString(R.string.privacy_options_unavailable),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            },
+            onDismiss = { showAdPrivacyDialog = false }
+        )
     }
 }

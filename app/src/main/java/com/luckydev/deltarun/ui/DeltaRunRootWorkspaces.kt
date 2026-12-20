@@ -95,7 +95,15 @@ internal fun DeltaRunRootCoolDownScreen(
         onStopVoiceCoach = viewModel::stopVoiceCoach,
         onUiClick = viewModel::playUiClick,
         onFinishCoolDown = onCloseCoolDown,
-        onSkipCoolDown = onCloseCoolDown
+        onSkipCoolDown = onCloseCoolDown,
+        onToggleTheme = {
+            val nextMode = if (settings.themeMode == com.luckydev.deltarun.domain.model.ThemeMode.LIGHT) {
+                com.luckydev.deltarun.domain.model.ThemeMode.DARK
+            } else {
+                com.luckydev.deltarun.domain.model.ThemeMode.LIGHT
+            }
+            viewModel.setThemeMode(nextMode)
+        }
     )
 }
 
@@ -165,7 +173,18 @@ internal fun DeltaRunRootLongRunWorkspace(
         unlockedTemplateIds = unlockedShareTemplates,
         rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
         isNetworkConnected = adsUiState.isNetworkConnected,
-        onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate
+        onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
+        onToggleTheme = {
+            val nextMode = if (isDark) {
+                com.luckydev.deltarun.domain.model.ThemeMode.LIGHT
+            } else {
+                com.luckydev.deltarun.domain.model.ThemeMode.DARK
+            }
+            viewModel.setThemeMode(nextMode)
+        },
+        onToggleVoiceCoach = {
+            viewModel.setVoiceCoachEnabled(!settings.voiceCoachEnabled)
+        }
     )
 }
 

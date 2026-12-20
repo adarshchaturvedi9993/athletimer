@@ -14,7 +14,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,7 +54,6 @@ import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightTemplateStyle
 import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.StopwatchUiState
-import com.luckydev.deltarun.ui.components.HomeWorkflowStrip
 import com.luckydev.deltarun.ui.components.ScrollToTopFab
 import com.luckydev.deltarun.ui.components.StartSequenceToggleChip
 import com.luckydev.deltarun.ui.components.scrollParallaxHeader
@@ -67,7 +65,22 @@ import com.luckydev.deltarun.ui.screens.home.LongRunTelemetryDeck
 import com.luckydev.deltarun.ui.screens.home.StopwatchControls
 import com.luckydev.deltarun.ui.screens.home.StopwatchDial
 import com.luckydev.deltarun.ui.screens.home.VolumeFeedbackBanner
-import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.luckydev.deltarun.ui.components.ReferenceAmberInk
+import com.luckydev.deltarun.ui.components.ReferenceAmberSolid
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -112,9 +125,10 @@ fun HomeScreen(
     onNavigateToStats: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
     showLiveMapPreview: Boolean = true,
+    latestSessionNumber: Int = 0,
+    onToggleTheme: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalDeltaRunColors.current
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -123,16 +137,23 @@ fun HomeScreen(
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         am?.isMusicActive == true
     }.getOrDefault(false)
-    val isLocked = uiState.status == StopwatchStatus.RUNNING || uiState.status == StopwatchStatus.PAUSED
-    val workflowStep = when (uiState.status) {
-        StopwatchStatus.READY -> 0
-        StopwatchStatus.RUNNING, StopwatchStatus.PAUSED -> 1
-        StopwatchStatus.COMPLETED -> 2
-    }
+    val isRunning = uiState.status == StopwatchStatus.RUNNING
+    val isPaused = uiState.status == StopwatchStatus.PAUSED
+    val isLocked = isRunning || isPaused
+    val isCompleted = uiState.status == StopwatchStatus.COMPLETED
     val distanceLockedMsg = stringResource(R.string.distance_locked_message)
     var showTargetConfigSheet by remember { mutableStateOf(false) }
     var showShareHighlightDialog by remember { mutableStateOf(false) }
     var showLocationDisclosure by remember { mutableStateOf(false) }
+    var showLockedBanner by remember { mutableStateOf(false) }
+    LaunchedEffect(showLockedBanner, isLocked) {
+        if (!isLocked) {
+            showLockedBanner = false
+        } else if (showLockedBanner) {
+            delay(3200L)
+            showLockedBanner = false
+        }
+    }
     val reportRunDialogOpen = LocalReportRunDialogOpen.current
     val anyLocalDialogOpen = showTargetConfigSheet || showShareHighlightDialog || showLocationDisclosure
     DisposableEffect(anyLocalDialogOpen) {
@@ -155,90 +176,104 @@ fun HomeScreen(
         onLocationPermissionResult()
     }
 
-    val centerpieceContent: @Composable () -> Unit = {
-        AnimatedContent(
-            targetState = uiState.isGpsActiveForCurrentRun,
-            transitionSpec = {
-                if (settings.animationsEnabled) {
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(160))
-                } else {
-                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                }
-            },
-            label = "centerpiece_mode"
-        ) { isGpsMode ->
-            if (isGpsMode) {
-                LongRunTelemetryDeck(
-                    uiState = uiState,
-                    gpsTelemetry = gpsTelemetry,
-                    showCentiseconds = settings.showCentiseconds,
-                    animationsEnabled = settings.animationsEnabled,
-                    backgroundReadiness = backgroundReadiness,
-                    offlineMapState = offlineMapState,
-                    onDownloadMap = onDownloadMap,
-                    onCancelMapDownload = onCancelMapDownload,
-                    onClearMapCache = onClearMapCache,
-                    onOpenBackgroundPermissions = onOpenBackgroundPermissions,
-                    onRequestPermission = { showLocationDisclosure = true },
-                    mapVisualStyle = settings.mapVisualStyle,
-                    onSelectMapStyle = onSelectMapStyle,
-                    showLiveMapPreview = showLiveMapPreview
-                )
-            } else {
-                val activePersonalBestMs = when (uiState.selectedDistance) {
-                    SprintDistance.D100M -> best100m?.elapsedTimeMs
-                    SprintDistance.D200M -> best200m?.elapsedTimeMs
-                    SprintDistance.D400M -> best400m?.elapsedTimeMs
-                    else -> null
-                }
-                StopwatchDial(
-                    uiState = uiState,
-                    showCentiseconds = settings.showCentiseconds,
-                    animationsEnabled = settings.animationsEnabled,
-                    personalBestMs = activePersonalBestMs
-                )
-            }
-        }
-    }
-
-    val actionControlsContent: @Composable () -> Unit = {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            VolumeFeedbackBanner(bannerType = uiState.volumeBanner?.type)
-
-            if (uiState.selectedDistance.supportsStartSequence &&
-                (uiState.status == StopwatchStatus.READY || uiState.status == StopwatchStatus.COMPLETED)
-            ) {
-                Spacer(modifier = Modifier.height(6.dp))
-                StartSequenceToggleChip(
-                    enabled = uiState.sprintStartSequenceEnabled,
-                    marksPauseSec = settings.sprintStartMarksPauseSec,
-                    locked = isLocked || uiState.isStartSequenceCountingDown,
-                    onToggle = onToggleStartSequence
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            StopwatchControls(
-                status = uiState.status,
-                animationsEnabled = settings.animationsEnabled,
-                onStartOrResume = onStartOrResume,
-                onPause = onPause,
-                onStop = onStop,
-                onNewRun = onNewRun,
-                onShareHighlight = { showShareHighlightDialog = true }
-            )
-        }
-    }
-
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         val isWide = maxWidth >= 700.dp
+        val embedReadyStartInCard = !isWide &&
+            !uiState.isGpsActiveForCurrentRun &&
+            uiState.status == StopwatchStatus.READY
+        val embedGpsControlsInCard = uiState.isGpsActiveForCurrentRun && !isCompleted
+
+        val centerpieceContent: @Composable () -> Unit = {
+            AnimatedContent(
+                targetState = uiState.isGpsActiveForCurrentRun,
+                transitionSpec = {
+                    if (settings.animationsEnabled) {
+                        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                    } else {
+                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    }
+                },
+                label = "centerpiece_mode"
+            ) { isGpsMode ->
+                if (isGpsMode) {
+                    LongRunTelemetryDeck(
+                        uiState = uiState,
+                        gpsTelemetry = gpsTelemetry,
+                        showCentiseconds = settings.showCentiseconds,
+                        animationsEnabled = settings.animationsEnabled,
+                        backgroundReadiness = backgroundReadiness,
+                        offlineMapState = offlineMapState,
+                        onDownloadMap = onDownloadMap,
+                        onCancelMapDownload = onCancelMapDownload,
+                        onClearMapCache = onClearMapCache,
+                        onOpenBackgroundPermissions = onOpenBackgroundPermissions,
+                        onRequestPermission = { showLocationDisclosure = true },
+                        mapVisualStyle = settings.mapVisualStyle,
+                        onSelectMapStyle = onSelectMapStyle,
+                        showLiveMapPreview = showLiveMapPreview,
+                        onStartOrResume = if (embedGpsControlsInCard) onStartOrResume else null,
+                        onPause = if (embedGpsControlsInCard) onPause else null,
+                        onStop = if (embedGpsControlsInCard) onStop else null
+                    )
+                } else {
+                    val activePersonalBestMs = when (uiState.selectedDistance) {
+                        SprintDistance.D100M -> best100m?.elapsedTimeMs
+                        SprintDistance.D200M -> best200m?.elapsedTimeMs
+                        SprintDistance.D400M -> best400m?.elapsedTimeMs
+                        else -> null
+                    }
+                    StopwatchDial(
+                        uiState = uiState,
+                        showCentiseconds = settings.showCentiseconds,
+                        animationsEnabled = settings.animationsEnabled,
+                        personalBestMs = activePersonalBestMs,
+                        latestSessionNumber = latestSessionNumber,
+                        volumeHintEnabled = settings.volumeControlsEnabled,
+                        onStartClick = if (embedReadyStartInCard) onStartOrResume else null
+                    )
+                }
+            }
+        }
+
+        val actionControlsContent: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (uiState.volumeBanner != null && !(isRunning && !uiState.isGpsActiveForCurrentRun)) {
+                    VolumeFeedbackBanner(bannerType = uiState.volumeBanner?.type)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                if (uiState.selectedDistance.supportsStartSequence &&
+                    uiState.status == StopwatchStatus.READY
+                ) {
+                    StartSequenceToggleChip(
+                        enabled = uiState.sprintStartSequenceEnabled,
+                        marksPauseSec = settings.sprintStartMarksPauseSec,
+                        locked = isLocked || uiState.isStartSequenceCountingDown,
+                        onToggle = onToggleStartSequence
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                if (!embedReadyStartInCard && !embedGpsControlsInCard) {
+                    StopwatchControls(
+                        status = uiState.status,
+                        animationsEnabled = settings.animationsEnabled,
+                        onStartOrResume = onStartOrResume,
+                        onPause = onPause,
+                        onStop = onStop,
+                        onNewRun = onNewRun,
+                        onShareHighlight = { showShareHighlightDialog = true }
+                    )
+                }
+            }
+        }
+
         Column(
             modifier = Modifier
                 .widthIn(max = if (isWide) 1040.dp else 620.dp)
@@ -247,43 +282,83 @@ fun HomeScreen(
                 .animateContentSize(
                     animationSpec = if (settings.animationsEnabled) spring(dampingRatio = 0.85f, stiffness = 420f) else snap()
                 )
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             HomeHeaderBar(
                 onNavigateToSettings = onNavigateToSettings,
                 settings = settings,
+                status = uiState.status,
+                selectedDistance = uiState.selectedDistance,
+                isGpsMode = uiState.isGpsActiveForCurrentRun,
+                gpsTelemetry = gpsTelemetry,
                 backgroundReadiness = backgroundReadiness,
                 healthConnectState = healthConnectState,
                 isMusicPlaying = isMusicPlaying,
-                isRunning = uiState.status == StopwatchStatus.RUNNING,
+                isRunning = isRunning,
                 onOpenBackgroundPermissions = onOpenBackgroundPermissions,
                 onOpenVolumeMusicPrompt = onOpenVolumeMusicPrompt,
+                onRequestGpsPermission = { showLocationDisclosure = true },
+                onToggleTheme = onToggleTheme,
                 modifier = Modifier.scrollParallaxHeader(scrollState, enabled = settings.animationsEnabled)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            if (!isCompleted && !isPaused) {
+                if (isRunning && uiState.volumeBanner != null && !uiState.isGpsActiveForCurrentRun) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    VolumeFeedbackBanner(bannerType = uiState.volumeBanner?.type)
+                }
 
-            HomeWorkflowStrip(
-                activeStep = workflowStep,
-                showReviewActions = uiState.status == StopwatchStatus.COMPLETED,
-                animationsEnabled = settings.animationsEnabled,
-                onOpenStats = onNavigateToStats,
-                onOpenHistory = onNavigateToHistory
-            )
+                Spacer(modifier = Modifier.height(14.dp))
 
-            Spacer(modifier = Modifier.height(16.dp))
+                HomeDistanceSelector(
+                    uiState = uiState,
+                    isLocked = isLocked,
+                    animationsEnabled = settings.animationsEnabled,
+                    distanceLockedMsg = distanceLockedMsg,
+                    onSelectDistance = onSelectDistance,
+                    onOpenTargetConfig = { showTargetConfigSheet = true },
+                    useSingleRow = isRunning || uiState.isGpsActiveForCurrentRun,
+                    onLockedAttempt = { showLockedBanner = true }
+                )
 
-            HomeDistanceSelector(
-                uiState = uiState,
-                isLocked = isLocked,
-                animationsEnabled = settings.animationsEnabled,
-                distanceLockedMsg = distanceLockedMsg,
-                onSelectDistance = onSelectDistance,
-                onOpenTargetConfig = { showTargetConfigSheet = true }
-            )
+                AnimatedVisibility(visible = showLockedBanner && isLocked) {
+                    Surface(
+                        color = ReferenceAmberSolid,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp)
+                            .testTag("home_distance_locked_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = ReferenceAmberInk,
+                                modifier = Modifier.height(15.dp)
+                            )
+                            Text(
+                                text = distanceLockedMsg.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = ReferenceAmberInk,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp,
+                                    fontSize = 11.sp
+                                )
+                            )
+                        }
+                    }
+                }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+            } else {
+                Spacer(modifier = Modifier.height(28.dp))
+            }
 
             if (isWide) {
                 Row(
@@ -306,12 +381,16 @@ fun HomeScreen(
                 }
             } else {
                 centerpieceContent()
-                Spacer(modifier = Modifier.height(10.dp))
+                if (isCompleted) {
+                    Spacer(modifier = Modifier.height(26.dp))
+                } else {
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 actionControlsContent()
             }
 
-            if (uiState.status == StopwatchStatus.READY || uiState.status == StopwatchStatus.COMPLETED) {
-                Spacer(modifier = Modifier.height(16.dp))
+            if (uiState.status == StopwatchStatus.READY) {
+                Spacer(modifier = Modifier.height(14.dp))
                 HomeStudioQuickDeck(
                     best100m = best100m,
                     best200m = best200m,
@@ -328,7 +407,7 @@ fun HomeScreen(
         ScrollToTopFab(
             visible = showScrollToTop,
             animationsEnabled = settings.animationsEnabled,
-            onClick = { scope.launch { scrollState.animateScrollTo(0) } },
+            onClick = { scope.launch { scrollState.animateScrollToItemOrScroll(0) } },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 20.dp),
@@ -366,4 +445,8 @@ fun HomeScreen(
         },
         onDismissLocationDisclosure = { showLocationDisclosure = false }
     )
+}
+
+private suspend fun androidx.compose.foundation.ScrollState.animateScrollToItemOrScroll(target: Int) {
+    animateScrollTo(target)
 }

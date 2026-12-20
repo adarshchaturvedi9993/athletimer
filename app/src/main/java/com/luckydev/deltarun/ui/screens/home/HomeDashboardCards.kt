@@ -17,7 +17,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,20 +27,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.GppGood
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.SecurityUpdateWarning
 import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,13 +50,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.AppSettings
+import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.health.HealthConnectAvailability
@@ -69,25 +64,44 @@ import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.location.BackgroundReadinessState
 import com.luckydev.deltarun.location.isMandatoryRunSetupComplete
 import com.luckydev.deltarun.ui.VolumeBannerType
-import com.luckydev.deltarun.ui.components.DeltaRunMark
+import com.luckydev.deltarun.ui.components.ReferenceAmber
+import com.luckydev.deltarun.ui.components.ReferenceAmberSolid
+import com.luckydev.deltarun.ui.components.ReferenceAppIconBadge
+import com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark
+import com.luckydev.deltarun.ui.components.ReferenceCircularIconButton
+import com.luckydev.deltarun.ui.components.ReferenceEmeraldBright
+import com.luckydev.deltarun.ui.components.ReferenceEmeraldInk
+import com.luckydev.deltarun.ui.components.ReferenceModalBorderDark
+import com.luckydev.deltarun.ui.components.ReferenceModalFillDark
 import com.luckydev.deltarun.ui.components.rememberGlassBorderBrush
-import com.luckydev.deltarun.ui.theme.SoraFontFamily
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import com.luckydev.deltarun.domain.model.GpsRunTelemetry
+import com.luckydev.deltarun.ui.components.ReferenceDangerRed
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
-import com.luckydev.deltarun.util.TimeFormatter
+import kotlin.math.roundToInt
 
 @Composable
 internal fun HomeHeaderBar(
     onNavigateToSettings: () -> Unit,
     settings: AppSettings = AppSettings(),
+    status: StopwatchStatus = StopwatchStatus.READY,
+    selectedDistance: SprintDistance = SprintDistance.D100M,
+    isGpsMode: Boolean = false,
+    gpsTelemetry: GpsRunTelemetry? = null,
     backgroundReadiness: BackgroundReadinessState = BackgroundReadinessState(),
     healthConnectState: HealthConnectUiState = HealthConnectUiState(),
     isMusicPlaying: Boolean = false,
     isRunning: Boolean = false,
     onOpenBackgroundPermissions: () -> Unit = {},
     onOpenVolumeMusicPrompt: () -> Unit = onNavigateToSettings,
+    onRequestGpsPermission: (() -> Unit)? = null,
+    onToggleTheme: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+
     val hcRequired = healthConnectState.availability == HealthConnectAvailability.AVAILABLE
     val hcMissing = if (hcRequired && !healthConnectState.hasCorePermissions) 1 else 0
     val totalChecks = 5 + if (hcRequired) 1 else 0
@@ -95,187 +109,175 @@ internal fun HomeHeaderBar(
     val grantedChecks = (totalChecks - missingChecks).coerceIn(0, totalChecks)
     val allReady = isMandatoryRunSetupComplete(backgroundReadiness, healthConnectState)
 
-    val permTint = if (allReady) colors.success else colors.danger
-    val permLabel = if (allReady) {
-        stringResource(R.string.home_perm_ready_pill)
+    val isCompleted = status == StopwatchStatus.COMPLETED
+    val isPaused = status == StopwatchStatus.PAUSED
+    val isActiveRun = status == StopwatchStatus.RUNNING
+    val showSprintTitle = isCompleted || (!isGpsMode && (isActiveRun || isPaused))
+
+    val headerTitle = if (showSprintTitle) {
+        selectedDistance.title.uppercase()
     } else {
-        stringResource(R.string.home_perm_setup_pill_format, grantedChecks, totalChecks)
+        stringResource(R.string.app_name).uppercase()
     }
 
-    val (volLabel, volTint, volIcon) = when {
-        !settings.volumeControlsEnabled -> Triple(
-            stringResource(R.string.home_sprint_vol_off),
-            colors.secondaryText,
-            Icons.AutoMirrored.Filled.VolumeUp
+    val gpsAccuracy = gpsTelemetry?.accuracyMeters?.roundToInt()
+    val (pillBg, pillInk, pillText, showCheckIcon) = when {
+        isCompleted -> Quad(
+            ReferenceEmeraldBright,
+            ReferenceEmeraldInk,
+            stringResource(R.string.status_completed).uppercase(),
+            true
         )
-        isMusicPlaying && !settings.volumeAllowWhenMusicPlaying -> Triple(
-            stringResource(R.string.home_sprint_vol_paused_music),
-            colors.secondaryAccent,
-            Icons.Filled.MusicNote
+        isGpsMode && status == StopwatchStatus.READY && gpsTelemetry != null -> when {
+            !gpsTelemetry.hasPermission -> Quad(
+                if (colors.isDark) ReferenceModalFillDark else colors.surfaceSubtle,
+                if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText,
+                stringResource(R.string.home_gps_off_pill),
+                false
+            )
+            gpsTelemetry.hasFix && gpsAccuracy != null -> Quad(
+                ReferenceEmeraldBright,
+                ReferenceEmeraldInk,
+                stringResource(R.string.home_gps_accuracy_pill_format, gpsAccuracy),
+                false
+            )
+            else -> Quad(
+                ReferenceAmberSolid,
+                Color(0xFF18080D),
+                stringResource(R.string.home_gps_searching_pill),
+                false
+            )
+        }
+        isActiveRun -> Quad(
+            ReferenceDangerRed,
+            Color.White,
+            stringResource(R.string.status_running).uppercase(),
+            false
         )
-        else -> Triple(
-            stringResource(R.string.home_sprint_vol_active),
-            colors.accent,
-            Icons.AutoMirrored.Filled.VolumeUp
+        isPaused -> Quad(
+            ReferenceAmberSolid,
+            Color(0xFF18080D),
+            stringResource(R.string.status_paused).uppercase(),
+            false
+        )
+        allReady -> Quad(
+            ReferenceEmeraldBright,
+            ReferenceEmeraldInk,
+            stringResource(R.string.status_ready).uppercase(),
+            false
+        )
+        else -> Quad(
+            ReferenceAmberSolid,
+            Color(0xFF18080D),
+            stringResource(R.string.home_perm_setup_pill_format, grantedChecks, totalChecks),
+            false
         )
     }
 
-    Column(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp)
-            ) {
-                DeltaRunMark(
-                    accentColor = colors.accent,
-                    secondaryColor = colors.secondaryAccent,
-                    isActive = isRunning,
-                    animationsEnabled = settings.animationsEnabled,
-                    modifier = Modifier.size(40.dp)
+            ReferenceAppIconBadge(size = 38.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = headerTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        color = titleColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        letterSpacing = 0.8.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                if (!showSprintTitle) {
                     Text(
-                        text = stringResource(R.string.app_name).uppercase(),
-                        style = TextStyle(
-                            fontFamily = SoraFontFamily,
-                            fontSize = 24.sp,
-                            letterSpacing = 2.2.sp,
-                            color = colors.primaryText
-                        )
-                    )
-                    Text(
-                        text = stringResource(R.string.header_status_label),
+                        text = stringResource(R.string.header_status_label).uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = colors.secondaryText,
-                            letterSpacing = 1.0.sp,
-                            fontSize = 11.sp
-                        )
-                    )
-                }
-            }
-
-            Surface(
-                color = colors.glassFillSubtle,
-                shape = CircleShape,
-                border = BorderStroke(
-                    0.85.dp,
-                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
-                ),
-                shadowElevation = if (colors.isDark) 0.dp else 2.dp,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                IconButton(
-                    onClick = onNavigateToSettings,
-                    modifier = Modifier.testTag("header_settings_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = stringResource(R.string.nav_settings),
-                        tint = colors.primaryText,
-                        modifier = Modifier.size(20.dp)
+                            color = mutedColor,
+                            letterSpacing = 0.7.sp,
+                            fontSize = 10.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
 
-        val animatedPermTint by animateColorAsState(
-            targetValue = permTint,
-            animationSpec = tween(if (settings.animationsEnabled) 220 else 0),
-            label = "perm_pill_tint"
-        )
-        val animatedVolTint by animateColorAsState(
-            targetValue = volTint,
-            animationSpec = tween(if (settings.animationsEnabled) 220 else 0),
-            label = "vol_pill_tint"
-        )
-
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (onToggleTheme != null) {
+                ReferenceCircularIconButton(
+                    icon = Icons.Outlined.Contrast,
+                    contentDescription = stringResource(R.string.cooldown_toggle_theme_desc),
+                    onClick = onToggleTheme,
+                    visualSize = 36.dp
+                )
+            }
+
             Surface(
-                color = animatedPermTint.copy(alpha = if (colors.isDark) 0.16f else 0.12f),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(
-                    0.85.dp,
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        colors = listOf(
-                            animatedPermTint.copy(alpha = 0.55f),
-                            animatedPermTint.copy(alpha = 0.16f)
-                        )
-                    )
-                ),
+                color = pillBg,
+                shape = CircleShape,
+                border = if (isGpsMode && status == StopwatchStatus.READY && gpsTelemetry?.hasPermission == false) {
+                    BorderStroke(1.dp, if (colors.isDark) ReferenceModalBorderDark else colors.hairline)
+                } else {
+                    null
+                },
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenBackgroundPermissions)
+                    .clip(CircleShape)
+                    .clickable(
+                        onClick = {
+                            if (isGpsMode && status == StopwatchStatus.READY && gpsTelemetry?.hasPermission == false && onRequestGpsPermission != null) {
+                                onRequestGpsPermission()
+                            } else if (!allReady) {
+                                onOpenBackgroundPermissions()
+                            } else if (isMusicPlaying) {
+                                onOpenVolumeMusicPrompt()
+                            } else {
+                                onOpenBackgroundPermissions()
+                            }
+                        }
+                    )
                     .testTag("home_permission_status_pill")
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 ) {
-                    Icon(
-                        imageVector = if (allReady) Icons.Filled.GppGood else Icons.Filled.SecurityUpdateWarning,
-                        contentDescription = permLabel,
-                        tint = animatedPermTint,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    if (showCheckIcon) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = pillInk,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(pillInk)
+                        )
+                    }
                     Text(
-                        text = permLabel,
+                        text = pillText,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (allReady && !colors.isDark) colors.primaryText else animatedPermTint,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.3.sp
-                        ),
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Surface(
-                color = colors.glassFillSubtle,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(
-                    0.85.dp,
-                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
-                ),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenVolumeMusicPrompt)
-                    .testTag("home_volume_status_pill")
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                ) {
-                    Icon(
-                        imageVector = volIcon,
-                        contentDescription = volLabel,
-                        tint = animatedVolTint,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = volLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = colors.primaryText.copy(alpha = 0.92f),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.25.sp
+                            color = pillInk,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            fontSize = 10.5.sp
                         ),
                         maxLines = 1
                     )
@@ -284,6 +286,8 @@ internal fun HomeHeaderBar(
         }
     }
 }
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 @Composable
 internal fun VolumeFeedbackBanner(
@@ -313,24 +317,41 @@ internal fun VolumeFeedbackBanner(
                 null -> ""
             }
             Surface(
-                color = colors.glassFillElevated,
-                shape = RoundedCornerShape(12.dp),
+                color = if (colors.isDark) ReferenceModalFillDark else colors.glassFillElevated,
+                shape = CircleShape,
                 border = BorderStroke(
-                    0.9.dp,
-                    com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(highlighted = true)
+                    1.dp,
+                    if (colors.isDark) ReferenceModalBorderDark else colors.hairline
                 ),
-                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
-                modifier = Modifier.testTag("volume_feedback_banner")
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("volume_feedback_banner")
             ) {
-                Text(
-                    text = bannerText,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = colors.primaryText,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.3.sp
-                    ),
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
+                        tint = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(16.dp)
+                    )
+                    Text(
+                        text = bannerText.uppercase(),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.7.sp,
+                            fontSize = 11.5.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -367,34 +388,32 @@ internal fun StatusPill(
         )
         StopwatchStatus.RUNNING -> Triple(
             stringResource(R.string.status_running),
-            colors.success,
-            colors.success.copy(alpha = if (colors.isDark) 0.18f else 0.14f)
+            ReferenceEmeraldBright,
+            ReferenceEmeraldBright.copy(alpha = 0.16f)
         )
         StopwatchStatus.PAUSED -> Triple(
             stringResource(R.string.status_paused),
-            colors.warning,
-            colors.warning.copy(alpha = if (colors.isDark) 0.18f else 0.14f)
+            ReferenceAmberSolid,
+            ReferenceAmberSolid.copy(alpha = 0.18f)
         )
         StopwatchStatus.COMPLETED -> Triple(
             stringResource(R.string.status_completed),
-            colors.accent,
-            colors.accent.copy(alpha = 0.16f)
+            ReferenceEmeraldBright,
+            ReferenceEmeraldBright.copy(alpha = 0.16f)
         )
     }
 
+    val animatedContainer by animateColorAsState(
+        targetValue = containerColor,
+        animationSpec = tween(if (animationsEnabled) 200 else 0),
+        label = "status_pill_bg"
+    )
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
-            color = containerColor,
+            color = animatedContainer,
             shape = CircleShape,
-            border = BorderStroke(
-                0.8.dp,
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(
-                        dotColor.copy(alpha = 0.55f),
-                        colors.glassRimBottom
-                    )
-                )
-            ),
+            border = BorderStroke(0.8.dp, dotColor.copy(alpha = 0.55f)),
             modifier = Modifier.testTag("stopwatch_status_pill")
         ) {
             Row(
@@ -438,26 +457,19 @@ internal fun StatusPill(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                colors = listOf(
-                                    colors.goldMedal,
-                                    colors.warning
-                                )
-                            )
-                        )
+                        .background(ReferenceAmberSolid)
                         .padding(horizontal = 11.dp, vertical = 4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.EmojiEvents,
                         contentDescription = stringResource(R.string.personal_best_badge),
-                        tint = if (colors.isDark) colors.background else Color.White,
+                        tint = Color(0xFF18080D),
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
-                        text = stringResource(R.string.personal_best_badge),
+                        text = stringResource(R.string.personal_best_badge).uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (colors.isDark) colors.background else Color.White,
+                            color = Color(0xFF18080D),
                             fontWeight = FontWeight.Bold
                         )
                     )
@@ -478,202 +490,114 @@ internal fun HomeStudioQuickDeck(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
-    val borderBrushWarm = rememberGlassBorderBrush(highlighted = false, accentColor = colors.accent)
-    val borderBrushCool = rememberGlassBorderBrush(highlighted = false, accentColor = colors.secondaryAccent)
+    val cardBg = if (colors.isDark) ReferenceModalFillDark else colors.cardBackground
+    val cardBorder = if (colors.isDark) ReferenceModalBorderDark else colors.hairline
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
 
-    Column(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        CoachQuickCard(
+            title = stringResource(R.string.home_quick_warmup_title).uppercase(),
+            subtitle = stringResource(R.string.home_quick_warmup_sub).uppercase(),
+            iconTint = ReferenceAmberSolid,
+            icon = Icons.AutoMirrored.Filled.DirectionsRun,
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            titleColor = titleColor,
+            mutedColor = mutedColor,
+            onClick = onOpenWarmUpGuide,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("home_open_warmup_card")
+        )
+
+        CoachQuickCard(
+            title = stringResource(R.string.home_quick_cooldown_title).uppercase(),
+            subtitle = stringResource(R.string.home_quick_cooldown_sub).uppercase(),
+            iconTint = ReferenceEmeraldBright,
+            icon = Icons.Filled.SelfImprovement,
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            titleColor = titleColor,
+            mutedColor = mutedColor,
+            onClick = onOpenCoolDownGuide,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("home_open_cooldown_card")
+        )
+    }
+}
+
+@Composable
+private fun CoachQuickCard(
+    title: String,
+    subtitle: String,
+    iconTint: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    cardBg: Color,
+    cardBorder: Color,
+    titleColor: Color,
+    mutedColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = cardBg,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, cardBorder),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                color = colors.glassFillElevated,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(0.95.dp, borderBrushWarm),
-                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
-                modifier = Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(role = Role.Button, onClick = onOpenWarmUpGuide)
-                    .testTag("home_open_warmup_card")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AccessibilityNew,
-                            contentDescription = stringResource(R.string.home_quick_warmup_title),
-                            tint = colors.accent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = stringResource(R.string.home_quick_warmup_title),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = stringResource(R.string.home_quick_warmup_sub),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.secondaryText,
-                                fontSize = 11.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                color = colors.glassFillElevated,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(0.6.dp, borderBrushCool),
-                shadowElevation = if (colors.isDark) 0.dp else 2.dp,
-                modifier = Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(role = Role.Button, onClick = onOpenCoolDownGuide)
-                    .testTag("home_open_cooldown_card")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(colors.secondaryAccent.copy(alpha = if (colors.isDark) 0.20f else 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.SelfImprovement,
-                            contentDescription = stringResource(R.string.home_quick_cooldown_title),
-                            tint = colors.secondaryAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = stringResource(R.string.home_quick_cooldown_title),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = stringResource(R.string.home_quick_cooldown_sub),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.secondaryText,
-                                fontSize = 11.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        val prItems = buildList {
-            best100m?.let { add("100m" to TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds)) }
-            best200m?.let { add("200m" to TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds)) }
-            best400m?.let { add("400m" to TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds)) }
-        }
-        if (prItems.isNotEmpty()) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    color = colors.goldMedal.copy(alpha = if (colors.isDark) 0.16f else 0.12f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(0.8.dp, colors.goldMedal.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
-                            contentDescription = stringResource(R.string.home_quick_pr_label),
-                            tint = colors.goldMedal,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.home_quick_pr_label),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (colors.isDark) colors.goldMedal else colors.primaryText,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                fontSize = 11.sp
-                            )
-                        )
-                    }
-                }
-                prItems.forEach { (distLabel, formattedTime) ->
-                    Surface(
-                        color = colors.glassFillSubtle,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(0.5.dp, rememberGlassBorderBrush())
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = distLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.secondaryText,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                )
-                            )
-                            Text(
-                                text = formattedTime,
-                                style = TextStyle(
-                                    fontFamily = SoraFontFamily,
-                                    color = colors.primaryText,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum",
-                                    fontSize = 11.5.sp
-                                )
-                            )
-                        }
-                    }
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp)
+                )
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = mutedColor.copy(alpha = 0.7f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        color = titleColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.4.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = mutedColor,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.4.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
 }
-

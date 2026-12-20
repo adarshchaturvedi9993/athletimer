@@ -67,14 +67,30 @@ internal fun HistoryRecordCard(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
+    val isTargetMode = session.distance == SprintDistance.CUSTOM
+    val cardBg = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceModalFillDark else colors.cardBackground
+    val cardBorder = when {
+        isPersonalBest -> com.luckydev.deltarun.ui.components.ReferenceAmber.copy(alpha = 0.9f)
+        colors.isDark -> com.luckydev.deltarun.ui.components.ReferenceModalBorderDark
+        else -> colors.hairline
+    }
+    val titleColor = if (colors.isDark) androidx.compose.ui.graphics.Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark else colors.secondaryText
+    val pillBg = when {
+        isTargetMode -> com.luckydev.deltarun.ui.components.ReferenceAmberSolid
+        colors.isDark -> com.luckydev.deltarun.ui.components.ReferenceBadgeBgDark
+        else -> colors.surfaceSubtle
+    }
+    val pillInk = if (isTargetMode) com.luckydev.deltarun.ui.components.ReferenceAmberInk else mutedColor
 
-    com.luckydev.deltarun.ui.components.GlassCard(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        highlighted = isPersonalBest
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder)
     ) {
         Column(
             modifier = Modifier
@@ -88,113 +104,105 @@ internal fun HistoryRecordCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
+                    Surface(
+                        color = pillBg,
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = when {
+                                isTargetMode -> "TARGET"
+                                session.distance == SprintDistance.LONG_RUN -> "LONG RUN"
+                                else -> session.distance.code.uppercase()
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = pillInk,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp,
+                                fontSize = 10.sp
+                            ),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
                     Text(
-                        text = when {
-                            session.distance == SprintDistance.CUSTOM && session.targetMeters > 0 ->
-                                stringResource(R.string.distance_target_upper_format, session.targetMeters)
-                            session.distance == SprintDistance.CUSTOM && session.targetTimeSeconds > 0 ->
-                                stringResource(
-                                    R.string.distance_custom_time_title,
-                                    TimeFormatter.formatDurationCompact(session.targetTimeSeconds * 1000L)
-                                )
-                            else -> session.distance.title
-                        },
+                        text = session.notes?.takeIf { session.distance == SprintDistance.LONG_RUN && it.isNotBlank() }
+                            ?.lineSequence()?.firstOrNull()?.trim()?.uppercase()
+                            ?: stringResource(R.string.session_number_format, sessionNumber).uppercase(),
                         style = MaterialTheme.typography.labelLarge.copy(
-                            color = colors.secondaryAccent,
-                            letterSpacing = 1.2.sp
+                            color = titleColor,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            fontSize = 13.sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = stringResource(R.string.session_number_format, sessionNumber),
-                        style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText)
                     )
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     val targetAchieved = isTargetRunAchieved(session)
                     if (targetAchieved) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(colors.success.copy(alpha = 0.14f))
-                                .padding(horizontal = 7.dp, vertical = 4.dp)
+                        Surface(
+                            color = com.luckydev.deltarun.ui.components.ReferenceEmeraldBright,
+                            shape = CircleShape
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Flag,
-                                contentDescription = stringResource(R.string.target_achieved_short),
-                                tint = colors.success,
-                                modifier = Modifier.size(11.dp)
-                            )
                             Text(
-                                text = stringResource(R.string.target_achieved_short),
+                                text = stringResource(R.string.history_pb_on_target),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = colors.success,
+                                    color = com.luckydev.deltarun.ui.components.ReferenceEmeraldInk,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp
-                                )
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 0.4.sp
+                                ),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
                     }
 
                     AnimatedVisibility(visible = isPersonalBest, enter = fadeIn()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(colors.accent.copy(alpha = 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.EmojiEvents,
-                                contentDescription = stringResource(R.string.personal_best_badge),
-                                tint = if (colors.isDark) colors.accent else colors.primaryText,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.personal_best_badge),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (colors.isDark) colors.accent else colors.primaryText,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onShareClick,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("history_share_${session.id}")
-                    ) {
                         Surface(
-                            modifier = Modifier.size(34.dp),
-                            shape = CircleShape,
-                            color = colors.surfaceSubtle,
-                            border = BorderStroke(0.5.dp, colors.hairline)
+                            color = com.luckydev.deltarun.ui.components.ReferenceAmberSolid,
+                            shape = CircleShape
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Share,
-                                    contentDescription = if (session.routePoints.size >= 2) {
-                                        stringResource(R.string.share_highlight_cta)
-                                    } else {
-                                        stringResource(R.string.share_run_highlight_cta)
-                                    },
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(16.dp)
+                                    imageVector = Icons.Filled.EmojiEvents,
+                                    contentDescription = stringResource(R.string.personal_best_badge),
+                                    tint = com.luckydev.deltarun.ui.components.ReferenceAmberInk,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.personal_best_badge).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = com.luckydev.deltarun.ui.components.ReferenceAmberInk,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.5.sp,
+                                        letterSpacing = 0.4.sp
+                                    )
                                 )
                             }
                         }
+                    }
+
+                    if (!isPersonalBest && !targetAchieved) {
+                        Text(
+                            text = TimeFormatter.formatDateUpper(session.sessionTimestamp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = mutedColor,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.4.sp
+                            )
+                        )
                     }
                 }
             }
@@ -217,7 +225,7 @@ internal fun HistoryRecordCard(
                                 fontSize = 25.sp,
                                 letterSpacing = (-0.5).sp,
                                 fontFeatureSettings = "tnum",
-                                color = colors.primaryText
+                                color = titleColor
                             )
                         )
                         Text(
@@ -236,10 +244,10 @@ internal fun HistoryRecordCard(
                                 )
                             },
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = colors.secondaryAccent,
+                                color = mutedColor,
                                 fontSize = 12.sp
                             ),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -249,7 +257,7 @@ internal fun HistoryRecordCard(
                                 TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
                             ),
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = colors.secondaryText,
+                                color = mutedColor.copy(alpha = 0.85f),
                                 fontSize = 11.sp
                             )
                         )
@@ -260,8 +268,12 @@ internal fun HistoryRecordCard(
                         Box(
                             modifier = Modifier
                                 .size(width = 86.dp, height = 62.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(0.5.dp, colors.hairline, RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceInsetFillDark
+                                    else colors.surfaceSubtle
+                                )
+                                .border(0.75.dp, cardBorder.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                         ) {
                             RouteTraceCanvas(
                                 points = session.routePoints,
@@ -281,19 +293,23 @@ internal fun HistoryRecordCard(
                             fontSize = 27.sp,
                             letterSpacing = (-0.5).sp,
                             fontFeatureSettings = "tnum",
-                            color = colors.primaryText
+                            color = titleColor
                         )
                     )
 
                     Text(
-                        text = stringResource(
-                            R.string.two_part_dot_format,
-                            TimeFormatter.formatDateUpper(session.sessionTimestamp),
+                        text = if (isPersonalBest || isTargetRunAchieved(session)) {
+                            stringResource(
+                                R.string.two_part_dot_format,
+                                TimeFormatter.formatDateUpper(session.sessionTimestamp),
+                                TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
+                            )
+                        } else {
                             TimeFormatter.formatTimeOfDay(session.sessionTimestamp)
-                        ),
+                        },
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            color = colors.secondaryText,
-                            fontSize = 12.sp
+                            color = mutedColor,
+                            fontSize = 11.5.sp
                         )
                     )
                 }
@@ -307,12 +323,12 @@ internal fun HistoryRecordCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Notes,
                         contentDescription = null,
-                        tint = colors.secondaryText,
+                        tint = mutedColor,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = session.notes,
-                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText),
+                        style = MaterialTheme.typography.bodyMedium.copy(color = mutedColor),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

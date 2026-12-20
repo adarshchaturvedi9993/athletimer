@@ -31,11 +31,18 @@ object FeedbackComposer {
         deviceModel: String = LocalCrashReporter.currentDeviceModelLabel(),
         includeCrashReport: Boolean,
         crashText: String? = null,
-        maxCrashChars: Int = MAX_INCLUDED_CRASH_CHARS
+        maxCrashChars: Int = MAX_INCLUDED_CRASH_CHARS,
+        userMessage: String = ""
     ): String = buildString {
         appendLine("Feedback / Issue description:")
-        appendLine()
-        appendLine()
+        val trimmedMessage = userMessage.trim()
+        if (trimmedMessage.isNotEmpty()) {
+            appendLine(trimmedMessage)
+            appendLine()
+        } else {
+            appendLine()
+            appendLine()
+        }
         appendLine("--- Device & App Info ---")
         appendLine("App Version: $appVersion")
         appendLine("Android Version: $androidVersion")

@@ -5,15 +5,25 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -55,6 +65,16 @@ import com.luckydev.deltarun.share.SocialShareDispatcher
 import com.luckydev.deltarun.ui.components.BackgroundRunPermissionsDialog
 import com.luckydev.deltarun.ui.components.LocationDisclosureMode
 import com.luckydev.deltarun.ui.components.LocationPermissionDisclosureDialog
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.luckydev.deltarun.ui.components.ReferenceAmber
+import com.luckydev.deltarun.ui.components.ReferenceAmberBgDark
+import com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark
+import com.luckydev.deltarun.ui.components.ReferenceIconBadge
+import com.luckydev.deltarun.ui.components.ReferenceModalCard
+import com.luckydev.deltarun.ui.components.ReferencePrimaryPillButton
+import com.luckydev.deltarun.ui.components.ReferenceSecondaryPillButton
 import com.luckydev.deltarun.ui.components.WidgetUnlockDialog
 import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
@@ -295,61 +315,89 @@ internal fun BoxScope.DeltaRunRootOverlays(
     }
 
     if (showVolumeMusicDialog) {
-        val primaryContentColor = if (colors.isDark) colors.background else Color.White
-        AlertDialog(
+        val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+        val bodyColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+        val badgeBg = if (colors.isDark) ReferenceAmberBgDark else ReferenceAmber.copy(alpha = 0.14f)
+        Dialog(
             onDismissRequest = onKeepMediaVolumeOnly,
-            containerColor = colors.cardBackground,
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.testTag("volume_music_dialog"),
-            title = {
-                Text(
-                    text = stringResource(R.string.volume_music_dialog_title),
-                    style = TextStyle(
-                        fontFamily = SoraFontFamily,
-                        fontSize = 21.sp,
-                        letterSpacing = 1.sp,
-                        color = colors.primaryText
-                    )
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.volume_music_dialog_body),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = colors.secondaryText,
-                        lineHeight = 20.sp
-                    )
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = onAllowVolumeDuringMusic,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = primaryContentColor
-                    ),
-                    modifier = Modifier.testTag("volume_music_allow_btn")
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                ReferenceModalCard(
+                    borderColor = ReferenceAmber.copy(alpha = 0.85f),
+                    borderWidth = 1.dp,
+                    modifier = Modifier.testTag("volume_music_dialog")
                 ) {
-                    Text(
-                        text = stringResource(R.string.volume_music_allow_cta),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = onKeepMediaVolumeOnly,
-                    modifier = Modifier.testTag("volume_music_keep_btn")
-                ) {
-                    Text(
-                        text = stringResource(R.string.volume_music_keep_media_cta),
-                        color = colors.secondaryText,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp, vertical = 22.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            ReferenceIconBadge(
+                                size = 42.dp,
+                                tintBackground = badgeBg,
+                                tintBorder = ReferenceAmber
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                                    contentDescription = stringResource(R.string.volume_music_ref_title),
+                                    tint = ReferenceAmber,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.volume_music_ref_title),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    color = titleColor,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    letterSpacing = 0.6.sp
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = stringResource(R.string.volume_music_ref_body),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = bodyColor,
+                                lineHeight = 21.sp
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(22.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ReferenceSecondaryPillButton(
+                                text = stringResource(R.string.volume_music_disable_cta),
+                                onClick = onKeepMediaVolumeOnly,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("volume_music_keep_btn")
+                            )
+                            ReferencePrimaryPillButton(
+                                text = stringResource(R.string.volume_music_got_it_cta),
+                                onClick = onAllowVolumeDuringMusic,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("volume_music_allow_btn")
+                            )
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     pendingLocationDisclosure?.let { disclosureMode ->

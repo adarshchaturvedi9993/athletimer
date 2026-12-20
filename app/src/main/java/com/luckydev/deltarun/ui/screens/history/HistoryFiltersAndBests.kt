@@ -62,6 +62,7 @@ internal fun HistoryPersonalBestSection(
                 label = stringResource(R.string.best_100m_label),
                 session = best100m,
                 showCentiseconds = showCentiseconds,
+                isHighlightedAmber = best100m != null,
                 onClick = { best100m?.let(onSelectSession) },
                 modifier = Modifier
                     .weight(1f)
@@ -201,22 +202,26 @@ internal fun PersonalBestCard(
     session: StopwatchSession?,
     showCentiseconds: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isHighlightedAmber: Boolean = false
 ) {
     val colors = LocalDeltaRunColors.current
+    val cardBg = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceModalFillDark else colors.cardBackground
+    val borderColor = when {
+        isHighlightedAmber && session != null -> com.luckydev.deltarun.ui.components.ReferenceAmber
+        colors.isDark -> com.luckydev.deltarun.ui.components.ReferenceModalBorderDark
+        else -> colors.hairline
+    }
+    val titleColor = if (colors.isDark) androidx.compose.ui.graphics.Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark else colors.secondaryText
+
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .clickable(enabled = session != null, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = colors.glassFill,
-        shadowElevation = if (colors.isDark) 0.dp else 3.dp,
-        border = BorderStroke(
-            width = if (session != null) 1.1.dp else 0.85.dp,
-            brush = com.luckydev.deltarun.ui.components.rememberGlassBorderBrush(
-                highlighted = session != null
-            )
-        )
+        color = cardBg,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         BoxWithConstraints {
             val isTight = maxWidth < 104.dp
@@ -224,18 +229,37 @@ internal fun PersonalBestCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = if (isTight) 9.dp else 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = if (session != null) colors.secondaryAccent else colors.secondaryText,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.7.sp,
-                        fontSize = if (isTight) 9.5.sp else 10.5.sp
-                    ),
-                    maxLines = 1
-                )
+                if (isHighlightedAmber && session != null) {
+                    Surface(
+                        color = com.luckydev.deltarun.ui.components.ReferenceAmberSolid,
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    ) {
+                        Text(
+                            text = label.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = com.luckydev.deltarun.ui.components.ReferenceAmberInk,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp,
+                                fontSize = if (isTight) 8.5.sp else 9.5.sp
+                            ),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = label.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = mutedColor,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            fontSize = if (isTight) 9.sp else 10.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
                 Text(
                     text = if (session != null) {
                         TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds)
@@ -248,22 +272,9 @@ internal fun PersonalBestCard(
                         fontSize = if (isTight) 15.sp else 17.sp,
                         letterSpacing = (-0.4).sp,
                         fontFeatureSettings = "tnum",
-                        color = if (session != null) colors.primaryText else colors.secondaryText.copy(alpha = 0.5f)
+                        color = if (session != null) titleColor else mutedColor.copy(alpha = 0.5f)
                     ),
                     maxLines = 1
-                )
-                Text(
-                    text = if (session != null) {
-                        TimeFormatter.formatDateUpper(session.sessionTimestamp)
-                    } else {
-                        stringResource(R.string.dash_placeholder)
-                    },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = colors.secondaryText,
-                        fontSize = 9.5.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -276,6 +287,10 @@ internal fun HistoryFiltersRow(
     onSelectFilter: (HistoryFilter) -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
+    val unselectedBg = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceModalFillDark else colors.surfaceSubtle
+    val unselectedBorder = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceModalBorderDark else colors.hairline
+    val selectedBg = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferencePrimaryBtnTopDark else colors.accent
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -285,35 +300,44 @@ internal fun HistoryFiltersRow(
         HistoryFilter.entries.forEach { filter ->
             val isSelected = activeFilter == filter
             val bgColor by animateColorAsState(
-                targetValue = if (isSelected) colors.accent else colors.glassFillSubtle,
+                targetValue = if (isSelected) selectedBg else unselectedBg,
                 animationSpec = tween(160),
                 label = "filter_bg"
             )
-            val textColor = if (isSelected) colors.onAccent else colors.secondaryText
+            val textColor = if (isSelected) {
+                androidx.compose.ui.graphics.Color.White
+            } else if (colors.isDark) {
+                com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark
+            } else {
+                colors.secondaryText
+            }
+            val borderColor = if (isSelected) {
+                if (colors.isDark) com.luckydev.deltarun.ui.components.ReferencePrimaryBtnBorderDark else colors.accent
+            } else {
+                unselectedBorder
+            }
 
             Surface(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(androidx.compose.foundation.shape.CircleShape)
                     .clickable { onSelectFilter(filter) }
                     .testTag("history_filter_${filter.label.lowercase()}"),
-                shape = RoundedCornerShape(12.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
                 color = bgColor,
-                border = if (isSelected) {
-                    null
-                } else {
-                    BorderStroke(0.75.dp, com.luckydev.deltarun.ui.components.rememberGlassBorderBrush())
-                }
+                border = BorderStroke(1.dp, borderColor)
             ) {
                 Box(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = filter.label,
+                        text = filter.label.uppercase(),
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = textColor,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.7.sp,
+                            fontSize = 12.sp
                         )
                     )
                 }

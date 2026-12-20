@@ -4,24 +4,22 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -33,151 +31,192 @@ import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.map.MapVisualStyle
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.ui.StopwatchUiState
+import com.luckydev.deltarun.ui.components.ReferenceAmberSolid
+import com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark
+import com.luckydev.deltarun.ui.components.ReferenceInsetFillDark
+import com.luckydev.deltarun.ui.components.ReferenceModalBorderDark
+import com.luckydev.deltarun.ui.components.ReferenceModalFillDark
 import com.luckydev.deltarun.ui.components.RunMapView
-import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.util.TimeFormatter
+import java.util.Locale
 
 @Composable
 internal fun HomeTelemetryMetricsCard(
-    uiState: StopwatchUiState,
+    @Suppress("UNUSED_PARAMETER") uiState: StopwatchUiState,
     gpsTelemetry: GpsRunTelemetry,
-    showCentiseconds: Boolean,
-    isRunning: Boolean
+    @Suppress("UNUSED_PARAMETER") showCentiseconds: Boolean,
+    @Suppress("UNUSED_PARAMETER") isRunning: Boolean
 ) {
     val colors = LocalDeltaRunColors.current
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val isTight = (maxWidth / 3f) < 106.dp
-        com.luckydev.deltarun.ui.components.GlassCard(
+    val cardBg = if (colors.isDark) ReferenceModalFillDark else colors.cardBackground
+    val cardBorder = if (colors.isDark) ReferenceModalBorderDark else colors.hairline
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+
+    val distanceKm = String.format(Locale.US, "%.2f KM", gpsTelemetry.exactDistanceCm / 100_000.0)
+    val livePace = TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)
+    val avgPace = TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)
+    val speedVal = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f).uppercase(Locale.US)
+    val cadenceVal = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm).uppercase(Locale.US)
+    val elevVal = "+${gpsTelemetry.elevationGainMeters} M"
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                ) {
-                    TelemetryStatCell(
-                        label = stringResource(R.string.telemetry_duration_label),
-                        value = TimeFormatter.formatStopwatch(uiState.elapsedMs, showCentiseconds),
-                        highlight = isRunning,
-                        isTight = isTight,
-                        modifier = Modifier.weight(1f)
-                    )
-                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
-                    TelemetryStatCell(
-                        label = stringResource(R.string.gps_pace_label),
-                        value = stringResource(
-                            R.string.pace_per_km_spaced_format,
-                            TimeFormatter.formatPace(gpsTelemetry.currentPaceSecPerKm)
-                        ),
-                        highlight = gpsTelemetry.currentPaceSecPerKm > 0,
-                        isTight = isTight,
-                        modifier = Modifier.weight(1f)
-                    )
-                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
-                    TelemetryStatCell(
-                        label = stringResource(R.string.gps_avg_pace_label),
-                        value = stringResource(
-                            R.string.pace_per_km_spaced_format,
-                            TimeFormatter.formatPace(gpsTelemetry.avgPaceSecPerKm)
-                        ),
-                        highlight = false,
-                        isTight = isTight,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            MetricTileCard(
+                label = stringResource(R.string.home_distance_col),
+                value = distanceKm,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                mutedColor = mutedColor,
+                modifier = Modifier.weight(1f)
+            )
+            MetricTileCard(
+                label = stringResource(R.string.home_pace_col),
+                value = livePace,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                mutedColor = mutedColor,
+                modifier = Modifier.weight(1f)
+            )
+            MetricTileCard(
+                label = stringResource(R.string.home_avg_pace_col),
+                value = avgPace,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                mutedColor = mutedColor,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-                HorizontalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MetricTileCard(
+                label = stringResource(R.string.home_speed_col),
+                value = speedVal,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                mutedColor = mutedColor,
+                modifier = Modifier.weight(1f)
+            )
+            MetricTileCard(
+                label = stringResource(R.string.home_cadence_col),
+                value = cadenceVal,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                mutedColor = mutedColor,
+                modifier = Modifier.weight(1f)
+            )
+            MetricTileCard(
+                label = stringResource(R.string.home_elev_gain_col),
+                value = elevVal,
+                cardBg = cardBg,
+                cardBorder = cardBorder,
+                titleColor = titleColor,
+                mutedColor = mutedColor,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                ) {
-                    TelemetryStatCell(
-                        label = stringResource(R.string.gps_speed_label),
-                        value = TimeFormatter.formatSpeedKmh(gpsTelemetry.currentSpeedMps * 3.6f),
-                        highlight = false,
-                        isTight = isTight,
-                        modifier = Modifier.weight(1f)
+        // Full-width Calories Bar matching 07_home_long_run_gps
+        Surface(
+            color = cardBg,
+            shape = CircleShape,
+            border = BorderStroke(1.dp, cardBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.home_calories_col),
+                    style = TextStyle(
+                        fontFamily = RobotoCondensedFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
+                        letterSpacing = 0.8.sp,
+                        color = mutedColor
                     )
-                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
-                    TelemetryStatCell(
-                        label = if (gpsTelemetry.stepsCount > 0) {
-                            stringResource(R.string.telemetry_cadence_steps_format, gpsTelemetry.stepsCount)
-                        } else {
-                            stringResource(R.string.gps_cadence_label)
-                        },
-                        value = TimeFormatter.formatCadence(gpsTelemetry.cadenceSpm),
-                        highlight = gpsTelemetry.cadenceSpm > 0,
-                        isTight = isTight,
-                        modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = stringResource(R.string.home_calories_value_format, gpsTelemetry.caloriesKcal),
+                    style = TextStyle(
+                        fontFamily = SoraFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        fontFeatureSettings = "tnum",
+                        color = ReferenceAmberSolid
                     )
-                    VerticalDivider(color = colors.glassRimBottom, thickness = 0.75.dp)
-                    TelemetryStatCell(
-                        label = stringResource(R.string.telemetry_elev_kcal_label),
-                        value = stringResource(
-                            R.string.telemetry_elev_kcal_value_format,
-                            gpsTelemetry.elevationGainMeters,
-                            gpsTelemetry.caloriesKcal
-                        ),
-                        highlight = false,
-                        isTight = isTight,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TelemetryStatCell(
+private fun MetricTileCard(
     label: String,
     value: String,
-    highlight: Boolean,
-    isTight: Boolean,
+    cardBg: Color,
+    cardBorder: Color,
+    titleColor: Color,
+    mutedColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalDeltaRunColors.current
-    Column(
+    Surface(
+        color = cardBg,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, cardBorder),
         modifier = modifier
-            .padding(horizontal = if (isTight) 6.dp else 10.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                fontFamily = RobotoCondensedFontFamily,
-                fontWeight = FontWeight.Normal,
-                color = colors.secondaryText,
-                fontSize = if (isTight) 10.5.sp else 11.sp,
-                letterSpacing = 0.5.sp
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = value,
-            style = TextStyle(
-                fontFamily = SoraFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (isTight) 14.sp else 16.sp,
-                letterSpacing = (-0.2).sp,
-                fontFeatureSettings = "tnum",
-                color = when {
-                    highlight && colors.isDark -> colors.accent
-                    highlight -> colors.brandAccent
-                    else -> colors.primaryText
-                }
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                style = TextStyle(
+                    fontFamily = RobotoCondensedFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.7.sp,
+                    color = mutedColor
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = TextStyle(
+                    fontFamily = SoraFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    fontFeatureSettings = "tnum",
+                    color = titleColor
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -193,17 +232,21 @@ internal fun HomeLiveMapCard(
     onExpandMap: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    com.luckydev.deltarun.ui.components.GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        highlighted = isRunning
+    val cardBg = if (colors.isDark) ReferenceModalFillDark else colors.cardBackground
+    val cardBorder = if (colors.isDark) ReferenceModalBorderDark else colors.hairline
+
+    Surface(
+        color = cardBg,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, cardBorder),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(190.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(22.dp))
             ) {
                 RunMapView(
                     points = gpsTelemetry.routePoints,
@@ -221,6 +264,28 @@ internal fun HomeLiveMapCard(
                     visualStyleOverride = mapVisualStyle,
                     modifier = Modifier.fillMaxSize()
                 )
+
+                // Top-left LIVE TERRAIN badge pill matching 07_home_long_run_gps
+                Surface(
+                    color = if (colors.isDark) ReferenceInsetFillDark.copy(alpha = 0.88f) else colors.cardBackground.copy(alpha = 0.9f),
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, cardBorder),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_live_terrain_label),
+                        style = TextStyle(
+                            fontFamily = RobotoCondensedFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+                        ),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
             }
 
             if (gpsTelemetry.splits.isNotEmpty()) {
@@ -233,12 +298,9 @@ internal fun HomeLiveMapCard(
                 ) {
                     gpsTelemetry.splits.forEach { split ->
                         Surface(
-                            color = colors.glassFillSubtle,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(
-                                0.5.dp,
-                                com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
-                            )
+                            color = if (colors.isDark) ReferenceInsetFillDark else colors.surfaceSubtle,
+                            shape = CircleShape,
+                            border = BorderStroke(0.75.dp, cardBorder)
                         ) {
                             Text(
                                 text = stringResource(
@@ -251,9 +313,9 @@ internal fun HomeLiveMapCard(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp,
                                     fontFeatureSettings = "tnum",
-                                    color = colors.primaryText
+                                    color = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
                                 ),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                             )
                         }
                     }

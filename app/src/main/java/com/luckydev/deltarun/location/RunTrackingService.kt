@@ -244,105 +244,80 @@ class RunTrackingService : Service() {
         val statusBadge = when {
             isAutoPaused -> getString(R.string.notification_badge_auto_paused)
             isPaused -> getString(R.string.notification_badge_paused)
-            else -> getString(R.string.notification_badge_live)
+            else -> getString(R.string.notif_running_badge)
         }
-        val dotDrawable = if (isPaused) R.drawable.notif_dot_paused else R.drawable.notif_dot_live
-        val badgeColor = ContextCompat.getColor(
+        val badgeBgRes = if (isPaused) R.drawable.notif_pill_paused_bg else R.drawable.notif_pill_bg
+        val badgeTextColor = ContextCompat.getColor(
             this,
-            if (isPaused) R.color.notif_pause_amber else R.color.notif_accent
+            if (isPaused) R.color.notif_pause_ink else R.color.notif_pill_text
         )
 
         val duration = TimeFormatter.formatDurationCompact(snap.elapsedMs)
         val distanceText = if (telemetry.exactMeters >= 1000) {
-            String.format(java.util.Locale.US, "%.2f km", telemetry.exactDistanceCm / 100_000.0)
+            String.format(java.util.Locale.US, "%.2f KM", telemetry.exactDistanceCm / 100_000.0)
         } else {
-            TimeFormatter.formatCentimeterDistance(telemetry.exactDistanceCm)
+            TimeFormatter.formatCentimeterDistance(telemetry.exactDistanceCm).uppercase(java.util.Locale.US)
         }
-        val livePace = if (telemetry.currentPaceSecPerKm > 0) {
-            "${TimeFormatter.formatPace(telemetry.currentPaceSecPerKm)} /km"
-        } else {
-            "--:-- /km"
+        val paceRaw = when {
+            telemetry.currentPaceSecPerKm > 0 -> TimeFormatter.formatPace(telemetry.currentPaceSecPerKm)
+            telemetry.avgPaceSecPerKm > 0 -> TimeFormatter.formatPace(telemetry.avgPaceSecPerKm)
+            else -> "--:--"
         }
+        val livePace = "$paceRaw /KM"
         val avgPaceRaw = if (telemetry.avgPaceSecPerKm > 0) {
             TimeFormatter.formatPace(telemetry.avgPaceSecPerKm)
         } else {
             "--:--"
         }
-        val avgPace = "$avgPaceRaw /km"
-        val speedText = TimeFormatter.formatSpeedKmh(telemetry.currentSpeedMps * 3.6f)
+        val avgPace = "$avgPaceRaw /KM"
 
-        val targetMeters = if (coordState.selectedDistance == SprintDistance.CUSTOM) {
-            coordState.customTargetMeters.coerceAtLeast(0)
-        } else {
-            0
-        }
-        val targetTimeSeconds = if (coordState.selectedDistance == SprintDistance.CUSTOM) {
-            coordState.customTargetTimeSeconds.coerceAtLeast(0)
-        } else {
-            0
-        }
-        val progressPercent: Int
-        val progressLabel: String
-        when {
-            targetMeters > 0 -> {
-                val targetCm = targetMeters.toLong() * 100L
-                progressPercent = ((telemetry.exactDistanceCm.toDouble() / targetCm.toDouble()) * 100.0)
-                    .roundToInt()
-                    .coerceIn(0, 100)
-                progressLabel = getString(R.string.notification_progress_target_format, targetMeters, progressPercent)
-            }
-            targetTimeSeconds > 0 -> {
-                val targetMs = targetTimeSeconds.toLong() * 1000L
-                progressPercent = ((snap.elapsedMs.toDouble() / targetMs.toDouble()) * 100.0)
-                    .roundToInt()
-                    .coerceIn(0, 100)
-                progressLabel = getString(
-                    R.string.notification_progress_target_time_format,
-                    TimeFormatter.formatDurationCompact(targetMs),
-                    progressPercent
-                )
-            }
-            else -> {
-                val splitRemainderM = (telemetry.exactMeters % 500).coerceIn(0, 499)
-                progressPercent = ((splitRemainderM / 500.0) * 100.0).roundToInt().coerceIn(0, 100)
-                progressLabel = getString(R.string.notification_progress_split_format, progressPercent)
-            }
-        }
+        val toggleActionIntent = PendingIntent.getService(
+            this,
+            201,
+            Intent(this, RunTrackingService::class.java).apply {
+                action = if (isPaused) ACTION_RESUME_RUN else ACTION_PAUSE_RUN
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val finishActionIntent = PendingIntent.getService(
+            this,
+            202,
+            Intent(this, RunTrackingService::class.java).apply {
+                action = ACTION_FINISH_RUN
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val compactView = RemoteViews(packageName, R.layout.notification_live_run_compact).apply {
-            setImageViewResource(R.id.notif_status_dot, dotDrawable)
-            setTextViewText(R.id.notif_status_badge, statusBadge)
-            setTextColor(R.id.notif_status_badge, badgeColor)
-            setTextViewText(R.id.notif_mode_chip, modeLabel)
-            setTextViewText(R.id.notif_timer_text, duration)
-            setTextViewText(R.id.notif_compact_distance, distanceText)
+            setImageViewResource(R.id.notif_app_icon, R.drawable.deltarun_brand_logo_round)
             setTextViewText(
-                R.id.notif_compact_secondary,
-                getString(R.string.notification_compact_secondary_format, avgPaceRaw, speedText)
+                R.id.notif_mode_chip,
+                getString(R.string.notif_header_brand_mode_format, modeLabel.uppercase(java.util.Locale.US))
             )
+            setTextViewText(R.id.notif_compact_distance, "$distanceText · $livePace")
+            setTextViewText(R.id.notif_timer_text, duration)
         }
 
         val expandedView = RemoteViews(packageName, R.layout.notification_live_run_expanded).apply {
-            setImageViewResource(R.id.notif_status_dot, dotDrawable)
+            setImageViewResource(R.id.notif_app_icon, R.drawable.deltarun_brand_logo_round)
+            setTextViewText(R.id.notif_mode_chip, getString(R.string.notif_header_gps_active))
+            setInt(R.id.notif_status_badge, "setBackgroundResource", badgeBgRes)
             setTextViewText(R.id.notif_status_badge, statusBadge)
-            setTextColor(R.id.notif_status_badge, badgeColor)
-            setTextViewText(R.id.notif_mode_chip, modeLabel)
-            setTextViewText(R.id.notif_timer_text, duration)
+            setTextColor(R.id.notif_status_badge, badgeTextColor)
             setTextViewText(R.id.notif_distance_value, distanceText)
             setTextViewText(R.id.notif_live_pace_value, livePace)
-            setTextViewText(R.id.notif_avg_pace_value, avgPace)
-            setProgressBar(R.id.notif_progress_bar, 100, progressPercent, false)
-            setTextViewText(R.id.notif_progress_label, progressLabel)
+            setTextViewText(R.id.notif_timer_text, duration)
             setTextViewText(
-                R.id.notif_biomechanics_footer,
-                getString(
-                    R.string.notification_biomechanics_format,
-                    speedText,
-                    telemetry.cadenceSpm,
-                    telemetry.caloriesKcal,
-                    telemetry.stepsCount
-                )
+                R.id.notif_action_toggle,
+                if (isPaused) getString(R.string.action_resume).uppercase(java.util.Locale.US)
+                else getString(R.string.action_pause).uppercase(java.util.Locale.US)
             )
+            setOnClickPendingIntent(R.id.notif_action_toggle, toggleActionIntent)
+            setTextViewText(
+                R.id.notif_action_stop,
+                getString(R.string.action_stop).uppercase(java.util.Locale.US)
+            )
+            setOnClickPendingIntent(R.id.notif_action_stop, finishActionIntent)
         }
 
         val title = getString(
@@ -358,11 +333,11 @@ class RunTrackingService : Service() {
             compactText = "$duration · $distanceText · $avgPace",
             subText = modeLabel,
             isPaused = isPaused,
-            elapsedMs = snap.elapsedMs
+            elapsedMs = snap.elapsedMs,
+            includeSystemActions = false
         )
             .setCustomContentView(compactView)
             .setCustomBigContentView(expandedView)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .build()
     }
 
@@ -437,31 +412,14 @@ class RunTrackingService : Service() {
         compactText: String,
         subText: String,
         isPaused: Boolean,
-        elapsedMs: Long
+        elapsedMs: Long,
+        includeSystemActions: Boolean = true
     ): NotificationCompat.Builder {
         val openAppIntent = PendingIntent.getActivity(
             this,
             200,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val toggleActionIntent = PendingIntent.getService(
-            this,
-            201,
-            Intent(this, RunTrackingService::class.java).apply {
-                action = if (isPaused) ACTION_RESUME_RUN else ACTION_PAUSE_RUN
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val finishActionIntent = PendingIntent.getService(
-            this,
-            202,
-            Intent(this, RunTrackingService::class.java).apply {
-                action = ACTION_FINISH_RUN
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -481,12 +439,32 @@ class RunTrackingService : Service() {
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openAppIntent)
-            .addAction(
-                0,
-                if (isPaused) getString(R.string.action_resume) else getString(R.string.action_pause),
-                toggleActionIntent
+
+        if (includeSystemActions) {
+            val toggleActionIntent = PendingIntent.getService(
+                this,
+                201,
+                Intent(this, RunTrackingService::class.java).apply {
+                    action = if (isPaused) ACTION_RESUME_RUN else ACTION_PAUSE_RUN
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            .addAction(0, getString(R.string.action_stop), finishActionIntent)
+            val finishActionIntent = PendingIntent.getService(
+                this,
+                202,
+                Intent(this, RunTrackingService::class.java).apply {
+                    action = ACTION_FINISH_RUN
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder
+                .addAction(
+                    0,
+                    if (isPaused) getString(R.string.action_resume) else getString(R.string.action_pause),
+                    toggleActionIntent
+                )
+                .addAction(0, getString(R.string.action_stop), finishActionIntent)
+        }
 
         if (!isPaused) {
             builder

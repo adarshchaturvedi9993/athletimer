@@ -1,22 +1,30 @@
 package com.luckydev.deltarun.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdLoadStatus
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
@@ -31,8 +39,10 @@ fun WidgetUnlockDialog(
     onDismiss: () -> Unit
 ) {
     val widgetName = stringResource(widgetSpec.titleRes)
-    val dialogColors = LocalDeltaRunColors.current
-    val buttonContentColor = if (dialogColors.isDark) dialogColors.background else Color.White
+    val colors = LocalDeltaRunColors.current
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val bodyColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+    val badgeBg = if (colors.isDark) ReferenceAmberBgDark else ReferenceAmber.copy(alpha = 0.14f)
     val isLoading = isNetworkConnected && rewardedAdStatus == AdLoadStatus.LOADING
     val ctaText = when {
         !isNetworkConnected -> stringResource(R.string.ad_status_offline)
@@ -41,56 +51,84 @@ fun WidgetUnlockDialog(
         else -> stringResource(R.string.widget_unlock_dialog_cta)
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = dialogColors.cardBackground,
-        titleContentColor = dialogColors.primaryText,
-        textContentColor = dialogColors.secondaryText,
-        title = {
-            Text(
-                text = stringResource(R.string.widget_unlock_dialog_title),
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.widget_unlock_dialog_msg, widgetName),
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirmUnlock,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = dialogColors.accent,
-                    contentColor = buttonContentColor
-                ),
-                modifier = Modifier.testTag("widget_unlock_confirm_btn")
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ReferenceModalCard(
+                borderColor = ReferenceAmber.copy(alpha = 0.85f),
+                borderWidth = 1.dp,
+                modifier = Modifier.testTag("widget_unlock_dialog")
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = buttonContentColor,
-                        modifier = Modifier.size(16.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ReferenceIconBadge(
+                        size = 46.dp,
+                        tintBackground = badgeBg,
+                        tintBorder = ReferenceAmber
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Widgets,
+                            contentDescription = stringResource(R.string.widget_unlock_dialog_title),
+                            tint = ReferenceAmber,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.widget_unlock_dialog_title).uppercase(),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = titleColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 19.sp,
+                            letterSpacing = 0.8.sp
+                        ),
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.widget_unlock_dialog_msg, widgetName),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = bodyColor,
+                            lineHeight = 21.sp
+                        ),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                    val isStatusLabel = !isNetworkConnected ||
+                        rewardedAdStatus == AdLoadStatus.LOADING ||
+                        rewardedAdStatus == AdLoadStatus.UNAVAILABLE
+                    ReferenceAmberPillButton(
+                        text = ctaText,
+                        isLoading = isLoading,
+                        uppercaseText = !isStatusLabel,
+                        leadingIcon = if (!isLoading) Icons.Outlined.PlayCircle else null,
+                        onClick = onConfirmUnlock,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("widget_unlock_confirm_btn")
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    ReferenceSecondaryPillButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("widget_unlock_cancel_btn")
+                    )
                 }
-                Text(
-                    text = ctaText,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("widget_unlock_cancel_btn")
-            ) {
-                Text(
-                    text = stringResource(R.string.action_cancel),
-                    color = dialogColors.secondaryText
-                )
             }
         }
-    )
+    }
 }
+

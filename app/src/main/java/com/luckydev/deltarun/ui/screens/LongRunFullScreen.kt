@@ -59,6 +59,8 @@ fun LongRunFullScreen(
     rewardedAdStatus: AdLoadStatus = AdLoadStatus.IDLE,
     isNetworkConnected: Boolean = true,
     onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
+    onToggleTheme: (() -> Unit)? = null,
+    onToggleVoiceCoach: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isRunning = uiState.status == StopwatchStatus.RUNNING
@@ -117,6 +119,8 @@ fun LongRunFullScreen(
         rewardedAdStatus = rewardedAdStatus,
         isNetworkConnected = isNetworkConnected,
         onWatchAdToUnlockTemplate = onWatchAdToUnlockTemplate,
-        onEditTargetClick = null
+        onEditTargetClick = null,
+        onToggleTheme = onToggleTheme,
+        onToggleVoiceCoach = onToggleVoiceCoach
     )
 }

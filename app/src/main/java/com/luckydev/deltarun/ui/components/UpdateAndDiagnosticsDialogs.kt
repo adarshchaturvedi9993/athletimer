@@ -82,143 +82,98 @@ fun UpdateAvailableDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    val primaryContentColor = if (colors.isDark) colors.background else Color.White
     val hasDirectApk = !release.apkDownloadUrl.isNullOrBlank() && onDownloadApk != null
+    val titleColor = if (colors.isDark) Color.White else colors.primaryText
+    val emeraldTint = if (colors.isDark) ReferenceEmeraldBright else colors.success
+    val notes = release.releaseNotesPlainText.ifBlank {
+        stringResource(R.string.update_dialog_notes_empty)
+    }
 
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = {
             if (apkDownloadState !is ApkDownloadState.Downloading) onDismiss()
         },
-        containerColor = colors.cardBackground,
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier
-            .animateContentSize(animationSpec = spring())
-            .testTag("update_available_dialog"),
-        icon = {
-            Surface(
-                shape = CircleShape,
-                color = colors.accent.copy(alpha = 0.14f),
-                modifier = Modifier.size(52.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.SystemUpdate,
-                        contentDescription = stringResource(R.string.update_dialog_available_title),
-                        tint = colors.accent,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-            }
-        },
-        title = {
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        ReferenceModalCard(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .animateContentSize(animationSpec = spring())
+                .testTag("update_available_dialog")
+        ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.update_dialog_available_title),
-                    style = MaterialTheme.typography.titleLarge.copy(color = colors.primaryText)
-                )
-                // Side-by-side version pill comparison
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.surfaceSubtle,
-                        border = BorderStroke(0.5.dp, colors.hairline)
-                    ) {
-                        Text(
-                            text = "v$currentVersion",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = SoraFontFamily,
-                                color = colors.secondaryText
-                            ),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    ReferenceIconBadge(size = 44.dp) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.deltarun_brand_logo_round),
+                            contentDescription = stringResource(R.string.app_name),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
                         )
                     }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.accent.copy(alpha = 0.16f),
-                        border = BorderStroke(0.8.dp, colors.accent.copy(alpha = 0.45f))
-                    ) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "v${release.displayVersion}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = SoraFontFamily,
-                                color = colors.accent
-                            ),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (release.isPreRelease) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.accent.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.update_dialog_prerelease_badge),
-                                style = MaterialTheme.typography.labelSmall.copy(color = colors.accent),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            text = stringResource(R.string.update_dialog_ref_title),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = titleColor,
+                                letterSpacing = 0.6.sp
                             )
-                        }
-                    }
-                    if (release.apkSizeBytes > 0L) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.surfaceSubtle
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = stringResource(
-                                    R.string.update_hub_apk_size_format,
-                                    InAppUpdateDownloader.formatBytes(release.apkSizeBytes)
+                                    R.string.update_dialog_version_ready_format,
+                                    release.displayVersion
                                 ),
-                                style = MaterialTheme.typography.labelSmall.copy(color = colors.secondaryText),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = SoraFontFamily,
+                                    color = emeraldTint,
+                                    letterSpacing = 0.6.sp
+                                )
                             )
+                            if (release.isPreRelease) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colors.accent.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.update_dialog_prerelease_badge),
+                                        style = MaterialTheme.typography.labelSmall.copy(color = colors.accent),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.background,
-                    border = BorderStroke(0.8.dp, colors.divider),
+
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 60.dp, max = 220.dp)
+                        .heightIn(max = 180.dp)
+                        .verticalScroll(rememberScrollState())
                 ) {
-                    val notes = release.releaseNotesPlainText.ifBlank {
-                        stringResource(R.string.update_dialog_notes_empty)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp)
-                    ) {
-                        Text(
-                            text = notes,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = colors.secondaryText,
-                                lineHeight = 20.sp
-                            )
+                    Text(
+                        text = notes,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = colors.secondaryText,
+                            lineHeight = 21.sp
                         )
-                    }
+                    )
                 }
 
                 when (apkDownloadState) {
@@ -242,14 +197,14 @@ fun UpdateAvailableDialog(
                                 ),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = SoraFontFamily,
-                                    color = colors.primaryText
+                                    color = titleColor
                                 )
                             )
                             if (apkDownloadState.progress >= 0f) {
                                 LinearProgressIndicator(
                                     progress = { apkDownloadState.progress },
-                                    color = colors.accent,
-                                    trackColor = colors.surfaceSubtle,
+                                    color = emeraldTint,
+                                    trackColor = if (colors.isDark) ReferenceInsetFillDark else colors.surfaceSubtle,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp)
@@ -257,8 +212,8 @@ fun UpdateAvailableDialog(
                                 )
                             } else {
                                 LinearProgressIndicator(
-                                    color = colors.accent,
-                                    trackColor = colors.surfaceSubtle,
+                                    color = emeraldTint,
+                                    trackColor = if (colors.isDark) ReferenceInsetFillDark else colors.surfaceSubtle,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp)
@@ -269,9 +224,9 @@ fun UpdateAvailableDialog(
                     }
                     is ApkDownloadState.Failed -> {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = colors.danger.copy(alpha = 0.12f),
-                            border = BorderStroke(0.5.dp, colors.danger.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.danger.copy(alpha = 0.14f),
+                            border = BorderStroke(0.75.dp, colors.danger.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -283,14 +238,14 @@ fun UpdateAvailableDialog(
                     }
                     is ApkDownloadState.ReadyToInstall -> {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = colors.success.copy(alpha = 0.12f),
-                            border = BorderStroke(0.5.dp, colors.success.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = emeraldTint.copy(alpha = 0.14f),
+                            border = BorderStroke(0.75.dp, emeraldTint.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "${apkDownloadState.fileName} (${InAppUpdateDownloader.formatBytes(apkDownloadState.sizeBytes)})",
-                                style = MaterialTheme.typography.labelMedium.copy(color = colors.success),
+                                style = MaterialTheme.typography.labelMedium.copy(color = emeraldTint),
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -298,105 +253,70 @@ fun UpdateAvailableDialog(
                     ApkDownloadState.Idle -> Unit
                 }
 
-                if (hasDirectApk && apkDownloadState !is ApkDownloadState.Downloading) {
-                    OutlinedButton(
-                        onClick = { onOpenDownloadPage(release.htmlUrl) },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.8.dp, colors.hairline),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("update_open_download_button")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.update_hub_release_page_cta),
-                            color = colors.secondaryText
+                when {
+                    apkDownloadState is ApkDownloadState.Downloading -> {
+                        ReferenceSecondaryPillButton(
+                            text = stringResource(R.string.update_hub_cancel_download),
+                            onClick = { onCancelDownload?.invoke() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("update_cancel_download_button")
                         )
                     }
-                }
-            }
-        },
-        confirmButton = {
-            when {
-                apkDownloadState is ApkDownloadState.Downloading -> {
-                    Button(
-                        onClick = { onCancelDownload?.invoke() },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.surfaceSubtle,
-                            contentColor = colors.primaryText
-                        ),
-                        modifier = Modifier.testTag("update_cancel_download_button")
-                    ) {
-                        Text(text = stringResource(R.string.update_hub_cancel_download))
+                    apkDownloadState is ApkDownloadState.ReadyToInstall && onInstallApk != null -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ReferenceSecondaryPillButton(
+                                text = stringResource(R.string.update_dialog_later),
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("update_later_button")
+                            )
+                            ReferencePrimaryPillButton(
+                                text = stringResource(R.string.update_hub_install_cta),
+                                onClick = { onInstallApk(apkDownloadState.apkFile) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("update_install_apk_button")
+                            )
+                        }
                     }
-                }
-                apkDownloadState is ApkDownloadState.ReadyToInstall && onInstallApk != null -> {
-                    Button(
-                        onClick = { onInstallApk(apkDownloadState.apkFile) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.success,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.testTag("update_install_apk_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.InstallMobile,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = stringResource(R.string.update_hub_install_cta))
+                    else -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ReferenceSecondaryPillButton(
+                                text = stringResource(R.string.update_dialog_later),
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("update_later_button")
+                            )
+                            ReferencePrimaryPillButton(
+                                text = stringResource(R.string.update_dialog_update_now_cta),
+                                onClick = {
+                                    if (hasDirectApk) {
+                                        onDownloadApk?.invoke()
+                                    } else {
+                                        onOpenDownloadPage(release.htmlUrl)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag(
+                                        if (hasDirectApk) "update_download_apk_button" else "update_open_download_button"
+                                    )
+                            )
+                        }
                     }
-                }
-                hasDirectApk -> {
-                    Button(
-                        onClick = { onDownloadApk?.invoke() },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = primaryContentColor
-                        ),
-                        modifier = Modifier.testTag("update_download_apk_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = stringResource(R.string.update_hub_download_cta))
-                    }
-                }
-                else -> {
-                    Button(
-                        onClick = { onOpenDownloadPage(release.htmlUrl) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = primaryContentColor
-                        ),
-                        modifier = Modifier.testTag("update_open_download_button")
-                    ) {
-                        Text(text = stringResource(R.string.update_dialog_open_download))
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            if (apkDownloadState !is ApkDownloadState.Downloading) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("update_later_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_dialog_later),
-                        color = colors.secondaryText
-                    )
                 }
             }
         }
-    )
+    }
 }
 
 @Composable

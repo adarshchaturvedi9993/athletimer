@@ -27,7 +27,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -281,8 +283,11 @@ class HealthConnectRationaleActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DeltaRunTheme {
+            var overrideDark by rememberSaveable { mutableStateOf<Boolean?>(null) }
+            DeltaRunTheme(darkTheme = overrideDark ?: androidx.compose.foundation.isSystemInDarkTheme()) {
+                val colors = LocalDeltaRunColors.current
                 HealthConnectRationaleScreen(
+                    onToggleTheme = { overrideDark = !colors.isDark },
                     onOpenSettings = {
                         try {
                             com.luckydev.deltarun.ads.suppressNextAppOpenFromContext(this)
@@ -300,111 +305,180 @@ class HealthConnectRationaleActivity : ComponentActivity() {
 
 @Composable
 private fun HealthConnectRationaleScreen(
+    onToggleTheme: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onClose: () -> Unit
 ) {
     val colors = LocalDeltaRunColors.current
-    val primaryContentColor = if (colors.isDark) colors.background else Color.White
     var showPrivacyPolicy by rememberSaveable { mutableStateOf(false) }
+    val surfaceBg = if (colors.isDark) Color(0xFF14070B) else colors.background
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark else colors.secondaryText
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(surfaceBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag("hc_rationale_screen"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.widthIn(max = 600.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        // Top bar
+        Row(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(30.dp)
+                com.luckydev.deltarun.ui.components.ReferenceCircularIconButton(
+                    icon = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                    onClick = onClose
                 )
                 Text(
-                    text = stringResource(R.string.hc_rationale_title),
-                    style = TextStyle(
-                        fontFamily = SoraFontFamily,
-                        fontSize = 28.sp,
-                        letterSpacing = 1.4.sp,
-                        color = colors.primaryText
-                    )
+                    text = stringResource(R.string.hc_on_device_title),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        color = titleColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        letterSpacing = 0.8.sp
+                    ),
+                    maxLines = 1
                 )
             }
-
-            Text(
-                text = stringResource(R.string.hc_rationale_subtitle),
-                style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
+            com.luckydev.deltarun.ui.components.ReferenceCircularIconButton(
+                icon = androidx.compose.material.icons.Icons.Outlined.Contrast,
+                contentDescription = stringResource(R.string.cooldown_toggle_theme_desc),
+                onClick = onToggleTheme
             )
+        }
 
-            HealthConnectDisclosureCatalog.categories.forEach { category ->
-                CategoryRationaleCard(category = category)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            // Centered Hero Card with real circular app icon
+            com.luckydev.deltarun.ui.components.ReferenceModalCard(
+                shape = RoundedCornerShape(26.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    com.luckydev.deltarun.ui.components.ReferenceAppIconBadge(size = 64.dp)
+                    Text(
+                        text = stringResource(R.string.hc_privacy_card_title),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = titleColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            letterSpacing = 0.8.sp
+                        ),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Text(
+                        text = stringResource(R.string.hc_rationale_privacy_desc),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = mutedColor,
+                            lineHeight = 21.sp
+                        ),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
 
-            PrivacyGuaranteeCard(
-                title = stringResource(R.string.hc_rationale_privacy_title),
-                body = stringResource(R.string.hc_rationale_privacy_desc)
-            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Data Types Accessed card
+            com.luckydev.deltarun.ui.components.ReferenceModalCard(
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.hc_privacy_data_types_header),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = mutedColor,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                            fontSize = 11.sp
+                        )
+                    )
+                    DataTypeAccessRow(
+                        label = stringResource(R.string.hc_row_steps_distance),
+                        accessText = stringResource(R.string.hc_access_read_write),
+                        accessColor = com.luckydev.deltarun.ui.components.ReferenceEmeraldBright
+                    )
+                    DataTypeAccessRow(
+                        label = stringResource(R.string.hc_row_heart_sleep),
+                        accessText = stringResource(R.string.hc_access_read_only),
+                        accessColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+                    )
+                    DataTypeAccessRow(
+                        label = stringResource(R.string.hc_row_hydration_weight),
+                        accessText = stringResource(R.string.hc_access_read_write),
+                        accessColor = com.luckydev.deltarun.ui.components.ReferenceEmeraldBright
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             TextButton(
                 onClick = { showPrivacyPolicy = true },
                 modifier = Modifier
-                    .align(Alignment.Start)
                     .minimumInteractiveComponentSize()
                     .testTag("hc_rationale_privacy_policy_link")
             ) {
                 Text(
                     text = stringResource(R.string.legal_read_privacy_policy),
-                    color = colors.accent,
-                    fontWeight = FontWeight.SemiBold
+                    color = mutedColor,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
                 )
             }
+        }
 
-            Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-            Button(
-                onClick = onOpenSettings,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = primaryContentColor
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 50.dp)
-                    .testTag("hc_rationale_open_settings_btn")
-            ) {
-                Text(
-                    text = stringResource(R.string.hc_open_settings_cta),
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            OutlinedButton(
+        Row(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            com.luckydev.deltarun.ui.components.ReferenceSecondaryPillButton(
+                text = stringResource(R.string.hc_not_now_cta),
                 onClick = onClose,
-                border = BorderStroke(1.dp, colors.divider),
-                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .weight(1f)
                     .testTag("hc_rationale_done_btn")
-            ) {
-                Text(
-                    text = stringResource(R.string.bg_perm_done),
-                    color = colors.primaryText,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            )
+            com.luckydev.deltarun.ui.components.ReferencePrimaryPillButton(
+                text = stringResource(R.string.hc_grant_access_cta),
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("hc_rationale_open_settings_btn")
+            )
         }
     }
 
@@ -412,6 +486,40 @@ private fun HealthConnectRationaleScreen(
         LegalDocumentDialog(
             docType = LegalDocumentType.PRIVACY_POLICY,
             onDismiss = { showPrivacyPolicy = false }
+        )
+    }
+}
+
+@Composable
+private fun DataTypeAccessRow(
+    label: String,
+    accessText: String,
+    accessColor: Color
+) {
+    val colors = LocalDeltaRunColors.current
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                color = titleColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                letterSpacing = 0.5.sp
+            )
+        )
+        Text(
+            text = accessText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = accessColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                letterSpacing = 0.6.sp
+            )
         )
     }
 }

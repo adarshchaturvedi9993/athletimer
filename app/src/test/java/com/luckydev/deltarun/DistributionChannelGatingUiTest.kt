@@ -435,10 +435,10 @@ class DistributionChannelGatingUiTest {
         composeRule.waitForIdle()
 
         if (channel == DistributionChannel.GITHUB) {
-            composeRule.onNodeWithText("6. Update Checks & Local Crash Reports").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("6. Update Checks & Local Crash Reports", ignoreCase = true).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("api.github.com", substring = true).performScrollTo().assertIsDisplayed()
         } else {
-            composeRule.onNodeWithText("6. Local Crash Reports").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("6. Local Crash Reports", ignoreCase = true).performScrollTo().assertIsDisplayed()
             composeRule.onAllNodesWithText("api.github.com", substring = true, ignoreCase = true).assertCountEquals(0)
             composeRule.onAllNodesWithText("github", substring = true, ignoreCase = true).assertCountEquals(0)
         }

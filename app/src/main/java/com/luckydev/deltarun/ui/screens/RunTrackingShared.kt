@@ -113,7 +113,9 @@ fun UnifiedGpsRunScreen(
     isNetworkConnected: Boolean = true,
     onWatchAdToUnlockTemplate: (HighlightTemplateStyle, onUnlocked: () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
     onEditTargetClick: (() -> Unit)? = null,
-    onToggleStartSequence: (() -> Unit)? = null
+    onToggleStartSequence: (() -> Unit)? = null,
+    onToggleTheme: (() -> Unit)? = null,
+    onToggleVoiceCoach: (() -> Unit)? = null
 ) {
     val colors = LocalDeltaRunColors.current
     val featureFlags = LocalFeatureFlagsProvider.current
@@ -252,7 +254,11 @@ fun UnifiedGpsRunScreen(
                     if (!isLocked) {
                         if (onEditTargetClick != null) onEditTargetClick() else onOpenWarmUp()
                     }
-                }
+                },
+                gpsTelemetry = gpsTelemetry,
+                onRequestLocationPermission = { showLocationDisclosure = true },
+                onToggleTheme = onToggleTheme,
+                onOpenLayers = { showMapThemeSheet = true }
             )
         }
 
@@ -307,7 +313,11 @@ fun UnifiedGpsRunScreen(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            Box(modifier = Modifier.padding(horizontal = 14.dp)) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .padding(bottom = 14.dp)
+            ) {
                 RunTrackingDockedTelemetryPanel(
                     tagPrefix = tagPrefix,
                     uiState = uiState,
@@ -325,7 +335,13 @@ fun UnifiedGpsRunScreen(
                     metricsExpanded = metricsExpanded,
                     onToggleExpanded = { metricsExpanded = !metricsExpanded },
                     onRequestLocationPermission = { showLocationDisclosure = true },
-                    onEditTargetClick = onEditTargetClick
+                    onEditTargetClick = onEditTargetClick,
+                    onStartOrResume = onStartOrResume,
+                    onPause = onPause,
+                    onStop = onStop,
+                    onNewRun = onNewRun,
+                    onShareClick = { showShareHighlightDialog = true },
+                    onToggleVoiceCoach = onToggleVoiceCoach
                 )
             }
 
@@ -339,25 +355,9 @@ fun UnifiedGpsRunScreen(
                     locked = isLocked || uiState.isStartSequenceCountingDown,
                     darkGlassStyle = true,
                     onToggle = onToggleStartSequence,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
-
-            RunTrackingSheetControls(
-                tagPrefix = tagPrefix,
-                status = uiState.status,
-                metricsExpanded = metricsExpanded,
-                onToggleMetrics = { metricsExpanded = !metricsExpanded },
-                onOpenWarmUp = onOpenWarmUp,
-                onEditTargetClick = onEditTargetClick,
-                onStartOrResume = onStartOrResume,
-                onPause = onPause,
-                onStop = onStop,
-                onNewRun = onNewRun,
-                onShareClick = { showShareHighlightDialog = true },
-                onOpenCoolDown = onOpenCoolDown,
-                onOpenHistory = onOpenHistory
-            )
         }
     }
 

@@ -82,18 +82,67 @@ import com.luckydev.deltarun.ui.screens.settings.openExternalLink
 import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark
+import com.luckydev.deltarun.ui.components.ReferenceCircularIconButton
+import com.luckydev.deltarun.ui.components.ReferenceInsetBorderDark
+import com.luckydev.deltarun.ui.components.ReferenceInsetFillDark
+import com.luckydev.deltarun.ui.components.ReferenceModalBorderDark
+import com.luckydev.deltarun.ui.components.ReferenceModalFillDark
+import com.luckydev.deltarun.ui.components.ReferencePrimaryBtnBorderDark
+import com.luckydev.deltarun.ui.components.ReferencePrimaryBtnBottomDark
+import com.luckydev.deltarun.ui.components.ReferencePrimaryBtnTopDark
+import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
+import kotlinx.coroutines.launch
+import java.util.Locale
+
 @Composable
 fun LegalDocumentScreen(
     docType: LegalDocumentType,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    distributionChannel: DistributionChannel = LocalDistributionChannel.current
+    distributionChannel: DistributionChannel = LocalDistributionChannel.current,
+    onToggleTheme: (() -> Unit)? = null
 ) {
     val colors = LocalDeltaRunColors.current
     val context = LocalContext.current
     val spec = LegalCatalog.documentFor(docType, distributionChannel)
     val openErrorMessage = stringResource(R.string.connect_open_error)
     val contactEmail = stringResource(R.string.legal_contact_email)
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val sectionOffsets = remember { mutableStateMapOf<Int, Int>() }
+    var activeChipIndex by remember { mutableIntStateOf(0) }
+
+    val cardBg = if (colors.isDark) ReferenceModalFillDark else colors.cardBackground
+    val cardBorder = if (colors.isDark) ReferenceModalBorderDark else colors.hairline
+    val titleColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText
+    val mutedColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
+
+    val jumpChips = remember(spec) {
+        if (spec.sections.isNotEmpty()) {
+            spec.sections.mapIndexed { idx, section ->
+                idx to section.headingRes
+            }
+        } else {
+            spec.attributions.mapIndexed { idx, attribution ->
+                idx to attribution.nameRes
+            }
+        }
+    }
 
     BackHandler(onBack = onBack)
 
@@ -108,64 +157,73 @@ fun LegalDocumentScreen(
             modifier = Modifier
                 .widthIn(max = 620.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Header: Circular Back + Bold Uppercase Title + Circular Theme Toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                IconButton(
+                ReferenceCircularIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.legal_back_desc),
                     onClick = onBack,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("legal_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.legal_back_desc),
-                        tint = colors.primaryText
-                    )
-                }
+                    visualSize = 42.dp,
+                    modifier = Modifier.testTag("legal_back_button")
+                )
                 Text(
-                    text = stringResource(spec.titleRes),
+                    text = stringResource(spec.titleRes).uppercase(Locale.US),
                     style = TextStyle(
-                        fontFamily = SoraFontFamily,
-                        fontSize = 28.sp,
-                        letterSpacing = 1.4.sp,
-                        color = colors.primaryText
+                        fontFamily = RobotoCondensedFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 23.sp,
+                        letterSpacing = 0.8.sp,
+                        color = titleColor
                     ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (onToggleTheme != null) {
+                    ReferenceCircularIconButton(
+                        icon = Icons.Outlined.Contrast,
+                        contentDescription = stringResource(R.string.cooldown_toggle_theme_desc),
+                        onClick = onToggleTheme,
+                        visualSize = 42.dp
+                    )
+                }
             }
 
+            // Subtitle + Last Updated pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = stringResource(spec.subtitleRes),
-                    style = MaterialTheme.typography.bodySmall.copy(color = colors.secondaryText),
+                    style = MaterialTheme.typography.bodySmall.copy(color = mutedColor),
                     modifier = Modifier
                         .weight(1f)
                         .padding(end = 8.dp)
                 )
                 Surface(
-                    color = colors.accent.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f))
+                    color = if (colors.isDark) ReferenceInsetFillDark else colors.accent.copy(alpha = 0.14f),
+                    shape = CircleShape,
+                    border = BorderStroke(
+                        1.dp,
+                        if (colors.isDark) ReferenceModalBorderDark else colors.accent.copy(alpha = 0.45f)
+                    )
                 ) {
                     Text(
                         text = stringResource(R.string.legal_last_updated_format, LegalConfig.LEGAL_LAST_UPDATED),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = colors.accent,
+                            color = mutedColor,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp
                         ),
@@ -174,31 +232,116 @@ fun LegalDocumentScreen(
                 }
             }
 
-            spec.sections.forEach { section ->
+            // JUMP TO SECTION label + horizontal pill chips
+            if (jumpChips.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.legal_jump_to_section),
+                        style = TextStyle(
+                            fontFamily = RobotoCondensedFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = mutedColor
+                        ),
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        jumpChips.forEach { (idx, headingRes) ->
+                            val rawHeading = stringResource(headingRes).uppercase(Locale.US)
+                            val shortLabel = if (rawHeading.length > 20) {
+                                rawHeading.take(18).trimEnd() + "…"
+                            } else {
+                                rawHeading
+                            }
+                            val isSelected = activeChipIndex == idx
+                            val chipBrush = if (isSelected) {
+                                if (colors.isDark) {
+                                    Brush.verticalGradient(listOf(ReferencePrimaryBtnTopDark, ReferencePrimaryBtnBottomDark))
+                                } else {
+                                    Brush.verticalGradient(listOf(colors.accent, colors.maroonSurface))
+                                }
+                            } else {
+                                Brush.verticalGradient(listOf(cardBg, cardBg))
+                            }
+                            val chipBorder = if (isSelected) {
+                                if (colors.isDark) ReferencePrimaryBtnBorderDark else colors.accent
+                            } else {
+                                cardBorder
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, chipBorder),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .background(chipBrush)
+                                    .clickable {
+                                        activeChipIndex = idx
+                                        val targetY = sectionOffsets[idx] ?: 0
+                                        scope.launch {
+                                            scrollState.animateScrollTo((targetY - 24).coerceAtLeast(0))
+                                        }
+                                    }
+                            ) {
+                                Text(
+                                    text = shortLabel,
+                                    style = TextStyle(
+                                        fontFamily = RobotoCondensedFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        letterSpacing = 0.6.sp,
+                                        color = if (isSelected) Color.White else titleColor
+                                    ),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            spec.sections.forEachIndexed { idx, section ->
                 val bodyText = if (section.formatContactEmail) {
                     stringResource(section.bodyRes, contactEmail)
                 } else {
                     stringResource(section.bodyRes)
                 }
-                GlassCard(
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Surface(
+                    color = cardBg,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, cardBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            sectionOffsets[idx] = coords.positionInParent().y.toInt()
+                        }
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = stringResource(section.headingRes),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.Bold
+                            text = stringResource(section.headingRes).uppercase(Locale.US),
+                            style = TextStyle(
+                                fontFamily = RobotoCondensedFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                letterSpacing = 0.7.sp,
+                                color = titleColor
                             )
                         )
                         Text(
                             text = bodyText,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = colors.secondaryText,
+                                color = mutedColor,
                                 lineHeight = 21.sp
                             )
                         )
@@ -208,9 +351,12 @@ fun LegalDocumentScreen(
                             val fallbackCopiedMsg = stringResource(R.string.feedback_no_email_app_copied)
                             val emailCopiedMsg = stringResource(R.string.legal_contact_copied_toast)
                             Surface(
-                                color = colors.surfaceSubtle,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(0.5.dp, colors.hairline),
+                                color = if (colors.isDark) ReferenceInsetFillDark else colors.surfaceSubtle,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (colors.isDark) ReferenceInsetBorderDark else colors.hairline
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -223,13 +369,13 @@ fun LegalDocumentScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Email,
                                         contentDescription = null,
-                                        tint = colors.accent,
+                                        tint = if (colors.isDark) Color(0xFFF6ECE8) else colors.accent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = contactEmail,
                                         style = MaterialTheme.typography.labelMedium.copy(
-                                            color = colors.primaryText,
+                                            color = titleColor,
                                             fontWeight = FontWeight.SemiBold
                                         ),
                                         maxLines = 1,
@@ -249,7 +395,7 @@ fun LegalDocumentScreen(
                                         Icon(
                                             imageVector = Icons.Filled.ContentCopy,
                                             contentDescription = stringResource(R.string.legal_contact_copy_cta),
-                                            tint = colors.secondaryText,
+                                            tint = mutedColor,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -264,8 +410,11 @@ fun LegalDocumentScreen(
                                                 copiedFallbackMessage = fallbackCopiedMsg
                                             )
                                         },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.65f)),
+                                        shape = CircleShape,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (colors.isDark) ReferencePrimaryBtnBorderDark else colors.accent.copy(alpha = 0.65f)
+                                        ),
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .testTag("legal_contact_email_button")
@@ -273,7 +422,7 @@ fun LegalDocumentScreen(
                                         Text(
                                             text = stringResource(R.string.legal_contact_email_cta),
                                             style = MaterialTheme.typography.labelMedium.copy(
-                                                color = colors.accent,
+                                                color = if (colors.isDark) Color(0xFFF6ECE8) else colors.accent,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         )
@@ -285,20 +434,77 @@ fun LegalDocumentScreen(
                 }
             }
 
-            spec.attributions.forEach { attribution ->
+            spec.attributions.forEachIndexed { idx, attribution ->
                 OpenSourceAttributionCard(
                     attribution = attribution,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    titleColor = titleColor,
+                    mutedColor = mutedColor,
                     onOpenLink = {
                         openExternalLink(
                             context = context,
                             url = attribution.url,
                             fallbackError = openErrorMessage
                         )
+                    },
+                    modifier = Modifier.onGloballyPositioned { coords ->
+                        if (spec.sections.isEmpty()) {
+                            sectionOffsets[idx] = coords.positionInParent().y.toInt()
+                        }
                     }
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(72.dp))
+        }
+
+        // Floating bottom-right crimson ↑ TOP pill button
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, if (colors.isDark) ReferencePrimaryBtnBorderDark else colors.accent),
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 20.dp)
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .background(
+                    if (colors.isDark) {
+                        Brush.verticalGradient(listOf(ReferencePrimaryBtnTopDark, ReferencePrimaryBtnBottomDark))
+                    } else {
+                        Brush.verticalGradient(listOf(colors.accent, colors.maroonSurface))
+                    }
+                )
+                .clickable {
+                    activeChipIndex = 0
+                    scope.launch { scrollState.animateScrollTo(0) }
+                }
+                .testTag("legal_scroll_top_button")
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ArrowUpward,
+                    contentDescription = stringResource(R.string.scroll_to_top_desc),
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = stringResource(R.string.action_top),
+                    style = TextStyle(
+                        fontFamily = RobotoCondensedFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.8.sp,
+                        color = Color.White
+                    )
+                )
+            }
         }
     }
 }
@@ -306,18 +512,24 @@ fun LegalDocumentScreen(
 @Composable
 private fun OpenSourceAttributionCard(
     attribution: OpenSourceAttribution,
-    onOpenLink: () -> Unit
+    cardBg: Color,
+    cardBorder: Color,
+    titleColor: Color,
+    mutedColor: Color,
+    onOpenLink: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val colors = LocalDeltaRunColors.current
-    GlassCard(
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
+    Surface(
+        color = cardBg,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, cardBorder),
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onOpenLink)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
@@ -326,10 +538,13 @@ private fun OpenSourceAttributionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(attribution.nameRes),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        color = colors.primaryText,
-                        fontWeight = FontWeight.Bold
+                    text = stringResource(attribution.nameRes).uppercase(Locale.US),
+                    style = TextStyle(
+                        fontFamily = RobotoCondensedFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        letterSpacing = 0.7.sp,
+                        color = titleColor
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -338,21 +553,22 @@ private fun OpenSourceAttributionCard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                     contentDescription = stringResource(attribution.nameRes),
-                    tint = colors.secondaryText,
+                    tint = mutedColor,
                     modifier = Modifier.size(16.dp)
                 )
             }
             Text(
-                text = stringResource(attribution.licenseRes),
+                text = stringResource(attribution.licenseRes).uppercase(Locale.US),
                 style = MaterialTheme.typography.bodySmall.copy(
-                    color = colors.secondaryAccent,
-                    fontWeight = FontWeight.SemiBold
+                    color = mutedColor,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.5.sp
                 )
             )
             Text(
                 text = attribution.url,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    color = colors.accent,
+                    color = mutedColor.copy(alpha = 0.9f),
                     textDecoration = TextDecoration.Underline
                 )
             )

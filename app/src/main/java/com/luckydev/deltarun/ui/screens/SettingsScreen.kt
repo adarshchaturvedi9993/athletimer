@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Dangerous
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +61,7 @@ import com.luckydev.deltarun.ui.SettingsViewModel
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.CrashReportsDialog
 import com.luckydev.deltarun.ui.components.DataTransferDialogs
+import com.luckydev.deltarun.ui.components.ReferenceDangerConfirmDialog
 import com.luckydev.deltarun.ui.components.ScrollToTopFab
 import com.luckydev.deltarun.ui.components.SendFeedbackDialog
 import com.luckydev.deltarun.ui.components.SettingsQuickJumpRow
@@ -481,35 +485,17 @@ fun SettingsScreen(
     }
 
     if (dialogs.showClearHistoryDialog) {
-        AlertDialog(
-            onDismissRequest = { settingsViewModel.showClearHistoryDialog(false) },
-            containerColor = colors.cardBackground,
-            titleContentColor = colors.primaryText,
-            textContentColor = colors.secondaryText,
-            title = { Text(stringResource(R.string.dialog_clear_history_title), style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = stringResource(R.string.dialog_clear_history_message, totalSessionCount),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { settingsViewModel.clearAllHistory() },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.danger,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("confirm_clear_history_button")
-                ) {
-                    Text(stringResource(R.string.action_delete), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { settingsViewModel.showClearHistoryDialog(false) }) {
-                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
-                }
-            }
+        ReferenceDangerConfirmDialog(
+            title = stringResource(R.string.dialog_clear_history_title),
+            message = stringResource(R.string.dialog_clear_history_message_ref, totalSessionCount),
+            confirmText = stringResource(R.string.action_clear_history),
+            icon = Icons.Outlined.DeleteSweep,
+            solidBadge = false,
+            dangerTitle = false,
+            dialogTestTag = "clear_history_dialog",
+            confirmTestTag = "confirm_clear_history_button",
+            onConfirm = { settingsViewModel.clearAllHistory() },
+            onDismiss = { settingsViewModel.showClearHistoryDialog(false) }
         )
     }
 
@@ -546,35 +532,17 @@ fun SettingsScreen(
     }
 
     if (dialogs.showDeleteAllDataDialog) {
-        AlertDialog(
-            onDismissRequest = { settingsViewModel.showDeleteAllDataDialog(false) },
-            containerColor = colors.cardBackground,
-            titleContentColor = colors.primaryText,
-            textContentColor = colors.secondaryText,
-            title = { Text(stringResource(R.string.dialog_delete_all_data_title), style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = stringResource(R.string.dialog_delete_all_data_message),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { settingsViewModel.deleteAllUserData(onDeleteAllDataCompleted) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.danger,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("confirm_delete_all_data_button")
-                ) {
-                    Text(stringResource(R.string.dialog_delete_all_data_confirm), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { settingsViewModel.showDeleteAllDataDialog(false) }) {
-                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
-                }
-            }
+        ReferenceDangerConfirmDialog(
+            title = stringResource(R.string.dialog_delete_all_data_title),
+            message = stringResource(R.string.dialog_delete_all_data_message_ref),
+            confirmText = stringResource(R.string.dialog_delete_all_data_confirm),
+            icon = Icons.Outlined.Dangerous,
+            solidBadge = true,
+            dangerTitle = true,
+            dialogTestTag = "delete_all_data_dialog",
+            confirmTestTag = "confirm_delete_all_data_button",
+            onConfirm = { settingsViewModel.deleteAllUserData(onDeleteAllDataCompleted) },
+            onDismiss = { settingsViewModel.showDeleteAllDataDialog(false) }
         )
     }
 
@@ -652,6 +620,22 @@ fun SettingsScreen(
                 val body = FeedbackComposer.buildFeedbackBody(
                     includeCrashReport = includeCrashReport,
                     crashText = lastCrash?.fullText
+                )
+                FeedbackComposer.sendFeedbackEmailOrCopy(
+                    context = context,
+                    recipientEmail = LegalConfig.LEGAL_CONTACT_EMAIL,
+                    subject = feedbackSubject,
+                    body = body,
+                    clipboardLabel = clipboardLabel,
+                    copiedFallbackMessage = copiedFallbackMsg
+                )
+            },
+            onSendFeedbackWithMessage = { includeCrashReport, userMessage ->
+                settingsViewModel.dismissFeedbackDialog()
+                val body = FeedbackComposer.buildFeedbackBody(
+                    includeCrashReport = includeCrashReport,
+                    crashText = lastCrash?.fullText,
+                    userMessage = userMessage
                 )
                 FeedbackComposer.sendFeedbackEmailOrCopy(
                     context = context,

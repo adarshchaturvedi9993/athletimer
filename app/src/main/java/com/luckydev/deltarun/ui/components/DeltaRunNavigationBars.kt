@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -52,6 +51,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -137,69 +138,52 @@ fun DeltaRunBottomBar(
         label = "nav_pill_fraction"
     )
 
-    Surface(
-        color = colors.glassFillElevated,
-        contentColor = colors.primaryText,
-        shadowElevation = 0.dp,
-        tonalElevation = 0.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier.background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = listOf(
-                        colors.glassSheen,
-                        androidx.compose.ui.graphics.Color.Transparent
-                    )
-                )
-            )
+        Surface(
+            color = if (colors.isDark) ReferenceModalFillDark else colors.cardBackground,
+            contentColor = colors.primaryText,
+            shape = CircleShape,
+            border = BorderStroke(
+                1.dp,
+                if (colors.isDark) ReferenceModalBorderDark else colors.hairline
+            ),
+            shadowElevation = if (colors.isDark) 0.dp else 4.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            colors = listOf(
-                                colors.glassRimBottom,
-                                colors.glassRimTop,
-                                colors.glassRimBottom
-                            )
-                        )
-                    )
-            )
             BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .height(60.dp)
+                    .fillMaxSize()
+                    .padding(5.dp)
             ) {
                 val tabWidth = maxWidth / tabs.size
                 val tabWidthPx = with(density) { tabWidth.toPx() }
-                val capsuleWidth = 58.dp
-                val capsuleWidthPx = with(density) { capsuleWidth.toPx() }
-                val capsuleOffsetX = ((tabWidthPx - capsuleWidthPx) / 2f).coerceAtLeast(0f)
+                val activeBrush = if (colors.isDark) {
+                    Brush.verticalGradient(listOf(ReferencePrimaryBtnTopDark, ReferencePrimaryBtnBottomDark))
+                } else {
+                    Brush.verticalGradient(listOf(colors.accent, colors.maroonSurface))
+                }
 
-                // Luminous liquid-glass active capsule that glides smoothly behind the active icon
+                // Sliding full-height crimson active pill enclosing icon + label
                 Box(
                     modifier = Modifier
                         .offset {
                             IntOffset(
-                                x = (indicatorFraction * tabWidthPx + capsuleOffsetX).roundToInt(),
-                                y = with(density) { 4.dp.roundToPx() }
+                                x = (indicatorFraction * tabWidthPx).roundToInt(),
+                                y = 0
                             )
                         }
-                        .width(capsuleWidth)
-                        .height(31.dp)
+                        .width(tabWidth)
+                        .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(
-                                colors = listOf(
-                                    colors.accent,
-                                    if (colors.isDark) colors.accent.copy(alpha = 0.86f) else colors.brandAccent
-                                )
-                            )
-                        )
+                        .background(activeBrush)
                 )
 
                 Row(
@@ -209,18 +193,17 @@ fun DeltaRunBottomBar(
                     tabs.forEach { tab ->
                         val isSelected = currentRoute == tab.route
                         val isOnChildRoute = isSelected && activeRoute != tab.route
-                        val iconTint by animateColorAsState(
-                            targetValue = if (isSelected) colors.onAccent else colors.secondaryText,
+                        val contentTint by animateColorAsState(
+                            targetValue = when {
+                                isSelected -> Color.White
+                                colors.isDark -> ReferenceBodyMutedDark.copy(alpha = 0.72f)
+                                else -> colors.secondaryText
+                            },
                             animationSpec = if (animationsEnabled) tween(180) else snap(),
-                            label = "tab_icon_tint_${tab.route}"
-                        )
-                        val labelTint by animateColorAsState(
-                            targetValue = if (isSelected) colors.primaryText else colors.secondaryText,
-                            animationSpec = if (animationsEnabled) tween(180) else snap(),
-                            label = "tab_label_tint_${tab.route}"
+                            label = "tab_tint_${tab.route}"
                         )
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.08f else 0.96f,
+                            targetValue = if (isSelected) 1.06f else 0.96f,
                             animationSpec = if (animationsEnabled) {
                                 spring(dampingRatio = 0.72f, stiffness = 550f)
                             } else {
@@ -235,7 +218,7 @@ fun DeltaRunBottomBar(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(CircleShape)
                                 .semantics {
                                     selected = isSelected
                                     role = Role.Tab
@@ -256,34 +239,27 @@ fun DeltaRunBottomBar(
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Box(
+                                Icon(
+                                    imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = tab.label,
+                                    tint = contentTint,
                                     modifier = Modifier
-                                        .width(56.dp)
-                                        .height(30.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label,
-                                        tint = iconTint,
-                                        modifier = Modifier
-                                            .size(21.dp)
-                                            .graphicsLayer(
-                                                scaleX = iconScale,
-                                                scaleY = iconScale
-                                            )
-                                    )
-                                }
+                                        .size(20.dp)
+                                        .graphicsLayer(
+                                            scaleX = iconScale,
+                                            scaleY = iconScale
+                                        )
+                                )
                                 Text(
-                                    text = tab.label,
+                                    text = tab.label.uppercase(),
                                     maxLines = 1,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = labelTint,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        letterSpacing = 0.2.sp
+                                        color = contentTint,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        letterSpacing = 0.6.sp
                                     )
                                 )
                             }
@@ -337,17 +313,19 @@ fun DeltaRunNavigationRail(
 
     Row(modifier = Modifier.fillMaxHeight()) {
         NavigationRail(
-            containerColor = colors.glassFillElevated,
+            containerColor = if (colors.isDark) ReferenceModalFillDark else colors.glassFillElevated,
             contentColor = colors.primaryText,
             header = {
-                DeltaRunMark(
-                    accentColor = colors.accent,
-                    secondaryColor = colors.secondaryAccent,
+                Box(
                     modifier = Modifier
                         .padding(top = 8.dp, bottom = 10.dp)
-                        .size(38.dp)
                         .testTag("rail_brand_logo")
-                )
+                ) {
+                    ReferenceAppIconBadge(
+                        size = 38.dp,
+                        modifier = Modifier.testTag("deltarun_brand_mark_image")
+                    )
+                }
             }
         ) {
             tabs.forEach { tab ->
@@ -371,19 +349,19 @@ fun DeltaRunNavigationRail(
                     },
                     label = {
                         Text(
-                            text = tab.label,
+                            text = tab.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                letterSpacing = 0.2.sp
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                letterSpacing = 0.5.sp
                             )
                         )
                     },
                     colors = NavigationRailItemDefaults.colors(
-                        selectedIconColor = colors.onAccent,
-                        selectedTextColor = colors.primaryText,
-                        indicatorColor = colors.accent,
-                        unselectedIconColor = colors.secondaryText,
-                        unselectedTextColor = colors.secondaryText
+                        selectedIconColor = Color.White,
+                        selectedTextColor = if (colors.isDark) Color(0xFFF6ECE8) else colors.primaryText,
+                        indicatorColor = if (colors.isDark) ReferencePrimaryBtnTopDark else colors.accent,
+                        unselectedIconColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText,
+                        unselectedTextColor = if (colors.isDark) ReferenceBodyMutedDark else colors.secondaryText
                     ),
                     modifier = Modifier.testTag(tab.testTag)
                 )
@@ -393,14 +371,7 @@ fun DeltaRunNavigationRail(
             modifier = Modifier
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        colors = listOf(
-                            colors.glassRimTop,
-                            colors.glassRimBottom
-                        )
-                    )
-                )
+                .background(if (colors.isDark) ReferenceModalBorderDark else colors.hairline)
         )
     }
 }

@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.android.gms.ads.nativead.NativeAd
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdLoadStatus
@@ -66,6 +69,8 @@ import com.luckydev.deltarun.ui.HistoryUiState
 import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.components.DataTransferDialogs
 import com.luckydev.deltarun.ui.components.ProAnalyticsCard
+import com.luckydev.deltarun.ui.components.ReferenceAppIconBadge
+import com.luckydev.deltarun.ui.components.ReferenceCircularIconButton
 import com.luckydev.deltarun.ui.components.ScrollToTopFab
 import com.luckydev.deltarun.ui.components.ShareHighlightStudioDialog
 import com.luckydev.deltarun.ui.screens.history.DeleteSessionConfirmDialog
@@ -118,6 +123,9 @@ fun HistoryScreen(
     onCancelDataTransfer: () -> Unit = {},
     onDismissDataTransferModal: () -> Unit = {},
     onSuppressNextAppOpen: () -> Unit = {},
+    syncedHealthConnectSessionIds: Set<String> = emptySet(),
+    onSyncSingleHealthConnect: (StopwatchSession) -> Unit = {},
+    onToggleTheme: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
@@ -212,39 +220,39 @@ fun HistoryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.history_title),
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                color = colors.primaryText
-                            )
-                        )
-                        AnimatedVisibility(
-                            visible = allSessionsCount > 0,
-                            enter = fadeIn(tween(if (settings.animationsEnabled) 200 else 0)) +
-                                scaleIn(initialScale = if (settings.animationsEnabled) 0.9f else 1f),
-                            exit = fadeOut(tween(if (settings.animationsEnabled) 150 else 0)) +
-                                scaleOut(targetScale = if (settings.animationsEnabled) 0.9f else 1f)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Surface(
-                                color = colors.surfaceSubtle,
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(0.5.dp, colors.hairline)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.history_runs_count_badge, allSessionsCount),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = colors.secondaryAccent,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            Text(
+                                text = stringResource(R.string.history_title),
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    color = colors.primaryText
+                                )
+                            )
+                            Text(
+                                text = stringResource(R.string.history_subtitle).uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    letterSpacing = 0.8.sp
+                                )
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (onToggleTheme != null) {
+                                ReferenceCircularIconButton(
+                                    icon = Icons.Outlined.Contrast,
+                                    contentDescription = stringResource(R.string.cooldown_toggle_theme_desc),
+                                    onClick = onToggleTheme,
+                                    visualSize = 38.dp
                                 )
                             }
+                            ReferenceAppIconBadge(size = 38.dp)
                         }
                     }
-                    Text(
-                        text = stringResource(R.string.history_subtitle),
-                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.secondaryText)
-                    )
                 }
             }
 
@@ -448,6 +456,9 @@ fun HistoryScreen(
             isPersonalBest = bestIds.contains(session.id),
             settings = settings,
             offlineMapState = offlineMapState,
+            isSyncedToHealthConnect = syncedHealthConnectSessionIds.contains(session.id.toString()),
+            onToggleTheme = onToggleTheme,
+            onSyncHealthConnect = onSyncSingleHealthConnect,
             onDownloadMap = onDownloadMap,
             onUpdateNotes = onUpdateNotes,
             onRequestShare = { shareTargetData = it },

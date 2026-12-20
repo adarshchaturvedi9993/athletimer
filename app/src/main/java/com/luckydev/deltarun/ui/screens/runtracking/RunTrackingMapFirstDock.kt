@@ -2,6 +2,7 @@ package com.luckydev.deltarun.ui.screens.runtracking
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,18 +13,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.CloseFullscreen
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,136 +31,163 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
+import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.map.MapHeatmapOption
 import com.luckydev.deltarun.map.MapTerrainOption
 import com.luckydev.deltarun.map.MapTypeOption
 import com.luckydev.deltarun.ui.components.MapVisualStyle
+import com.luckydev.deltarun.ui.components.ReferenceAmberSolid
+import com.luckydev.deltarun.ui.components.ReferenceBodyMutedDark
+import com.luckydev.deltarun.ui.components.ReferenceEmeraldBright
+import com.luckydev.deltarun.ui.components.ReferenceModalBorderDark
+import com.luckydev.deltarun.ui.components.ReferenceModalFillDark
+import com.luckydev.deltarun.ui.components.ReferencePrimaryBtnBorderDark
+import com.luckydev.deltarun.ui.components.ReferencePrimaryBtnTopDark
 import com.luckydev.deltarun.ui.components.swatchColor
-import com.luckydev.deltarun.ui.theme.DeltaRunTrackAccent
-import com.luckydev.deltarun.ui.theme.MapHudBorder
-import com.luckydev.deltarun.ui.theme.MapHudGlassDarkStrong
-import com.luckydev.deltarun.ui.theme.MapOptionActiveOrange
-import com.luckydev.deltarun.ui.theme.RunHudSubText
+import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
+import kotlin.math.roundToInt
 
 @Composable
 internal fun RunTrackingFloatingTopBar(
     tagPrefix: String,
     screenTitle: String,
-    screenSubtitle: String,
-    isLocked: Boolean,
-    isRunning: Boolean,
+    @Suppress("UNUSED_PARAMETER") screenSubtitle: String,
+    @Suppress("UNUSED_PARAMETER") isLocked: Boolean,
+    @Suppress("UNUSED_PARAMETER") isRunning: Boolean,
     distanceLockedMsg: String,
-    hasEditTarget: Boolean,
+    @Suppress("UNUSED_PARAMETER") hasEditTarget: Boolean,
     onExitToHome: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    onPillClick: () -> Unit
+    @Suppress("UNUSED_PARAMETER") onPillClick: () -> Unit,
+    gpsTelemetry: GpsRunTelemetry? = null,
+    onRequestLocationPermission: (() -> Unit)? = null,
+    onToggleTheme: (() -> Unit)? = null,
+    onOpenLayers: (() -> Unit)? = null
 ) {
+    val accuracy = gpsTelemetry?.accuracyMeters?.roundToInt()
+    val (dotColor, pillLabel) = when {
+        gpsTelemetry == null -> ReferenceEmeraldBright to screenTitle.uppercase()
+        !gpsTelemetry.hasPermission -> ReferenceBodyMutedDark to stringResource(R.string.home_gps_off_pill)
+        gpsTelemetry.hasFix && accuracy != null ->
+            ReferenceEmeraldBright to stringResource(R.string.home_gps_accuracy_pill_format, accuracy)
+        gpsTelemetry.hasFix -> ReferenceEmeraldBright to stringResource(R.string.run_hud_gps_acquired).uppercase()
+        else -> ReferenceAmberSolid to stringResource(R.string.home_gps_searching_pill)
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Surface(
             onClick = { onExitToHome(distanceLockedMsg) },
             shape = CircleShape,
-            color = MapHudGlassDarkStrong,
-            border = BorderStroke(0.5.dp, MapHudBorder),
+            color = ReferenceModalFillDark.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, ReferenceModalBorderDark),
             modifier = Modifier
                 .size(48.dp)
                 .testTag("${tagPrefix}_home_button")
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = Icons.Filled.CloseFullscreen,
                     contentDescription = stringResource(R.string.run_hud_back_desc),
-                    tint = Color.White,
+                    tint = Color(0xFFF6ECE8),
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
 
+        // Centered Live GPS Accuracy Pill
         Surface(
-            onClick = onPillClick,
-            enabled = !isLocked,
-            shape = RoundedCornerShape(16.dp),
-            color = MapHudGlassDarkStrong,
-            border = BorderStroke(
-                width = if (isRunning) 1.dp else 0.5.dp,
-                color = if (isRunning) DeltaRunTrackAccent.copy(alpha = 0.75f) else MapHudBorder
-            ),
+            shape = CircleShape,
+            color = ReferenceModalFillDark.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, ReferenceModalBorderDark),
             modifier = Modifier
-                .weight(1f)
-                .height(48.dp)
+                .padding(horizontal = 8.dp)
+                .minimumInteractiveComponentSize()
+                .height(40.dp)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = gpsTelemetry?.hasPermission == false && onRequestLocationPermission != null,
+                    onClick = { onRequestLocationPermission?.invoke() }
+                )
                 .testTag("${tagPrefix}_top_pill")
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(DeltaRunTrackAccent.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (hasEditTarget) Icons.Filled.Tune else Icons.AutoMirrored.Filled.DirectionsRun,
-                        contentDescription = null,
-                        tint = DeltaRunTrackAccent,
-                        modifier = Modifier.size(16.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+                Text(
+                    text = pillLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        fontFamily = RobotoCondensedFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.8.sp,
+                        color = Color(0xFFF6ECE8)
                     )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        text = screenTitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    )
-                    Text(
-                        text = screenSubtitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = RunHudSubText,
-                            fontSize = 10.sp
-                        )
-                    )
-                }
+                )
             }
         }
 
-        Surface(
-            onClick = onOpenSettings,
-            shape = CircleShape,
-            color = MapHudGlassDarkStrong,
-            border = BorderStroke(0.5.dp, MapHudBorder),
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("${tagPrefix}_settings_button")
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.run_hud_settings_desc),
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+            if (onToggleTheme != null) {
+                Surface(
+                    onClick = onToggleTheme,
+                    shape = CircleShape,
+                    color = ReferenceModalFillDark.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, ReferenceModalBorderDark),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("${tagPrefix}_theme_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Contrast,
+                            contentDescription = stringResource(R.string.cooldown_toggle_theme_desc),
+                            tint = Color(0xFFF6ECE8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = { onOpenLayers?.invoke() ?: onOpenSettings() },
+                shape = CircleShape,
+                color = ReferenceModalFillDark.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, ReferenceModalBorderDark),
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("${tagPrefix}_settings_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Layers,
+                        contentDescription = stringResource(R.string.map_layers_button_desc),
+                        tint = Color(0xFFF6ECE8),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -194,67 +220,15 @@ internal fun RunTrackingRightMapControls(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box {
-            Surface(
-                onClick = onOpenLayers,
-                shape = CircleShape,
-                color = if (activeOverlayCount > 0) MapOptionActiveOrange.copy(alpha = 0.22f) else MapHudGlassDarkStrong,
-                border = BorderStroke(
-                    width = if (activeOverlayCount > 0) 1.dp else 0.5.dp,
-                    color = if (activeOverlayCount > 0) MapOptionActiveOrange else MapHudBorder
-                ),
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("${tagPrefix}_map_layers_button")
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.Layers,
-                        contentDescription = stringResource(R.string.map_layers_button_desc),
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            Surface(
-                color = if (activeOverlayCount > 0) MapOptionActiveOrange else activeMapStyle.swatchColor,
-                shape = CircleShape,
-                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.85f)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = (-2).dp)
-                    .size(18.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = if (activeOverlayCount > 0) {
-                            activeOverlayCount.toString()
-                        } else {
-                            stringResource(R.string.map_layers_badge_count)
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = if (activeOverlayCount == 0 &&
-                                (activeMapStyle == MapVisualStyle.BRIGHT || activeMapStyle == MapVisualStyle.MINIMAL)
-                            ) {
-                                Color.Black
-                            } else {
-                                Color.White
-                            },
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 9.sp
-                        )
-                    )
-                }
-            }
-        }
-
         if (enable3DMapView) {
             Surface(
                 onClick = onToggle3D,
                 shape = CircleShape,
-                color = if (is3DMode) MapOptionActiveOrange else MapHudGlassDarkStrong,
-                border = BorderStroke(0.5.dp, if (is3DMode) Color.White.copy(alpha = 0.7f) else MapHudBorder),
+                color = if (is3DMode) ReferencePrimaryBtnTopDark else ReferenceModalFillDark.copy(alpha = 0.92f),
+                border = BorderStroke(
+                    1.dp,
+                    if (is3DMode) ReferencePrimaryBtnBorderDark else ReferenceModalBorderDark
+                ),
                 modifier = Modifier
                     .size(48.dp)
                     .testTag("map_3d_toggle_button")
@@ -263,7 +237,7 @@ internal fun RunTrackingRightMapControls(
                     Text(
                         text = stringResource(if (is3DMode) R.string.map_hud_3d else R.string.map_hud_2d),
                         style = MaterialTheme.typography.labelMedium.copy(
-                            color = Color.White,
+                            color = Color(0xFFF6ECE8),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.sp
                         )
@@ -275,8 +249,11 @@ internal fun RunTrackingRightMapControls(
         Surface(
             onClick = onRecenterOrResetNorth,
             shape = CircleShape,
-            color = if (!followRunner) MapOptionActiveOrange else MapHudGlassDarkStrong,
-            border = BorderStroke(0.5.dp, MapHudBorder),
+            color = if (!followRunner) ReferencePrimaryBtnTopDark else ReferenceModalFillDark.copy(alpha = 0.92f),
+            border = BorderStroke(
+                1.dp,
+                if (!followRunner) ReferencePrimaryBtnBorderDark else ReferenceModalBorderDark
+            ),
             modifier = Modifier
                 .size(48.dp)
                 .testTag("map_recenter_button")
@@ -301,17 +278,74 @@ internal fun RunTrackingRightMapControls(
                             .padding(top = 6.dp)
                             .size(5.dp)
                             .clip(CircleShape)
-                            .background(MapOptionActiveOrange)
+                            .background(ReferenceAmberSolid)
                     )
                     Text(
                         text = stringResource(R.string.map_hud_compass_north),
                         style = MaterialTheme.typography.labelMedium.copy(
-                            color = Color.White,
+                            color = Color(0xFFF6ECE8),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.sp
                         )
                     )
                 }
+            }
+        }
+
+        Box {
+            Surface(
+                onClick = onOpenLayers,
+                shape = CircleShape,
+                color = if (activeOverlayCount > 0) ReferencePrimaryBtnTopDark else ReferenceModalFillDark.copy(alpha = 0.92f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (activeOverlayCount > 0) ReferencePrimaryBtnBorderDark else ReferenceModalBorderDark
+                ),
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("${tagPrefix}_map_layers_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Layers,
+                        contentDescription = stringResource(R.string.map_layers_button_desc),
+                        tint = Color(0xFFF6ECE8),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            if (activeOverlayCount > 0) {
+                Surface(
+                    color = ReferenceAmberSolid,
+                    shape = CircleShape,
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.85f)),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .size(18.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = activeOverlayCount.toString(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = Color(0xFF18080D),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 9.sp
+                            )
+                        )
+                    }
+                }
+            } else {
+                // Keep subtle style swatch dot to indicate current map visual style
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-1).dp, y = 1.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(activeMapStyle.swatchColor)
+                )
             }
         }
     }

@@ -29,9 +29,12 @@ import com.luckydev.deltarun.share.HighlightTemplateStyle
 import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.CustomTargetConfigModalSheet
+import com.luckydev.deltarun.ui.components.FinishTimingSessionDialog
 import com.luckydev.deltarun.ui.components.LocationDisclosureMode
 import com.luckydev.deltarun.ui.components.LocationPermissionDisclosureDialog
+import com.luckydev.deltarun.ui.components.SessionInterruptedDialog
 import com.luckydev.deltarun.ui.components.ShareHighlightStudioDialog
+import com.luckydev.deltarun.ui.components.UnfinishedSessionActiveDialog
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -96,125 +99,29 @@ internal fun HomeDialogs(
 
     if (uiState.pendingStopConfirmation) {
         val formattedTime = TimeFormatter.formatStopwatch(uiState.elapsedMs, settings.showCentiseconds)
-        AlertDialog(
-            onDismissRequest = onDismissStopConfirmation,
-            containerColor = colors.cardBackground,
-            titleContentColor = colors.primaryText,
-            textContentColor = colors.secondaryText,
-            title = { Text(stringResource(R.string.dialog_stop_title), style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = stringResource(
-                        R.string.dialog_stop_message,
-                        uiState.selectedDistance.code,
-                        formattedTime
-                    ),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = onConfirmStop,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = if (colors.isDark) colors.background else Color.White
-                    )
-                ) {
-                    Text(stringResource(R.string.action_save_record), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissStopConfirmation) {
-                    Text(stringResource(R.string.action_cancel), color = colors.secondaryText)
-                }
-            }
+        FinishTimingSessionDialog(
+            modeLabel = uiState.selectedDistance.code,
+            formattedTime = formattedTime,
+            onConfirmSave = onConfirmStop,
+            onDismissKeep = onDismissStopConfirmation
         )
     }
 
     if (uiState.pendingDiscardConfirmation) {
-        AlertDialog(
-            onDismissRequest = onDismissDiscard,
-            containerColor = colors.cardBackground,
-            titleContentColor = colors.primaryText,
-            textContentColor = colors.secondaryText,
-            title = { Text(stringResource(R.string.dialog_discard_title), style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = stringResource(R.string.dialog_discard_message),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = onConfirmDiscard,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.danger,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(stringResource(R.string.action_discard), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissDiscard) {
-                    Text(stringResource(R.string.action_keep_running), color = colors.accent)
-                }
-            }
+        UnfinishedSessionActiveDialog(
+            onConfirmDiscard = onConfirmDiscard,
+            onDismissKeep = onDismissDiscard
         )
     }
 
     uiState.interruptedSession?.let { interrupted ->
         val formattedTime = TimeFormatter.formatStopwatch(interrupted.elapsedMs, settings.showCentiseconds)
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = colors.cardBackground,
-            titleContentColor = colors.primaryText,
-            textContentColor = colors.secondaryText,
-            title = { Text(stringResource(R.string.dialog_recovered_title), style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = stringResource(
-                        R.string.dialog_recovered_message,
-                        interrupted.distance.code,
-                        formattedTime
-                    ),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            },
-            confirmButton = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onSaveInterrupted,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = if (colors.isDark) colors.background else Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.action_save_record), fontWeight = FontWeight.Bold)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TextButton(
-                            onClick = onDiscardInterrupted,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(R.string.action_discard), color = colors.danger)
-                        }
-                        OutlinedButton(
-                            onClick = onResumeInterrupted,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(R.string.action_resume), color = colors.primaryText)
-                        }
-                    }
-                }
-            }
+        SessionInterruptedDialog(
+            modeLabel = interrupted.distance.code,
+            formattedTime = formattedTime,
+            onResume = onResumeInterrupted,
+            onDiscard = onDiscardInterrupted,
+            onSaveRecord = onSaveInterrupted
         )
     }
 
