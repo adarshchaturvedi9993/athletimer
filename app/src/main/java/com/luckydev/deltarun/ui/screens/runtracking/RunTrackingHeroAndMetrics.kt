@@ -40,7 +40,7 @@ import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.TargetPaceStatus
 import com.luckydev.deltarun.ui.components.RealisticRunnerCanvas
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import kotlin.math.roundToInt
@@ -205,7 +205,7 @@ internal fun RunTrackingHeroCard(
                     Text(
                         text = TimeFormatter.formatMetersIntegerPart(gpsTelemetry.exactDistanceCm),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = heroMetersSp,
                             lineHeight = heroMetersSp,
                             letterSpacing = 1.sp,
@@ -218,7 +218,7 @@ internal fun RunTrackingHeroCard(
                         Text(
                             text = TimeFormatter.formatRemainderCm(gpsTelemetry.exactDistanceCm),
                             style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontSize = heroCmSp,
                                 lineHeight = heroCmSp,
                                 fontFeatureSettings = "tnum",
@@ -282,7 +282,7 @@ internal fun RunTrackingHeroCard(
                     Text(
                         text = TimeFormatter.formatStopwatch(uiState.elapsedMs, settings.showCentiseconds),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = durationSp,
                             lineHeight = durationSp,
                             letterSpacing = 0.8.sp,

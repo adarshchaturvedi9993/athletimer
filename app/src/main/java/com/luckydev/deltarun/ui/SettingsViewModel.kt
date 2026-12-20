@@ -25,7 +25,10 @@ import com.luckydev.deltarun.map.MapTerrainOption
 import com.luckydev.deltarun.map.MapTypeOption
 import com.luckydev.deltarun.map.MapVisualStyle
 import com.luckydev.deltarun.map.OfflineMapUiState
+import com.luckydev.deltarun.update.ApkDownloadState
+import com.luckydev.deltarun.update.GitHubReleaseInfo
 import com.luckydev.deltarun.update.GitHubUpdateChecker
+import com.luckydev.deltarun.update.InAppUpdateDownloader
 import com.luckydev.deltarun.update.UpdateCheckError
 import com.luckydev.deltarun.update.UpdateCheckResult
 import com.luckydev.deltarun.widget.WidgetUpdater
@@ -51,7 +54,8 @@ data class SettingsDialogsState(
     val showFeedbackDialog: Boolean = false,
     val crashReports: List<CrashReportSummary> = emptyList(),
     val isCheckingUpdates: Boolean = false,
-    val updateCheckResult: UpdateCheckResult? = null
+    val updateCheckResult: UpdateCheckResult? = null,
+    val lastUpdateStatus: UpdateCheckResult? = null
 )
 
 data class SettingsUiState(
@@ -66,11 +70,17 @@ class SettingsViewModel(
     private val preferencesRepository: UserPreferencesRepository,
     private val distributionChannel: DistributionChannel = DistributionChannel.fromBuildConfig(),
     private val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker(distributionChannel = distributionChannel),
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val updateDownloader: InAppUpdateDownloader = InAppUpdateDownloader(ioDispatcher = ioDispatcher)
 ) : ViewModel() {
 
     val supportsSelfUpdateCheck: Boolean
         get() = distributionChannel.supportsSelfUpdateCheck
+
+    val apkDownloadState: StateFlow<ApkDownloadState> = updateDownloader.state
+
+    val lastUpdateCheckEpochMs: StateFlow<Long> = preferencesRepository.lastUpdateCheckEpochMsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
     private val dataTransfer = DataTransferController(
         scope = viewModelScope,
@@ -320,13 +330,29 @@ class SettingsViewModel(
             _dialogsState.update {
                 it.copy(
                     isCheckingUpdates = false,
-                    updateCheckResult = result
+                    updateCheckResult = result,
+                    lastUpdateStatus = result
                 )
             }
         }
     }
 
+    fun startApkDownload(context: Context, release: GitHubReleaseInfo) {
+        if (!distributionChannel.supportsSelfUpdateCheck) return
+        emitHaptic(strong = false)
+        viewModelScope.launch {
+            updateDownloader.downloadApk(context.applicationContext, release)
+        }
+    }
+
+    fun cancelApkDownload() {
+        updateDownloader.cancelDownload()
+    }
+
     fun dismissUpdateCheckDialog() {
+        if (updateDownloader.state.value !is ApkDownloadState.Downloading) {
+            updateDownloader.reset()
+        }
         _dialogsState.update { it.copy(updateCheckResult = null) }
     }
 

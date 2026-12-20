@@ -64,7 +64,7 @@ import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.ui.components.RunMapView
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -216,7 +216,7 @@ internal fun HistorySessionDetailSheet(
                         Text(
                             text = TimeFormatter.formatCentimeterDistance(session.effectiveDistanceCm),
                             style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontSize = 48.sp,
                                 letterSpacing = 1.8.sp,
                                 fontFeatureSettings = "tnum",
@@ -238,7 +238,7 @@ internal fun HistorySessionDetailSheet(
                             TimeFormatter.formatPace(session.avgPaceSecPerKm)
                         ),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 28.sp,
                             letterSpacing = 1.2.sp,
                             fontFeatureSettings = "tnum",
@@ -307,7 +307,7 @@ internal fun HistorySessionDetailSheet(
                 Text(
                     text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, settings.showCentiseconds),
                     style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontSize = 56.sp,
                         letterSpacing = 2.sp,
                         fontFeatureSettings = "tnum",

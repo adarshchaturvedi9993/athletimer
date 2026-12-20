@@ -82,8 +82,8 @@ fun StudioGroupHeader(
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = if (colors.isDark) colors.accent else colors.primaryText,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 9.5.sp,
-                        letterSpacing = 0.6.sp
+                        fontSize = 11.sp,
+                        letterSpacing = 0.4.sp
                     ),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
@@ -270,26 +270,26 @@ private fun WidgetCatalogFooterRow(
                 Surface(
                     color = colors.background,
                     shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, colors.divider)
+                    border = BorderStroke(0.5.dp, colors.divider)
                 ) {
                     Text(
                         text = sizeLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 8.5.sp,
-                            letterSpacing = 0.5.sp
+                            fontSize = 10.sp,
+                            letterSpacing = 0.4.sp
                         ),
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
                 Surface(
                     color = badgeBg,
                     shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, badgeStroke)
+                    border = BorderStroke(0.5.dp, badgeStroke)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -298,7 +298,7 @@ private fun WidgetCatalogFooterRow(
                                 imageVector = if (isTierUnlocked) Icons.Filled.CheckCircle else Icons.Filled.Lock,
                                 contentDescription = null,
                                 tint = badgeTextColor,
-                                modifier = Modifier.size(9.dp)
+                                modifier = Modifier.size(10.dp)
                             )
                         }
                         Text(
@@ -306,8 +306,8 @@ private fun WidgetCatalogFooterRow(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = badgeTextColor,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 8.5.sp,
-                                letterSpacing = 0.5.sp
+                                fontSize = 10.sp,
+                                letterSpacing = 0.4.sp
                             )
                         )
                     }

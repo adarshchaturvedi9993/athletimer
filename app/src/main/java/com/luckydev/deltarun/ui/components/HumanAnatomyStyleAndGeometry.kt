@@ -14,6 +14,7 @@ import com.luckydev.deltarun.ui.theme.AnatomyLipUpper
 import com.luckydev.deltarun.ui.theme.AnatomyPupilBlack
 import com.luckydev.deltarun.ui.theme.AnatomyScleraShade
 import com.luckydev.deltarun.ui.theme.AnatomyScleraWhite
+import com.luckydev.deltarun.ui.theme.AnatomyShoeAccentOrange
 import com.luckydev.deltarun.ui.theme.AnatomyShoeMidsoleLight
 import com.luckydev.deltarun.ui.theme.AnatomyShoeMidsoleShade
 import com.luckydev.deltarun.ui.theme.AnatomyShoeOutsoleDark
@@ -48,6 +49,45 @@ internal enum class AvatarRenderLayer {
     LEFT_ARM,
     RIGHT_ARM,
     PROP
+}
+
+enum class StudioLightPreset(
+    val keyTint: Color,
+    val rimTint: Color,
+    val ambientTop: Color,
+    val ambientBottom: Color,
+    val floorTint: Color,
+    val spotlightColor: Color
+) {
+    STUDIO(
+        keyTint = Color(0xFFFFF8F0),
+        rimTint = Color(0xFFB7D4F5),
+        ambientTop = Color(0xFF1D2432),
+        ambientBottom = Color(0xFF0F141D),
+        floorTint = Color(0xFF283244),
+        spotlightColor = Color(0xFFFFF4E6)
+    ),
+    SUNSET(
+        keyTint = Color(0xFFFFD8B0),
+        rimTint = Color(0xFFFF8F5A),
+        ambientTop = Color(0xFF2E1A22),
+        ambientBottom = Color(0xFF160D12),
+        floorTint = Color(0xFF3A2326),
+        spotlightColor = Color(0xFFFFCE9B)
+    ),
+    ARENA(
+        keyTint = Color(0xFFE6F4FF),
+        rimTint = Color(0xFF38BDF8),
+        ambientTop = Color(0xFF11202E),
+        ambientBottom = Color(0xFF080F17),
+        floorTint = Color(0xFF172D42),
+        spotlightColor = Color(0xFFD0ECFF)
+    );
+
+    fun next(): StudioLightPreset {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
 }
 
 internal data class LimbSkinPalette(
@@ -104,6 +144,7 @@ internal object HumanAnatomyPalette {
     val ShoeMidsoleLight = AnatomyShoeMidsoleLight
     val ShoeMidsoleShade = AnatomyShoeMidsoleShade
     val ShoeOutsoleDark = AnatomyShoeOutsoleDark
+    val ShoeAccentOrange = AnatomyShoeAccentOrange
 }
 
 internal object HumanAnatomyGeometry {
@@ -162,6 +203,27 @@ internal object HumanAnatomyGeometry {
             out.add(AvatarRenderLayer.PROP to pose.propDepth)
         }
         out.sortBy { it.second }
+    }
+
+    // Global 3D studio key light direction from upper-left-front (matching sculpted 3D studio look)
+    const val STUDIO_LIGHT_X = -0.80f
+    const val STUDIO_LIGHT_Y = -0.46f
+
+    /**
+     * Aligns a limb segment's shading axis with the global 3D studio key light so all body segments
+     * share a unified directional light side and core shadow side.
+     */
+    fun computeStudioLightAxis(
+        nx: Float,
+        ny: Float,
+        defaultSideSign: Float
+    ): Float {
+        val dot = nx * STUDIO_LIGHT_X + ny * STUDIO_LIGHT_Y
+        return when {
+            dot > 0.12f -> 1f
+            dot < -0.12f -> -1f
+            else -> defaultSideSign
+        }
     }
 
     fun computeBlinkFactor(phase: Float): Float {

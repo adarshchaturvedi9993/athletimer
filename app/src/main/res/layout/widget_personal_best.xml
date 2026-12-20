@@ -45,6 +45,7 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:fontFamily="@font/roboto_condensed"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
@@ -56,6 +57,7 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:fontFamily="@font/roboto_condensed"
                     android:id="@+id/pb_total_runs_text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -70,6 +72,7 @@
         </LinearLayout>
 
         <Button
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/pb_start_run_btn"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
@@ -115,6 +118,7 @@
                 android:src="@drawable/widget_accent_bar_rose" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.06"
@@ -128,7 +132,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/sora"
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="#FBF7F0"
@@ -155,6 +159,7 @@
                 android:src="@drawable/widget_accent_bar_rose" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.06"
@@ -168,7 +173,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/sora"
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="#FBF7F0"
@@ -195,6 +200,7 @@
                 android:src="@drawable/widget_accent_bar_rose" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.06"
@@ -208,7 +214,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/sora"
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="#FBF7F0"
@@ -235,6 +241,7 @@
                 android:src="@drawable/widget_accent_bar_rose" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.06"
@@ -248,7 +255,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/sora"
                 android:maxLines="1"
                 android:text="0 m"
                 android:textColor="#F8ECD9"

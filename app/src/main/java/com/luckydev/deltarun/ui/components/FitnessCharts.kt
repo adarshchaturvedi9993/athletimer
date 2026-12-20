@@ -51,7 +51,7 @@ import com.luckydev.deltarun.domain.model.FitnessChartMetric
 import com.luckydev.deltarun.domain.model.RunCategoryStat
 import com.luckydev.deltarun.health.DailyFitnessBucket
 import com.luckydev.deltarun.health.StatsTimeframe
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.text.NumberFormat
@@ -200,7 +200,7 @@ fun FitnessTrendChartCard(
                             Text(
                                 text = formattedVal,
                                 style = TextStyle(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp,
                                     color = colors.accent,
@@ -438,7 +438,7 @@ fun CategoryBreakdownCard(
                                 TimeFormatter.formatDurationCompact(cat.totalDurationMs)
                             ),
                             style = TextStyle(
-                                fontFamily = JetBrainsMonoFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontSize = 11.sp,
                                 color = colors.secondaryText,
                                 fontFeatureSettings = "tnum"

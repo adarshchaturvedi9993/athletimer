@@ -100,6 +100,7 @@ fun DeltaRunNavHost(
     showHomeLiveMapPreview: Boolean = true,
     onWarmUpCompletedReset: () -> Unit,
     onOpenWarmUpGuide: () -> Unit,
+    onOpenCoolDownGuide: () -> Unit = {},
     onGpsStartOrResume: () -> Unit,
     onUnlockShareWithRewardedAd: ((() -> Unit) -> Unit),
     onWatchAdToUnlockShareTemplate: (HighlightTemplateStyle, () -> Unit) -> Unit = { _, onUnlocked -> onUnlocked() },
@@ -271,10 +272,30 @@ fun DeltaRunNavHost(
                         restoreState = true
                     }
                 },
+                onNavigateToStats = {
+                    navController.navigate(ROUTE_STATS) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                onNavigateToHistory = {
+                    navController.navigate(ROUTE_HISTORY) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
                 unlockedTemplateIds = unlockedShareTemplates,
                 rewardedAdStatus = adsUiState.effectiveRewardedStatus(),
                 isNetworkConnected = adsUiState.isNetworkConnected,
                 onWatchAdToUnlockTemplate = onWatchAdToUnlockShareTemplate,
+                onOpenWarmUpGuide = onOpenWarmUpGuide,
+                onOpenCoolDownGuide = onOpenCoolDownGuide,
                 showLiveMapPreview = showHomeLiveMapPreview,
                 modifier = Modifier.padding(top = 8.dp)
             )

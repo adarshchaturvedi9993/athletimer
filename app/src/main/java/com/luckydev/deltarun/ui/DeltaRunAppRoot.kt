@@ -111,7 +111,7 @@ fun DeltaRunAppRoot(
     var backgroundLocationAttempted by rememberSaveable { mutableStateOf(false) }
     var pendingLocationDisclosure by rememberSaveable { mutableStateOf<LocationDisclosureMode?>(null) }
     var warmUpCompletedForSelection by rememberSaveable { mutableStateOf(false) }
-    var bypassFullScreenWorkspace by rememberSaveable { mutableStateOf(false) }
+    var bypassFullScreenWorkspace by rememberSaveable { mutableStateOf(true) }
     var pendingStartAfterPermission by remember { mutableStateOf(false) }
     var requestedTabRoute by rememberSaveable { mutableStateOf<String?>(null) }
     var lastNonLongDistance by rememberSaveable { mutableStateOf(SprintDistance.D100M) }
@@ -178,22 +178,13 @@ fun DeltaRunAppRoot(
         }
     }
 
-    LaunchedEffect(stopwatchState.selectedDistance, settings.warmUpGuideEnabled, showSplash, needsLegalConsent) {
+    LaunchedEffect(stopwatchState.selectedDistance) {
         val dist = stopwatchState.selectedDistance
         if (dist != SprintDistance.LONG_RUN && dist != SprintDistance.CUSTOM) {
             lastNonLongDistance = dist
             warmUpCompletedForSelection = false
             showWarmUpGuide = false
             showCoolDownGuide = false
-        } else if (!showSplash &&
-            !needsLegalConsent &&
-            dist == SprintDistance.LONG_RUN &&
-            previousSelectedDistance != SprintDistance.LONG_RUN &&
-            settings.warmUpGuideEnabled &&
-            !warmUpCompletedForSelection &&
-            stopwatchState.status == StopwatchStatus.READY
-        ) {
-            showWarmUpGuide = true
         }
         previousSelectedDistance = dist
     }
@@ -277,8 +268,8 @@ fun DeltaRunAppRoot(
     val localRunDialogs = remember { mutableStateMapOf<String, Boolean>() }
     var currentTrackedRoute by rememberSaveable { mutableStateOf(ROUTE_HOME) }
     val activeWorkspace = when {
-        stopwatchState.isGpsActiveForCurrentRun && showWarmUpGuide -> Stage2Workspace.WARM_UP
-        stopwatchState.isGpsActiveForCurrentRun && showCoolDownGuide -> Stage2Workspace.COOL_DOWN
+        showWarmUpGuide -> Stage2Workspace.WARM_UP
+        showCoolDownGuide -> Stage2Workspace.COOL_DOWN
         stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
             currentTrackedRoute == ROUTE_HOME &&
             !bypassFullScreenWorkspace -> Stage2Workspace.LONG_RUN
@@ -368,15 +359,6 @@ fun DeltaRunAppRoot(
                             onFinished = {
                                 onSplashVisibilityChanged(false)
                                 showSplash = false
-                                if (!needsLegalConsent) {
-                                    if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
-                                        settings.warmUpGuideEnabled &&
-                                        !warmUpCompletedForSelection &&
-                                        stopwatchState.status == StopwatchStatus.READY
-                                    ) {
-                                        showWarmUpGuide = true
-                                    }
-                                }
                             }
                         )
                     } else if (stage == 1) {
@@ -384,13 +366,6 @@ fun DeltaRunAppRoot(
                             onContinue = {
                                 onboardingLegalDoc = null
                                 viewModel.acceptLegalTerms(LegalConfig.LEGAL_VERSION)
-                                if (stopwatchState.selectedDistance == SprintDistance.LONG_RUN &&
-                                    settings.warmUpGuideEnabled &&
-                                    !warmUpCompletedForSelection &&
-                                    stopwatchState.status == StopwatchStatus.READY
-                                ) {
-                                    showWarmUpGuide = true
-                                }
                             },
                             onOpenTerms = { onboardingLegalDoc = LegalDocumentType.TERMS_OF_USE },
                             onOpenPrivacy = { onboardingLegalDoc = LegalDocumentType.PRIVACY_POLICY }
@@ -523,6 +498,7 @@ fun DeltaRunAppRoot(
                                     showHomeLiveMapPreview = bypassFullScreenWorkspace,
                                     onWarmUpCompletedReset = { warmUpCompletedForSelection = false },
                                     onOpenWarmUpGuide = { showWarmUpGuide = true },
+                                    onOpenCoolDownGuide = { showCoolDownGuide = true },
                                     onGpsStartOrResume = onGpsStartOrResume,
                                     onUnlockShareWithRewardedAd = adAndShareCallbacks.onUnlockShareWithRewardedAd,
                                     onWatchAdToUnlockShareTemplate = adAndShareCallbacks.onWatchAdToUnlockShareTemplate,
@@ -542,7 +518,7 @@ fun DeltaRunAppRoot(
                                         localRunDialogs.clear()
                                         backgroundLocationAttempted = false
                                         warmUpCompletedForSelection = false
-                                        bypassFullScreenWorkspace = false
+                                        bypassFullScreenWorkspace = true
                                         pendingStartAfterPermission = false
                                         requestedTabRoute = null
                                         lastNonLongDistance = SprintDistance.D100M

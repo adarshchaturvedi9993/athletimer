@@ -46,7 +46,7 @@ import com.luckydev.deltarun.map.MapVisualStyle
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.ui.components.shortLabelRes
 import com.luckydev.deltarun.ui.components.swatchColor
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.ui.theme.MapOptionActiveOrange
 
@@ -250,7 +250,7 @@ internal fun SettingsGpsMapsSection(
                                 Text(
                                     text = stringResource(R.string.map_radius_km_format, radiusKm),
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontFamily = SoraFontFamily,
                                         fontFeatureSettings = "tnum",
                                         color = if (selected) colors.onAccent else colors.secondaryText,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium

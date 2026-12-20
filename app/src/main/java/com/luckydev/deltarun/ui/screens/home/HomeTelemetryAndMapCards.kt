@@ -34,9 +34,9 @@ import com.luckydev.deltarun.map.MapVisualStyle
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.RunMapView
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
-import com.luckydev.deltarun.ui.theme.PlusJakartaFontFamily
+import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
 import com.luckydev.deltarun.util.TimeFormatter
 
 @Composable
@@ -152,11 +152,11 @@ private fun TelemetryStatCell(
         Text(
             text = label,
             style = TextStyle(
-                fontFamily = PlusJakartaFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = RobotoCondensedFontFamily,
+                fontWeight = FontWeight.Normal,
                 color = colors.secondaryText,
-                fontSize = if (isTight) 8.5.sp else 9.5.sp,
-                letterSpacing = 0.7.sp
+                fontSize = if (isTight) 10.5.sp else 11.sp,
+                letterSpacing = 0.5.sp
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -164,7 +164,7 @@ private fun TelemetryStatCell(
         Text(
             text = value,
             style = TextStyle(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = SoraFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = if (isTight) 14.sp else 16.sp,
                 letterSpacing = (-0.2).sp,
@@ -236,7 +236,7 @@ internal fun HomeLiveMapCard(
                             color = colors.glassFillSubtle,
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(
-                                0.75.dp,
+                                0.5.dp,
                                 com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
                             )
                         ) {
@@ -247,7 +247,7 @@ internal fun HomeLiveMapCard(
                                     TimeFormatter.formatPace(split.paceSecPerKm)
                                 ),
                                 style = TextStyle(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp,
                                     fontFeatureSettings = "tnum",

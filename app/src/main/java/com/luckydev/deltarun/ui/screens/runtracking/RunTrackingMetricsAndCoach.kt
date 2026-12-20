@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.ui.TargetPaceStatus
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import kotlin.math.abs
@@ -320,7 +320,7 @@ internal fun UnifiedCleanMetricItem(
         Text(
             text = value,
             style = TextStyle(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = SoraFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = (valueFontSize.value - 2f).coerceAtLeast(13f).sp,
                 letterSpacing = (-0.3).sp,

@@ -52,9 +52,9 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.ui.StopwatchUiState
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
-import com.luckydev.deltarun.ui.theme.PlusJakartaFontFamily
+import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
 import com.luckydev.deltarun.util.TimeFormatter
 
 @Composable
@@ -251,7 +251,7 @@ private fun SprintSegmentTab(
                 Text(
                     text = distance.code,
                     style = TextStyle(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         letterSpacing = 0.3.sp,
@@ -380,8 +380,8 @@ private fun RunModeCard(
                     Text(
                         text = title,
                         style = TextStyle(
-                            fontFamily = PlusJakartaFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = RobotoCondensedFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = if (isCompact) 13.sp else 14.sp,
                             letterSpacing = (-0.1).sp,
                             color = when {
@@ -406,7 +406,7 @@ private fun RunModeCard(
                 Text(
                     text = subtitle,
                     style = TextStyle(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = if (isCompact) 10.sp else 11.sp,
                         fontFeatureSettings = "tnum",

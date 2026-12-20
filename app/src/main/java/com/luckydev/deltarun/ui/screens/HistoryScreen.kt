@@ -27,15 +27,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +66,7 @@ import com.luckydev.deltarun.ui.HistoryUiState
 import com.luckydev.deltarun.ui.LocalReportRunDialogOpen
 import com.luckydev.deltarun.ui.components.DataTransferDialogs
 import com.luckydev.deltarun.ui.components.ProAnalyticsCard
+import com.luckydev.deltarun.ui.components.ScrollToTopFab
 import com.luckydev.deltarun.ui.components.ShareHighlightStudioDialog
 import com.luckydev.deltarun.ui.screens.history.DeleteSessionConfirmDialog
 import com.luckydev.deltarun.ui.screens.history.EmptyHistoryState
@@ -72,6 +76,7 @@ import com.luckydev.deltarun.ui.screens.history.HistoryRecordCard
 import com.luckydev.deltarun.ui.screens.history.HistorySessionDetailSheet
 import com.luckydev.deltarun.ui.screens.history.LoadingHistoryState
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun HistoryScreen(
@@ -118,6 +123,9 @@ fun HistoryScreen(
     val colors = LocalDeltaRunColors.current
     val context = LocalContext.current
     val featureFlags = LocalFeatureFlagsProvider.current
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val showScrollToTop by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
     var selectedSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedSessionFallback by remember { mutableStateOf<StopwatchSession?>(null) }
     val selectedSession = remember(selectedSessionId, allSessions, sessions, selectedSessionFallback) {
@@ -185,11 +193,12 @@ fun HistoryScreen(
         }
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Column(
@@ -331,7 +340,13 @@ fun HistoryScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .animateItem(),
+                                        .animateItem(
+                                            placementSpec = if (settings.animationsEnabled) {
+                                                spring(dampingRatio = 0.85f, stiffness = 420f)
+                                            } else {
+                                                null
+                                            }
+                                        ),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.Top
                                 ) {
@@ -370,7 +385,13 @@ fun HistoryScreen(
                                 renderRecordCard(
                                     session,
                                     sessionNumber,
-                                    Modifier.animateItem()
+                                    Modifier.animateItem(
+                                        placementSpec = if (settings.animationsEnabled) {
+                                            spring(dampingRatio = 0.85f, stiffness = 420f)
+                                        } else {
+                                            null
+                                        }
+                                    )
                                 )
                                 if (featureFlags.enableNativeAds && contentSessions.size >= 2 && index == 1) {
                                     DeltaRunNativeAdCard(
@@ -399,6 +420,16 @@ fun HistoryScreen(
                 }
             }
         }
+
+        ScrollToTopFab(
+            visible = showScrollToTop,
+            animationsEnabled = settings.animationsEnabled,
+            onClick = { scope.launch { listState.animateScrollToItem(0) } },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 20.dp),
+            testTag = "history_scroll_top_button"
+        )
     }
 
     val reportDialogOpen = LocalReportRunDialogOpen.current

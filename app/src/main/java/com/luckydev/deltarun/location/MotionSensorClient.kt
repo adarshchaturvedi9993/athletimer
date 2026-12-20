@@ -151,7 +151,7 @@ class MotionSensorClient(
                 if (diff < -180f) diff += 360f
                 abs(diff)
             }
-            if ((nowMs - lastCompassEmitMs) >= 35L && angleDelta >= 0.6f) {
+            if ((nowMs - lastCompassEmitMs) >= 80L && angleDelta >= 1.5f) {
                 lastCompassEmitMs = nowMs
                 lastEmittedCompassDeg = azimuthDeg
                 onCompassHeading?.invoke(azimuthDeg)
@@ -213,14 +213,24 @@ class MotionSensorClient(
         lastEventNanos = 0L
         hasGravityEstimate = false
         val registered = try {
-            manager.registerListener(listener, targetSensor, SensorManager.SENSOR_DELAY_GAME)
+            manager.registerListener(
+                listener,
+                targetSensor,
+                SensorManager.SENSOR_DELAY_UI,
+                IMU_BATCH_LATENCY_US
+            )
         } catch (t: Throwable) {
             DeltaRunLog.w("MotionSensorClient", "Failed registering accelerometer sensor listener", t)
             false
         }
         if (registered && stepDetectorSensor != null && hasActivityRecognitionPermission()) {
             try {
-                manager.registerListener(listener, stepDetectorSensor, SensorManager.SENSOR_DELAY_NORMAL)
+                manager.registerListener(
+                    listener,
+                    stepDetectorSensor,
+                    SensorManager.SENSOR_DELAY_NORMAL,
+                    STEP_BATCH_LATENCY_US
+                )
             } catch (t: Throwable) {
                 DeltaRunLog.w("MotionSensorClient", "Failed registering step detector listener", t)
             }
@@ -239,6 +249,11 @@ class MotionSensorClient(
         } catch (t: Throwable) {
             DeltaRunLog.w("MotionSensorClient", "Failed unregistering motion sensor listener", t)
         }
+    }
+
+    companion object {
+        private const val IMU_BATCH_LATENCY_US = 200_000
+        private const val STEP_BATCH_LATENCY_US = 500_000
     }
 }
 

@@ -15,6 +15,7 @@
         android:orientation="horizontal">
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_compact_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -28,6 +29,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_compact_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -55,6 +57,7 @@
         android:paddingVertical="4dp">
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_compact_eyebrow"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -71,7 +74,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:fontFamily="sans-serif-condensed"
+            android:fontFamily="@font/sora"
             android:maxLines="1"
             android:text="0"
             android:textColor="#F8ECD9"
@@ -79,6 +82,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_compact_subtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -103,6 +107,7 @@
 
     <!-- Footer -->
     <TextView
+        android:fontFamily="@font/roboto_condensed"
         android:id="@+id/widget_compact_footer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

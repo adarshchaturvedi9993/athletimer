@@ -29,7 +29,7 @@ import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.ui.components.RunMapView
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -102,7 +102,7 @@ internal fun RunTrackingMapCard(
                         Text(
                             text = mapMetaText,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontFeatureSettings = "tnum",
                                 color = colors.primaryText,
                                 fontSize = 10.sp,
@@ -137,7 +137,7 @@ internal fun RunTrackingMapCard(
                                     TimeFormatter.formatPace(split.paceSecPerKm)
                                 ),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     fontFeatureSettings = "tnum",
                                     color = colors.primaryText,
                                     fontWeight = FontWeight.SemiBold,

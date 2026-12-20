@@ -137,7 +137,7 @@ fun GlassCard(
     elevated: Boolean = false,
     highlighted: Boolean = false,
     accentColor: Color = LocalDeltaRunColors.current.accent,
-    borderWidth: Dp = if (highlighted) 1.25.dp else 1.0.dp,
+    borderWidth: Dp = if (highlighted) 0.75.dp else 0.5.dp,
     tintOverlay: Color = Color.Transparent,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -183,7 +183,7 @@ fun GlassPill(
     shape: Shape = RoundedCornerShape(50),
     containerColor: Color? = null,
     borderColor: Color? = null,
-    borderWidth: Dp = 0.9.dp,
+    borderWidth: Dp = 0.5.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalDeltaRunColors.current

@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ads.AdLoadStatus
 import com.luckydev.deltarun.share.HighlightTemplateStyle
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.InstagramStudioGrad1
 import com.luckydev.deltarun.ui.theme.InstagramStudioGrad2
 import com.luckydev.deltarun.ui.theme.InstagramStudioGrad3
@@ -108,7 +108,7 @@ internal fun ShareHighlightTopBar(
             Text(
                 text = stringResource(R.string.share_templates_title),
                 style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontSize = 23.sp,
                     letterSpacing = 1.4.sp,
                     color = colors.primaryText

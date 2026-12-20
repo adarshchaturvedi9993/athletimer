@@ -71,7 +71,7 @@ import com.luckydev.deltarun.engine.StopwatchSessionLogic
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.share.HighlightShareData
 import com.luckydev.deltarun.ui.components.RunMapView
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.text.NumberFormat
@@ -203,7 +203,7 @@ internal fun StatsWorkoutDetailSheet(
                             TimeFormatter.formatDurationCompact(workout.durationMs)
                         },
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 46.sp,
                             letterSpacing = 1.6.sp,
                             fontFeatureSettings = "tnum",
@@ -235,7 +235,7 @@ internal fun StatsWorkoutDetailSheet(
                             TimeFormatter.formatPace(workout.avgPaceSecPerKm)
                         ),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 28.sp,
                             letterSpacing = 1.1.sp,
                             fontFeatureSettings = "tnum",

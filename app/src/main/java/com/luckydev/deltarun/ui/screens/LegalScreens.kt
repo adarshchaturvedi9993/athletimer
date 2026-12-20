@@ -79,7 +79,7 @@ import com.luckydev.deltarun.ui.legal.LegalConfig
 import com.luckydev.deltarun.ui.legal.LegalDocumentType
 import com.luckydev.deltarun.ui.legal.OpenSourceAttribution
 import com.luckydev.deltarun.ui.screens.settings.openExternalLink
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -132,7 +132,7 @@ fun LegalDocumentScreen(
                 Text(
                     text = stringResource(spec.titleRes),
                     style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontSize = 28.sp,
                         letterSpacing = 1.4.sp,
                         color = colors.primaryText
@@ -472,7 +472,7 @@ fun LegalOnboardingScreen(
             Text(
                 text = stringResource(R.string.legal_onboarding_title),
                 style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontSize = 36.sp,
                     letterSpacing = 2.sp,
                     color = colors.primaryText

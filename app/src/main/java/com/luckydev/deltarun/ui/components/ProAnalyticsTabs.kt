@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ui.theme.DeltaRunGoldPeak
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -84,7 +84,7 @@ internal fun LockedTeaserTile(
             Text(
                 text = stringResource(R.string.pro_locked_masked_format, maskedValue).take(7),
                 style = TextStyle(
-                    fontFamily = com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily,
+                    fontFamily = com.luckydev.deltarun.ui.theme.SoraFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                     fontFeatureSettings = "tnum",
@@ -386,7 +386,7 @@ internal fun AnalyticsPredictorTab(summary: AthleteAnalyticsSummary) {
                             Text(
                                 text = TimeFormatter.formatDurationCompact(pred.predictedMs),
                                 style = TextStyle(
-                                    fontFamily = com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily,
+                                    fontFamily = com.luckydev.deltarun.ui.theme.SoraFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,
                                     fontFeatureSettings = "tnum",
@@ -498,7 +498,7 @@ internal fun AnalyticsStatPill(
             Text(
                 text = value,
                 style = TextStyle(
-                    fontFamily = com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily,
+                    fontFamily = com.luckydev.deltarun.ui.theme.SoraFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                     fontFeatureSettings = "tnum",

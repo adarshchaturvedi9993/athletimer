@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.RunningProgressSummary
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import kotlin.math.ceil
 import kotlin.math.max
@@ -403,7 +403,7 @@ private fun WeeklyHeadlineStat(
         Text(
             text = value,
             style = TextStyle(
-                fontFamily = com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily,
+                fontFamily = com.luckydev.deltarun.ui.theme.SoraFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
                 fontFeatureSettings = "tnum",

@@ -262,6 +262,20 @@
     <string name="camera_orbit_quarter">3/4 View</string>
     <string name="camera_orbit_side">Side</string>
     <string name="camera_orbit_back">Back</string>
+    <string name="studio_light_studio">Studio</string>
+    <string name="studio_light_sunset">Sunset</string>
+    <string name="studio_light_arena">Arena</string>
+    <string name="studio_zoom_full">Full</string>
+    <string name="studio_zoom_closeup">Close-Up</string>
+    <string name="studio_callouts_toggle">L/R</string>
+    <string name="studio_speed_format">%.2fx</string>
+    <string name="studio_speed_normal">1.0x</string>
+    <string name="studio_speed_fast">1.5x</string>
+    <string name="home_quick_warmup_title">3D Warm-Up Coach</string>
+    <string name="home_quick_warmup_sub">Dynamic 3D guide</string>
+    <string name="home_quick_cooldown_title">3D Cool-Down Coach</string>
+    <string name="home_quick_cooldown_sub">10m recovery flow</string>
+    <string name="home_quick_pr_label">BEST PR</string>
 
     <!-- Background Run & Battery Guard -->
     <string name="bg_guard_title">REQUIRED PERMISSIONS</string>
@@ -1291,6 +1305,38 @@
     <string name="whats_new_dialog_title">What\'s new in v%1$s</string>
     <string name="whats_new_full_title">What\'s new</string>
     <string name="whats_new_dialog_cta">Got it</string>
+    <string name="update_hub_channel_github">GitHub Release</string>
+    <string name="update_hub_channel_store">Store Build</string>
+    <string name="update_hub_installed_label">Installed</string>
+    <string name="update_hub_last_checked_never">Not checked yet</string>
+    <string name="update_hub_last_checked_just_now">Checked just now</string>
+    <string name="update_hub_last_checked_minutes">Checked %1$d min ago</string>
+    <string name="update_hub_last_checked_hours">Checked %1$d hr ago</string>
+    <string name="update_hub_last_checked_days">Checked %1$d d ago</string>
+    <string name="update_hub_status_ready">Ready to check</string>
+    <string name="update_hub_status_checking">Checking…</string>
+    <string name="update_hub_status_uptodate">Up to date</string>
+    <string name="update_hub_status_available">v%1$s available</string>
+    <string name="update_hub_status_error">Check failed</string>
+    <string name="update_hub_check_now_cta">Check Now</string>
+    <string name="update_hub_download_cta">Download Update</string>
+    <string name="update_hub_downloading_progress">Downloading %1$s / %2$s</string>
+    <string name="update_hub_install_cta">Install Update</string>
+    <string name="update_hub_cancel_download">Cancel</string>
+    <string name="update_hub_release_page_cta">Release Page</string>
+    <string name="update_hub_apk_size_format">APK • %1$s</string>
+    <string name="update_hub_install_permission_hint">Allow installs from this app, then tap Install Update again.</string>
+    <string name="workflow_step_mode">Mode</string>
+    <string name="workflow_step_timer">Run</string>
+    <string name="workflow_step_review">Review</string>
+    <string name="workflow_jump_stats">View Stats</string>
+    <string name="workflow_jump_history">History</string>
+    <string name="scroll_to_top_desc">Scroll to top</string>
+    <string name="settings_jump_appearance">Theme</string>
+    <string name="settings_jump_controls">Controls</string>
+    <string name="settings_jump_maps">Maps</string>
+    <string name="settings_jump_data">Data</string>
+    <string name="settings_jump_updates">About</string>
     <string name="feedback_row_title">Send feedback</string>
     <string name="feedback_row_desc">Email device info and optional crash report</string>
     <string name="feedback_row_desc_email">Email %1$s with device info and optional crash report</string>
@@ -1466,4 +1512,6 @@
     <string name="warmup_drag_orbit_hint">Drag 360°</string>
     <string name="warmup_tap_switch_side_hint">Tap to flip L / R</string>
     <string name="warmup_step_select_desc">Jump to exercise %1$d: %2$s</string>
+    <string name="route_no_gps_trail">No GPS trail recorded</string>
+    <string name="route_waiting_gps_fix">Waiting for live GPS signal…</string>
 </resources>

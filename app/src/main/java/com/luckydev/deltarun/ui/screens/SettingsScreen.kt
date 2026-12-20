@@ -1,7 +1,11 @@
 package com.luckydev.deltarun.ui.screens
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,10 +29,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -48,11 +58,14 @@ import com.luckydev.deltarun.ui.SettingsViewModel
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.components.CrashReportsDialog
 import com.luckydev.deltarun.ui.components.DataTransferDialogs
+import com.luckydev.deltarun.ui.components.ScrollToTopFab
 import com.luckydev.deltarun.ui.components.SendFeedbackDialog
+import com.luckydev.deltarun.ui.components.SettingsQuickJumpRow
 import com.luckydev.deltarun.ui.components.UpdateAvailableDialog
 import com.luckydev.deltarun.ui.components.UpdateStatusMessageDialog
 import com.luckydev.deltarun.ui.components.WhatsNewDialog
 import com.luckydev.deltarun.ui.components.localizedUpdateErrorMessage
+import com.luckydev.deltarun.ui.components.scrollParallaxHeader
 import com.luckydev.deltarun.ui.legal.LegalConfig
 import com.luckydev.deltarun.ui.legal.LegalDocumentType
 import com.luckydev.deltarun.ui.screens.settings.SettingsAboutSection
@@ -69,9 +82,12 @@ import com.luckydev.deltarun.ui.screens.settings.SettingsStopwatchControlsSectio
 import com.luckydev.deltarun.ui.screens.settings.SettingsWidgetsSection
 import com.luckydev.deltarun.ui.screens.settings.openExternalLink
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
+import com.luckydev.deltarun.update.ApkInstallLaunchResult
+import com.luckydev.deltarun.update.InAppUpdateDownloader
 import com.luckydev.deltarun.update.UpdateCheckResult
 import com.luckydev.deltarun.util.TimeFormatter
 import com.luckydev.deltarun.widget.DeltaRunWidgetSpec
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -117,6 +133,12 @@ fun SettingsScreen(
     val healthConnectState by settingsViewModel.healthConnectState.collectAsStateWithLifecycle()
     val unlockedProWidgetIds by settingsViewModel.unlockedProWidgets.collectAsStateWithLifecycle()
     val dataTransferState by settingsViewModel.dataTransferState.collectAsStateWithLifecycle()
+    val apkDownloadState by settingsViewModel.apkDownloadState.collectAsStateWithLifecycle()
+    val lastUpdateCheckEpochMs by settingsViewModel.lastUpdateCheckEpochMs.collectAsStateWithLifecycle()
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val sectionOffsets = remember { mutableStateMapOf<Int, Int>() }
+    val showScrollToTop by remember { derivedStateOf { scrollState.value > 380 } }
 
     val exportGpxLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/gpx+xml")
@@ -173,15 +195,43 @@ fun SettingsScreen(
         contentAlignment = Alignment.TopCenter
     ) {
         val isWide = maxWidth >= 700.dp
+        val jumpItems = listOf(
+            stringResource(R.string.settings_jump_appearance) to {
+                scope.launch { scrollState.animateScrollTo(sectionOffsets[0] ?: 0) }
+                Unit
+            },
+            stringResource(R.string.settings_jump_controls) to {
+                scope.launch { scrollState.animateScrollTo(sectionOffsets[1] ?: 0) }
+                Unit
+            },
+            stringResource(R.string.settings_jump_maps) to {
+                scope.launch { scrollState.animateScrollTo(sectionOffsets[2] ?: 0) }
+                Unit
+            },
+            stringResource(R.string.settings_jump_data) to {
+                scope.launch { scrollState.animateScrollTo(sectionOffsets[2] ?: 0) }
+                Unit
+            },
+            stringResource(R.string.settings_jump_updates) to {
+                scope.launch { scrollState.animateScrollTo(sectionOffsets[3] ?: scrollState.maxValue) }
+                Unit
+            }
+        )
         Column(
             modifier = Modifier
                 .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
+                .animateContentSize(
+                    animationSpec = if (settings.animationsEnabled) spring(dampingRatio = 0.85f, stiffness = 420f) else snap()
+                )
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.scrollParallaxHeader(scrollState, enabled = settings.animationsEnabled)
+            ) {
                 Text(
                     text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineLarge.copy(
@@ -194,27 +244,40 @@ fun SettingsScreen(
                 )
             }
 
-            AdaptiveSettingsCardPair(
-                isWide = isWide,
-                first = {
-                    SettingsAppearanceSection(
-                        themeMode = settings.themeMode,
-                        onSetThemeMode = settingsViewModel::setThemeMode
-                    )
-                },
-                second = {
-                    SettingsAudioVoiceSection(
-                        settings = settings,
-                        onSetTickSoundEnabled = settingsViewModel::setTickSoundEnabled,
-                        onSetVoiceCoachEnabled = settingsViewModel::setVoiceCoachEnabled,
-                        onSetTickVolume = settingsViewModel::setTickVolume
-                    )
-                }
-            )
+            SettingsQuickJumpRow(items = jumpItems)
 
-            AdaptiveSettingsCardPair(
-                isWide = isWide,
-                first = {
+            Box(
+                modifier = Modifier.onGloballyPositioned {
+                    sectionOffsets[0] = it.positionInParent().y.toInt()
+                }
+            ) {
+                AdaptiveSettingsCardPair(
+                    isWide = isWide,
+                    first = {
+                        SettingsAppearanceSection(
+                            themeMode = settings.themeMode,
+                            onSetThemeMode = settingsViewModel::setThemeMode
+                        )
+                    },
+                    second = {
+                        SettingsAudioVoiceSection(
+                            settings = settings,
+                            onSetTickSoundEnabled = settingsViewModel::setTickSoundEnabled,
+                            onSetVoiceCoachEnabled = settingsViewModel::setVoiceCoachEnabled,
+                            onSetTickVolume = settingsViewModel::setTickVolume
+                        )
+                    }
+                )
+            }
+
+            Box(
+                modifier = Modifier.onGloballyPositioned {
+                    sectionOffsets[1] = it.positionInParent().y.toInt()
+                }
+            ) {
+                AdaptiveSettingsCardPair(
+                    isWide = isWide,
+                    first = {
                     SettingsStopwatchControlsSection(
                         settings = settings,
                         onSetDefaultDistance = settingsViewModel::setDefaultDistance,
@@ -238,6 +301,7 @@ fun SettingsScreen(
                     )
                 }
             )
+            }
 
             AdaptiveSettingsCardPair(
                 isWide = isWide,
@@ -266,10 +330,15 @@ fun SettingsScreen(
                 }
             )
 
-            AdaptiveSettingsCardPair(
-                isWide = isWide,
-                first = {
-                    SettingsGpsMapsSection(
+            Box(
+                modifier = Modifier.onGloballyPositioned {
+                    sectionOffsets[2] = it.positionInParent().y.toInt()
+                }
+            ) {
+                AdaptiveSettingsCardPair(
+                    isWide = isWide,
+                    first = {
+                        SettingsGpsMapsSection(
                         offlineMapState = offlineMapState,
                         mapVisualStyle = settings.mapVisualStyle,
                         mapType = settings.mapType,
@@ -329,6 +398,7 @@ fun SettingsScreen(
                     )
                 }
             )
+            }
 
             AdaptiveSettingsCardPair(
                 isWide = isWide,
@@ -363,33 +433,51 @@ fun SettingsScreen(
             )
 
             val supportsSelfUpdateCheck = settingsViewModel.supportsSelfUpdateCheck
-            AdaptiveSettingsCardPair(
-                isWide = isWide,
-                first = {
-                    SettingsAboutSection(
-                        isPrivacyOptionsRequired = adsUiState.isPrivacyOptionsRequired,
-                        supportsSelfUpdateCheck = supportsSelfUpdateCheck,
-                        autoCheckUpdates = settings.autoCheckUpdates,
-                        isCheckingUpdates = dialogs.isCheckingUpdates,
-                        crashReportCount = dialogs.crashReports.size,
-                        onCheckForUpdates = settingsViewModel::checkForUpdatesManually,
-                        onToggleAutoCheckUpdates = settingsViewModel::setAutoCheckUpdates,
-                        onOpenWhatsNew = { settingsViewModel.showWhatsNewDialog(true) },
-                        onOpenFeedback = { settingsViewModel.openFeedbackDialog(context) },
-                        onOpenCrashReports = { settingsViewModel.openCrashReportsDialog(context) },
-                        onOpenPrivacyPolicy = { onOpenLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
-                        onOpenPrivacyOptions = onOpenPrivacyOptions
-                    )
-                },
-                second = {
-                    SettingsLegalSection(
-                        onOpenDocument = onOpenLegalDocument
-                    )
+            Box(
+                modifier = Modifier.onGloballyPositioned {
+                    sectionOffsets[3] = it.positionInParent().y.toInt()
                 }
-            )
+            ) {
+                AdaptiveSettingsCardPair(
+                    isWide = isWide,
+                    first = {
+                        SettingsAboutSection(
+                            isPrivacyOptionsRequired = adsUiState.isPrivacyOptionsRequired,
+                            supportsSelfUpdateCheck = supportsSelfUpdateCheck,
+                            autoCheckUpdates = settings.autoCheckUpdates,
+                            isCheckingUpdates = dialogs.isCheckingUpdates,
+                            crashReportCount = dialogs.crashReports.size,
+                            lastUpdateCheckEpochMs = lastUpdateCheckEpochMs,
+                            lastUpdateStatus = dialogs.lastUpdateStatus,
+                            onCheckForUpdates = settingsViewModel::checkForUpdatesManually,
+                            onToggleAutoCheckUpdates = settingsViewModel::setAutoCheckUpdates,
+                            onOpenWhatsNew = { settingsViewModel.showWhatsNewDialog(true) },
+                            onOpenFeedback = { settingsViewModel.openFeedbackDialog(context) },
+                            onOpenCrashReports = { settingsViewModel.openCrashReportsDialog(context) },
+                            onOpenPrivacyPolicy = { onOpenLegalDocument(LegalDocumentType.PRIVACY_POLICY) },
+                            onOpenPrivacyOptions = onOpenPrivacyOptions
+                        )
+                    },
+                    second = {
+                        SettingsLegalSection(
+                            onOpenDocument = onOpenLegalDocument
+                        )
+                    }
+                )
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
+
+        ScrollToTopFab(
+            visible = showScrollToTop,
+            animationsEnabled = settings.animationsEnabled,
+            onClick = { scope.launch { scrollState.animateScrollTo(0) } },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 20.dp),
+            testTag = "settings_scroll_top_button"
+        )
     }
 
     if (dialogs.showClearHistoryDialog) {
@@ -494,8 +582,28 @@ fun SettingsScreen(
         when (val updateResult = dialogs.updateCheckResult) {
             is UpdateCheckResult.UpdateAvailable -> {
                 val openErrorMsg = stringResource(R.string.connect_open_error)
+                val installPermHint = stringResource(R.string.update_hub_install_permission_hint)
                 UpdateAvailableDialog(
                     release = updateResult.release,
+                    apkDownloadState = apkDownloadState,
+                    onDownloadApk = {
+                        settingsViewModel.startApkDownload(context, updateResult.release)
+                    },
+                    onCancelDownload = settingsViewModel::cancelApkDownload,
+                    onInstallApk = { apkFile ->
+                        onSuppressNextAppOpen()
+                        val launchResult = InAppUpdateDownloader.launchApkInstaller(context, apkFile)
+                        when (launchResult) {
+                            ApkInstallLaunchResult.NEEDS_UNKNOWN_SOURCES_PERMISSION -> {
+                                Toast.makeText(context, installPermHint, Toast.LENGTH_LONG).show()
+                            }
+                            ApkInstallLaunchResult.FILE_MISSING,
+                            ApkInstallLaunchResult.UNAVAILABLE -> {
+                                openExternalLink(context, updateResult.release.htmlUrl, openErrorMsg)
+                            }
+                            ApkInstallLaunchResult.LAUNCHED -> Unit
+                        }
+                    },
                     onOpenDownloadPage = { url ->
                         openExternalLink(context, url, openErrorMsg)
                     },

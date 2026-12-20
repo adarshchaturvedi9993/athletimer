@@ -1,7 +1,9 @@
 package com.luckydev.deltarun.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,7 +36,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -65,8 +73,9 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ui.components.GlassCard
 import com.luckydev.deltarun.ui.components.GlassPill
 import com.luckydev.deltarun.ui.components.KineticExerciseCanvas
+import com.luckydev.deltarun.ui.components.StudioLightPreset
 import com.luckydev.deltarun.ui.components.rememberGlassBorderBrush
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import kotlin.math.abs
 
@@ -279,6 +288,23 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                     },
                 contentAlignment = Alignment.Center
             ) {
+                val zoomScale by animateFloatAsState(
+                    targetValue = if (state.isZoomedCloseUp) 1.38f else 1.0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "stage_zoom_scale"
+                )
+                val zoomShiftFrac by animateFloatAsState(
+                    targetValue = if (state.isZoomedCloseUp) 0.14f else 0.0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "stage_zoom_shift"
+                )
+
                 AnimatedContent(
                     targetState = Pair(exercise.animType, state.currentActiveSide),
                     transitionSpec = {
@@ -286,7 +312,13 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                             (fadeOut(tween(150)) + scaleOut(targetScale = 0.94f))
                     },
                     label = "avatar_3d_stage",
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = zoomScale
+                            scaleY = zoomScale
+                            translationY = size.height * zoomShiftFrac
+                        }
                 ) { (animType, side) ->
                     KineticExerciseCanvas(
                         type = animType,
@@ -297,8 +329,9 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                         accentColor = colors.accent,
                         secondaryColor = colors.secondaryAccent,
                         guideColor = colors.divider,
-                        showCalloutBadges = false,
+                        showCalloutBadges = state.showCalloutBadges,
                         cameraYawDeg = activeCameraYawDeg,
+                        lightPreset = state.lightPreset,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(4.dp)
@@ -330,7 +363,7 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                                 displayYawDeg
                             ),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
+                                fontFamily = SoraFontFamily,
                                 color = colors.primaryText.copy(alpha = 0.92f),
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum",
@@ -354,49 +387,68 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
+                        .padding(bottom = 2.dp, start = 6.dp, end = 6.dp)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        onClick = {
-                            onUiClick()
-                            state.toggleAutoOrbit()
-                        },
-                        color = if (state.autoOrbit360) ringAccent else colors.glassFillElevated,
-                        shape = RoundedCornerShape(10.dp),
-                        shadowElevation = 0.dp,
-                        tonalElevation = 0.dp,
-                        border = BorderStroke(
-                            0.8.dp,
-                            if (state.autoOrbit360) ringAccent else colors.glassRimBottom
-                        ),
-                        modifier = Modifier.testTag("${tagPrefix}_camera_auto_360")
+                    val lightLabel = when (state.lightPreset) {
+                        StudioLightPreset.STUDIO -> stringResource(R.string.studio_light_studio)
+                        StudioLightPreset.SUNSET -> stringResource(R.string.studio_light_sunset)
+                        StudioLightPreset.ARENA -> stringResource(R.string.studio_light_arena)
+                    }
+                    val speedLabel = when {
+                        state.playbackSpeed < 0.9f -> stringResource(R.string.studio_speed_format, state.playbackSpeed)
+                        state.playbackSpeed > 1.25f -> stringResource(R.string.studio_speed_fast)
+                        else -> stringResource(R.string.studio_speed_normal)
+                    }
+
+                    // Auto 360° toggle
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) {
+                                onUiClick()
+                                state.toggleAutoOrbit()
+                            }
+                            .testTag("${tagPrefix}_camera_auto_360"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        Surface(
+                            color = if (state.autoOrbit360) ringAccent else colors.glassFillElevated,
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (state.autoOrbit360) ringAccent else colors.glassRimBottom
+                            )
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = null,
-                                tint = if (state.autoOrbit360) primaryContentColor else ringAccent,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.camera_orbit_auto),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (state.autoOrbit360) primaryContentColor else colors.primaryText,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp
-                                ),
-                                maxLines = 1
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = stringResource(R.string.camera_orbit_auto),
+                                    tint = if (state.autoOrbit360) primaryContentColor else ringAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.camera_orbit_auto),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (state.autoOrbit360) primaryContentColor else colors.primaryText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
 
+                    // Camera Angle Presets
                     val cameraPresets = listOf(
                         stringResource(R.string.camera_orbit_front) to 0f,
                         stringResource(R.string.camera_orbit_quarter) to 40f,
@@ -406,30 +458,219 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                     cameraPresets.forEach { (presetLabel, yawTarget) ->
                         val isSelected = !state.autoOrbit360 &&
                             abs((((state.manualCameraYawDeg - yawTarget) % 360f) + 540f) % 360f - 180f) < 12f
-                        Surface(
-                            onClick = {
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable(role = Role.Button) {
+                                    onUiClick()
+                                    state.setManualYaw(yawTarget)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                color = if (isSelected) ringAccent else colors.glassFillElevated,
+                                shape = RoundedCornerShape(10.dp),
+                                shadowElevation = 0.dp,
+                                tonalElevation = 0.dp,
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (isSelected) ringAccent else colors.glassRimBottom
+                                )
+                            ) {
+                                Text(
+                                    text = presetLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (isSelected) primaryContentColor else colors.primaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Studio Lighting Preset toggle
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) {
                                 onUiClick()
-                                state.setManualYaw(yawTarget)
-                            },
-                            color = if (isSelected) ringAccent else colors.glassFillElevated,
+                                state.cycleLightPreset()
+                            }
+                            .testTag("${tagPrefix}_light_preset_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            color = colors.glassFillElevated,
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(0.8.dp, state.lightPreset.rimTint.copy(alpha = 0.72f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.WbSunny,
+                                    contentDescription = lightLabel,
+                                    tint = state.lightPreset.rimTint,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = lightLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = colors.primaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // Playback Speed toggle (0.75x / 1.0x / 1.5x)
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) {
+                                onUiClick()
+                                state.cyclePlaybackSpeed()
+                            }
+                            .testTag("${tagPrefix}_speed_toggle_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            color = if (state.playbackSpeed != 1.0f) ringAccent else colors.glassFillElevated,
                             shape = RoundedCornerShape(10.dp),
                             shadowElevation = 0.dp,
                             tonalElevation = 0.dp,
                             border = BorderStroke(
                                 0.8.dp,
-                                if (isSelected) ringAccent else colors.glassRimBottom
+                                if (state.playbackSpeed != 1.0f) ringAccent else colors.glassRimBottom
                             )
                         ) {
-                            Text(
-                                text = presetLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (isSelected) primaryContentColor else colors.primaryText,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 9.5.sp
-                                ),
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Speed,
+                                    contentDescription = speedLabel,
+                                    tint = if (state.playbackSpeed != 1.0f) primaryContentColor else ringAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = speedLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = SoraFontFamily,
+                                        color = if (state.playbackSpeed != 1.0f) primaryContentColor else colors.primaryText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum",
+                                        fontSize = 9.5.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // Zoom Close-Up / Full toggle
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) {
+                                onUiClick()
+                                state.toggleZoom()
+                            }
+                            .testTag("${tagPrefix}_zoom_toggle_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            color = if (state.isZoomedCloseUp) ringAccent else colors.glassFillElevated,
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (state.isZoomedCloseUp) ringAccent else colors.glassRimBottom
                             )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (state.isZoomedCloseUp) Icons.Filled.ZoomOut else Icons.Filled.ZoomIn,
+                                    contentDescription = stringResource(
+                                        if (state.isZoomedCloseUp) R.string.studio_zoom_full else R.string.studio_zoom_closeup
+                                    ),
+                                    tint = if (state.isZoomedCloseUp) primaryContentColor else ringAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (state.isZoomedCloseUp) R.string.studio_zoom_full else R.string.studio_zoom_closeup
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (state.isZoomedCloseUp) primaryContentColor else colors.primaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // Muscle Callout Badges toggle (L/R)
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) {
+                                onUiClick()
+                                state.toggleCalloutBadges()
+                            }
+                            .testTag("${tagPrefix}_callouts_toggle_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            color = if (state.showCalloutBadges) ringAccent else colors.glassFillElevated,
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (state.showCalloutBadges) ringAccent else colors.glassRimBottom
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Visibility,
+                                    contentDescription = stringResource(R.string.studio_callouts_toggle),
+                                    tint = if (state.showCalloutBadges) primaryContentColor else ringAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.studio_callouts_toggle),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (state.showCalloutBadges) primaryContentColor else colors.primaryText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -483,7 +724,7 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                             Text(
                                 text = stringResource(R.string.unit_seconds_format, state.secondsLeft),
                                 style = TextStyle(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = ringFontSp,
                                     fontFeatureSettings = "tnum",

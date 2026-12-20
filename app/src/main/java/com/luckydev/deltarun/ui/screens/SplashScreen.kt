@@ -64,13 +64,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.CreamBg
 import com.luckydev.deltarun.ui.theme.CreamCardBg
 import com.luckydev.deltarun.ui.theme.CreamDivider
 import com.luckydev.deltarun.ui.theme.CreamSecondaryBg
 import com.luckydev.deltarun.ui.theme.DeltaRunTrackAccentLight
-import com.luckydev.deltarun.ui.theme.InterFontFamily
+import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
 import com.luckydev.deltarun.ui.theme.MaroonAccent
 import com.luckydev.deltarun.ui.theme.MaroonPrimaryText
 import com.luckydev.deltarun.ui.theme.MaroonSecondaryText
@@ -395,7 +395,7 @@ fun SplashScreen(
                 Text(
                     text = stringResource(R.string.app_name).uppercase(),
                     style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontSize = 46.sp,
                         letterSpacing = 5.sp,
                         color = MaroonPrimaryText
@@ -422,8 +422,8 @@ fun SplashScreen(
                 Text(
                     text = stringResource(R.string.brand_tagline),
                     style = TextStyle(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = RobotoCondensedFontFamily,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 11.sp,
                         letterSpacing = 2.4.sp,
                         color = MaroonSecondaryText
@@ -474,8 +474,8 @@ fun SplashScreen(
                         stringResource(R.string.developer_brand)
                     ),
                     style = TextStyle(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = RobotoCondensedFontFamily,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 12.sp,
                         letterSpacing = 0.9.sp,
                         color = MaroonPrimaryText.copy(alpha = 0.88f)

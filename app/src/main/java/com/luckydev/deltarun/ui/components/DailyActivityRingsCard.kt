@@ -39,7 +39,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.FitnessDashboardUiModel
 import com.luckydev.deltarun.health.StatsTimeframe
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.text.NumberFormat
@@ -198,7 +198,7 @@ fun DailyActivityRingsHero(
                         Text(
                             text = stringResource(R.string.percent_format, overallPct),
                             style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontSize = 22.sp,
                                 fontFeatureSettings = "tnum",
                                 color = colors.primaryText

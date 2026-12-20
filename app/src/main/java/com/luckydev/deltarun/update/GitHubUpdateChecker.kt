@@ -57,7 +57,11 @@ data class GitHubReleaseInfo(
     val title: String,
     val releaseNotesPlainText: String,
     val htmlUrl: String,
-    val isPreRelease: Boolean
+    val isPreRelease: Boolean,
+    val apkDownloadUrl: String? = null,
+    val apkFileName: String? = null,
+    val apkSizeBytes: Long = 0L,
+    val publishedAtIso: String? = null
 )
 
 sealed class UpdateCheckError {
@@ -198,6 +202,27 @@ class GitHubUpdateChecker(
                 val rawBody = if (json.isNull("body")) "" else json.optString("body", "")
                 val plainNotes = cleanAndTrimReleaseNotes(rawBody)
                 val isPreRelease = json.optBoolean("prerelease", parsedVersion.isPreRelease)
+                val publishedAt = json.optString("published_at", "").trim().ifBlank { null }
+
+                var apkUrl: String? = null
+                var apkName: String? = null
+                var apkSize = 0L
+                val assets = json.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name", "").trim()
+                        val downloadUrl = asset.optString("browser_download_url", "").trim()
+                        val isApk = name.endsWith(".apk", ignoreCase = true) ||
+                            downloadUrl.endsWith(".apk", ignoreCase = true)
+                        if (isApk && downloadUrl.startsWith("https://", ignoreCase = true)) {
+                            apkUrl = downloadUrl
+                            apkName = name.ifBlank { "deltarun-${parsedVersion.normalizedLabel()}.apk" }
+                            apkSize = asset.optLong("size", 0L).coerceAtLeast(0L)
+                            break
+                        }
+                    }
+                }
 
                 GitHubReleaseInfo(
                     tagName = tagName,
@@ -205,7 +230,11 @@ class GitHubUpdateChecker(
                     title = releaseName.ifBlank { "v${parsedVersion.normalizedLabel()}" },
                     releaseNotesPlainText = plainNotes,
                     htmlUrl = htmlUrl,
-                    isPreRelease = isPreRelease
+                    isPreRelease = isPreRelease,
+                    apkDownloadUrl = apkUrl,
+                    apkFileName = apkName,
+                    apkSizeBytes = apkSize,
+                    publishedAtIso = publishedAt
                 )
             } catch (_: JSONException) {
                 null

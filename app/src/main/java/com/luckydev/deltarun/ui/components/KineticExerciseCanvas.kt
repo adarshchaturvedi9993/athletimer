@@ -14,7 +14,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.res.ResourcesCompat
+import com.luckydev.deltarun.R
 import com.luckydev.deltarun.config.LocalFeatureFlagsProvider
 import kotlin.math.PI
 import kotlin.math.sin
@@ -31,14 +34,21 @@ fun KineticExerciseCanvas(
     guideColor: Color,
     showCalloutBadges: Boolean = false,
     cameraYawDeg: Float = 38f,
+    lightPreset: StudioLightPreset = StudioLightPreset.STUDIO,
     modifier: Modifier = Modifier
 ) {
     // Reusable scratch Path & Paint objects to keep 60fps rendering lightweight on low-end devices
+    val context = LocalContext.current
     val scratchPath = remember { Path() }
-    val badgeTextPaint = remember {
+    val badgeTextPaint = remember(context) {
+        val robotoCondensed = try {
+            ResourcesCompat.getFont(context, R.font.roboto_condensed)
+        } catch (_: Throwable) {
+            null
+        }
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = Typeface.create(robotoCondensed ?: Typeface.DEFAULT, Typeface.NORMAL)
         }
     }
     val sortedLayers = remember { ArrayList<Pair<AvatarRenderLayer, Float>>(7) }
@@ -95,7 +105,8 @@ fun KineticExerciseCanvas(
             unit = unit,
             activeGlow = activeGlow,
             guideColor = guideColor,
-            pose = pose
+            pose = pose,
+            lightPreset = lightPreset
         )
 
         // 2. Grounded foot contact ambient occlusion shadows
@@ -344,7 +355,8 @@ fun KineticExerciseCanvas(
                     shoeAccent = accentColor,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftLeg = true
+                    isLeftLeg = true,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.RIGHT_LEG -> drawPhotorealLeg(
                     path = scratchPath,
@@ -360,20 +372,23 @@ fun KineticExerciseCanvas(
                     shoeAccent = accentColor,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftLeg = false
+                    isLeftLeg = false,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.TORSO -> drawPhotorealTorso(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
-                    trimColor = activeGlow
+                    trimColor = activeGlow,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.HEAD -> drawPhotorealHead(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
                     blinkFactor = blinkFactor,
-                    headbandColor = activeGlow
+                    headbandColor = activeGlow,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.LEFT_ARM -> drawPhotorealArm(
                     path = scratchPath,
@@ -387,7 +402,8 @@ fun KineticExerciseCanvas(
                     highlightColor = partnerGlow,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftArm = true
+                    isLeftArm = true,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.RIGHT_ARM -> drawPhotorealArm(
                     path = scratchPath,
@@ -401,7 +417,8 @@ fun KineticExerciseCanvas(
                     highlightColor = partnerGlow,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftArm = false
+                    isLeftArm = false,
+                    lightPreset = lightPreset
                 )
             }
         }

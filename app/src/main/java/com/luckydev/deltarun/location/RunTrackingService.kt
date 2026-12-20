@@ -210,7 +210,7 @@ class RunTrackingService : Service() {
                         DeltaRunLog.w("RunTrackingService", "Failed refreshing live notification", err)
                     }
                 }
-                delay(1000L)
+                delay(if (snap.status == StopwatchStatus.PAUSED) 2500L else 1000L)
             }
         }
     }

@@ -249,6 +249,7 @@ fun RealisticRunnerCanvas(
     secondaryColor: Color,
     guideColor: Color,
     cameraYawDeg: Float = 294f, // 3/4 view running left-to-right cleanly!
+    lightPreset: StudioLightPreset = StudioLightPreset.STUDIO,
     modifier: Modifier = Modifier
 ) {
     val scratchPath = remember { Path() }
@@ -333,7 +334,16 @@ fun RealisticRunnerCanvas(
             cameraYawDeg = cameraYawDeg
         )
 
-        // Subtle track ground line & soft shadow oval
+        // Subtle track rim glow & ground horizon line
+        drawOval(
+            brush = safeRadialBrush(
+                colors = listOf(lightPreset.rimTint.copy(alpha = 0.22f), Color.Transparent),
+                center = Offset(cx, groundY),
+                radius = (unit * 1.4f).coerceAtLeast(1f)
+            ),
+            topLeft = Offset(cx - unit * 1.2f, groundY - unit * 0.22f),
+            size = Size(unit * 2.4f, unit * 0.44f)
+        )
         drawLine(
             brush = Brush.horizontalGradient(
                 colors = listOf(Color.Transparent, guideColor.copy(alpha = 0.55f), Color.Transparent)
@@ -404,7 +414,8 @@ fun RealisticRunnerCanvas(
                     shoeAccent = accentColor,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftLeg = true
+                    isLeftLeg = true,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.RIGHT_LEG -> drawPhotorealLeg(
                     path = scratchPath,
@@ -420,20 +431,23 @@ fun RealisticRunnerCanvas(
                     shoeAccent = accentColor,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftLeg = false
+                    isLeftLeg = false,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.TORSO -> drawPhotorealTorso(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
-                    trimColor = accentColor
+                    trimColor = accentColor,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.HEAD -> drawPhotorealHead(
                     path = scratchPath,
                     pose = pose,
                     unit = unit,
                     blinkFactor = HumanAnatomyGeometry.computeBlinkFactor(stridePhase),
-                    headbandColor = secondaryColor
+                    headbandColor = secondaryColor,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.LEFT_ARM -> drawPhotorealArm(
                     path = scratchPath,
@@ -447,7 +461,8 @@ fun RealisticRunnerCanvas(
                     highlightColor = secondaryColor,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftArm = true
+                    isLeftArm = true,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.RIGHT_ARM -> drawPhotorealArm(
                     path = scratchPath,
@@ -461,7 +476,8 @@ fun RealisticRunnerCanvas(
                     highlightColor = secondaryColor,
                     facingSign = pose.facingSign,
                     profileTurn = pose.profileTurn,
-                    isLeftArm = false
+                    isLeftArm = false,
+                    lightPreset = lightPreset
                 )
                 AvatarRenderLayer.PROP -> Unit
             }

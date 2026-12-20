@@ -40,7 +40,7 @@ import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.VolumeBannerType
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import kotlin.math.roundToInt
 
@@ -304,7 +304,7 @@ internal fun UnifiedGpsChip(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontFeatureSettings = "tnum",
                     color = tint,
                     fontWeight = FontWeight.SemiBold,

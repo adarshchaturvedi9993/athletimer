@@ -52,7 +52,7 @@ import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.ui.components.DeltaRunMark
 import com.luckydev.deltarun.ui.components.RouteTraceCanvas
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -212,7 +212,7 @@ internal fun HistoryRecordCard(
                         Text(
                             text = TimeFormatter.formatCentimeterDistance(session.effectiveDistanceCm),
                             style = TextStyle(
-                                fontFamily = JetBrainsMonoFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 25.sp,
                                 letterSpacing = (-0.5).sp,
@@ -276,7 +276,7 @@ internal fun HistoryRecordCard(
                     Text(
                         text = TimeFormatter.formatStopwatch(session.elapsedTimeMs, showCentiseconds),
                         style = TextStyle(
-                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 27.sp,
                             letterSpacing = (-0.5).sp,

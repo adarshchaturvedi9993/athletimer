@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +57,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.diagnostics.CrashReportSummary
 import com.luckydev.deltarun.diagnostics.LocalCrashReporter
 import com.luckydev.deltarun.ui.legal.LegalConfig
+import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -323,7 +323,7 @@ fun CrashReportsDialog(
                                 text = latest.fullText.take(2_500),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = colors.secondaryText,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RobotoCondensedFontFamily,
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp
                                 )

@@ -9,11 +9,8 @@ import com.luckydev.deltarun.BuildConfig
  * and repository name before building a release APK.
  */
 object UpdateConfig {
-    // TODO: Replace with your GitHub username or organization (e.g., "adarshchaturvedi9993")
-    const val GITHUB_OWNER = "TODO_GITHUB_OWNER"
-
-    // TODO: Replace with your GitHub repository name (e.g., "deltarun")
-    const val GITHUB_REPO = "TODO_GITHUB_REPO"
+    const val GITHUB_OWNER = "adarshchaturvedi9993"
+    const val GITHUB_REPO = "athletimer"
 
     const val REQUEST_TIMEOUT_MS = 10_000
     const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L

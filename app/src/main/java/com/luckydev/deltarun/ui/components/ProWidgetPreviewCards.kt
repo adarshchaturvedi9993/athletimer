@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.CreamDivider
 import com.luckydev.deltarun.ui.theme.CreamPrimaryText
 import com.luckydev.deltarun.ui.theme.MaroonAccent
@@ -144,7 +144,7 @@ internal fun CompactTelemetryMiniPreview(
                     Text(
                         text = value,
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 26.sp,
                             letterSpacing = 1.2.sp,
                             color = WidgetChampagneText

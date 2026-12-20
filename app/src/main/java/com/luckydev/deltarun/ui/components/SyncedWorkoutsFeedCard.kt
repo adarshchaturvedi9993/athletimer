@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.UnifiedWorkoutItem
 import com.luckydev.deltarun.health.HealthConnectUiState
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -338,7 +338,7 @@ fun SyncedWorkoutsFeedCard(
                                 Text(
                                     text = TimeFormatter.formatDurationCompact(item.durationMs),
                                     style = TextStyle(
-                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontFamily = SoraFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
                                         fontFeatureSettings = "tnum",

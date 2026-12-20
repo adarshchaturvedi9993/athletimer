@@ -121,7 +121,7 @@ internal fun <T> SegmentedSelector(
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isCompactRow = maxWidth < 310.dp
         val labelSp = when {
-            isCompactRow && options.size >= 4 -> 10.5.sp
+            isCompactRow && options.size >= 4 -> 11.sp
             isCompactRow -> 11.5.sp
             options.size >= 4 -> 12.sp
             else -> 13.sp
@@ -131,7 +131,7 @@ internal fun <T> SegmentedSelector(
             shape = RoundedCornerShape(14.dp),
             color = colors.glassFillSubtle,
             border = BorderStroke(
-                0.85.dp,
+                0.5.dp,
                 com.luckydev.deltarun.ui.components.rememberGlassBorderBrush()
             )
         ) {

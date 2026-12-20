@@ -10,8 +10,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -20,7 +24,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.RoutePoint
 import com.luckydev.deltarun.ui.theme.DeltaRunTrackAccent
 import com.luckydev.deltarun.ui.theme.DeltaRunTrackGlow
@@ -33,7 +40,6 @@ import com.luckydev.deltarun.ui.theme.MapSlateMid
 import com.luckydev.deltarun.ui.theme.SkyHydration
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.sin
 
 @Composable
 fun RouteTraceCanvas(
@@ -112,23 +118,6 @@ fun RouteTraceCanvas(
                     val y = (h / gridSteps) * iy
                     drawLine(tickColor, Offset(x - tickArm, y), Offset(x + tickArm, y), strokeWidth = 1.2.dp.toPx())
                     drawLine(tickColor, Offset(x, y - tickArm), Offset(x, y + tickArm), strokeWidth = 1.2.dp.toPx())
-                }
-            }
-
-            if (!compact) {
-                val contourColor = if (colors.isDark) SkyHydration.copy(alpha = 0.09f) else colors.divider.copy(alpha = 0.35f)
-                for (band in 1..3) {
-                    val baseY = h * (band * 0.26f)
-                    val contour = Path().apply {
-                        moveTo(0f, baseY)
-                        var x = 0f
-                        while (x <= w + 12f) {
-                            val y = baseY + sin((x / w) * 5.2f + band * 1.1f) * 14.dp.toPx()
-                            lineTo(x, y)
-                            x += 12f
-                        }
-                    }
-                    drawPath(contour, color = contourColor, style = Stroke(width = 1.dp.toPx()))
                 }
             }
 
@@ -233,6 +222,21 @@ fun RouteTraceCanvas(
                 color = DeltaRunTrackAccent,
                 radius = if (compact) 2.7.dp.toPx() else 4.dp.toPx(),
                 center = end
+            )
+        }
+        val hasFinitePoints = points.any { it.latitude.isFinite() && it.longitude.isFinite() }
+        if (!hasFinitePoints && !compact) {
+            Text(
+                text = stringResource(
+                    if (isActive) R.string.route_waiting_gps_fix else R.string.route_no_gps_trail
+                ),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = colors.secondaryText.copy(alpha = 0.85f)
+                ),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 20.dp)
             )
         }
     }

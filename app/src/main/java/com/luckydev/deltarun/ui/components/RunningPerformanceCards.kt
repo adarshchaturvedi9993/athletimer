@@ -41,8 +41,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.DistanceRacePrediction
 import com.luckydev.deltarun.domain.model.RunningProgressCalculator
 import com.luckydev.deltarun.domain.model.RunningProgressSummary
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.util.Locale
@@ -130,7 +129,7 @@ private fun PredictionRow(prediction: DistanceRacePrediction) {
                     Text(
                         text = prediction.distanceLabel,
                         style = TextStyle(
-                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             fontFeatureSettings = "tnum",
@@ -144,7 +143,7 @@ private fun PredictionRow(prediction: DistanceRacePrediction) {
                 Text(
                     text = RunningProgressCalculator.formatRaceTime(prediction.predictedMs),
                     style = TextStyle(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 19.sp,
                         fontFeatureSettings = "tnum",
@@ -184,7 +183,7 @@ private fun PredictionRow(prediction: DistanceRacePrediction) {
                     Text(
                         text = formatDeltaCompact(abs(delta)),
                         style = TextStyle(
-                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp,
                             color = fg,
@@ -358,7 +357,7 @@ fun WeeklyGoalsAndEffortRow(
                     Text(
                         text = "${progress.currentWeekEffort}",
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 30.sp,
                             fontFeatureSettings = "tnum",
                             color = colors.brandAccent
@@ -381,7 +380,7 @@ fun WeeklyGoalsAndEffortRow(
                     Text(
                         text = "${progress.previousWeekEffort}",
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 23.sp,
                             fontFeatureSettings = "tnum",
                             color = colors.seriesViolet

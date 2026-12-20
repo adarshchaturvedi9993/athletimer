@@ -404,7 +404,7 @@ fun RunMapView(
                         text = MapStyleProvider.ATTRIBUTION_TEXT,
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = Color.White,
-                            fontSize = 9.sp
+                            fontSize = 11.sp
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )

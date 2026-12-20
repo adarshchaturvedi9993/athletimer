@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,10 +33,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.GppGood
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.SecurityUpdateWarning
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,12 +54,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.AppSettings
+import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.health.HealthConnectAvailability
 import com.luckydev.deltarun.health.HealthConnectUiState
@@ -64,8 +70,10 @@ import com.luckydev.deltarun.location.BackgroundReadinessState
 import com.luckydev.deltarun.location.isMandatoryRunSetupComplete
 import com.luckydev.deltarun.ui.VolumeBannerType
 import com.luckydev.deltarun.ui.components.DeltaRunMark
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.components.rememberGlassBorderBrush
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
+import com.luckydev.deltarun.util.TimeFormatter
 
 @Composable
 internal fun HomeHeaderBar(
@@ -76,7 +84,8 @@ internal fun HomeHeaderBar(
     isMusicPlaying: Boolean = false,
     isRunning: Boolean = false,
     onOpenBackgroundPermissions: () -> Unit = {},
-    onOpenVolumeMusicPrompt: () -> Unit = onNavigateToSettings
+    onOpenVolumeMusicPrompt: () -> Unit = onNavigateToSettings,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalDeltaRunColors.current
     val hcRequired = healthConnectState.availability == HealthConnectAvailability.AVAILABLE
@@ -112,7 +121,7 @@ internal fun HomeHeaderBar(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
@@ -135,7 +144,7 @@ internal fun HomeHeaderBar(
                     Text(
                         text = stringResource(R.string.app_name).uppercase(),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 24.sp,
                             letterSpacing = 2.2.sp,
                             color = colors.primaryText
@@ -145,8 +154,8 @@ internal fun HomeHeaderBar(
                         text = stringResource(R.string.header_status_label),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.secondaryText,
-                            letterSpacing = 1.2.sp,
-                            fontSize = 10.sp
+                            letterSpacing = 1.0.sp,
+                            fontSize = 11.sp
                         )
                     )
                 }
@@ -228,8 +237,8 @@ internal fun HomeHeaderBar(
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = if (allReady && !colors.isDark) colors.primaryText else animatedPermTint,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 10.5.sp,
-                            letterSpacing = 0.4.sp
+                            fontSize = 11.sp,
+                            letterSpacing = 0.3.sp
                         ),
                         maxLines = 1
                     )
@@ -265,8 +274,8 @@ internal fun HomeHeaderBar(
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = colors.primaryText.copy(alpha = 0.92f),
                             fontWeight = FontWeight.Medium,
-                            fontSize = 10.5.sp,
-                            letterSpacing = 0.3.sp
+                            fontSize = 11.sp,
+                            letterSpacing = 0.25.sp
                         ),
                         maxLines = 1
                     )
@@ -284,7 +293,7 @@ internal fun VolumeFeedbackBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(34.dp),
+            .heightIn(min = 34.dp),
         contentAlignment = Alignment.Center
     ) {
         AnimatedVisibility(
@@ -457,3 +466,214 @@ internal fun StatusPill(
         }
     }
 }
+
+@Composable
+internal fun HomeStudioQuickDeck(
+    best100m: StopwatchSession?,
+    best200m: StopwatchSession?,
+    best400m: StopwatchSession?,
+    showCentiseconds: Boolean,
+    onOpenWarmUpGuide: () -> Unit,
+    onOpenCoolDownGuide: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalDeltaRunColors.current
+    val borderBrushWarm = rememberGlassBorderBrush(highlighted = false, accentColor = colors.accent)
+    val borderBrushCool = rememberGlassBorderBrush(highlighted = false, accentColor = colors.secondaryAccent)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                color = colors.glassFillElevated,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(0.95.dp, borderBrushWarm),
+                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(role = Role.Button, onClick = onOpenWarmUpGuide)
+                    .testTag("home_open_warmup_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AccessibilityNew,
+                            contentDescription = stringResource(R.string.home_quick_warmup_title),
+                            tint = colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = stringResource(R.string.home_quick_warmup_title),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.home_quick_warmup_sub),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryText,
+                                fontSize = 11.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                color = colors.glassFillElevated,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(0.6.dp, borderBrushCool),
+                shadowElevation = if (colors.isDark) 0.dp else 2.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(role = Role.Button, onClick = onOpenCoolDownGuide)
+                    .testTag("home_open_cooldown_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(colors.secondaryAccent.copy(alpha = if (colors.isDark) 0.20f else 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SelfImprovement,
+                            contentDescription = stringResource(R.string.home_quick_cooldown_title),
+                            tint = colors.secondaryAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = stringResource(R.string.home_quick_cooldown_title),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.home_quick_cooldown_sub),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = colors.secondaryText,
+                                fontSize = 11.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        val prItems = buildList {
+            best100m?.let { add("100m" to TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds)) }
+            best200m?.let { add("200m" to TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds)) }
+            best400m?.let { add("400m" to TimeFormatter.formatStopwatch(it.elapsedTimeMs, showCentiseconds)) }
+        }
+        if (prItems.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = colors.goldMedal.copy(alpha = if (colors.isDark) 0.16f else 0.12f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.8.dp, colors.goldMedal.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = stringResource(R.string.home_quick_pr_label),
+                            tint = colors.goldMedal,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.home_quick_pr_label),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (colors.isDark) colors.goldMedal else colors.primaryText,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp,
+                                fontSize = 11.sp
+                            )
+                        )
+                    }
+                }
+                prItems.forEach { (distLabel, formattedTime) ->
+                    Surface(
+                        color = colors.glassFillSubtle,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(0.5.dp, rememberGlassBorderBrush())
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = distLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.secondaryText,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                            )
+                            Text(
+                                text = formattedTime,
+                                style = TextStyle(
+                                    fontFamily = SoraFontFamily,
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                    fontSize = 11.5.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

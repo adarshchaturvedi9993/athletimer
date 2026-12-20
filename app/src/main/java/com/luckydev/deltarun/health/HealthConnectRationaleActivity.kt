@@ -63,7 +63,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ui.legal.LegalDocumentType
 import com.luckydev.deltarun.ui.screens.LegalDocumentDialog
 import com.luckydev.deltarun.ui.theme.DeltaRunTheme
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.EmeraldReadBadge
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
@@ -334,7 +334,7 @@ private fun HealthConnectRationaleScreen(
                 Text(
                     text = stringResource(R.string.hc_rationale_title),
                     style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontSize = 28.sp,
                         letterSpacing = 1.4.sp,
                         color = colors.primaryText

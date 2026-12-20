@@ -48,7 +48,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ui.legal.LegalDocumentType
 import com.luckydev.deltarun.ui.screens.LegalDocumentDialog
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 enum class LocationDisclosureMode {
@@ -107,7 +107,7 @@ fun LocationPermissionDisclosureDialog(
                     Text(
                         text = stringResource(R.string.location_disclosure_title),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 24.sp,
                             letterSpacing = 1.2.sp,
                             color = colors.primaryText

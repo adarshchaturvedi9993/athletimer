@@ -41,8 +41,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.ui.StopwatchUiState
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.util.Locale
@@ -141,6 +140,14 @@ internal fun StopwatchDial(
                     center = center
                 )
 
+                // Outer atmospheric chronograph depth ring
+                drawCircle(
+                    color = if (isRunning) ringAccent.copy(alpha = 0.22f) else colors.hairline.copy(alpha = 0.28f),
+                    radius = outerRadius + 7.dp.toPx(),
+                    center = center,
+                    style = Stroke(width = 0.75.dp.toPx())
+                )
+
                 // Specular glass bezel rim
                 drawCircle(
                     brush = androidx.compose.ui.graphics.Brush.linearGradient(
@@ -151,7 +158,13 @@ internal fun StopwatchDial(
                     ),
                     radius = outerRadius + 3.dp.toPx(),
                     center = center,
-                    style = Stroke(width = 1.5.dp.toPx())
+                    style = Stroke(width = 1.0.dp.toPx())
+                )
+                drawCircle(
+                    color = colors.hairline.copy(alpha = 0.22f),
+                    radius = outerRadius - 29.dp.toPx(),
+                    center = center,
+                    style = Stroke(width = 0.75.dp.toPx())
                 )
 
                 // Precision 60-second tick index
@@ -329,7 +342,7 @@ internal fun StopwatchDial(
                     style = MaterialTheme.typography.labelMedium.copy(
                         color = colors.secondaryText,
                         letterSpacing = 1.4.sp,
-                        fontSize = (11.5f * dialScale).coerceIn(10f, 12.5f).sp
+                        fontSize = (11.5f * dialScale).coerceIn(11f, 13f).sp
                     ),
                     maxLines = 1
                 )
@@ -344,7 +357,7 @@ internal fun StopwatchDial(
                     Text(
                         text = TimeFormatter.formatMainDigits(uiState.elapsedMs),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = mainDigitsSp,
                             lineHeight = (68f * dialScale).sp,
                             letterSpacing = 1.5.sp,
@@ -366,7 +379,7 @@ internal fun StopwatchDial(
                         Text(
                             text = TimeFormatter.formatCentiseconds(uiState.elapsedMs),
                             style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontSize = centisecondsSp,
                                 lineHeight = (42f * dialScale).sp,
                                 letterSpacing = 1.sp,
@@ -450,9 +463,9 @@ private fun PersonalBestBenchmarkChip(
         Text(
             text = labelText,
             style = TextStyle(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = SoraFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontFeatureSettings = "tnum",
                 color = if (!colors.isDark && tintColor == colors.goldMedal) colors.primaryText else tintColor
             ),
@@ -510,9 +523,9 @@ private fun TargetGoalCompactChip(
         Text(
             text = chipText,
             style = TextStyle(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = SoraFontFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontFeatureSettings = "tnum",
                 color = textColor
             ),

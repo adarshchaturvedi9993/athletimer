@@ -45,7 +45,7 @@ import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.SprintDistance
 import com.luckydev.deltarun.domain.model.ThemeMode
 import com.luckydev.deltarun.engine.SprintStartSequenceController
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -249,7 +249,7 @@ private fun MarksPauseStepperRow(
                 Text(
                     text = stringResource(R.string.settings_marks_pause_value_format, pauseSeconds),
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum",
                         color = colors.primaryText
@@ -341,7 +341,7 @@ internal fun SettingsDataManagementSection(
                 Text(
                     text = totalSessionCount.toString(),
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontFeatureSettings = "tnum",
                         color = if (colors.isDark) colors.accent else colors.primaryText
                     ),

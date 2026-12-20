@@ -23,8 +23,11 @@ internal object TemplateGalleryRenderer {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        val displayFont = TemplateDrawingUtils.loadFontSafe(context, R.font.bebas_neue, Typeface.DEFAULT_BOLD)
-        val bodyFont = TemplateDrawingUtils.loadFontSafe(context, R.font.inter, Typeface.DEFAULT)
+        val displayFont = Typeface.create(
+            TemplateDrawingUtils.loadFontSafe(context, R.font.sora, Typeface.DEFAULT_BOLD),
+            Typeface.BOLD
+        )
+        val bodyFont = TemplateDrawingUtils.loadFontSafe(context, R.font.roboto_condensed, Typeface.DEFAULT)
         val bodyBoldFont = Typeface.create(bodyFont, Typeface.BOLD)
         val s = width / 1080f
         val metrics = TemplateDrawingUtils.formatMetrics(context, data, config)

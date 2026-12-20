@@ -40,7 +40,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.AppSettings
 import com.luckydev.deltarun.domain.model.FitnessDashboardUiModel
 import com.luckydev.deltarun.health.HealthConnectUiState
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -189,7 +189,7 @@ fun BodyAndWellnessCard(
                                 settings.dailyHydrationGoalMl
                             ),
                             style = TextStyle(
-                                fontFamily = JetBrainsMonoFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
                                 color = waterAccent,
@@ -385,7 +385,7 @@ private fun VitalTile(
             Text(
                 text = value,
                 style = TextStyle(
-                    fontFamily = JetBrainsMonoFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     fontFeatureSettings = "tnum",

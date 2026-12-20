@@ -47,7 +47,7 @@ import com.luckydev.deltarun.ui.StopwatchUiState
 import com.luckydev.deltarun.ui.TargetPaceStatus
 import com.luckydev.deltarun.ui.components.FullScreenRunMapDialog
 import com.luckydev.deltarun.ui.components.RealisticRunnerCanvas
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import kotlin.math.roundToInt
@@ -147,7 +147,7 @@ internal fun LongRunTelemetryDeck(
                     Text(
                         text = TimeFormatter.formatMetersIntegerPart(gpsTelemetry.exactDistanceCm),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 62.sp,
                             lineHeight = 62.sp,
                             letterSpacing = 1.6.sp,
@@ -162,7 +162,7 @@ internal fun LongRunTelemetryDeck(
                         Text(
                             text = TimeFormatter.formatRemainderCm(gpsTelemetry.exactDistanceCm),
                             style = TextStyle(
-                                fontFamily = BebasNeueFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontSize = 24.sp,
                                 lineHeight = 24.sp,
                                 letterSpacing = 1.sp,

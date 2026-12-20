@@ -58,11 +58,11 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.engine.StartSequencePhase
 import com.luckydev.deltarun.ui.theme.DeltaRunTrackAccent
 import com.luckydev.deltarun.ui.theme.EmeraldSuccess
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.ui.theme.MapHudBorder
 import com.luckydev.deltarun.ui.theme.MapHudGlassDarkStrong
-import com.luckydev.deltarun.ui.theme.PlusJakartaFontFamily
+import com.luckydev.deltarun.ui.theme.RobotoCondensedFontFamily
 
 @Composable
 fun StartSequenceToggleChip(
@@ -128,7 +128,7 @@ fun StartSequenceToggleChip(
             Text(
                 text = label,
                 style = TextStyle(
-                    fontFamily = JetBrainsMonoFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontWeight = if (enabled) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 12.sp,
                     letterSpacing = 0.3.sp,
@@ -225,8 +225,8 @@ fun SprintStartSequenceOverlay(
                             Text(
                                 text = phaseTitle,
                                 style = TextStyle(
-                                    fontFamily = PlusJakartaFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFamily = RobotoCondensedFontFamily,
+                                    fontWeight = FontWeight.Normal,
                                     fontSize = 46.sp,
                                     letterSpacing = 3.sp,
                                     color = accentColor
@@ -270,8 +270,8 @@ fun SprintStartSequenceOverlay(
                     Text(
                         text = stringResource(R.string.start_seq_cancel_cta),
                         style = TextStyle(
-                            fontFamily = PlusJakartaFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = RobotoCondensedFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 18.sp,
                             letterSpacing = 1.5.sp
                         )
@@ -300,8 +300,8 @@ fun SprintStartSequenceOverlay(
                         Text(
                             text = phaseTitle,
                             style = TextStyle(
-                                fontFamily = PlusJakartaFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = RobotoCondensedFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 58.sp,
                                 letterSpacing = 4.sp,
                                 color = accentColor

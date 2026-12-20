@@ -511,8 +511,8 @@ class GpsSensorFusionFilter {
         }
 
         fun computeCoordinateAlpha(accuracyMeters: Float): Double {
-            return (1.0 - ((accuracyMeters - 4f).coerceIn(0f, 20f) / 45.0))
-                .coerceIn(0.55, 0.92)
+            return (1.0 - ((accuracyMeters - 3f).coerceIn(0f, 22f) / 32.0))
+                .coerceIn(0.32, 0.94)
         }
 
         fun filterCoordinates(

@@ -55,7 +55,7 @@ import com.luckydev.deltarun.ui.components.RealisticRunnerCanvas
 import com.luckydev.deltarun.ui.theme.DeltaRunAmberGold
 import com.luckydev.deltarun.ui.theme.DeltaRunTrackAccent
 import com.luckydev.deltarun.ui.theme.EmeraldSuccess
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.RunHudButtonBorder
 import com.luckydev.deltarun.ui.theme.RunHudButtonDark
 import com.luckydev.deltarun.ui.theme.RunHudGpsOffBg
@@ -474,7 +474,7 @@ internal fun RunTrackingDockedTelemetryPanel(
                                             TimeFormatter.formatPace(split.paceSecPerKm)
                                         ),
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontFamily = SoraFontFamily,
                                             fontFeatureSettings = "tnum",
                                             color = Color.White,
                                             fontWeight = FontWeight.SemiBold,
@@ -509,7 +509,7 @@ private fun PrimaryHudColumn(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = SoraFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
                 lineHeight = 26.sp,

@@ -119,11 +119,16 @@ class LocationTrackingClient(
 
     @SuppressLint("MissingPermission")
     private fun startFusedUpdates(passive: Boolean) {
+        val priority = if (passive) {
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        } else {
+            Priority.PRIORITY_HIGH_ACCURACY
+        }
         val intervalMs = if (passive) PASSIVE_INTERVAL_MS else ACTIVE_INTERVAL_MS
         val minIntervalMs = if (passive) PASSIVE_MIN_INTERVAL_MS else ACTIVE_MIN_INTERVAL_MS
         val maxDelayMs = if (passive) PASSIVE_MAX_DELAY_MS else ACTIVE_MAX_DELAY_MS
-        val minDistanceMeters = if (passive) PASSIVE_MIN_DISTANCE_METERS else 0.0f
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
+        val minDistanceMeters = if (passive) PASSIVE_MIN_DISTANCE_METERS else ACTIVE_MIN_DISTANCE_METERS
+        val request = LocationRequest.Builder(priority, intervalMs)
             .setGranularity(Granularity.GRANULARITY_FINE)
             .setMinUpdateIntervalMillis(minIntervalMs)
             .setMaxUpdateDelayMillis(maxDelayMs)
@@ -200,7 +205,7 @@ class LocationTrackingClient(
                 manager.requestLocationUpdates(
                     activeProvider,
                     if (passive) PASSIVE_INTERVAL_MS else ACTIVE_LM_INTERVAL_MS,
-                    if (passive) PASSIVE_MIN_DISTANCE_METERS else 0.0f,
+                    if (passive) PASSIVE_MIN_DISTANCE_METERS else ACTIVE_MIN_DISTANCE_METERS,
                     listener,
                     Looper.getMainLooper()
                 )
@@ -253,13 +258,14 @@ class LocationTrackingClient(
     companion object {
         private const val MAX_CACHED_LOCATION_AGE_NANOS = 2_500_000_000L
         private const val ACTIVE_INTERVAL_MS = 1_000L
-        private const val ACTIVE_MIN_INTERVAL_MS = 500L
-        private const val ACTIVE_MAX_DELAY_MS = 1_000L
-        private const val ACTIVE_LM_INTERVAL_MS = 500L
-        private const val PASSIVE_INTERVAL_MS = 2_500L
-        private const val PASSIVE_MIN_INTERVAL_MS = 1_200L
-        private const val PASSIVE_MAX_DELAY_MS = 3_000L
-        private const val PASSIVE_MIN_DISTANCE_METERS = 1.0f
+        private const val ACTIVE_MIN_INTERVAL_MS = 1_000L
+        private const val ACTIVE_MAX_DELAY_MS = 2_000L
+        private const val ACTIVE_MIN_DISTANCE_METERS = 0.5f
+        private const val ACTIVE_LM_INTERVAL_MS = 1_000L
+        private const val PASSIVE_INTERVAL_MS = 5_000L
+        private const val PASSIVE_MIN_INTERVAL_MS = 3_000L
+        private const val PASSIVE_MAX_DELAY_MS = 8_000L
+        private const val PASSIVE_MIN_DISTANCE_METERS = 5.0f
         const val UNCALIBRATED_ACCURACY_METERS = 999f
 
         fun isValidCoordinate(latitude: Double, longitude: Double): Boolean {

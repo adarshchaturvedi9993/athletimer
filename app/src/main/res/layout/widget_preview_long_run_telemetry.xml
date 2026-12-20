@@ -27,6 +27,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.12"
@@ -50,6 +51,7 @@
                     android:src="@drawable/widget_dot_emerald" />
 
                 <TextView
+                    android:fontFamily="@font/roboto_condensed"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.06"
@@ -62,6 +64,7 @@
         </LinearLayout>
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_maroon"
@@ -102,6 +105,7 @@
                 android:src="@drawable/widget_accent_bar_maroon" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
@@ -113,7 +117,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/sora"
                 android:maxLines="1"
                 android:text="5,420.15 m"
                 android:textColor="#24090E"
@@ -121,6 +125,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="5.42 km"
@@ -148,6 +153,7 @@
                 android:src="@drawable/widget_accent_bar_maroon" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
@@ -159,7 +165,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/sora"
                 android:maxLines="1"
                 android:text="04:12"
                 android:textColor="#24090E"
@@ -167,6 +173,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="/km"
@@ -194,6 +201,7 @@
                 android:src="@drawable/widget_accent_bar_maroon" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
@@ -205,7 +213,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/sora"
                 android:maxLines="1"
                 android:text="22:45"
                 android:textColor="#6E0F1F"
@@ -213,6 +221,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="14.3 km/h"
@@ -230,6 +239,7 @@
         android:orientation="horizontal">
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:layout_width="0dp"
             android:layout_height="38dp"
             android:layout_weight="1"
@@ -242,6 +252,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:layout_marginStart="8dp"

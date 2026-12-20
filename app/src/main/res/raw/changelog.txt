@@ -1,5 +1,6 @@
 ## 7 | v1.0.0
-- Precision 100m, 200m, 400m sprint stopwatch with competition "On your marks, set, go" sequence and volume-button controls.
-- Custom Target Run with configurable distance and time goals, pace feedback, and optional GPS or indoor mode.
-- Outdoor Long Run tracking with GPS and sensor fusion, elevation gain, splits, and downloadable offline terrain maps.
-- Health Connect sync, daily activity widgets, local crash reporting, JSON/CSV/GPX export, and warm-up/cool-down stretch guides.
+- Photorealistic 3D male athlete studio with switchable lighting (Studio, Sunset, Arena), close-up zoom, playback speed, and L/R callouts.
+- Clean Roboto Condensed typography anchored at 28sp weight 400 paired with Sora tabular display readouts.
+- Upgraded Home Quick Workflow strip, 1-tap Warm-Up / Cool-Down & Best PR deck, smooth spring scroll animations, and Scroll-to-Top pill.
+- In-built Release Update Hub with live version status, last-checked history, release notes timeline, and direct APK download progress.
+- Precision 100m, 200m, 400m sprint stopwatch, Outdoor Long Run GPS with offline maps, Health Connect sync, and CSV/GPX/JSON export.

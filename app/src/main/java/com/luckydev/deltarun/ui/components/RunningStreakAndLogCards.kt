@@ -42,7 +42,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.RunningProgressSummary
 import com.luckydev.deltarun.domain.model.TrainingDayEntry
 import com.luckydev.deltarun.domain.model.WeeklyProgressPoint
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.ForestLogGreen
 import com.luckydev.deltarun.ui.theme.ForestLogGreenBright
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
@@ -125,7 +125,7 @@ fun WeeklyStreakCalendarCard(
                                 Text(
                                     text = "$weeks",
                                     style = TextStyle(
-                                        fontFamily = BebasNeueFontFamily,
+                                        fontFamily = SoraFontFamily,
                                         fontSize = 18.sp,
                                         color = if (hasStreak) Color.White else colors.primaryText
                                     )

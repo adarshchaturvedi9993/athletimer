@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.luckydev.deltarun.ui.components.ActiveSide
+import com.luckydev.deltarun.ui.components.StudioLightPreset
 
 @Stable
 internal class GuidedExerciseCoachState(
@@ -30,6 +31,18 @@ internal class GuidedExerciseCoachState(
     var manualCameraYawDeg by mutableFloatStateOf(40f)
 
     var manualSideOverride by mutableStateOf<ActiveSide?>(null)
+        private set
+
+    var playbackSpeed by mutableFloatStateOf(1.0f)
+        private set
+
+    var lightPreset by mutableStateOf(StudioLightPreset.STUDIO)
+        private set
+
+    var showCalloutBadges by mutableStateOf(false)
+        private set
+
+    var isZoomedCloseUp by mutableStateOf(false)
         private set
 
     val exercise: GuidedExercise
@@ -129,6 +142,26 @@ internal class GuidedExerciseCoachState(
     fun setManualYaw(yawDeg: Float) {
         autoOrbit360 = false
         manualCameraYawDeg = yawDeg
+    }
+
+    fun cyclePlaybackSpeed() {
+        playbackSpeed = when {
+            playbackSpeed < 0.9f -> 1.0f
+            playbackSpeed < 1.25f -> 1.5f
+            else -> 0.75f
+        }
+    }
+
+    fun cycleLightPreset() {
+        lightPreset = lightPreset.next()
+    }
+
+    fun toggleCalloutBadges() {
+        showCalloutBadges = !showCalloutBadges
+    }
+
+    fun toggleZoom() {
+        isZoomedCloseUp = !isZoomedCloseUp
     }
 }
 

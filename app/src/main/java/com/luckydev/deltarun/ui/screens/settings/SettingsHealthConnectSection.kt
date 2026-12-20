@@ -36,7 +36,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.health.HealthConnectAvailability
 import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.ui.components.PermissionActionRow
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 @Composable
@@ -290,7 +290,7 @@ private fun HealthMetricPill(
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontFeatureSettings = "tnum",
                     color = colors.primaryText,
                     fontWeight = FontWeight.Bold

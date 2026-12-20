@@ -5,6 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -39,10 +42,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +86,7 @@ import com.luckydev.deltarun.ui.components.FitnessGoalModalSheet
 import com.luckydev.deltarun.ui.components.FitnessTrendChartCard
 import com.luckydev.deltarun.ui.components.PerformancePredictionsCard
 import com.luckydev.deltarun.ui.components.RunningProgress12WeekCard
+import com.luckydev.deltarun.ui.components.ScrollToTopFab
 import com.luckydev.deltarun.ui.components.ShareHighlightStudioDialog
 import com.luckydev.deltarun.ui.components.ShareStatsStudioDialog
 import com.luckydev.deltarun.ui.components.SyncedWorkoutsFeedCard
@@ -88,11 +94,13 @@ import com.luckydev.deltarun.ui.components.WeeklyGoalsAndEffortRow
 import com.luckydev.deltarun.ui.components.WeeklyStreakCalendarCard
 import com.luckydev.deltarun.ui.components.WeeklyTrainingLogCard
 import com.luckydev.deltarun.ui.components.WeightCheckInDialog
+import com.luckydev.deltarun.ui.components.scrollParallaxHeader
 import com.luckydev.deltarun.ui.screens.settings.openInstagramProfile
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun StatsScreen(
@@ -134,6 +142,9 @@ fun StatsScreen(
 ) {
     val colors = LocalDeltaRunColors.current
     val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val showScrollToTop by remember { derivedStateOf { scrollState.value > 460 } }
     val connectOpenError = stringResource(R.string.connect_open_error)
     val numberFmt = remember { NumberFormat.getIntegerInstance(Locale.getDefault()) }
     var showGoalsSheet by remember { mutableStateOf(false) }
@@ -203,13 +214,18 @@ fun StatsScreen(
             modifier = Modifier
                 .widthIn(max = if (isWide) 1040.dp else 620.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
+                .animateContentSize(
+                    animationSpec = if (settings.animationsEnabled) spring(dampingRatio = 0.85f, stiffness = 420f) else snap()
+                )
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. Header with sync badge & quick actions
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scrollParallaxHeader(scrollState, enabled = settings.animationsEnabled),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -621,8 +637,18 @@ fun StatsScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
+
+        ScrollToTopFab(
+            visible = showScrollToTop,
+            animationsEnabled = settings.animationsEnabled,
+            onClick = { scope.launch { scrollState.animateScrollTo(0) } },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 20.dp),
+            testTag = "stats_scroll_top_button"
+        )
     }
 
     val reportDialogOpen = LocalReportRunDialogOpen.current

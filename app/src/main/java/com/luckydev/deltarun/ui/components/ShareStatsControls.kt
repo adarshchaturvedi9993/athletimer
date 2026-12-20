@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.share.HighlightAspectRatio
 import com.luckydev.deltarun.share.HighlightCardTheme
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.ui.theme.ShareSwatchDrone
 import com.luckydev.deltarun.ui.theme.ShareSwatchEditorial
@@ -65,7 +65,7 @@ internal fun ShareStatsTopBar(
             Text(
                 text = stringResource(R.string.share_stats_studio_title),
                 style = TextStyle(
-                    fontFamily = BebasNeueFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontSize = 26.sp,
                     letterSpacing = 1.5.sp,
                     color = colors.primaryText

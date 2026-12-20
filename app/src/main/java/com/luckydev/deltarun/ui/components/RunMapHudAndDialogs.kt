@@ -45,7 +45,7 @@ import com.luckydev.deltarun.map.MapDownloadStatus
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.ui.theme.DeltaRunAmberGold
 import com.luckydev.deltarun.ui.theme.DeltaRunTrackAccent
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.EmeraldSuccess
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.ui.theme.MapHudChipHighlight
@@ -282,7 +282,7 @@ fun MapThemePickerSheet(
                     Text(
                         text = stringResource(R.string.map_layers_picker_title),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 22.sp,
                             letterSpacing = 1.2.sp,
                             color = colors.primaryText

@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.BestEffortEntry
 import com.luckydev.deltarun.domain.model.RunningAchievement
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.ui.theme.SilverMedal
 
@@ -188,7 +188,7 @@ private fun BestEffortRow(entry: BestEffortEntry) {
                 Text(
                     text = entry.badgeCode,
                     style = TextStyle(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
                         fontFeatureSettings = "tnum",
@@ -219,7 +219,7 @@ private fun BestEffortRow(entry: BestEffortEntry) {
         Text(
             text = entry.formattedValue,
             style = TextStyle(
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = SoraFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
                 fontFeatureSettings = "tnum",
@@ -324,7 +324,7 @@ private fun AchievementTile(badge: RunningAchievement) {
             Text(
                 text = if (badge.isUnlocked) stringResource(R.string.perf_badge_unlocked) else badge.currentText,
                 style = TextStyle(
-                    fontFamily = JetBrainsMonoFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontWeight = FontWeight.Medium,
                     color = if (badge.isUnlocked) colors.goldMedal else colors.secondaryText,
                     fontSize = 9.5.sp,

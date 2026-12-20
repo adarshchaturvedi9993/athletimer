@@ -67,8 +67,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.ui.components.DeltaRunAtmosphericCanvas
 import com.luckydev.deltarun.ui.components.GlassPill
 import com.luckydev.deltarun.ui.components.rememberGlassBorderBrush
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -183,7 +182,8 @@ fun GuidedExerciseCoach(
         }
     }
 
-    val cycleDurationMs = if (isCoolDown) 4600 else 3200
+    val baseCycleMs = if (isCoolDown) 4600f else 3200f
+    val cycleDurationMs = (baseCycleMs / state.playbackSpeed.coerceIn(0.5f, 2.0f)).roundToInt()
     val animPhase: Float = if (animationsEnabled && state.isPlaying) {
         val stretchTransition = rememberInfiniteTransition(label = "stretch_anim")
         val anim by stretchTransition.animateFloat(
@@ -303,7 +303,7 @@ fun GuidedExerciseCoach(
                             Text(
                                 text = headerTitle,
                                 style = TextStyle(
-                                    fontFamily = BebasNeueFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     fontSize = headerFontSp,
                                     letterSpacing = 1.4.sp,
                                     color = colors.primaryText
@@ -336,7 +336,7 @@ fun GuidedExerciseCoach(
                                         )
                                     ),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontFamily = SoraFontFamily,
                                         color = colors.secondaryText,
                                         fontWeight = FontWeight.SemiBold,
                                         fontFeatureSettings = "tnum",

@@ -44,7 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.luckydev.deltarun.R
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import java.util.Locale
@@ -202,7 +202,7 @@ fun CustomTargetBuilderCard(
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     color = if (isSelected) colors.onAccent else colors.primaryText,
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
@@ -317,7 +317,7 @@ fun CustomTargetBuilderCard(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontFamily = SoraFontFamily,
                                         color = if (isSelected) colors.onAccent else colors.primaryText,
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
@@ -421,7 +421,7 @@ fun CustomTargetBuilderCard(
                                         TimeFormatter.formatPace(paceSec)
                                     ),
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontFamily = SoraFontFamily,
                                         color = if (isSelected) colors.onAccent else colors.primaryText,
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
@@ -453,7 +453,7 @@ fun CustomTargetBuilderCard(
                                     TimeFormatter.formatSpeedKmh(previewSpeedKmh)
                                 ),
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     color = if (colors.isDark) colors.accent else colors.primaryText,
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"

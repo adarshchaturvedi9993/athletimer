@@ -65,7 +65,7 @@ import com.luckydev.deltarun.health.HealthConnectRationaleActivity
 import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.location.BackgroundPowerHelper
 import com.luckydev.deltarun.location.BackgroundReadinessState
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 
 private data class AppPermissionListItem(
@@ -275,7 +275,7 @@ fun PermissionsScreen(
                     Text(
                         text = stringResource(R.string.permissions_summary_badge, grantedCount, items.size),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontFeatureSettings = "tnum",
                             color = summaryTint,
                             fontWeight = FontWeight.Bold,
@@ -429,7 +429,7 @@ private fun PermissionStatusCard(
                         Text(
                             text = item.permissionNames,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
+                                fontFamily = SoraFontFamily,
                                 color = colors.secondaryAccent,
                                 fontSize = 10.5.sp
                             )

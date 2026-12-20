@@ -36,7 +36,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.GpsRunTelemetry
 import com.luckydev.deltarun.domain.model.StopwatchStatus
 import com.luckydev.deltarun.ui.StopwatchUiState
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.CreamAccent
 import com.luckydev.deltarun.ui.theme.CreamPrimaryText
 import com.luckydev.deltarun.ui.theme.EmeraldBadge
@@ -201,7 +201,7 @@ internal fun StopwatchWidgetMiniPreview(
                     Text(
                         text = TimeFormatter.formatStopwatch(uiState.elapsedMs, showCentiseconds),
                         style = TextStyle(
-                            fontFamily = BebasNeueFontFamily,
+                            fontFamily = SoraFontFamily,
                             fontSize = 30.sp,
                             letterSpacing = 1.5.sp,
                             color = WidgetChampagneText

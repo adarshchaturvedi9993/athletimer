@@ -251,8 +251,8 @@ class GpsDistancePaceCalculator {
         const val ROUTE_POINT_MIN_SPACING_METERS = 3.0
         const val MAX_ROUTE_POINTS = 600
         const val SPLIT_STEP_METERS = 500
-        const val MAX_MICRO_IMU_LEAD_METERS = 1.5
-        const val MAX_PRE_GPS_IMU_LEAD_METERS = 2.2
+        const val MAX_MICRO_IMU_LEAD_METERS = 0.85
+        const val MAX_PRE_GPS_IMU_LEAD_METERS = 1.25
 
         fun haversineMeters(
             lat1: Double,

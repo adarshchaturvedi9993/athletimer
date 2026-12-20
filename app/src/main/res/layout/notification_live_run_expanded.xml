@@ -20,6 +20,7 @@
             android:src="@drawable/notif_dot_live" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/notif_status_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -36,6 +37,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/notif_mode_chip"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -52,7 +54,7 @@
             android:id="@+id/notif_timer_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-black"
+            android:fontFamily="@font/sora"
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
             android:maxLines="1"
@@ -79,6 +81,7 @@
             android:paddingVertical="6dp">
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
@@ -95,7 +98,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-black"
+                android:fontFamily="@font/sora"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -115,6 +118,7 @@
             android:paddingVertical="6dp">
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
@@ -131,7 +135,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-black"
+                android:fontFamily="@font/sora"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -151,6 +155,7 @@
             android:paddingVertical="6dp">
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
@@ -167,7 +172,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-black"
+                android:fontFamily="@font/sora"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -196,6 +201,7 @@
             android:progressDrawable="@drawable/notif_progress_bar" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/notif_progress_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -209,6 +215,7 @@
     </LinearLayout>
 
     <TextView
+        android:fontFamily="@font/roboto_condensed"
         android:id="@+id/notif_biomechanics_footer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

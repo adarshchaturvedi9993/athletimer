@@ -39,7 +39,7 @@ import com.luckydev.deltarun.map.MapDownloadStatus
 import com.luckydev.deltarun.map.MapNetworkState
 import com.luckydev.deltarun.map.OfflineMapUiState
 import com.luckydev.deltarun.map.OfflineRegionSummary
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import java.util.Locale
 
@@ -155,7 +155,7 @@ internal fun SettingsOfflineStatusBlock(
                         stringResource(R.string.settings_map_session_format, offlineMapState.sessionDataText)
                     },
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontFeatureSettings = "tnum",
                         color = colors.accent,
                         fontWeight = FontWeight.Bold,
@@ -173,7 +173,7 @@ internal fun SettingsOfflineStatusBlock(
                         offlineMapState.centerLongitude
                     ),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontFeatureSettings = "tnum",
                         color = colors.secondaryText
                     )

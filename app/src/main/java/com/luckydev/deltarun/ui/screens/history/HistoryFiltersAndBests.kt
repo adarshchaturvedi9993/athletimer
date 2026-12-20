@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.luckydev.deltarun.R
 import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.ui.HistoryFilter
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -165,7 +165,7 @@ internal fun HistoryPersonalBestSection(
                                 stringResource(R.string.dash_placeholder)
                             },
                             style = TextStyle(
-                                fontFamily = JetBrainsMonoFontFamily,
+                                fontFamily = SoraFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 19.sp,
                                 letterSpacing = (-0.3).sp,
@@ -180,7 +180,7 @@ internal fun HistoryPersonalBestSection(
                                     TimeFormatter.formatPace(longestRunSession.avgPaceSecPerKm)
                                 ),
                                 style = TextStyle(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 10.sp,
                                     fontFeatureSettings = "tnum",
@@ -243,7 +243,7 @@ internal fun PersonalBestCard(
                         stringResource(R.string.empty_time_placeholder)
                     },
                     style = TextStyle(
-                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = if (isTight) 15.sp else 17.sp,
                         letterSpacing = (-0.4).sp,

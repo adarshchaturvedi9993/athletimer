@@ -56,7 +56,7 @@ import com.luckydev.deltarun.ui.components.BackgroundRunPermissionsDialog
 import com.luckydev.deltarun.ui.components.LocationDisclosureMode
 import com.luckydev.deltarun.ui.components.LocationPermissionDisclosureDialog
 import com.luckydev.deltarun.ui.components.WidgetUnlockDialog
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.DeltaRunLog
 import com.luckydev.deltarun.widget.DeltaRunWidgetCatalog
@@ -305,7 +305,7 @@ internal fun BoxScope.DeltaRunRootOverlays(
                 Text(
                     text = stringResource(R.string.volume_music_dialog_title),
                     style = TextStyle(
-                        fontFamily = BebasNeueFontFamily,
+                        fontFamily = SoraFontFamily,
                         fontSize = 21.sp,
                         letterSpacing = 1.sp,
                         color = colors.primaryText

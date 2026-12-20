@@ -53,7 +53,7 @@ import com.luckydev.deltarun.R
 import com.luckydev.deltarun.config.LocalFeatureFlagsProvider
 import com.luckydev.deltarun.domain.model.RoutePoint
 import com.luckydev.deltarun.map.OfflineMapUiState
-import com.luckydev.deltarun.ui.theme.BebasNeueFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 import kotlin.math.roundToInt
@@ -118,7 +118,7 @@ fun FullScreenRunMapDialog(
                             Text(
                                 text = stringResource(R.string.map_hud_drone_title),
                                 style = TextStyle(
-                                    fontFamily = BebasNeueFontFamily,
+                                    fontFamily = SoraFontFamily,
                                     fontSize = 22.sp,
                                     letterSpacing = 1.3.sp,
                                     color = colors.primaryText

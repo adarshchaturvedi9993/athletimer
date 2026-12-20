@@ -392,7 +392,16 @@ class GpsRunTracker {
             }
             fusionFilter.lastStationaryCheckTsMs = sample.timestampMs
 
-            if (stepMeters >= minMovementThreshold) {
+            val hasRecentStepForFix = fusionFilter.lastStepTimestampMs > 0L &&
+                (sample.timestampMs - fusionFilter.lastStepTimestampMs) <= 2500L
+            val hasDopplerMotion = (reportedSpeed ?: 0f) >= 0.8f
+            val effectiveThreshold = if (sample.accuracyMeters > 12f && !hasDopplerMotion && !hasRecentStepForFix) {
+                maxOf(minMovementThreshold, sample.accuracyMeters * 0.65)
+            } else {
+                minMovementThreshold
+            }
+
+            if (stepMeters >= effectiveThreshold) {
                 fusionFilter.calibrateStride(stepMeters)
                 distanceCalculator.addAcceptedGpsStep(stepMeters)
 

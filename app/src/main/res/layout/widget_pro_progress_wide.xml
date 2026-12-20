@@ -22,6 +22,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:id="@+id/widget_wide_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -34,6 +35,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:id="@+id/widget_wide_subtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -47,6 +49,7 @@
         </LinearLayout>
 
         <Button
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_wide_btn_secondary"
             android:layout_width="wrap_content"
             android:layout_height="32dp"
@@ -62,6 +65,7 @@
             android:visibility="gone" />
 
         <Button
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_wide_btn_primary"
             android:layout_width="wrap_content"
             android:layout_height="32dp"
@@ -89,7 +93,7 @@
             android:id="@+id/widget_wide_hero_value"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-condensed"
+            android:fontFamily="@font/sora"
             android:maxLines="1"
             android:text="0.0 km"
             android:textColor="#24090E"
@@ -97,6 +101,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_wide_hero_target"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -110,6 +115,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_wide_percent_pill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -144,6 +150,7 @@
         android:orientation="horizontal">
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_day_0"
             android:layout_width="0dp"
             android:layout_height="24dp"
@@ -157,6 +164,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_day_1"
             android:layout_width="0dp"
             android:layout_height="24dp"
@@ -170,6 +178,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_day_2"
             android:layout_width="0dp"
             android:layout_height="24dp"
@@ -183,6 +192,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_day_3"
             android:layout_width="0dp"
             android:layout_height="24dp"
@@ -196,6 +206,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_day_4"
             android:layout_width="0dp"
             android:layout_height="24dp"
@@ -209,6 +220,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_day_5"
             android:layout_width="0dp"
             android:layout_height="24dp"
@@ -222,6 +234,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:id="@+id/widget_day_6"
             android:layout_width="0dp"
             android:layout_height="24dp"
@@ -235,6 +248,7 @@
     </LinearLayout>
 
     <TextView
+        android:fontFamily="@font/roboto_condensed"
         android:id="@+id/widget_wide_footer_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

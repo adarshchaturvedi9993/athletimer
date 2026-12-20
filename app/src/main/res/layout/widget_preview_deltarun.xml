@@ -27,6 +27,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:fontFamily="@font/roboto_condensed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.14"
@@ -50,6 +51,7 @@
                     android:src="@drawable/widget_dot_emerald" />
 
                 <TextView
+                    android:fontFamily="@font/roboto_condensed"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.09"
@@ -62,6 +64,7 @@
         </LinearLayout>
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_maroon"
@@ -87,6 +90,7 @@
         android:paddingVertical="4dp">
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:letterSpacing="0.16"
@@ -98,7 +102,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-condensed"
+            android:fontFamily="@font/sora"
             android:letterSpacing="0.04"
             android:text="00:11.24"
             android:textColor="#F8ECD9"
@@ -114,6 +118,7 @@
         android:orientation="horizontal">
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:layout_width="0dp"
             android:layout_height="38dp"
             android:layout_weight="1"
@@ -126,6 +131,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="@font/roboto_condensed"
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:layout_marginStart="8dp"

@@ -23,66 +23,52 @@ internal fun DrawScope.drawPhotorealLeg(
     shoeAccent: Color,
     facingSign: Float = 1f,
     profileTurn: Float = 0.6f,
-    isLeftLeg: Boolean = false
+    isLeftLeg: Boolean = false,
+    lightPreset: StudioLightPreset = StudioLightPreset.STUDIO
 ) {
+    if (unit <= 0.5f) return
     val u = unit * limbScale
     val skin = HumanAnatomyGeometry.computeLimbSkinPalette(limbDepth)
     val lateralSide = if (isLeftLeg) 1f else -1f
     val thighFrontSign = HumanAnatomyGeometry.computeLimbSideSign(hip, knee, facingSign, profileTurn, lateralSide)
     val shinFrontSign = HumanAnatomyGeometry.computeLimbSideSign(knee, ankle, facingSign, profileTurn, lateralSide)
 
-    val shortsEnd = Offset(
-        hip.x + (knee.x - hip.x) * 0.48f,
-        hip.y + (knee.y - hip.y) * 0.48f
-    )
-
-    // Subtle localized subsurface highlight along active leg muscles
-    if (isHighlighted) {
-        val midCalf = Offset(
-            knee.x + (ankle.x - knee.x) * 0.34f,
-            knee.y + (ankle.y - knee.y) * 0.34f
-        )
-        drawCircle(
-            brush = safeRadialBrush(
-                colors = listOf(highlightColor.copy(alpha = 0.14f), Color.Transparent),
-                center = shortsEnd,
-                radius = u * 0.24f
-            ),
-            radius = u * 0.24f,
-            center = shortsEnd
-        )
-        drawCircle(
-            brush = safeRadialBrush(
-                colors = listOf(highlightColor.copy(alpha = 0.14f), Color.Transparent),
-                center = midCalf,
-                radius = u * 0.20f
-            ),
-            radius = u * 0.20f,
-            center = midCalf
+    val tightsLight = blendColor(HumanAnatomyPalette.ShortsHighlight.scaleLum(skin.depthLum), lightPreset.keyTint, 0.14f)
+    val tightsMid = HumanAnatomyPalette.ShortsMid.scaleLum(skin.depthLum)
+    val tightsShadow = HumanAnatomyPalette.ShortsShadow.scaleLum(skin.depthLum)
+    val tightsDeep = HumanAnatomyPalette.ShortsShadow.scaleLum(skin.depthLum * 0.70f)
+    val tightsRim = if (isHighlighted) {
+        highlightColor.copy(alpha = 0.48f)
+    } else {
+        blendColor(
+            HumanAnatomyPalette.ShortsHighlight.scaleLum((skin.depthLum * 1.16f).coerceIn(0.86f, 1.22f)),
+            lightPreset.rimTint,
+            0.34f
         )
     }
 
-    // 1. Lower thigh: quadriceps rectus femoris & vastus medialis sweep tapering into knee
+    // 1. Sculpted Male Thigh in Fitted 3D Slate-Grey Compression Tights (hip -> knee)
     drawAnatomicalLimbSegment(
         path = path,
-        start = shortsEnd,
+        start = hip,
         end = knee,
-        frontStartR = u * 0.156f,
-        frontMidR = u * 0.144f,
+        frontStartR = u * 0.172f,
+        frontMidR = u * 0.156f,
         frontEndR = u * 0.098f,
-        frontMidRatio = 0.38f,
-        backStartR = u * 0.140f,
-        backMidR = u * 0.124f,
+        frontMidRatio = 0.44f,
+        backStartR = u * 0.164f,
+        backMidR = u * 0.138f,
         backEndR = u * 0.094f,
-        backMidRatio = 0.46f,
+        backMidRatio = 0.48f,
         frontSideSign = thighFrontSign,
-        lightColor = skin.light,
-        midColor = skin.mid,
-        shadowColor = skin.shadow,
+        lightColor = tightsLight,
+        midColor = tightsMid,
+        shadowColor = tightsShadow,
         rimHighlight = skin.isNearLayer,
-        rimColor = skin.highlight,
-        deepShadowColor = skin.deepShadow,
-        subsurfaceColor = skin.subsurfaceWarm
+        rimColor = tightsRim,
+        deepShadowColor = tightsDeep,
+        subsurfaceColor = tightsMid.scaleLum(0.95f),
+        lightPreset = lightPreset
     )
 
     val thighDx = knee.x - hip.x
@@ -90,91 +76,79 @@ internal fun DrawScope.drawPhotorealLeg(
     val thighLen = sqrt(thighDx * thighDx + thighDy * thighDy).coerceAtLeast(1f)
     val thighNx = -thighDy / thighLen
     val thighNy = thighDx / thighLen
+    val thighLightSign = if (thighNx * HumanAnatomyGeometry.STUDIO_LIGHT_X + thighNy * HumanAnatomyGeometry.STUDIO_LIGHT_Y >= 0f) 1f else -1f
 
-    // Vastus medialis teardrop fullness & soft quad shadow (replaces flat line)
-    val vastusCenter = Offset(
-        knee.x - thighDx * 0.17f + thighNx * thighFrontSign * u * 0.044f,
-        knee.y - thighDy * 0.17f + thighNy * thighFrontSign * u * 0.044f
+    // Smooth organic quadriceps musculature (rectus femoris sweep + vastus medialis teardrop + IT-band shadow)
+    val rectusCenter = Offset(
+        hip.x + thighDx * 0.46f + thighNx * thighLightSign * u * 0.038f,
+        hip.y + thighDy * 0.46f + thighNy * thighLightSign * u * 0.038f
     )
     drawCircle(
         brush = safeRadialBrush(
-            colors = listOf(skin.highlight.copy(alpha = 0.34f), skin.light.copy(alpha = 0.12f), Color.Transparent),
-            center = vastusCenter,
+            colors = listOf(tightsLight.scaleLum(1.16f).copy(alpha = 0.30f), Color.Transparent),
+            center = rectusCenter,
+            radius = u * 0.155f
+        ),
+        radius = u * 0.155f,
+        center = rectusCenter
+    )
+    val vmoCenter = Offset(
+        hip.x + thighDx * 0.78f - thighNx * lateralSide * u * 0.030f,
+        hip.y + thighDy * 0.78f - thighNy * lateralSide * u * 0.030f
+    )
+    drawCircle(
+        brush = safeRadialBrush(
+            colors = listOf(tightsLight.copy(alpha = 0.22f), Color.Transparent),
+            center = vmoCenter,
             radius = u * 0.088f
         ),
         radius = u * 0.088f,
-        center = vastusCenter
+        center = vmoCenter
     )
-    // Ambient cast shadow under compression shorts cuff onto thigh skin
-    drawCircle(
-        brush = safeRadialBrush(
-            colors = listOf(skin.deepShadow.copy(alpha = 0.32f), Color.Transparent),
-            center = Offset(shortsEnd.x + thighDx * 0.04f, shortsEnd.y + thighDy * 0.04f),
-            radius = u * 0.14f
+    // Continuous subtle athletic flatlock seam along lateral thigh
+    drawLine(
+        brush = safeLinearBrush(
+            colors = listOf(
+                Color.Transparent,
+                tightsDeep.copy(alpha = 0.34f),
+                tightsDeep.copy(alpha = 0.28f),
+                Color.Transparent
+            ),
+            start = hip,
+            end = knee
         ),
-        radius = u * 0.14f,
-        center = Offset(shortsEnd.x + thighDx * 0.04f, shortsEnd.y + thighDy * 0.04f)
+        start = Offset(hip.x + thighNx * lateralSide * u * 0.105f, hip.y + thighNy * lateralSide * u * 0.105f),
+        end = Offset(knee.x + thighNx * lateralSide * u * 0.072f, knee.y + thighNy * lateralSide * u * 0.072f),
+        strokeWidth = (u * 0.008f).coerceAtLeast(0.6f),
+        cap = StrokeCap.Round
     )
 
-    // 2. Compression shorts thigh sleeve with contoured cuff hem
-    drawAnatomicalLimbSegment(
-        path = path,
-        start = hip,
-        end = shortsEnd,
-        frontStartR = u * 0.178f,
-        frontMidR = u * 0.168f,
-        frontEndR = u * 0.148f,
-        frontMidRatio = 0.46f,
-        backStartR = u * 0.172f,
-        backMidR = u * 0.156f,
-        backEndR = u * 0.138f,
-        backMidRatio = 0.50f,
-        frontSideSign = thighFrontSign,
-        lightColor = HumanAnatomyPalette.ShortsHighlight.scaleLum(skin.depthLum),
-        midColor = HumanAnatomyPalette.ShortsMid.scaleLum(skin.depthLum),
-        shadowColor = HumanAnatomyPalette.ShortsShadow,
-        rimHighlight = skin.isNearLayer,
-        rimColor = if (isHighlighted) highlightColor.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.14f),
-        subsurfaceColor = HumanAnatomyPalette.ShortsMid.scaleLum(skin.depthLum)
-    )
-    // Curved shorts cuff rim (subtle perspective curve instead of rigid straight bar)
-    val cuffL = Offset(shortsEnd.x - thighNx * u * 0.138f, shortsEnd.y - thighNy * u * 0.138f)
-    val cuffR = Offset(shortsEnd.x + thighNx * u * 0.144f, shortsEnd.y + thighNy * u * 0.144f)
-    val cuffMid = Offset(shortsEnd.x + thighDx * 0.025f, shortsEnd.y + thighDy * 0.025f)
-    path.reset()
-    path.moveTo(cuffL.x, cuffL.y)
-    path.quadraticTo(cuffMid.x, cuffMid.y, cuffR.x, cuffR.y)
-    drawPath(
-        path = path,
-        color = if (isHighlighted) highlightColor.copy(alpha = 0.52f) else Color.Black.copy(alpha = 0.36f),
-        style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
-    )
-
-    // 3. Lower leg: anterior tibial shin vs sculpted gastrocnemius calf tapering into Achilles
+    // 2. Sculpted Male Lower Leg in Compression Tights (knee -> ankle cuff)
     val sockTop = Offset(
-        knee.x + (ankle.x - knee.x) * 0.78f,
-        knee.y + (ankle.y - knee.y) * 0.78f
+        knee.x + (ankle.x - knee.x) * 0.86f,
+        knee.y + (ankle.y - knee.y) * 0.86f
     )
     drawAnatomicalLimbSegment(
         path = path,
         start = knee,
         end = sockTop,
-        frontStartR = u * 0.096f,
-        frontMidR = u * 0.090f,
-        frontEndR = u * 0.063f,
-        frontMidRatio = 0.42f,
+        frontStartR = u * 0.098f,
+        frontMidR = u * 0.092f,
+        frontEndR = u * 0.062f,
+        frontMidRatio = 0.40f,
         backStartR = u * 0.102f,
-        backMidR = u * 0.144f,
-        backEndR = u * 0.065f,
+        backMidR = u * 0.140f,
+        backEndR = u * 0.064f,
         backMidRatio = 0.28f,
         frontSideSign = shinFrontSign,
-        lightColor = skin.light,
-        midColor = skin.mid,
-        shadowColor = skin.shadow,
+        lightColor = tightsLight,
+        midColor = tightsMid,
+        shadowColor = tightsShadow,
         rimHighlight = skin.isNearLayer,
-        rimColor = skin.highlight,
-        deepShadowColor = skin.deepShadow,
-        subsurfaceColor = skin.subsurfaceWarm
+        rimColor = tightsRim,
+        deepShadowColor = tightsDeep,
+        subsurfaceColor = tightsMid.scaleLum(0.94f),
+        lightPreset = lightPreset
     )
 
     val shinDx = ankle.x - knee.x
@@ -182,92 +156,160 @@ internal fun DrawScope.drawPhotorealLeg(
     val shinLen = sqrt(shinDx * shinDx + shinDy * shinDy).coerceAtLeast(1f)
     val shinNx = -shinDy / shinLen
     val shinNy = shinDx / shinLen
+    val shinLightSign = if (shinNx * HumanAnatomyGeometry.STUDIO_LIGHT_X + shinNy * HumanAnatomyGeometry.STUDIO_LIGHT_Y >= 0f) 1f else -1f
 
-    // Gastrocnemius muscle shadow & popliteal crease behind bent knee
-    val calfCenter = Offset(
-        knee.x + shinDx * 0.28f - shinNx * shinFrontSign * u * 0.048f,
-        knee.y + shinDy * 0.28f - shinNy * shinFrontSign * u * 0.048f
-    )
-    drawCircle(
-        brush = safeRadialBrush(
-            colors = listOf(skin.shadow.copy(alpha = 0.26f), Color.Transparent),
-            center = calfCenter,
-            radius = u * 0.105f
-        ),
-        radius = u * 0.105f,
-        center = calfCenter
-    )
-    // Posterior knee (popliteal crease) occlusion shadow
-    val popliteal = Offset(
-        knee.x - shinNx * shinFrontSign * u * 0.052f,
-        knee.y - shinNy * shinFrontSign * u * 0.052f
-    )
-    drawCircle(
-        brush = safeRadialBrush(
-            colors = listOf(skin.deepShadow.copy(alpha = 0.30f), Color.Transparent),
-            center = popliteal,
-            radius = u * 0.075f
-        ),
-        radius = u * 0.075f,
-        center = popliteal
-    )
-
-    // Subtle patella facet light & infrapatellar tendon recess (blended softly, no floating circular knee)
+    // Realistic patella bone highlight + soft horizontal knee flexion creases + deep popliteal crease behind knee
     val patellaCenter = Offset(
-        knee.x + shinNx * shinFrontSign * u * 0.022f * profileTurn,
-        knee.y - u * 0.010f
+        knee.x + shinNx * shinFrontSign * u * 0.028f,
+        knee.y + shinNy * shinFrontSign * u * 0.028f
     )
     drawCircle(
         brush = safeRadialBrush(
-            colors = listOf(skin.highlight.copy(alpha = 0.34f), skin.light.copy(alpha = 0.10f), Color.Transparent),
+            colors = listOf(tightsLight.scaleLum(1.18f).copy(alpha = 0.30f), Color.Transparent),
             center = patellaCenter,
             radius = u * 0.068f
         ),
         radius = u * 0.068f,
         center = patellaCenter
     )
+    // Soft knee shadow creases (front & popliteal back)
+    val poplitealC = Offset(
+        knee.x - shinNx * shinFrontSign * u * 0.056f,
+        knee.y - shinNy * shinFrontSign * u * 0.056f
+    )
     drawCircle(
         brush = safeRadialBrush(
-            colors = listOf(skin.shadow.copy(alpha = 0.22f), Color.Transparent),
-            center = Offset(patellaCenter.x, patellaCenter.y + u * 0.042f),
-            radius = u * 0.046f
+            colors = listOf(tightsDeep.copy(alpha = 0.36f), Color.Transparent),
+            center = poplitealC,
+            radius = u * 0.064f
         ),
-        radius = u * 0.046f,
-        center = Offset(patellaCenter.x, patellaCenter.y + u * 0.042f)
+        radius = u * 0.064f,
+        center = poplitealC
+    )
+    listOf(-0.026f, 0.024f).forEach { off ->
+        val cy = knee.y + u * off
+        drawLine(
+            brush = safeLinearBrush(
+                colors = listOf(Color.Transparent, tightsDeep.copy(alpha = 0.24f), Color.Transparent),
+                start = Offset(knee.x - shinNx * u * 0.068f, cy),
+                end = Offset(knee.x + shinNx * u * 0.068f, cy)
+            ),
+            start = Offset(knee.x - shinNx * u * 0.062f, cy),
+            end = Offset(knee.x + shinNx * u * 0.062f, cy),
+            strokeWidth = (u * 0.008f).coerceAtLeast(0.6f),
+            cap = StrokeCap.Round
+        )
+    }
+
+    // Twin gastrocnemius medial/lateral calf belly split & ankle malleolus bone bump
+    val calfCenter = Offset(
+        knee.x + shinDx * 0.30f + shinNx * shinLightSign * u * 0.028f,
+        knee.y + shinDy * 0.30f + shinNy * shinLightSign * u * 0.028f
+    )
+    drawCircle(
+        brush = safeRadialBrush(
+            colors = listOf(tightsLight.copy(alpha = 0.30f), Color.Transparent),
+            center = calfCenter,
+            radius = u * 0.115f
+        ),
+        radius = u * 0.115f,
+        center = calfCenter
+    )
+    // Subtle groove splitting twin calf heads
+    drawLine(
+        brush = safeLinearBrush(
+            colors = listOf(Color.Transparent, tightsDeep.copy(alpha = 0.24f), Color.Transparent),
+            start = Offset(knee.x + shinDx * 0.18f, knee.y + shinDy * 0.18f),
+            end = Offset(knee.x + shinDx * 0.56f, knee.y + shinDy * 0.56f)
+        ),
+        start = Offset(knee.x + shinDx * 0.20f - shinNx * shinFrontSign * u * 0.028f, knee.y + shinDy * 0.20f - shinNy * shinFrontSign * u * 0.028f),
+        end = Offset(knee.x + shinDx * 0.52f - shinNx * shinFrontSign * u * 0.016f, knee.y + shinDy * 0.52f - shinNy * shinFrontSign * u * 0.016f),
+        strokeWidth = (u * 0.008f).coerceAtLeast(0.6f),
+        cap = StrokeCap.Round
+    )
+    // Ankle malleolus highlight bump
+    drawCircle(
+        color = tightsLight.copy(alpha = 0.34f),
+        radius = (u * 0.014f).coerceAtLeast(0.9f),
+        center = Offset(sockTop.x + shinNx * lateralSide * u * 0.044f, sockTop.y + shinNy * lateralSide * u * 0.044f)
+    )
+    // Continuous flatlock seam continuing down calf to ankle cuff + elastane micro-sheen
+    drawLine(
+        brush = safeLinearBrush(
+            colors = listOf(
+                Color.Transparent,
+                tightsDeep.copy(alpha = 0.30f),
+                Color.Transparent
+            ),
+            start = knee,
+            end = sockTop
+        ),
+        start = Offset(knee.x + shinNx * lateralSide * u * 0.072f, knee.y + shinNy * lateralSide * u * 0.072f),
+        end = Offset(sockTop.x + shinNx * lateralSide * u * 0.048f, sockTop.y + shinNy * lateralSide * u * 0.048f),
+        strokeWidth = (u * 0.007f).coerceAtLeast(0.55f),
+        cap = StrokeCap.Round
     )
 
-    // 4. Athletic crew sock bridge with curved knit cuff & soft cuff shadow
+    // Subtle localized target-muscle glow on quad / calf when active in warm-up or cool-down
+    if (isHighlighted) {
+        val midThigh = Offset(hip.x + thighDx * 0.52f, hip.y + thighDy * 0.52f)
+        val midCalf = Offset(knee.x + shinDx * 0.34f, knee.y + shinDy * 0.34f)
+        drawCircle(
+            brush = safeRadialBrush(
+                colors = listOf(highlightColor.copy(alpha = 0.20f), Color.Transparent),
+                center = midThigh,
+                radius = u * 0.22f
+            ),
+            radius = u * 0.22f,
+            center = midThigh
+        )
+        drawCircle(
+            brush = safeRadialBrush(
+                colors = listOf(highlightColor.copy(alpha = 0.20f), Color.Transparent),
+                center = midCalf,
+                radius = u * 0.19f
+            ),
+            radius = u * 0.19f,
+            center = midCalf
+        )
+    }
+
+    // 3. Low-Cut Dark Athletic Ankle Sock Collar with soft cuff occlusion
     drawAnatomicalLimbSegment(
         path = path,
         start = sockTop,
         end = ankle,
-        frontStartR = u * 0.066f,
-        frontMidR = u * 0.063f,
-        frontEndR = u * 0.060f,
+        frontStartR = u * 0.064f,
+        frontMidR = u * 0.062f,
+        frontEndR = u * 0.058f,
         frontMidRatio = 0.5f,
-        backStartR = u * 0.068f,
-        backMidR = u * 0.065f,
-        backEndR = u * 0.062f,
+        backStartR = u * 0.066f,
+        backMidR = u * 0.064f,
+        backEndR = u * 0.060f,
         backMidRatio = 0.5f,
         frontSideSign = shinFrontSign,
-        lightColor = HumanAnatomyPalette.SockWhite.scaleLum(skin.depthLum),
-        midColor = HumanAnatomyPalette.SockShadow.scaleLum(skin.depthLum),
-        shadowColor = HumanAnatomyPalette.SockShadow.scaleLum(skin.depthLum * 0.84f),
-        subsurfaceColor = HumanAnatomyPalette.SockShadow.scaleLum(skin.depthLum)
+        lightColor = HumanAnatomyPalette.SingletMid.scaleLum(skin.depthLum),
+        midColor = HumanAnatomyPalette.SingletShadow.scaleLum(skin.depthLum),
+        shadowColor = HumanAnatomyPalette.ShoeOutsoleDark,
+        subsurfaceColor = HumanAnatomyPalette.SingletShadow
     )
-    val sockL = Offset(sockTop.x - shinNx * u * 0.060f, sockTop.y - shinNy * u * 0.060f)
-    val sockR = Offset(sockTop.x + shinNx * u * 0.060f, sockTop.y + shinNy * u * 0.060f)
-    val sockMid = Offset(sockTop.x + shinDx * 0.018f, sockTop.y + shinDy * 0.018f)
-    path.reset()
-    path.moveTo(sockL.x, sockL.y)
-    path.quadraticTo(sockMid.x, sockMid.y, sockR.x, sockR.y)
-    drawPath(
-        path = path,
-        color = shoeAccent.copy(alpha = 0.64f),
-        style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+    // Soft ambient occlusion band where tights hem meets sock collar
+    drawLine(
+        color = tightsDeep.copy(alpha = 0.55f),
+        start = Offset(sockTop.x - shinNx * u * 0.060f, sockTop.y - shinNy * u * 0.060f),
+        end = Offset(sockTop.x + shinNx * u * 0.060f, sockTop.y + shinNy * u * 0.060f),
+        strokeWidth = (u * 0.012f).coerceAtLeast(0.8f),
+        cap = StrokeCap.Round
     )
 
-    // 5. Realistic 3D Running Shoe
+    // 4. Sculpted 3D Navy & Vibrant Orange Running Sneaker
+    val resolvedShoeAccent = if (isHighlighted) {
+        highlightColor
+    } else if (shoeAccent.luminanceApprox() > 0.25f) {
+        HumanAnatomyPalette.ShoeAccentOrange
+    } else {
+        HumanAnatomyPalette.ShoeAccentOrange
+    }
     drawPhotorealSneaker(
         path = path,
         ankle = ankle,
@@ -276,7 +318,8 @@ internal fun DrawScope.drawPhotorealLeg(
         isNearLayer = skin.isNearLayer,
         isHighlighted = isHighlighted,
         shoeUpper = HumanAnatomyPalette.SingletMid.scaleLum(skin.depthLum),
-        accentTrim = if (isHighlighted) highlightColor else shoeAccent
+        accentTrim = resolvedShoeAccent,
+        lightPreset = lightPreset
     )
 }
 
@@ -292,8 +335,10 @@ internal fun DrawScope.drawPhotorealArm(
     highlightColor: Color,
     facingSign: Float = 1f,
     profileTurn: Float = 0.6f,
-    isLeftArm: Boolean = false
+    isLeftArm: Boolean = false,
+    lightPreset: StudioLightPreset = StudioLightPreset.STUDIO
 ) {
+    if (unit <= 0.5f) return
     val u = unit * limbScale
     val skin = HumanAnatomyGeometry.computeLimbSkinPalette(limbDepth)
     val lateralSide = if (isLeftArm) 1f else -1f
@@ -303,7 +348,7 @@ internal fun DrawScope.drawPhotorealArm(
     if (isHighlighted) {
         drawCircle(
             brush = safeRadialBrush(
-                colors = listOf(highlightColor.copy(alpha = 0.14f), Color.Transparent),
+                colors = listOf(highlightColor.copy(alpha = 0.16f), Color.Transparent),
                 center = Offset((shoulder.x + elbow.x) * 0.5f, (shoulder.y + elbow.y) * 0.5f),
                 radius = u * 0.16f
             ),
@@ -312,17 +357,17 @@ internal fun DrawScope.drawPhotorealArm(
         )
     }
 
-    // 1. Deltoid teardrop shoulder -> sculpted bicep / tricep -> elbow
+    // 1. Sculpted Male Deltoid Shoulder Cap -> Defined Bicep / Tricep -> Elbow
     drawAnatomicalLimbSegment(
         path = path,
         start = shoulder,
         end = elbow,
-        frontStartR = u * 0.114f,
-        frontMidR = u * 0.098f,
+        frontStartR = u * 0.118f,
+        frontMidR = u * 0.100f,
         frontEndR = u * 0.072f,
         frontMidRatio = 0.36f,
-        backStartR = u * 0.104f,
-        backMidR = u * 0.092f,
+        backStartR = u * 0.108f,
+        backMidR = u * 0.094f,
         backEndR = u * 0.068f,
         backMidRatio = 0.45f,
         frontSideSign = upperFrontSign,
@@ -332,31 +377,54 @@ internal fun DrawScope.drawPhotorealArm(
         rimHighlight = skin.isNearLayer,
         rimColor = skin.highlight,
         deepShadowColor = skin.deepShadow,
-        subsurfaceColor = skin.subsurfaceWarm
+        subsurfaceColor = skin.subsurfaceWarm,
+        lightPreset = lightPreset
     )
 
-    // Deltoid shoulder fullness highlight (blends smoothly without round sticker seam)
+    val uDx = elbow.x - shoulder.x
+    val uDy = elbow.y - shoulder.y
+    val uLen = sqrt(uDx * uDx + uDy * uDy).coerceAtLeast(1f)
+    val uNx = -uDy / uLen
+    val uNy = uDx / uLen
+    val uLightSign = if (uNx * HumanAnatomyGeometry.STUDIO_LIGHT_X + uNy * HumanAnatomyGeometry.STUDIO_LIGHT_Y >= 0f) 1f else -1f
+
+    // Smooth rounded anterior/lateral deltoid cap + soft deltoid groove AO
+    val deltCenter = Offset(
+        shoulder.x + uDx * 0.12f + uNx * uLightSign * u * 0.036f,
+        shoulder.y + uDy * 0.12f + uNy * uLightSign * u * 0.036f
+    )
     drawCircle(
         brush = safeRadialBrush(
-            colors = listOf(skin.highlight.copy(alpha = 0.28f), skin.light.copy(alpha = 0.10f), Color.Transparent),
-            center = Offset(shoulder.x + upperFrontSign * u * 0.016f, shoulder.y - u * 0.016f),
-            radius = u * 0.102f
+            colors = listOf(skin.highlight.copy(alpha = 0.32f), Color.Transparent),
+            center = deltCenter,
+            radius = u * 0.118f
         ),
-        radius = u * 0.102f,
-        center = shoulder
+        radius = u * 0.118f,
+        center = deltCenter
+    )
+    // Soft deltoid insertion shadow groove separating shoulder cap from bicep/tricep
+    val deltGroove = Offset(shoulder.x + uDx * 0.36f, shoulder.y + uDy * 0.36f)
+    drawCircle(
+        brush = safeRadialBrush(
+            colors = listOf(skin.deepShadow.copy(alpha = 0.22f), Color.Transparent),
+            center = Offset(deltGroove.x - uNx * uLightSign * u * 0.034f, deltGroove.y - uNy * uLightSign * u * 0.034f),
+            radius = u * 0.072f
+        ),
+        radius = u * 0.072f,
+        center = Offset(deltGroove.x - uNx * uLightSign * u * 0.034f, deltGroove.y - uNy * uLightSign * u * 0.034f)
     )
 
-    // 2. Forearm: brachioradialis fullness tapering smoothly into wrist
+    // 2. Muscular Male Forearm tapering cleanly into wrist
     drawAnatomicalLimbSegment(
         path = path,
         start = elbow,
         end = hand,
         frontStartR = u * 0.072f,
-        frontMidR = u * 0.083f,
+        frontMidR = u * 0.084f,
         frontEndR = u * 0.046f,
         frontMidRatio = 0.26f,
         backStartR = u * 0.068f,
-        backMidR = u * 0.073f,
+        backMidR = u * 0.074f,
         backEndR = u * 0.044f,
         backMidRatio = 0.32f,
         frontSideSign = foreFrontSign,
@@ -366,34 +434,80 @@ internal fun DrawScope.drawPhotorealArm(
         rimHighlight = skin.isNearLayer,
         rimColor = skin.highlight,
         deepShadowColor = skin.deepShadow,
-        subsurfaceColor = skin.subsurfaceWarm
+        subsurfaceColor = skin.subsurfaceWarm,
+        lightPreset = lightPreset
     )
 
-    // Antecubital elbow crease shadow
+    val fDx = hand.x - elbow.x
+    val fDy = hand.y - elbow.y
+    val fLen = sqrt(fDx * fDx + fDy * fDy).coerceAtLeast(1f)
+    val fx = fDx / fLen
+    val fy = fDy / fLen
+    val fNx = -fy
+    val fNy = fx
+    val fLightSign = if (fNx * HumanAnatomyGeometry.STUDIO_LIGHT_X + fNy * HumanAnatomyGeometry.STUDIO_LIGHT_Y >= 0f) 1f else -1f
+
+    // Antecubital crease AO inside elbow + subtle olecranon bone highlight
     drawCircle(
         brush = safeRadialBrush(
-            colors = listOf(skin.shadow.copy(alpha = 0.26f), Color.Transparent),
-            center = elbow,
-            radius = u * 0.048f
+            colors = listOf(skin.deepShadow.copy(alpha = 0.26f), Color.Transparent),
+            center = Offset(elbow.x + fNx * foreFrontSign * u * 0.024f, elbow.y + fNy * foreFrontSign * u * 0.024f),
+            radius = u * 0.056f
         ),
-        radius = u * 0.048f,
-        center = elbow
+        radius = u * 0.056f,
+        center = Offset(elbow.x + fNx * foreFrontSign * u * 0.024f, elbow.y + fNy * foreFrontSign * u * 0.024f)
+    )
+    // Brachioradialis forearm swell highlight
+    val foreBelly = Offset(
+        elbow.x + fDx * 0.26f + fNx * fLightSign * u * 0.030f,
+        elbow.y + fDy * 0.26f + fNy * fLightSign * u * 0.030f
+    )
+    drawCircle(
+        brush = safeRadialBrush(
+            colors = listOf(skin.highlight.copy(alpha = 0.24f), Color.Transparent),
+            center = foreBelly,
+            radius = u * 0.088f
+        ),
+        radius = u * 0.088f,
+        center = foreBelly
+    )
+    // Subtle translucent forearm flexor vein hint + radial wrist bone highlight
+    drawLine(
+        brush = safeLinearBrush(
+            colors = listOf(Color.Transparent, skin.deepShadow.copy(alpha = 0.14f), Color.Transparent),
+            start = Offset(elbow.x + fDx * 0.22f, elbow.y + fDy * 0.22f),
+            end = Offset(elbow.x + fDx * 0.72f, elbow.y + fDy * 0.72f)
+        ),
+        start = Offset(elbow.x + fDx * 0.22f + fNx * foreFrontSign * u * 0.018f, elbow.y + fDy * 0.22f + fNy * foreFrontSign * u * 0.018f),
+        end = Offset(elbow.x + fDx * 0.72f + fNx * foreFrontSign * u * 0.012f, elbow.y + fDy * 0.72f + fNy * foreFrontSign * u * 0.012f),
+        strokeWidth = (u * 0.008f).coerceAtLeast(0.55f),
+        cap = StrokeCap.Round
+    )
+    drawCircle(
+        brush = safeRadialBrush(
+            colors = listOf(skin.highlight.copy(alpha = 0.24f), Color.Transparent),
+            center = Offset(hand.x - fx * u * 0.028f + fNx * lateralSide * u * 0.026f, hand.y - fy * u * 0.028f + fNy * lateralSide * u * 0.026f),
+            radius = u * 0.032f
+        ),
+        radius = u * 0.032f,
+        center = Offset(hand.x - fx * u * 0.028f + fNx * lateralSide * u * 0.026f, hand.y - fy * u * 0.028f + fNy * lateralSide * u * 0.026f)
     )
 
-    // 3. Sculpted 3D Runner GPS Sports Watch on left wrist
+    // 3. Detailed 3D GPS Sports Watch on left wrist (chamfered titanium bezel, strap AO, curved glass glint)
     if (isLeftArm) {
-        val fDx = hand.x - elbow.x
-        val fDy = hand.y - elbow.y
-        val fLen = sqrt(fDx * fDx + fDy * fDy).coerceAtLeast(1f)
-        val fx = fDx / fLen
-        val fy = fDy / fLen
-        val fNx = -fy
-        val fNy = fx
         val watchCenter = Offset(hand.x - fx * u * 0.052f, hand.y - fy * u * 0.052f)
         val strapHalfW = u * 0.046f
-        val strapHalfLen = u * 0.022f
+        val strapHalfLen = u * 0.021f
 
-        // Contoured silicone band wrapping around wrist
+        // Soft cast shadow beneath watch strap on skin
+        drawLine(
+            color = skin.deepShadow.copy(alpha = 0.42f),
+            start = Offset(watchCenter.x - fNx * strapHalfW + fx * strapHalfLen * 1.15f, watchCenter.y - fNy * strapHalfW + fy * strapHalfLen * 1.15f),
+            end = Offset(watchCenter.x + fNx * strapHalfW + fx * strapHalfLen * 1.15f, watchCenter.y + fNy * strapHalfW + fy * strapHalfLen * 1.15f),
+            strokeWidth = (u * 0.012f).coerceAtLeast(0.8f),
+            cap = StrokeCap.Round
+        )
+
         path.reset()
         path.moveTo(watchCenter.x - fNx * strapHalfW - fx * strapHalfLen, watchCenter.y - fNy * strapHalfW - fy * strapHalfLen)
         path.lineTo(watchCenter.x + fNx * strapHalfW - fx * strapHalfLen, watchCenter.y + fNy * strapHalfW - fy * strapHalfLen)
@@ -413,30 +527,63 @@ internal fun DrawScope.drawPhotorealArm(
             )
         )
 
-        // Chamfered alloy bezel + OLED screen face + active telemetry arc glint
+        // Chamfered titanium bezel ring
         drawCircle(
-            brush = safeRadialBrush(
-                colors = listOf(HumanAnatomyPalette.WatchBezelDark.scaleLum(1.45f), HumanAnatomyPalette.WatchBezelDark),
-                center = Offset(watchCenter.x - u * 0.008f, watchCenter.y - u * 0.008f),
-                radius = u * 0.036f
+            brush = safeLinearBrush(
+                colors = listOf(
+                    HumanAnatomyPalette.WatchBezelDark.scaleLum(1.45f),
+                    HumanAnatomyPalette.WatchBezelDark,
+                    HumanAnatomyPalette.WatchBandDark
+                ),
+                start = Offset(watchCenter.x - u * 0.028f, watchCenter.y - u * 0.028f),
+                end = Offset(watchCenter.x + u * 0.028f, watchCenter.y + u * 0.028f)
             ),
-            radius = u * 0.034f,
+            radius = u * 0.033f,
             center = watchCenter
+        )
+        // Titanium digital crown button on side of bezel
+        drawCircle(
+            color = HumanAnatomyPalette.WatchBezelDark.scaleLum(1.65f),
+            radius = (u * 0.009f).coerceAtLeast(0.8f),
+            center = Offset(watchCenter.x + fNx * u * 0.033f, watchCenter.y + fNy * u * 0.033f)
         )
         drawCircle(
             color = HumanAnatomyPalette.WatchFaceDark,
             radius = u * 0.024f,
             center = watchCenter
         )
+        // Live OLED pace arc + subtle heart-rate dot inside display
         drawCircle(
-            color = highlightColor.copy(alpha = 0.72f),
+            color = highlightColor.copy(alpha = 0.25f),
             radius = u * 0.017f,
             center = watchCenter,
-            style = Stroke(width = 0.8.dp.toPx())
+            style = Stroke(width = 0.85.dp.toPx())
+        )
+        drawArc(
+            color = highlightColor.copy(alpha = 0.92f),
+            startAngle = -90f,
+            sweepAngle = 240f,
+            useCenter = false,
+            topLeft = Offset(watchCenter.x - u * 0.017f, watchCenter.y - u * 0.017f),
+            size = androidx.compose.ui.geometry.Size(u * 0.034f, u * 0.034f),
+            style = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Round)
+        )
+        drawCircle(
+            color = Color(0xFFFF6B4A),
+            radius = (u * 0.0045f).coerceAtLeast(0.55f),
+            center = Offset(watchCenter.x, watchCenter.y + u * 0.006f)
+        )
+        // Curved sapphire glass specular reflection glint
+        drawLine(
+            color = Color.White.copy(alpha = 0.56f),
+            start = Offset(watchCenter.x - u * 0.012f, watchCenter.y - u * 0.010f),
+            end = Offset(watchCenter.x - u * 0.002f, watchCenter.y - u * 0.016f),
+            strokeWidth = (u * 0.006f).coerceAtLeast(0.6f),
+            cap = StrokeCap.Round
         )
     }
 
-    // 4. Articulated Sculpted Hand & Fingers
+    // 4. Sculpted 3D Hand & Fingers
     drawPhotorealHand(
         path = path,
         wrist = hand,
@@ -449,6 +596,7 @@ internal fun DrawScope.drawPhotorealArm(
         subsurfaceWarm = skin.subsurfaceWarm,
         thumbSideSign = foreFrontSign,
         isHighlighted = isHighlighted,
-        highlightColor = highlightColor
+        highlightColor = highlightColor,
+        lightPreset = lightPreset
     )
 }

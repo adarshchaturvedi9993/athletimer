@@ -42,7 +42,7 @@ import com.luckydev.deltarun.domain.model.StopwatchSession
 import com.luckydev.deltarun.health.HealthConnectAvailability
 import com.luckydev.deltarun.health.HealthConnectUiState
 import com.luckydev.deltarun.health.StatsTimeframe
-import com.luckydev.deltarun.ui.theme.JetBrainsMonoFontFamily
+import com.luckydev.deltarun.ui.theme.SoraFontFamily
 import com.luckydev.deltarun.ui.theme.LocalDeltaRunColors
 import com.luckydev.deltarun.util.TimeFormatter
 
@@ -319,7 +319,7 @@ internal fun MetricCell(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
-                    fontFamily = JetBrainsMonoFontFamily,
+                    fontFamily = SoraFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     fontFeatureSettings = "tnum",
