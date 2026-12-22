@@ -216,7 +216,7 @@
             android:maxLines="1"
             android:text="@string/action_stop"
             android:textAllCaps="true"
-            android:textColor="@color/notif_primary_text"
+            android:textColor="@color/notif_btn_stop_text"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>

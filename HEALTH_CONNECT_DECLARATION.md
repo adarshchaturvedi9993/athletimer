@@ -1,6 +1,6 @@
 # Google Play Console Health Connect Declaration Guide — DeltaRun
 
-Use the justifications below when completing **App Content → Health apps / Health Connect** in Google Play Console for **DeltaRun** (`com.luckydev.deltarun`).
+Use the justifications below when completing **App Content → Health apps / Health Connect** in Google Play Console for **DeltaRun** (`com.virgees.deltarun`).
 
 All Health Connect records remain on-device within Android Health Connect and DeltaRun's private local Room database. DeltaRun does not upload health or workout data to external developer servers.
 

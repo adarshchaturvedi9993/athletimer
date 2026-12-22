@@ -14,4 +14,10 @@
     <color name="notif_live_green">#FF1BE06B</color>
     <color name="notif_pause_amber">#FFF59E0B</color>
     <color name="notif_pause_ink">#FF18080D</color>
+    <color name="notif_btn_secondary_bg">#FF341822</color>
+    <color name="notif_btn_secondary_stroke">#FF4B2533</color>
+    <color name="notif_btn_stop_start">#FF8C1D32</color>
+    <color name="notif_btn_stop_end">#FF6B1525</color>
+    <color name="notif_btn_stop_stroke">#FFC94B63</color>
+    <color name="notif_btn_stop_text">#FFFFFFFF</color>
 </resources>

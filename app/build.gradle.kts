@@ -14,11 +14,11 @@ if (distributionChannel !in allowedDistributionChannels) {
 }
 
 android {
-  namespace = "com.luckydev.deltarun"
+  namespace = "com.virgees.deltarun"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.luckydev.deltarun"
+    applicationId = "com.virgees.deltarun"
     minSdk = 24
     targetSdk = 36
     versionCode = 7

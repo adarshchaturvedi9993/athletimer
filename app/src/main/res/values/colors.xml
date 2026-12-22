@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Live Run Notification Palette (DeltaRun Burgundy Card) -->
-    <color name="notif_card_bg">#FF281118</color>
-    <color name="notif_card_stroke">#FF421E2A</color>
-    <color name="notif_primary_text">#FFF6ECE8</color>
-    <color name="notif_secondary_text">#FFD9C5C8</color>
-    <color name="notif_tile_bg">#FF190A0F</color>
-    <color name="notif_tile_stroke">#FF3A1A25</color>
-    <color name="notif_pill_bg">#FF1BE06B</color>
-    <color name="notif_pill_text">#FF0B2414</color>
-    <color name="notif_track_bg">#FF3A1A25</color>
-    <color name="notif_accent">#FFC94B63</color>
-    <color name="notif_live_green">#FF1BE06B</color>
-    <color name="notif_pause_amber">#FFF59E0B</color>
-    <color name="notif_pause_ink">#FF18080D</color>
+    <!-- Live Run Notification Palette (Heritage Pearl Cream - Light Mode) -->
+    <color name="notif_card_bg">#FFFFFDFB</color>
+    <color name="notif_card_stroke">#FFDDC8B6</color>
+    <color name="notif_primary_text">#FF21070C</color>
+    <color name="notif_secondary_text">#FF6D454D</color>
+    <color name="notif_tile_bg">#FFECE0D0</color>
+    <color name="notif_tile_stroke">#FFDDC8B6</color>
+    <color name="notif_pill_bg">#FF15803D</color>
+    <color name="notif_pill_text">#FFFFFFFF</color>
+    <color name="notif_track_bg">#FFEBDCCB</color>
+    <color name="notif_accent">#FFA12238</color>
+    <color name="notif_live_green">#FF15803D</color>
+    <color name="notif_pause_amber">#FFD97706</color>
+    <color name="notif_pause_ink">#FFFFFFFF</color>
+    <color name="notif_btn_secondary_bg">#FFECE0D0</color>
+    <color name="notif_btn_secondary_stroke">#FFDDC8B6</color>
+    <color name="notif_btn_stop_start">#FFA12238</color>
+    <color name="notif_btn_stop_end">#FF6E0F1F</color>
+    <color name="notif_btn_stop_stroke">#FF6E0F1F</color>
+    <color name="notif_btn_stop_text">#FFFFFFFF</color>
 </resources>

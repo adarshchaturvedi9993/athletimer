@@ -1,6 +1,6 @@
 # Google Play Console Background Location Declaration — DeltaRun
 
-Use this guide when filling out **App Content → Sensitive permissions and APIs → Location permissions** for **DeltaRun** (`com.luckydev.deltarun`).
+Use this guide when filling out **App Content → Sensitive permissions and APIs → Location permissions** for **DeltaRun** (`com.virgees.deltarun`).
 
 ---
 

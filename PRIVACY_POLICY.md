@@ -3,7 +3,7 @@
 > **Note:** The authoritative Privacy Policy is built directly into the DeltaRun app under **Settings → Legal → Privacy Policy** and **Settings → About DeltaRun → Privacy Policy**, and is readable offline without requiring a website. This file is kept only as a reference copy matching the in-app text.
 
 **Last updated:** December 11, 2026  
-**App Name:** DeltaRun (`com.luckydev.deltarun`)
+**App Name:** DeltaRun (`com.virgees.deltarun`)
 
 ---
 
@@ -64,4 +64,9 @@ DeltaRun is not directed at children under the age of 13 (or the minimum age req
 
 ## 9. Contact
 
-If you have any questions about this Privacy Policy or your data, contact: `manusforadarsh001@gmail.com`
+If you have any questions about this Privacy Policy or your data, contact:
+
+- **Email:** `info@deltarunapp.com`
+- **Website:** `https://deltarunapp.com`
+- **Instagram:** `@deltarunapp`
+- **X:** `@deltarunapp`
