@@ -196,7 +196,7 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                                 onUiClick()
                                 state.toggleManualSide()
                             },
-                            testTag = "${tagPrefix}_active_limb_banner"
+                            testTag = "${tagPrefix}_lr_toggle_button"
                         )
                     }
 
@@ -392,6 +392,63 @@ internal fun ColumnScope.GuidedExerciseStageCard(
                             )
                         }
                     }
+                }
+            }
+
+            // Active limb cue banner (supports tap-to-flip L/R on unilateral exercises)
+            Surface(
+                shape = CircleShape,
+                color = if (isSwitchHalfway) {
+                    ReferenceAmberSolid.copy(alpha = 0.22f)
+                } else {
+                    insetBg
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (isSwitchHalfway) amberText else insetBorder
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .then(
+                        if (exercise.switchSidesHalfway) {
+                            Modifier.clickable(role = Role.Button) {
+                                onUiClick()
+                                state.toggleManualSide()
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .testTag("${tagPrefix}_active_limb_banner")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SwapHoriz,
+                        contentDescription = null,
+                        tint = if (isSwitchHalfway) amberText else mutedColor,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = state.activeLimbBannerText,
+                        style = TextStyle(
+                            fontFamily = RobotoCondensedFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.6.sp,
+                            color = if (isSwitchHalfway) amberText else titleColor
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 

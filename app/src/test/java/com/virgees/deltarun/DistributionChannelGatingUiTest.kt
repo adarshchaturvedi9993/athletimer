@@ -230,6 +230,8 @@ class DistributionChannelGatingUiTest {
             }
         }
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_about_toggle").performScrollTo().performClick()
+        composeRule.waitForIdle()
 
         if (channel == DistributionChannel.GITHUB) {
             composeRule.onNodeWithTag("check_updates_row").performScrollTo().assertIsDisplayed()
@@ -245,7 +247,7 @@ class DistributionChannelGatingUiTest {
         composeRule.onNodeWithTag("whats_new_row").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("send_feedback_row").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("crash_reports_row").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("legal_privacy_policy_row").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("privacy_policy_button").performScrollTo().assertIsDisplayed()
 
         deps.close()
     }

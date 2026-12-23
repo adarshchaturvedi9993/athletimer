@@ -104,6 +104,7 @@ internal fun SettingsAboutSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { showMoreAbout = !showMoreAbout }
+                    .testTag("settings_about_toggle")
             ) {
                 ReferenceAppIconBadge(size = 44.dp)
                 Column(

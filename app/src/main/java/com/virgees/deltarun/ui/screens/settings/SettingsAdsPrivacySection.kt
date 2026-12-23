@@ -21,6 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -167,6 +172,13 @@ internal fun SettingsAdsRewardsSection(
                 effectiveRewardedStatus == AdLoadStatus.LOADING -> "LOADING"
                 else -> "UNAVAIL"
             }
+            val activeStatusSemanticText = when {
+                !adsUiState.isNetworkConnected -> stringResource(R.string.ad_status_offline)
+                effectiveRewardedStatus == AdLoadStatus.READY ||
+                    effectiveRewardedStatus == AdLoadStatus.SHOWING -> stringResource(R.string.ad_status_ready)
+                effectiveRewardedStatus == AdLoadStatus.LOADING -> stringResource(R.string.ad_status_loading)
+                else -> stringResource(R.string.ad_status_unavailable)
+            }
             Surface(
                 color = if (colors.isDark) ReferenceInsetFillDark else colors.surfaceSubtle,
                 shape = CircleShape,
@@ -176,7 +188,11 @@ internal fun SettingsAdsRewardsSection(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("focus_mode_ad_status")
+                    .clearAndSetSemantics {
+                        testTag = "focus_mode_ad_status"
+                        contentDescription = activeStatusSemanticText
+                        text = AnnotatedString(activeStatusSemanticText)
+                    }
             ) {
                 Row(
                     modifier = Modifier

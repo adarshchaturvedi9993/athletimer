@@ -52,7 +52,7 @@ class SplashScreenUiTest {
         composeRule.onNodeWithTag("splash_logo_image").assertIsDisplayed()
         composeRule.onNodeWithText("DELTARUN").assertIsDisplayed()
         composeRule.onNodeWithText("PRECISION IN EVERY SECOND").assertIsDisplayed()
-        composeRule.onNodeWithText("By LuckyDev").assertIsDisplayed()
+        composeRule.onNodeWithText("BY LUCKYDEV").assertIsDisplayed()
 
         val logoBounds = composeRule.onNodeWithTag("splash_logo_container").getUnclippedBoundsInRoot()
         val footerBounds = composeRule.onNodeWithTag("splash_branding_footer").getUnclippedBoundsInRoot()

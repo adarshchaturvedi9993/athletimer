@@ -474,6 +474,14 @@ fun StatsScreen(
                         )
                     }
                 }
+
+                ReferenceCircularIconButton(
+                    icon = Icons.Filled.Share,
+                    contentDescription = stringResource(R.string.action_share_card),
+                    onClick = { showShareStatsDialog = true },
+                    visualSize = 36.dp,
+                    modifier = Modifier.testTag("stats_share_button")
+                )
             }
 
             // 4. Activity Rings Hero (matching top of 26_fitness_stats.png)
