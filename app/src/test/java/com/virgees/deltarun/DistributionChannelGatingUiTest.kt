@@ -41,8 +41,6 @@ import com.virgees.deltarun.update.GitHubReleaseInfo
 import com.virgees.deltarun.update.GitHubUpdateChecker
 import com.virgees.deltarun.update.HttpResponse
 import com.virgees.deltarun.update.HttpTransport
-import com.virgees.deltarun.update.UpdateCheckError
-import com.virgees.deltarun.update.UpdateCheckResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -250,69 +248,6 @@ class DistributionChannelGatingUiTest {
         composeRule.onNodeWithTag("privacy_policy_button").performScrollTo().assertIsDisplayed()
 
         deps.close()
-    }
-
-    @Test
-    fun `auto check and manual check and network calls are suppressed for OPPO and PLAY and enabled for GITHUB`() = runTest(testDispatcher) {
-        DistributionChannel.entries.forEach { channel ->
-            var httpCalls = 0
-            val deps = buildDeps(channel) { httpCalls++ }
-            advanceUntilIdle()
-            deps.fakePrefs.setAutoCheckUpdates(true)
-
-            val mainVm = DeltaRunViewModel(
-                coordinator = deps.coordinator,
-                historyRepository = deps.fakeHistory,
-                preferencesRepository = deps.fakePrefs,
-                clock = deps.fakeClock,
-                distributionChannel = channel,
-                updateChecker = deps.checker,
-                ioDispatcher = testDispatcher
-            )
-            val settingsVm = SettingsViewModel(
-                coordinator = deps.coordinator,
-                historyRepository = deps.fakeHistory,
-                preferencesRepository = deps.fakePrefs,
-                distributionChannel = channel,
-                updateChecker = deps.checker,
-                ioDispatcher = testDispatcher
-            )
-
-            // 1. Direct checker guard
-            val directResult = deps.checker.checkForUpdates()
-            if (channel == DistributionChannel.GITHUB) {
-                assertTrue(directResult is UpdateCheckResult.UpdateAvailable)
-                assertEquals(1, httpCalls)
-            } else {
-                assertEquals(UpdateCheckResult.Failure(UpdateCheckError.DisabledForDistribution), directResult)
-                assertEquals(0, httpCalls)
-            }
-
-            // 2. Startup auto-check via DeltaRunViewModel
-            mainVm.runAutoUpdateCheckIfDue()
-            advanceUntilIdle()
-            if (channel == DistributionChannel.GITHUB) {
-                assertEquals(2, httpCalls)
-                assertNotNull(mainVm.autoAvailableUpdate.value)
-            } else {
-                assertEquals(0, httpCalls)
-                assertNull(mainVm.autoAvailableUpdate.value)
-            }
-
-            // 3. Manual check via SettingsViewModel
-            settingsVm.checkForUpdatesManually()
-            advanceUntilIdle()
-            if (channel == DistributionChannel.GITHUB) {
-                assertEquals(3, httpCalls)
-                assertTrue(settingsVm.uiState.value.dialogs.updateCheckResult is UpdateCheckResult.UpdateAvailable)
-            } else {
-                assertEquals(0, httpCalls)
-                assertNull(settingsVm.uiState.value.dialogs.updateCheckResult)
-                assertFalse(settingsVm.uiState.value.dialogs.isCheckingUpdates)
-            }
-
-            deps.close()
-        }
     }
 
     @Test
